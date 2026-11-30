@@ -46,12 +46,30 @@ String? settingHelp(String name, AppLang lang) =>
 // these say what it is in one feature, keyed '<feature>.<name>' (ar, en, ms).
 const Map<String, (String, String, String)> _featureSettingLabels = {
   'videos.volume': ('مستوى صوت الفيديو', 'Video volume', 'Kelantangan video'),
+  'syurukWarning.beep': ('صوت منبّه الشروق', 'Sunrise alarm sound', 'Bunyi penggera syuruk'),
+  'isyraq.beep': ('صوت منبّه الإشراق', 'Isyraq alarm sound', 'Bunyi penggera isyraq'),
+  'dhuha.beep': ('صوت منبّه الضحى', 'Dhuha alarm sound', 'Bunyi penggera dhuha'),
 };
 const Map<String, (String, String, String)> _featureSettingHelps = {
   'videos.volume': (
     "للفيديوهات التي يكون مفتاح 'الصوت' فيها مفعّلًا.",
     "For videos whose 'Sound' switch is on.",
     "Untuk video yang suisnya 'Bunyi' dihidupkan.",
+  ),
+  'syurukWarning.beep': (
+    'لا يُسمع إلا إذا كانت ميزة أصوات التنبيه ومفتاح الصوت الخاص بهذا التلفاز (تنبيهات أوقات الصلاة) مفعّلة أيضًا.',
+    "Plays only when the Beeps feature and this TV's own sound switch (Prayer time beeps) are also on.",
+    'Berbunyi hanya jika ciri Bunyi amaran dan suis bunyi TV ini (Bip waktu solat) juga dihidupkan.',
+  ),
+  'isyraq.beep': (
+    'لا يُسمع إلا إذا كانت ميزة أصوات التنبيه ومفتاح الصوت الخاص بهذا التلفاز (تنبيهات أوقات الصلاة) مفعّلة أيضًا.',
+    "Plays only when the Beeps feature and this TV's own sound switch (Prayer time beeps) are also on.",
+    'Berbunyi hanya jika ciri Bunyi amaran dan suis bunyi TV ini (Bip waktu solat) juga dihidupkan.',
+  ),
+  'dhuha.beep': (
+    'لا يُسمع إلا إذا كانت ميزة أصوات التنبيه ومفتاح الصوت الخاص بهذا التلفاز (تنبيهات أوقات الصلاة) مفعّلة أيضًا.',
+    "Plays only when the Beeps feature and this TV's own sound switch (Prayer time beeps) are also on.",
+    'Berbunyi hanya jika ciri Bunyi amaran dan suis bunyi TV ini (Bip waktu solat) juga dihidupkan.',
   ),
 };
 

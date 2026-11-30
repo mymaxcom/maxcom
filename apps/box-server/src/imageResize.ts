@@ -1,4 +1,5 @@
 import { createRequire } from 'node:module';
+import { inflateSync } from 'node:zlib';
 import type { PNG as PngClass } from 'pngjs';
 
 // pngjs is CommonJS; loading it through require keeps named imports out of the ESM loader.
@@ -28,14 +29,66 @@ const MAX_SIDE = 8192;
 /** Same cap the asset store applies to an uploaded image (8 MB). */
 const MAX_BYTES = 8 * 1024 * 1024;
 
-/** Reads width/height from the IHDR chunk and refuses an absurd size before any inflate work. */
+/** Samples per pixel for each PNG colour type (anything else is not a PNG colour type). */
+const PNG_CHANNELS: Readonly<Record<number, number>> = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 };
+const ADAM7_X0 = [0, 4, 0, 2, 0, 1, 0];
+const ADAM7_Y0 = [0, 0, 4, 0, 2, 0, 1];
+const ADAM7_DX = [8, 8, 4, 4, 2, 2, 1];
+const ADAM7_DY = [8, 8, 8, 4, 4, 2, 2];
+
+/**
+ * Bytes the filtered scanlines of an interlaced (Adam7) PNG inflate to, one filter byte per row of each of
+ * the seven passes. This is the most a well formed file can need; anything past it is a zip bomb.
+ */
+function adam7Size(width: number, height: number, bitsPerPixel: number): number {
+  let total = 0;
+  for (let pass = 0; pass < 7; pass += 1) {
+    const w = Math.ceil((width - ADAM7_X0[pass]!) / ADAM7_DX[pass]!);
+    const h = Math.ceil((height - ADAM7_Y0[pass]!) / ADAM7_DY[pass]!);
+    if (w > 0 && h > 0) total += h * (Math.ceil((w * bitsPerPixel) / 8) + 1);
+  }
+  return total;
+}
+
+/** The joined data of every IDAT chunk, walking the chunk list with every length checked against the buffer. */
+function idatOf(buf: Buffer): Buffer {
+  const parts: Buffer[] = [];
+  let pos = 8;
+  while (pos + 12 <= buf.length) {
+    const len = buf.readUInt32BE(pos);
+    const type = buf.toString('latin1', pos + 4, pos + 8);
+    const end = pos + 8 + len;
+    if (end + 4 > buf.length) throw new Error('damaged PNG data');
+    if (type === 'IDAT') parts.push(buf.subarray(pos + 8, end));
+    if (type === 'IEND') break;
+    pos = end + 4;
+  }
+  return Buffer.concat(parts);
+}
+
+/**
+ * Reads width/height from the IHDR chunk and refuses an absurd size before any inflate work. pngjs bounds the
+ * inflate of a plain PNG by its header size but inflates an interlaced one without any limit, so an interlaced
+ * file is inflated here first, capped at the size its header allows.
+ */
 function checkPngHeader(buf: Buffer): void {
   if (buf.length > MAX_BYTES) throw new Error('image is too large');
-  if (buf.length < 24 || buf.toString('latin1', 12, 16) !== 'IHDR') throw new Error('damaged PNG header');
+  if (buf.length < 33 || buf.toString('latin1', 12, 16) !== 'IHDR') throw new Error('damaged PNG header');
   const width = buf.readUInt32BE(16);
   const height = buf.readUInt32BE(20);
   if (width === 0 || height === 0) throw new Error('image has no size');
   if (width > MAX_SIDE || height > MAX_SIDE || width * height > MAX_PIXELS) throw new Error('image is too large');
+  const channels = PNG_CHANNELS[buf[25]!];
+  const interlace = buf[28]!;
+  if (channels === undefined || ![1, 2, 4, 8, 16].includes(buf[24]!) || interlace > 1) throw new Error('damaged PNG header');
+  if (interlace === 1) {
+    const cap = adam7Size(width, height, channels * buf[24]!);
+    try {
+      inflateSync(idatOf(buf), { maxOutputLength: cap });
+    } catch {
+      throw new Error('damaged PNG data');
+    }
+  }
 }
 
 /** Decodes a PNG or JPEG (chosen by its magic bytes). Throws on anything else or on a damaged file. */

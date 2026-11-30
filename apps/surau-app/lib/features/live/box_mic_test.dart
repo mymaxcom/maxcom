@@ -108,7 +108,7 @@ class BoxMicTestCard extends StatelessWidget {
             ),
           ),
           for (var i = 0; i < rows.length; i++)
-            _MicRow(index: i, row: rows[i], texts: texts, onPick: onPick),
+            _MicRow(index: i, row: rows[i], texts: texts, onPick: onPick, showResult: !(showWarning && i == chosen)),
           if (showWarning)
             Container(
               key: const ValueKey('box-mic-test-silent'),
@@ -171,7 +171,10 @@ class BoxMicTestCard extends StatelessWidget {
 }
 
 class _MicRow extends StatelessWidget {
-  const _MicRow({required this.index, required this.row, required this.texts, required this.onPick});
+  const _MicRow({required this.index, required this.row, required this.texts, required this.onPick, this.showResult = true});
+
+  /// False for the chosen row that tested silent: the warning block below says it, once.
+  final bool showResult;
 
   final int index;
   final MicTestRow row;
@@ -209,8 +212,10 @@ class _MicRow extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(row.name, style: text.titleSmall!.copyWith(color: enabled ? null : SurauColors.muted)),
-                    const SizedBox(height: 6),
-                    _Chip(key: ValueKey('box-mic-test-chip-$index'), state: row.state, texts: texts),
+                    if (showResult) ...[
+                      const SizedBox(height: 6),
+                      _Chip(key: ValueKey('box-mic-test-chip-$index'), state: row.state, texts: texts),
+                    ],
                   ],
                 ),
               ),

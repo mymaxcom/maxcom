@@ -64,7 +64,7 @@ describe('stage kinds and the content shell', () => {
     expect(kindOf('biasa')).toBe('full');
     expect(kindOf('live')).toBe('live');
     for (const s of ['poster', 'kuliah', 'program', 'hadis', 'zikir', 'pengumuman', 'takwim', 'tabung', 'ayat', 'arab-ayat', 'arab-hadis', 'arab-zikir'] as const) expect(kindOf(s), s).toBe('content');
-    for (const s of ['azan', 'masuk-waktu', 'iqamah', 'solat', 'jumaat', 'tiada-data', 'syuruk', 'isyraq', 'tarawih'] as const) expect(kindOf(s), s).toBe('hero');
+    for (const s of ['azan', 'masuk-waktu', 'iqamah', 'solat', 'jumaat', 'tiada-data', 'syuruk', 'isyraq', 'dhuha', 'tarawih'] as const) expect(kindOf(s), s).toBe('hero');
   });
 
   it('a kuliah card shows inside the shell: brand, compact clock, chip, main, compact strip', async () => {
@@ -249,7 +249,7 @@ describe('the shell head: dates and the next prayer (brief 2026-11-16 items 2 an
 describe('the backgrounds list in every theme (brief 2026-11-16 item 5, spec 6.10.1 layer 4)', () => {
   const OWN = 'd'.repeat(64);
   it('a picture under the text marks the stage (data-picture): the scrim, the plates and the glow follow it', async () => {
-    for (const theme of ['default', 'colourful', 'creative', 'oldschool', 'minimal', 'arabic']) {
+    for (const theme of ['default', 'colourful', 'creative', 'oldschool', 'minimal', 'arabic', 'bar', 'flipboard']) {
       const r = showWithCard('kuliahCard', { settings: { kioskTemplate: { templateId: theme }, backgrounds: { images: [OWN] } } });
       await flush();
       expect(stage(r).getAttribute('data-picture'), theme).toBe('on');
@@ -263,7 +263,7 @@ describe('the backgrounds list in every theme (brief 2026-11-16 item 5, spec 6.1
     }
   });
   it('a theme other than Default wears the surau own list picture as its picture layer', async () => {
-    for (const theme of ['colourful', 'creative', 'oldschool', 'minimal', 'arabic']) {
+    for (const theme of ['colourful', 'creative', 'oldschool', 'minimal', 'arabic', 'bar', 'flipboard']) {
       const r = showWithCard('kuliahCard', { settings: { kioskTemplate: { templateId: theme }, backgrounds: { images: [OWN] } } });
       await flush();
       expect(stage(r).getAttribute('data-bg'), theme).toBe('image');

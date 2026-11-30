@@ -114,6 +114,7 @@ void main() {
         externalMicLostMessage(cameraAudible: false),
         externalMicLostHint(),
         externalMicRefusedMessage(),
+        externalMicRefusedMessage(cameraHasAudio: false),
         externalAlignFailedMessage(cameraAudible: true),
         externalAlignFailedMessage(cameraAudible: false),
         externalUseMicOnlyAction(),
@@ -162,11 +163,55 @@ void main() {
         'Mikrofon iPad terputus. Siaran diteruskan dengan audio kamera.',
       );
       expect(a.hint, externalMicLostHint());
+      // the box falls back to the camera sound even when the camera slider was at 0
       final b = notice(m: mix(camera: 0, mic: true), mic: ExternalMic.lost)!;
+      expect(b.message, a.message);
+      // a camera without sound: nothing to fall back to
+      final c = notice(mic: ExternalMic.lost, cameraHasAudio: false)!;
       expect(
-        b.message,
+        c.message,
         'Mikrofon iPad terputus. Siaran diteruskan tanpa bunyi.',
       );
+    });
+
+    test('the mic back (ok) clears the lost notice', () {
+      expect(notice(mic: ExternalMic.lost), isNotNull);
+      expect(notice(mic: ExternalMic.ok), isNull);
+    });
+
+    test('refused: the camera sound takes over and the microphone goes off (one sound)', () {
+      final r = micRefusedMix(mix(camera: 40, mic: true), cameraHasAudio: true);
+      expect(r.deviceMic.enabled, isFalse);
+      expect(r.camera.enabled, isTrue);
+      expect(r.camera.volume, 40);
+      // solo: the camera is off while the microphone is the sound, so it comes on at 100 when its volume was 0
+      final solo = LiveAudioMix(
+        camera: const AudioSourceMix(enabled: false, volume: 0),
+        deviceMic: const AudioSourceMix(enabled: true, volume: 80),
+        boxInput: const AudioSourceMix(enabled: false, volume: 100),
+      );
+      final r2 = micRefusedMix(solo, cameraHasAudio: true);
+      expect(r2.camera.enabled, isTrue);
+      expect(r2.camera.volume, 100);
+      expect(r2.deviceMic.enabled, isFalse);
+      expect(r2.deviceMic.volume, 80);
+      expect(r2.boxInput.enabled, isFalse);
+      // a camera without sound stays as it was
+      final r3 = micRefusedMix(solo, cameraHasAudio: false);
+      expect(r3.camera.enabled, isFalse);
+      expect(r3.deviceMic.enabled, isFalse);
+      // never two sounds: the box microphone on air keeps the live
+      final box = LiveAudioMix(
+        camera: const AudioSourceMix(enabled: false, volume: 100),
+        deviceMic: const AudioSourceMix(enabled: true, volume: 100),
+        boxInput: const AudioSourceMix(enabled: true, volume: 100),
+      );
+      expect(micRefusedMix(box, cameraHasAudio: true).camera.enabled, isFalse);
+    });
+
+    test('refused without camera sound says the live is silent', () {
+      expect(externalMicRefusedMessage(cameraHasAudio: false), contains('tanpa bunyi'));
+      expect(externalMicRefusedMessage(), contains('audio kamera'));
     });
 
     test('a lost mic that is not in the mix is not announced', () {

@@ -40,6 +40,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../shell/live_camera_gateway.dart' show LiveAudioMix;
+import 'lost_card.dart';
 import 'publisher.dart';
 
 /// A refusal from the native plugin; [code] is a reason code, never a URL.
@@ -60,7 +61,7 @@ class _MetricsWatcher with WidgetsBindingObserver {
 }
 
 class AndroidPublisher
-    implements LivePublisher, LiveSourceControl, LiveMicControl, LiveLiftControl, LiveSessionHolder, LivePreparedRelease, LiveBrightnessControl, LiveScreenKeep {
+    implements LivePublisher, LiveSourceControl, LiveMicControl, LiveLiftControl, LiveSessionHolder, LivePreparedRelease, LiveBrightnessControl, LiveLostCardControl, LiveScreenKeep {
   AndroidPublisher({
     this.segmentMinutes = 15,
     this.videoBitrateKbps = 3500,
@@ -291,6 +292,17 @@ class AndroidPublisher
 
   @override
   Future<void> setBrightness(String level) => _call('setBrightness', {'level': level});
+
+  @override
+  Future<void> setLostCard(LostCardInfo info) async {
+    try {
+      await _call('setLostCard', info.toChannel());
+    } on PublisherException {
+      // the card keeps its defaults (Bahasa Melayu, the MAXCOM mark); a live never stops for it
+    } on MissingPluginException {
+      // an engine without the method keeps what it has
+    }
+  }
 
   @override
   Future<void> keepScreenOn(bool on) async {

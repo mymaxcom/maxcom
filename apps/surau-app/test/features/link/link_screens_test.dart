@@ -13,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:surau_app/app/app_lang.dart';
 import 'package:surau_app/app/providers.dart';
+import 'package:surau_app/features/enrol/enrol_screen.dart' show ScannerBuilder;
 import 'package:surau_app/features/link/link_controller.dart';
 import 'package:surau_app/features/link/link_models.dart';
 import 'package:surau_app/features/link/link_widgets.dart' show LinkBoxCard;
@@ -40,6 +41,8 @@ Future<(ShellHarness, Box)> openLink(
   AppLang lang = AppLang.ms,
   bool lock = false,
   GoldenSize size = GoldenSize.phone,
+  bool cameraAvailable = false,
+  ScannerBuilder? scanner,
 }) async {
   final overrides = <Override>[
     appLangStoreProvider.overrideWithValue(MemoryAppLangStore(lang)),
@@ -47,7 +50,7 @@ Future<(ShellHarness, Box)> openLink(
     appLockProvider.overrideWithValue(lock),
     linkPollEveryProvider.overrideWithValue(const Duration(hours: 1)),
   ];
-  final h = await pumpShell(tester, roles: const ['admin'], overrides: overrides, size: size);
+  final h = await pumpShell(tester, roles: const ['admin'], overrides: overrides, size: size, cameraAvailable: cameraAvailable, scanner: scanner);
   final box = Box(status);
   h.handlers['GET /api/link/status'] = (r) async => box.statusCode == 200 ? jsonResponse(200, box.status) : jsonResponse(box.statusCode, box.statusBody ?? {});
   h.handlers['GET /api/boxes'] = (r) async => jsonResponse(200, {
@@ -239,6 +242,30 @@ void main() {
   });
 
   group('scan', () {
+    testWidgets('the camera view is created once while the box keeps being asked (a poll must not reopen the camera)', (tester) async {
+      var created = 0;
+      var disposed = 0;
+      final (h, _) = await openLink(
+        tester,
+        statusJson(),
+        cameraAvailable: true,
+        scanner: (_, _, _) => _CountedScanner(onCreate: () => created++, onDispose: () => disposed++),
+      );
+      await tapKey(tester, 'link-choice-scan');
+      expect(find.byKey(const ValueKey('link-scan')), findsOneWidget);
+      expect(find.byType(_CountedScanner), findsOneWidget);
+      expect(created, 1);
+      final ctl = h.container.read(linkControllerProvider.notifier);
+      for (var i = 0; i < 4; i++) {
+        await ctl.refresh();
+        await tester.pump(const Duration(seconds: 2));
+      }
+      expect(find.byType(_CountedScanner), findsOneWidget);
+      expect(created, 1, reason: 'the scanner State was built again after a poll');
+      expect(disposed, 0);
+      await close(tester);
+    });
+
     testWidgets('a QR is checked on the phone; the box is named with its key fingerprint; Teruskan sends the raw text', (tester) async {
       final (h, box) = await openLink(tester, statusJson());
       await tapKey(tester, 'link-choice-scan');
@@ -735,4 +762,32 @@ void main() {
       await close(tester);
     });
   });
+}
+
+/// A stand-in for the camera view that counts how often its State is created and dropped.
+class _CountedScanner extends StatefulWidget {
+  const _CountedScanner({required this.onCreate, required this.onDispose});
+
+  final VoidCallback onCreate;
+  final VoidCallback onDispose;
+
+  @override
+  State<_CountedScanner> createState() => _CountedScannerState();
+}
+
+class _CountedScannerState extends State<_CountedScanner> {
+  @override
+  void initState() {
+    super.initState();
+    widget.onCreate();
+  }
+
+  @override
+  void dispose() {
+    widget.onDispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
 }

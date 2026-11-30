@@ -29,6 +29,7 @@ import { putFeature } from '../src/settingsStore.ts';
 import { OP_PERMISSIONS } from '../src/sync/verify.ts';
 import { resetRefusalLogThrottle, SURAU_HEADER } from '../src/tenant.ts';
 import { buildCloud } from './support/fakeCloud.ts';
+import { configuredOption } from './support/kuliahImportRig.ts';
 import type { TestCloud } from './support/fakeCloud.ts';
 import { jpeg } from './support/jpeg.ts';
 import { newOpId, signOp } from './support/signOp.ts';
@@ -342,7 +343,7 @@ async function publicDevice(app: FastifyInstance, db: DatabaseSync, roles: Role[
 }
 
 async function buildRig(): Promise<Rig> {
-  const cloud = buildCloud(CLOUD_BOX, { fetchImpl: noNetwork });
+  const cloud = buildCloud(CLOUD_BOX, { fetchImpl: noNetwork, kuliahImport: configuredOption() });
   const app = cloud.app;
   const db = app.surau.db;
   const a = await surau(app, db, ID_A, 'ALPHA', BOX_A);

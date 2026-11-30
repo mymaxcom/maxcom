@@ -22,7 +22,7 @@ const repo = resolve(here, '..');
 const appDir = resolve(repo, 'apps/kiosk-display');
 const outDir = resolve(process.argv[2] ?? resolve(repo, 'ui-preview/matrix'));
 const filter = process.argv[3] && process.argv[3] !== '-' ? process.argv[3] : '';
-const ALL = ['default', 'colourful', 'creative', 'oldschool', 'minimal'];
+const ALL = ['default', 'colourful', 'creative', 'oldschool', 'minimal', 'bar', 'flipboard'];
 const templates = process.argv[4] && process.argv[4] !== '-' ? process.argv[4].split(',') : ALL;
 const vp = /^(\d+)x(\d+)@(\d+(?:\.\d+)?)$/.exec(process.argv[5] ?? '960x540@2');
 const W = Number(vp[1]);

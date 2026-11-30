@@ -73,6 +73,10 @@ const Map<String, String> _roleLabels = {
 
 const Map<String, String> _priorityLabels = {'1': 'Biasa', '2': 'Penting', '3': 'Segera'};
 
+/// The line under every `Susunan` field (a kind's `order`), instead of a range. The box sorts by this number and then
+/// by the item's random id (`kioskContent.ts`), so two items that share a number show in an order nobody chooses.
+const String orderHintMs = 'Nombor kecil dipaparkan dahulu. Jika nombor sama, susunannya tidak dapat dipilih.'; // lang-ok: BM source of the hint lookup
+
 /// One field of a content kind: what the form draws and what the
 /// validator checks.
 class FieldSpec {
@@ -87,6 +91,7 @@ class FieldSpec {
     this.allowDaily = false,
     this.min = 0,
     this.max = 0,
+    this.storedMax,
     this.maxLength = maxContentText,
     this.assetKind = AssetKind.image,
     this.hintMs,
@@ -112,6 +117,10 @@ class FieldSpec {
   /// `int`, `priority`: inclusive bounds.
   final int min;
   final int max;
+
+  /// What core and the box accept when it is more than [max]: an item saved before the form limited this field keeps
+  /// its stored value and still opens and saves. A value changed in the form is held to [max].
+  final int? storedMax;
 
   /// `text`, `multiline`: the core maximum after trimming.
   final int maxLength;
@@ -278,7 +287,7 @@ const List<ContentKindSpec> contentKinds = [
       FieldSpec(key: 'days', type: FieldType.days, labelMs: 'Hari dipaparkan'),
       FieldSpec(key: 'from', type: FieldType.date, labelMs: 'Tarikh mula', required: false),
       FieldSpec(key: 'to', type: FieldType.date, labelMs: 'Tarikh tamat', required: false),
-      FieldSpec(key: 'order', type: FieldType.int, labelMs: 'Susunan', min: 0, max: 1000000),
+      FieldSpec(key: 'order', type: FieldType.int, labelMs: 'Susunan', min: 0, max: 999, storedMax: 1000000, hintMs: orderHintMs),
     ],
   ),
   ContentKindSpec(
@@ -321,7 +330,7 @@ const List<ContentKindSpec> contentKinds = [
       FieldSpec(key: 'days', type: FieldType.days, labelMs: 'Hari dipaparkan'),
       FieldSpec(key: 'from', type: FieldType.date, labelMs: 'Tarikh mula', required: false),
       FieldSpec(key: 'to', type: FieldType.date, labelMs: 'Tarikh tamat', required: false),
-      FieldSpec(key: 'order', type: FieldType.int, labelMs: 'Susunan', min: 0, max: 1000000),
+      FieldSpec(key: 'order', type: FieldType.int, labelMs: 'Susunan', min: 0, max: 999, storedMax: 1000000, hintMs: orderHintMs),
     ],
   ),
   ContentKindSpec(
@@ -371,7 +380,7 @@ const List<ContentKindSpec> contentKinds = [
     fields: [
       FieldSpec(key: 'city', type: FieldType.text, labelMs: 'Bandar', hintMs: 'Contoh: Makkah'),
       FieldSpec(key: 'tz', type: FieldType.timezone, labelMs: 'Zon waktu'),
-      FieldSpec(key: 'order', type: FieldType.int, labelMs: 'Susunan', min: 0, max: 1000000),
+      FieldSpec(key: 'order', type: FieldType.int, labelMs: 'Susunan', min: 0, max: 999, storedMax: 1000000, hintMs: orderHintMs),
     ],
   ),
   ContentKindSpec(
@@ -402,7 +411,7 @@ const List<ContentKindSpec> contentKinds = [
     labelMsPlural: 'Zikir',
     icon: Icons.self_improvement_rounded,
     fields: [
-      FieldSpec(key: 'order', type: FieldType.int, labelMs: 'Susunan', min: 0, max: 1000000),
+      FieldSpec(key: 'order', type: FieldType.int, labelMs: 'Susunan', min: 0, max: 999, storedMax: 1000000, hintMs: orderHintMs),
       FieldSpec(key: 'textAr', type: FieldType.multiline, labelMs: 'Teks Arab'),
       FieldSpec(key: 'textMs', type: FieldType.multiline, labelMs: 'Terjemahan'),
       // Shown on a TV set to English; empty = the TV shows the Malay translation.
@@ -519,8 +528,8 @@ String _txt(String v) => v.replaceAll(_bidiControls, '').trim();
 
 /// Core's `validateContent(kind, item)`: accepts exactly the items core
 /// accepts. `id`, `updatedAt` and `updatedBy` are allowed and ignored; an
-/// optional field may be absent but not null; text is judged trimmed.
-ValidationResult validateContent(String kind, Object? item, {S? s}) {
+/// optional field may be absent but not null; text is judged trimmed. [initial]: see the int rule below.
+ValidationResult validateContent(String kind, Object? item, {S? s, Map<String, dynamic>? initial}) {
   final S l = s ?? sBm;
   final spec = _byKey[kind];
   if (spec == null) return ValidationResult([SettingError(kind, l.valUnknownKind)]);
@@ -575,7 +584,10 @@ ValidationResult validateContent(String kind, Object? item, {S? s}) {
         if (v is! String || !_validDateTime(v)) err = v == null ? l.valRequired : l.valDateTime;
       case FieldType.int:
       case FieldType.priority:
-        if (!_isInteger(v) || (v as num) < f.min || v > f.max) {
+        // [initial] (the form passes the item as it was opened) holds a changed value to `max`; an unchanged older value
+        // up to `storedMax` stays valid. Without it this is core's rule exactly.
+        final top = f.storedMax == null ? f.max : (initial != null && v != initial[f.key] ? f.max : f.storedMax!);
+        if (!_isInteger(v) || (v as num) < f.min || v > top) {
           err = v == null && f.required ? l.valRequired : l.valWholeNumber(f.min, f.max);
         }
       case FieldType.enumOf:

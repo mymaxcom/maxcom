@@ -192,6 +192,11 @@ body {
   margin-bottom: 0.55rem;
 }
 .ident__head.has-logo .ident__name { margin-bottom: 0; min-width: 0; }
+/* With a theme pack on the stage: the clock's line box (a tall inline box with a tight line height) reaches down over the
+   logo. The protected rules give the clock and the logo the same layer (35) and the clock comes later in the page, so its
+   empty box would sit over the logo and count as covering it. The head sits one layer above (the box's own overlays are at
+   40); no glyph ink of the clock lies there. Built-in themes do not carry data-pack, so their pictures stay as they are. */
+.stage[data-pack] .ident__head.has-logo { position: relative; z-index: 36; }
 .logo {
   display: block;
   flex: none;

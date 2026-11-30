@@ -16,7 +16,7 @@ export type LiveDisplayMode = 'clear' | 'blurred' | 'none';
 /** Half the width of a window around the azan or the iqamah time. */
 export const LIVE_WINDOW_MS = 60_000;
 
-/** The prayer screens that may come up on top of a blurred live (never syuruk, isyraq or tarawih). */
+/** The prayer screens that may come up on top of a blurred live (never syuruk, isyraq, dhuha or tarawih). */
 const PRAYER_SCREENS: ReadonlySet<KioskState['phase']> = new Set([
   'azanCountdown',
   'masukWaktu',

@@ -199,7 +199,9 @@ class _LiveNoticeSheetState extends ConsumerState<LiveNoticeSheet> {
       final gateway = ref.read(gatewayProvider);
       // The box's own frame of the live when it answers; otherwise today's kuliah card made here. Never a
       // YouTube thumbnail or any other picture.
-      final still = await fetchBoxNoticeFrame(gateway);
+      // A box notice that says it has no frame (the cloud never has one) is not asked for it.
+      final box = _box;
+      final still = box != null && !box.frame ? null : await fetchBoxNoticeFrame(gateway);
       final input = widget.input;
       final k = _box?.kuliah;
       final speaker = k?.speaker ?? input?.speaker;

@@ -131,6 +131,27 @@ void main() {
     expect(en['hadisReorderNeedsConnection'], isNotEmpty);
   });
 
+  test('no camera brand appears in the app text', () {
+    // Whole words, any case; the app speaks of "the camera" and "the camera app" only.
+    final brands = RegExp(
+      r'\b(obsbot|hikvision|dahua|reolink|ezviz|imou|tapo|tp-link|xiaomi|wyze|foscam|amcrest|unifi|ubiquiti|insta360|gopro|dji|logitech|arlo|eufy|annke|uniview|vivotek|hanwha)\b',
+      caseSensitive: false,
+    );
+    final texts = <String, String>{
+      for (final e in {'ms': ms, 'en': en, 'ar': ar}.entries)
+        for (final s in e.value.entries) '${e.key}/${s.key}': s.value,
+      // The camera labels live in Dart functions: scan their source lines too.
+      for (final f in ['lib/features/labels_cam.dart'])
+        for (final (i, line) in File(f).readAsLinesSync().indexed)
+          if (!line.trimLeft().startsWith('//')) '$f:${i + 1}': line,
+    };
+    final offenders = [
+      for (final e in texts.entries)
+        if (brands.hasMatch(e.value)) e.key,
+    ];
+    expect(offenders, isEmpty, reason: 'a camera brand in user text: $offenders');
+  });
+
   test('MyHadith appears nowhere in the app text (dropped 2026-11-09)', () {
     final re = RegExp('myhadith', caseSensitive: false);
     for (final entry in {'ms': ms, 'en': en}.entries) {

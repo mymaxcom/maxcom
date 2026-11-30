@@ -4,6 +4,7 @@ import { fmtGregorian, fmtHijri } from '../format.ts';
 import { surauNameOf, t } from '../i18n.ts';
 import type { Lang } from '../i18n.ts';
 import { LiveStrip } from '../live/LiveLayer.tsx';
+import { LiveNotice, noticePhaseOf } from '../live/LiveNotice.tsx';
 import { Clock } from '../ui/Clock.tsx';
 import { nameShownOf, SurauLogo } from '../ui/Logo.tsx';
 import { NextChip } from '../ui/NextChip.tsx';
@@ -31,6 +32,8 @@ export function LiveScreen({ view, live, lang, onAir }: LiveScreenProps) {
   const timeFormat = settings.prayerBar.timeFormat === '24h' ? '24h' : '12h';
   const showSeconds = settings.clock.showSeconds === true;
   const showStrip = settings.liveOnKiosk?.showStrip !== false || !onAir;
+  // Syuruk, isyraq and dhuha have no screen of their own over a live: their notice takes the strip's place while they run.
+  const notice = noticePhaseOf(view.state.phase);
   return (
     <div class="screen screen--live" data-screen="live" data-playing={onAir ? 'true' : 'false'}>
       <div class="live-screen__frame region-main" data-testid="live-frame">
@@ -67,7 +70,11 @@ export function LiveScreen({ view, live, lang, onAir }: LiveScreenProps) {
       </aside>
 
       <div class="live-screen__strip">
-        {showStrip ? (
+        {notice ? (
+          <QuietBoundary>
+            <LiveNotice view={view} lang={lang} phase={notice} />
+          </QuietBoundary>
+        ) : showStrip ? (
           <QuietBoundary>
             <LiveStrip live={live} lang={lang} onAir={onAir} />
           </QuietBoundary>

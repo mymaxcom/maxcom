@@ -70,7 +70,7 @@ describe('readPack', () => {
     for (const over of [{ name: 'Hijau' }, { name: '../x' }, { name: 5 }, { title: '' }, { title: 'a'.repeat(61) }, { title: '<b>x</b>' }, { title: 'a\nb' }, { version: 0 }, { version: 1.5 }, { version: 1000000 }, { version: '3' }, { contract: 0 }, { base: 'neon' }, { defaults: { semua: { shade: 99 } } }, { defaults: { oops: 1 } }, { defaults: { semua: { bgImage: 'a'.repeat(64) } } }, { defaults: { skrin: { kuliah: { bgImage: 'a'.repeat(64) } } } }, { defaults: { skrin: { setup: { shade: 1 } } } }, { defaults: 'x' }]) {
       expect(code(zip({ 'theme.json': json(over), 'theme.css': '' })), JSON.stringify(over)).toBe('bad_theme_json');
     }
-    for (const name of ['default', 'colourful', 'creative', 'oldschool', 'minimal', 'arabic']) expect(code(zip({ 'theme.json': json({ name }), 'theme.css': '' })), name).toBe('reserved_name');
+    for (const name of ['default', 'colourful', 'creative', 'oldschool', 'minimal', 'arabic', 'bar', 'flipboard']) expect(code(zip({ 'theme.json': json({ name }), 'theme.css': '' })), name).toBe('reserved_name');
     expect(code(zip({ 'theme.json': '{not json', 'theme.css': '' }))).toBe('bad_theme_json');
     expect(code(zip({ 'theme.json': '[1]', 'theme.css': '' }))).toBe('bad_theme_json');
     expect(code(zip({ 'theme.json': Buffer.from([0xff, 0xfe, 0x00]), 'theme.css': '' }))).toBe('bad_theme_json');

@@ -115,7 +115,7 @@ describe('Phase screens', () => {
 
   it('english copy', () => {
     const r = show(makeView('2026-11-03', '16:12', { settings: { language: { lang: 'en' } } }));
-    expect(r.getByText('Azan Asar in')).toBeTruthy();
+    expect(r.getByText('Azan Asr in')).toBeTruthy();
   });
 });
 

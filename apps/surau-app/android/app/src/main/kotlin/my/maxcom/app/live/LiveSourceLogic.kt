@@ -116,7 +116,7 @@ object SourceLogic {
         else -> emptyList()
     }
 
-    /** The words drawn into the stream while the camera is lost. */
+    /** The Bahasa Melayu main line of the camera-lost card (the kiosk display's `liveResuming`); see [LostCardLogic.textFor]. */
     const val LOST_MESSAGE = "Siaran akan bersambung sebentar lagi"
 
     /**
@@ -131,7 +131,14 @@ object SourceLogic {
         val micAudible = cfg.deviceMic.enabled && cfg.deviceMic.volume > 0
         val micInOnly = cfg.boxInput.enabled && !camAudible && !micAudible && cameraHasAudio
         return MixSettings(
-            cameraVolume = if (micInOnly) 100 else cfg.camera.volume,
+            // One sound at a time: the camera sound is in the phone mixer only when it is the chosen sound (a disabled
+            // camera keeps its stored volume, and an audible camera would hold the chosen microphone out of the
+            // mixer until the aligner locks to it). A microphone that is on wins over the camera, as in core `soloAudioMix`.
+            cameraVolume = when {
+                micInOnly -> 100
+                cfg.deviceMic.enabled || !cfg.camera.enabled -> 0
+                else -> cfg.camera.volume
+            },
             micEnabled = cfg.deviceMic.enabled,
             micVolume = cfg.deviceMic.volume,
             referenceForced = micInOnly,

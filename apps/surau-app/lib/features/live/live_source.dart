@@ -124,6 +124,15 @@ String? soundOn(LiveAudioMix m) {
   return null;
 }
 
+/// The sound that is really on air: the chosen one, or, while the chosen one is lost, the camera sound, which the box and
+/// the phone both fall back to (a microphone that drops moves to the phone's own one first, as the phone routes it). Null = none.
+String? soundOnAir(LiveSourceState s, Map<String, LiveRowInfo> info) {
+  final chosen = soundOn(s.mix);
+  if (chosen == null || chosen == idCamera || !s.external || s.cameraNoAudio) return chosen;
+  final lost = info[chosen]?.state == 'lost';
+  return lost && info[idCamera]?.state != 'lost' ? idCamera : chosen;
+}
+
 /// [m] with [id] turned on (its last volume, or 100 when that was 0) and every other source off.
 LiveAudioMix turnOn(LiveAudioMix m, String id) {
   final cur = mixOf(m, id);
@@ -711,16 +720,19 @@ class LiveSourceNotifier extends Notifier<LiveSourceState> {
   /// A microphone was plugged in (or the person undid that): the device
   /// microphone on or off with its volume, only with the external camera
   /// (with the phone camera it is always in). On means the only sound.
-  Future<void> setDeviceMic(AudioSourceMix m) async {
-    if (!state.external) return;
+  ///
+  /// Says whether the mix is as asked: true when it was applied or already so; false when it was refused or failed (the
+  /// mix is back as it was) or there is no external camera.
+  Future<bool> setDeviceMic(AudioSourceMix m, {bool automatic = false}) async {
+    if (!state.external) return false;
     final vol = stepVolume(m.volume);
     final next = m.enabled
         ? _solo(withSource(state.mix, idDeviceMic, AudioSourceMix(enabled: true, volume: vol == 0 ? 100 : vol)), prefer: idDeviceMic)
         : withSource(state.mix, idDeviceMic, AudioSourceMix(enabled: false, volume: vol));
-    if (_mixEquals(next, state.mix)) return;
+    if (_mixEquals(next, state.mix)) return true;
     final prev = state.mix;
     _set(state.copyWith(mix: next));
-    await _commitMix(prev);
+    return _commitMix(prev, automatic: automatic);
   }
 
   Future<void> remove(String id) async {
@@ -745,16 +757,21 @@ class LiveSourceNotifier extends Notifier<LiveSourceState> {
 
   /// Sends a changed mix; when it could not be applied (the box refused it, or the engine failed) the mix on screen and
   /// the phone engine go back to [prev] and the person is told, as for a refused change of picture.
-  Future<void> _commitMix(LiveAudioMix prev, {Set<String>? prevListed}) async {
-    if (await _push(prevMix: prev)) return;
+  ///
+  /// [automatic] marks a change the member did not ask for (a microphone picked up by itself): when it fails the screen
+  /// goes back quietly: the banner already on screen (another failure) is left as it was. True when it was applied.
+  Future<bool> _commitMix(LiveAudioMix prev, {Set<String>? prevListed, bool automatic = false}) async {
+    if (await _push(prevMix: prev)) return true;
+    if (automatic) debugPrint('live sound change not applied (automatic), put back');
     final failed = state.mix;
     _set(state.copyWith(
       mix: prev,
       listed: prevListed ?? state.listed,
-      error: liveSourceSwitchFailed(ref.read(appLangProvider)),
+      error: automatic ? state.error : liveSoundChangeFailed(ref.read(appLangProvider)),
     ));
     // the engine (and the box, when it was told) hear the old mix again; a second failure changes nothing more
     await _push(prevMix: failed);
+    return false;
   }
 
   /// A fallback "Imbangan masa audio" saved: kept on screen at once.
@@ -1372,10 +1389,10 @@ List<AudioNotice> buildAudioNotices({
   final ext = source.external;
   final live = ctx.live;
   final noAud = source.cameraNoAudio;
-  final camAudible = ext && mix.camera.enabled && mix.camera.volume > 0;
+  // the camera sound is on air when it is the chosen sound, or when it carries the broadcast for a lost one
+  final camAudible = ext && ((mix.camera.enabled && mix.camera.volume > 0) || soundOnAir(source, info) == idCamera);
   final micOn = ext && mix.deviceMic.enabled;
   final boxOn = mix.boxInput.enabled;
-  final src = ctx.micShort;
   final unavail = ctx.micUnavailable;
   if (unavail != null) {
     out.add(AudioNotice('bad', null, body: liveMicUnavailable(lang, unavail)));
@@ -1385,13 +1402,9 @@ List<AudioNotice> buildAudioNotices({
   if (mixAllMuted(mix, muted: ctx.muted, phone: ctx.dev == 'phone') && (ext || boxOn || ctx.muted)) {
     out.add(AudioNotice('gold', liveAudioAllMuted(lang), body: liveAudioAllMutedBody(lang)));
   }
-  if (ext && noAud) {
-    final added = [if (micOn) src, if (boxOn) liveAudioBoxInputRow(lang)];
-    out.add(
-      added.isEmpty
-          ? AudioNotice('gold', null, body: liveAudioNoCameraNoneAdded(lang))
-          : AudioNotice('gold', null, body: liveAudioCameraNoAudioAdded(lang, liveAudioJoin(lang, added))),
-    );
+  // With a microphone added, the rows already say the camera has no audio and the microphone is alone: no notice repeats it.
+  if (ext && noAud && !micOn && !boxOn) {
+    out.add(AudioNotice('gold', null, body: liveAudioNoCameraNoneAdded(lang)));
   }
   final lostSource = [idDeviceMic, idBoxInput].where((id) => mixOf(mix, id).enabled && info[id]?.state == 'lost');
   for (final id in lostSource) {

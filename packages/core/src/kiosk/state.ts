@@ -1,12 +1,17 @@
 import { dateOf, instantOf, klDateOf, klInstant, klWeekday, tzOf } from '../time.ts';
 import type { PrayerDay } from '../prayer/types.ts';
 import { checkPrayerDay } from '../prayer/jakim.ts';
+import { dhuhaTimeOf } from '../prayer/dhuha.ts';
 import { DAY_KEYS, minutesFor } from '../features/registry.ts';
 import type { FeatureSettings, Settings, SolatKey, WeekTable } from '../features/registry.ts';
 
 export type Phase =
   | 'normal' | 'azanCountdown' | 'masukWaktu' | 'iqamah' | 'solat' | 'khutbah'
-  | 'syuruk' | 'isyraq' | 'tarawih' | 'noData';
+  | 'syuruk' | 'isyraq' | 'dhuha' | 'tarawih' | 'noData';
+/** The beeps that use the alarm tone (syuruk, isyraq, dhuha): the only ones that may sound over a live. */
+export function isAlarmBeep(beep: KioskState['beep'] | undefined): beep is 'syuruk' | 'isyraq' | 'dhuha' {
+  return beep === 'syuruk' || beep === 'isyraq' || beep === 'dhuha';
+}
 export type SolatName = 'subuh' | 'zohor' | 'jumaat' | 'asar' | 'maghrib' | 'isyak';
 
 export interface KioskState {
@@ -16,7 +21,7 @@ export interface KioskState {
   next: { name: SolatName | 'imsak' | 'syuruk'; at: Date } | null;
   isJumaat: boolean;
   today: PrayerDay | null;
-  beep: 'azanCountdown' | 'masukWaktu' | 'iqamahEnd' | 'imsak' | 'syuruk' | null;
+  beep: 'azanCountdown' | 'masukWaktu' | 'iqamahEnd' | 'imsak' | 'syuruk' | 'isyraq' | 'dhuha' | null;
   /**
    * The first Subuh azan: set for 30 s from `minutesBefore` minutes before Subuh when an audio file is chosen, else null.
    * `stopsAt` is the latest moment it may still sound (see `firstAzanPlan`).
@@ -33,7 +38,7 @@ export interface PhaseInterval {
 
 interface Stage extends PhaseInterval {
   beepAt?: Date;
-  beepKind?: 'azanCountdown' | 'masukWaktu' | 'iqamahEnd' | 'syuruk';
+  beepKind?: 'azanCountdown' | 'masukWaktu' | 'iqamahEnd' | 'syuruk' | 'isyraq' | 'dhuha';
 }
 
 const MIN = 60_000;
@@ -100,6 +105,7 @@ function buildStages(day: PrayerDay, settings: Settings, hijriMonth?: number): S
   const jm = feat(settings, 'jumaat');
   const sw = feat(settings, 'syurukWarning');
   const isy = feat(settings, 'isyraq');
+  const dh = feat(settings, 'dhuha');
   const tw = feat(settings, 'tarawih');
 
   let isyakEnd: Date | null = null;
@@ -174,7 +180,7 @@ function buildStages(day: PrayerDay, settings: Settings, hijriMonth?: number): S
     if (m > 0) {
       const sy = instantOf(day.date, day.times.syuruk, tz);
       const start = new Date(sy.getTime() - m * MIN);
-      // syurukWarning.beep (off by default): one short tone when the warning screen starts, like the countdown beep.
+      // syurukWarning.beep (off by default): the alarm tone when the warning screen starts.
       const beep: Partial<Stage> = bool(sw?.beep, false) ? { beepAt: start, beepKind: 'syuruk' } : {};
       out.push({ start, end: sy, phase: 'syuruk', prayer: 'syuruk', ...beep });
     }
@@ -184,7 +190,19 @@ function buildStages(day: PrayerDay, settings: Settings, hijriMonth?: number): S
     if (d > 0) {
       const sy = instantOf(day.date, day.times.syuruk, tz);
       const start = new Date(sy.getTime() + num(isy?.minutesAfterSyuruk, 15) * MIN);
-      out.push({ start, end: new Date(start.getTime() + d * MIN), phase: 'isyraq', prayer: 'syuruk' });
+      // isyraq.beep (off by default): the alarm tone when the screen starts.
+      const beep: Partial<Stage> = bool(isy?.beep, false) ? { beepAt: start, beepKind: 'isyraq' } : {};
+      out.push({ start, end: new Date(start.getTime() + d * MIN), phase: 'isyraq', prayer: 'syuruk', ...beep });
+    }
+  }
+  // Dhuha is off by default (an older box that does not send the feature gets none): the day's own time, else syuruk plus the minutes.
+  if (dh?.enabled === true) {
+    const d = num(dh?.durationMinutes, 2);
+    const at = d > 0 ? dhuhaTimeOf(day, num(dh?.minutesAfterSyuruk, 28)) : null;
+    if (at) {
+      const start = instantOf(day.date, at.time, tz);
+      const beep: Partial<Stage> = bool(dh?.beep, false) ? { beepAt: start, beepKind: 'dhuha' } : {};
+      out.push({ start, end: new Date(start.getTime() + d * MIN), phase: 'dhuha', prayer: 'syuruk', ...beep });
     }
   }
   if (on(tw) && hijriMonth !== undefined && hijriMonth === num(tw?.hijriMonth, 9) && isyakEnd) {

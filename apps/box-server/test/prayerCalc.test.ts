@@ -94,6 +94,19 @@ describe('computeDay', () => {
     }
   });
 
+  it('a negative adjustment of -5 moves that time five minutes earlier, a positive one later', () => {
+    const base = computeDay('2026-11-09', nairobi)!;
+    const tuned = computeDay('2026-11-09', resolveSettings({
+      location: nairobi.location,
+      prayerCalc: { adjustMinutes: { zohor: -5, maghrib: -5, isyak: 5, imsak: -5 } },
+    }))!;
+    expect(min(tuned.times.zohor) - min(base.times.zohor)).toBe(-5);
+    expect(min(tuned.times.maghrib) - min(base.times.maghrib)).toBe(-5);
+    expect(min(tuned.times.isyak) - min(base.times.isyak)).toBe(5);
+    expect(min(tuned.times.imsak) - min(base.times.imsak)).toBe(-5);
+    expect(tuned.times.asar).toBe(base.times.asar);
+  });
+
   it('Hanafi Asar is later than Shafi Asar', () => {
     const shafi = computeDay('2026-11-09', resolveSettings({ location: nairobi.location, prayerCalc: { madhab: 'shafi' } }))!;
     const hanafi = computeDay('2026-11-09', resolveSettings({ location: nairobi.location, prayerCalc: { madhab: 'hanafi' } }))!;

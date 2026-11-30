@@ -80,12 +80,12 @@ class BoxGateway {
     this.store,
     this.engine,
     this.actingSurau,
-  }) : client = _forSurau(client, actingSurau),
+  }) : client = forActingSurau(client, actingSurau),
        _cacheEpoch = cache.epoch;
 
   /// Ops build only: a Pentadbir MAXCOM working in this surau (its requests carry the acting-surau header). The
   /// public build ignores the value and never builds the header.
-  static BoxClient _forSurau(BoxClient client, String? surauId) =>
+  static BoxClient forActingSurau(BoxClient client, String? surauId) =>
       kOpsBuild && surauId != null ? withActingSurau(client, surauId) : client;
 
   /// The surau id this gateway acts for, ops build only; null otherwise.

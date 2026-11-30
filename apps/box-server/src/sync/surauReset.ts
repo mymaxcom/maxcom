@@ -3,6 +3,7 @@ import type { FeedEntry } from '@surau/core';
 import { assignNewNo, incomingNo, numberTaken } from '../auth/ids.ts';
 import { AuthError, getUserRow, logChange, putUserSynced, revokeDeviceRow, tx } from '../auth/users.ts';
 import { bumpVersion } from '../settingsStore.ts';
+import { removeSurauFiles } from '../kuliahImport/files.ts';
 import { LINK_ID_RE } from '../link/journal.ts';
 import { applyFeedEntry } from './apply.ts';
 import type { ChangeMeta } from './meta.ts';
@@ -164,7 +165,7 @@ export function applyReset(
   const entries = [...body.entries].sort((a, b) => rank(a.entity) - rank(b.entity));
   const ids = (entity: string): Set<string> => new Set(entries.filter((e) => e.entity === entity).map((e) => e.entityId));
 
-  return tx(db, () => {
+  const outcome = tx(db, () => {
     // parents may be removed and put back within the transaction; the keys are checked at COMMIT
     db.exec('PRAGMA defer_foreign_keys = ON');
     const counts: ResetCounts = { applied: 0, duplicate: 0, superseded: 0, peopleRemoved: 0, devicesRevoked: 0, assetsDropped: 0, financeKept: 0 };
@@ -175,6 +176,8 @@ export function applyReset(
     db.prepare('DELETE FROM prayer_file_days WHERE surau_id = ?').run(surauId);
     db.prepare('DELETE FROM prayer_imports WHERE surau_id = ?').run(surauId);
     db.prepare('DELETE FROM prayer_corrections WHERE surau_id = ?').run(surauId);
+    // the timetable import's jobs, usage and records belong to the content that was just replaced
+    for (const t of ['kuliah_import_items', 'kuliah_imports', 'kuliah_import_usage', 'kuliah_import_jobs']) db.prepare(`DELETE FROM ${t} WHERE surau_id = ?`).run(surauId);
     db.prepare('DELETE FROM finance_months WHERE surau_id = ?').run(surauId);
     const keptRefs = (sql: string): Set<string> => new Set(db.prepare(sql).all(surauId).map((r) => String(r.id)));
     const fundRefs = keptRefs(
@@ -293,4 +296,7 @@ export function applyReset(
     bumpVersion(db, surauId);
     return { seq, missing, counts };
   });
+  // and the work folder of its uploaded files
+  removeSurauFiles(p.dataDir, surauId);
+  return outcome;
 }

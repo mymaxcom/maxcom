@@ -121,6 +121,8 @@ const SHOT_STATE = {
   pengumuman: 'pengumuman', takwim: 'takwim', tabung: 'tabung', ayat: 'ayat', 'arab-ayat': null, 'arab-hadis': null, 'arab-zikir': null,
 };
 const SHOT_THEME = 'creative';
+/** The phase screen of Dhuha has no catalog id; its picture is shown under the screens table. */
+const DHUHA_STATE = 'dhuha';
 const THEME_IDS = RESERVED_NAMES;
 const themeTitle = (id) => THEME_TITLES[id] ?? (id === 'arabic' ? 'Arabic Art' : id);
 
@@ -270,7 +272,11 @@ function screensTable(lang, shots) {
       : picture(shots, `${SHOT_THEME}-${st}.png`, `${names[id]}`, lang);
     return [`<code class="sid">${id}</code>`, GROUP[lang][SCREEN_GROUP[id]], escapeHtml(names[id]), `${escapeHtml(need2)}; ${escapeHtml(logo)}`, { cls: 'shot-cell', html: pic }];
   });
-  return table(head, rows);
+  const dhuhaPic = picture(shots, `${SHOT_THEME}-${DHUHA_STATE}.png`, lang === 'ms' ? 'Skrin Dhuha' : 'The Dhuha screen', lang);
+  const dhuhaCap = lang === 'ms'
+    ? 'Skrin Dhuha dalam tema Creative. Ia tiada id katalog sendiri; pilih dengan <code>.stage[data-screen="dhuha"]</code>.'
+    : 'The Dhuha screen in the Creative theme. It has no catalog id of its own; select it with <code>.stage[data-screen="dhuha"]</code>.';
+  return table(head, rows) + `<figure>${dhuhaPic}<figcaption>${dhuhaCap}</figcaption></figure>`;
 }
 
 function themesTable(lang, shots) {
@@ -290,7 +296,7 @@ const REGIONS = [
   { cls: '.region-clock', ms: 'Jam. Pembawa <code>data-role="clock"</code>.', en: 'The clock. Carries <code>data-role="clock"</code>.' },
   { cls: '.region-brand', ms: 'Nama surau dan logonya. Logo pembawa <code>data-role="logo"</code>.', en: 'The surau name and its logo. The logo carries <code>data-role="logo"</code>.' },
   { cls: '.region-ticker', ms: 'Teks berjalan di tepi bawah.', en: 'The ticker along the bottom.' },
-  { cls: '.region-live-strip', ms: 'Jalur kecil yang menunjukkan siaran langsung sedang menunggu atau sedang berjalan.', en: 'The small strip that shows a live broadcast is waiting or on air.' },
+  { cls: '.region-live-strip', ms: 'Pita kecil yang menunjukkan siaran langsung sedang menunggu atau sedang berjalan.', en: 'The small strip that shows a live broadcast is waiting or on air.' },
   { cls: '.region-next', ms: 'Cip waktu solat seterusnya. Pembawa <code>data-role="next"</code>.', en: 'The next-prayer chip. Carries <code>data-role="next"</code>.' },
 ];
 
@@ -312,10 +318,10 @@ function attributesTable(lang) {
   const phases = unionOf('packages/core/src/kiosk/state.ts', 'Phase');
   const cards = unionOf('packages/core/src/content/rotation.ts', 'SlotFeature');
   const list = (a) => a.map(code).join(' ');
-  const extraScreens = ['syuruk', 'isyraq', 'tarawih'];
+  const extraScreens = ['syuruk', 'isyraq', 'dhuha', 'tarawih'];
   const head = lang === 'ms' ? ['Atribut', 'Nilai', 'Terletak pada', 'Maksud'] : ['Attribute', 'Values', 'On', 'Meaning'];
   const rows = [
-    [code('data-screen'), `${list(SCREEN_IDS)}<br>${lang === 'ms' ? 'Tiga fasa tanpa skrin katalog sendiri:' : 'Three phases without a catalog screen of their own:'} ${list(extraScreens)}`, '.stage',
+    [code('data-screen'), `${list(SCREEN_IDS)}<br>${lang === 'ms' ? 'Empat fasa tanpa skrin katalog sendiri:' : 'Four phases without a catalog screen of their own:'} ${list(extraScreens)}`, '.stage',
       lang === 'ms' ? 'Skrin yang sedang dipaparkan. Id tetap dan tidak ditukar nama.' : 'The screen on show. The ids are fixed and never renamed.'],
     [code('data-phase'), list(phases), '.stage', lang === 'ms' ? 'Fasa waktu solat.' : 'The prayer-time phase.'],
     [code('data-card'), list(cards), lang === 'ms' ? 'kad dalam kawasan utama' : 'a card inside the main region', lang === 'ms' ? 'Kad kandungan yang sedang dipaparkan. Nama kad bukan nama skrin.' : 'The content card on show. A card name is not a screen id.'],
@@ -323,7 +329,7 @@ function attributesTable(lang) {
     [code('data-align'), list(['left', 'center', 'right']), '.stage', lang === 'ms' ? 'Susunan kandungan pilihan surau. Dalam menu: kiri, tengah, kanan.' : 'The content alignment of the surau choice. In the menu: kiri, tengah, kanan.'],
     [code('data-lang'), list(['ms', 'en']), '.stage', lang === 'ms' ? 'Bahasa paparan.' : 'The display language.'],
     [code('data-kind'), list(['full', 'hero', 'content', 'live']), '.stage', lang === 'ms' ? 'Berapa banyak pentas yang diambil oleh skrin: susun atur utama (full), keadaan solat (hero), cangkerang kandungan (content), atau siaran langsung (live).' : 'How much of the stage the screen takes: the main layout (full), a prayer state (hero), the content shell (content), or the live broadcast (live).'],
-    [code('data-live-layout'), list(['full', 'framed']), '.stage', lang === 'ms' ? 'Bagaimana skrin siaran langsung dilukis: video penuh dengan jenama, jam, cip dan jalur di atasnya (full), atau video berbingkai dengan lajur sisi (framed).' : 'How the live screen is drawn: full-screen video with brand, clock, chip and strip over it (full), or a framed video with the side column (framed).'],
+    [code('data-live-layout'), list(['full', 'framed']), '.stage', lang === 'ms' ? 'Bagaimana skrin siaran langsung dilukis: video penuh dengan jenama, jam, cip dan pita di atasnya (full), atau video berbingkai dengan lajur sisi (framed).' : 'How the live screen is drawn: full-screen video with brand, clock, chip and strip over it (full), or a framed video with the side column (framed).'],
     [code('data-harakat'), list(['on']), '.stage', lang === 'ms' ? 'Ada hanya apabila warna baris (harakat) surau dihidupkan untuk teks Arab.' : 'Present only when the mark colour (harakat) of the surau is on for Arabic text.'],
   ];
   const boxNote = lang === 'ms'
@@ -589,12 +595,12 @@ export function makeShots(dir) {
     for (let attempt = 0; attempt < 8 && status !== 0; attempt++) {
       if (attempt > 0) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10_000);
       status = spawnSync(process.execPath, [join(here, 'template-shots.mjs'), dir, templates.join(','), states.join(',')], {
-        cwd: repo, stdio: 'inherit', env: { ...process.env, SHOT_SIZE, ...extra },
+        cwd: repo, stdio: 'inherit', env: { SHOT_SURAU_NAME: 'Surau Contoh', ...process.env, SHOT_SIZE, ...extra },
       }).status ?? 1;
     }
     need(status === 0, `template-shots.mjs failed for ${templates.join(',')}`);
   };
-  const states = [...new Set(Object.values(SHOT_STATE).filter((s) => s !== null))];
+  const states = [...new Set([...Object.values(SHOT_STATE).filter((s) => s !== null), DHUHA_STATE])];
   run([SHOT_THEME], states, { SHOT_REGIONS: '1' });
   const others = KIOSK_TEMPLATE_IDS.filter((t) => t !== SHOT_THEME);
   run(others, ['biasa']);

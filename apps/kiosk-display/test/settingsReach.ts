@@ -48,7 +48,8 @@ export const REACH: Record<string, Record<string, Reach>> = {
   tarawih: { enabled: by(STATE), hijriMonth: by(STATE), gapMinutes: by(STATE), minutes: by(STATE) },
   syurukWarning: { enabled: by(STATE), minutesBefore: by(STATE), beep: by(STATE) },
   imsakBeep: { enabled: by(STATE) },
-  isyraq: { enabled: by(STATE), minutesAfterSyuruk: by(STATE), durationMinutes: by(STATE) },
+  isyraq: { enabled: by(STATE), minutesAfterSyuruk: by(STATE), durationMinutes: by(STATE), beep: by(STATE) },
+  dhuha: { enabled: by(STATE), durationMinutes: by(STATE), beep: by(STATE), minutesAfterSyuruk: by(STATE) },
   dataSources: {
     enabled: locked(), esolat: by(`${B}net/safeFetch.ts`), esolatZones: by(`${B}net/safeFetch.ts`), nominatim: by(`${B}net/safeFetch.ts`),
     quranText: by(`${B}net/safeFetch.ts`), quranAudio: by(`${B}net/safeFetch.ts`), hadeethenc: by(`${B}net/safeFetch.ts`),
@@ -79,7 +80,11 @@ export const REACH: Record<string, Record<string, Reach>> = {
     enabled: { none: 'hidden', why: 'always on and hidden from Tetapan (HIDDEN_FEATURES, FieldMeta hidden): the per-TV editor of the admin app is its only control' },
     tvs: { none: 'hidden', why: 'read by the box server, not by the TV page: the box lays the profile of each TV over the surau values before it serves the bundle (kioskSettingsForTv)' },
   },
-  kuliahCard: { enabled: by(ROT), durationSeconds: by(ROT), order: by(ROT), daysAhead: by(ROT) },
+  kuliahCard: {
+    enabled: by(ROT), durationSeconds: by(ROT), order: by(ROT), daysAhead: by(ROT),
+    importGapMinutes: by(`${B}kuliahImport/pipeline.ts`),
+    importRoundMinutes: by(`${B}kuliahImport/pipeline.ts`),
+  },
   penceramahPhoto: { enabled: by(`${K}screens/content/KuliahScreen.tsx`), shape: by(`${K}screens/content/KuliahScreen.tsx`) },
   kitabCover: { enabled: by(`${K}screens/content/KuliahScreen.tsx`) },
   pengumuman: {

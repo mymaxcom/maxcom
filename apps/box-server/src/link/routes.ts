@@ -28,6 +28,7 @@ import { sealToBoxKey } from '../sync/boxSeal.ts';
 import type { MoveList } from './storeMove.ts';
 import { identityPub, signLink } from './sign.ts';
 import { CASE_X_READY, caseOf } from './work.ts';
+import { LINK_VERSION_HEADER, noteFollowerVersion } from './versionNote.ts';
 import { clearKeptNote, noteKeptByRestore, readKeptNote } from './unlink.ts';
 import type { Unlinks } from './unlink.ts';
 import type { LinkWork } from './work.ts';
@@ -178,6 +179,12 @@ export function pinProver(d: { db: DatabaseSync; limiters: Limiters; now: () => 
 
 export function registerLinkRoutes(app: FastifyInstance, d: LinkRouteDeps): void {
   const { db, sessions, work, follow, limiters } = d;
+
+  // A follower names its own software version in every call it makes to this box with its TV token; the list of
+  // boxes then shows the version it runs now, not the one it had when it was linked. After authorisation.
+  app.addHook('onRequest', async (request) => {
+    noteFollowerVersion(db, request.auth, request.headers[LINK_VERSION_HEADER]);
+  });
 
   const userOf = (request: FastifyRequest): { userId: string; deviceId: string; roles: readonly string[] } => {
     const a = request.auth;

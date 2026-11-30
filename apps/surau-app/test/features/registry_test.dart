@@ -50,8 +50,8 @@ void main() {
     expect(cases['coreSourceHash'], coreSourceHash);
   });
 
-  test('features: core has 57, 12 of them locked', () {
-    expect(features.length, 57);
+  test('features: core has 58, 12 of them locked', () {
+    expect(features.length, 58);
     final locked = features.where((f) => f.locked).map((f) => f.key).toSet();
     expect(locked, {
       'prayerCalc',
@@ -116,13 +116,19 @@ void main() {
     expect(roleLabelsMs['live'], 'Siaran Langsung');
   });
 
+  test('builtInThemeIds lists eight', () {
+    expect(builtInThemeIds.length, 8);
+  });
+
   test('theme tables: screens, titles, hidden features, contract', () {
     expect(screenIds.length, 21);
     expect(themeTitles['oldschool'], 'Old School');
     expect(hiddenFeatures, ['themeStyle', 'tvProfiles', 'orientation', 'quranReader', 'calendarFeed', 'jemaahPage']);
     expect(themeContract, 1);
-    expect(builtInThemeIds, ['default', 'colourful', 'creative', 'oldschool', 'minimal', 'arabic']);
+    expect(builtInThemeIds, ['default', 'colourful', 'creative', 'oldschool', 'minimal', 'arabic', 'bar', 'flipboard']);
     expect(themeTitles['arabic'], 'Arabic Art');
+    expect(themeTitles['bar'], 'Bar');
+    expect(themeTitles['flipboard'], 'Flipboard');
     expect(scaleFactor['XL'], 1.3);
     expect(themeStyleMaxBytes, 32768);
     expect(accentSwatches.length, 7);

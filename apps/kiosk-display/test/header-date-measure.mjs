@@ -20,7 +20,7 @@ const appDir = resolve(here, '..');
 const repo = resolve(appDir, '../..');
 const outDir = resolve(process.env.HEADER_OUT ?? resolve(repo, 'ui-preview/header-date'));
 const PORT = Number(process.env.HEADER_PORT ?? 5187);
-const ALL_TEMPLATES = ['default', 'colourful', 'creative', 'oldschool', 'minimal', 'arabic'];
+const ALL_TEMPLATES = ['default', 'colourful', 'creative', 'oldschool', 'minimal', 'arabic', 'bar', 'flipboard'];
 const templates = process.argv[2] ? process.argv[2].split(',') : ALL_TEMPLATES;
 const NAMES = {
   short: 'Surau Al-Ikhlas',

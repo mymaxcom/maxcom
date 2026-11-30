@@ -25,7 +25,9 @@ import '../common/error_text.dart' show errorText;
 import '../shell/box_gateway.dart';
 import '../shell/live_camera_gateway.dart';
 import '../../sync/sync_providers.dart' show syncEngineProvider;
+import '../common/surau_logo.dart' show surauLogoProvider;
 import 'live_destinations.dart';
+import 'lost_card.dart';
 import 'publisher.dart';
 import 'recordings_store.dart';
 import 'web_publisher.dart';
@@ -490,6 +492,18 @@ class LiveStopEvent {
   String toString() => 'LiveStopEvent($path)';
 }
 
+/// A person or device as the screen may say it: an id (a uuid, a long hex token, "user" and an id) is never shown. What
+/// is left of [raw] once ids are cut out is used when it still names someone, else [fallback] (a neutral phrase).
+String readableWho(String? raw, String fallback) {
+  var t = (raw ?? '').replaceAll(_idToken, '');
+  t = t.replaceAll(_emptyBrackets, '').replaceAll(RegExp(r'\s+'), ' ').trim();
+  return t.isEmpty || _bareLabel.hasMatch(t) ? fallback : t;
+}
+
+final _idToken = RegExp(r'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|\b[0-9a-fA-F]{16,}\b');
+final _emptyBrackets = RegExp(r'\(\s*(?:(?:user|pengguna|device|peranti|id)\s*)?\)', caseSensitive: false);
+final _bareLabel = RegExp(r'^(?:user|pengguna|device|peranti|id)$', caseSensitive: false);
+
 /// A live started by another device (see [LiveBoxStatus.otherLive]).
 class OtherLive {
   const OtherLive({
@@ -868,6 +882,35 @@ class LiveController extends LiveBoxNotifier {
       if (_screenKept) unawaited(_keeper?.keepScreenOn(false) ?? Future<void>.value());
     });
     return const LiveBoxStatus();
+  }
+
+  final List<ProviderSubscription<dynamic>> _lostCardSubs = [];
+
+  /// The camera-lost card is told again when what it shows changes during a live: the box screen language, the
+  /// surau's name, the name rule or the logo. Watched only while a phone-sent live runs (and the settings only when
+  /// the screen already loaded them, as [_applyLostCard] reads them).
+  void _watchLostCard() {
+    _unwatchLostCard();
+    if (ref.exists(settingsProvider)) {
+      _lostCardSubs.add(
+        ref.listen(settingsProvider.select((s) => boxScreenLanguage(s.value?.value)), (_, _) => _lostCardAgain()),
+      );
+    }
+    _lostCardSubs.add(
+      ref.listen(surauInfoProvider.select((i) => (i?.name, i?.showName, i?.logo)), (_, _) => _lostCardAgain()),
+    );
+  }
+
+  void _unwatchLostCard() {
+    for (final s in _lostCardSubs) {
+      s.close();
+    }
+    _lostCardSubs.clear();
+  }
+
+  void _lostCardAgain() {
+    if (_disposed || state.sessionId == null || state.controlOnly || _targets == null) return;
+    unawaited(_applyLostCard(ref.read(livePublisherProvider)));
   }
 
   BoxGateway? get _gateway => ref.read(gatewayProvider);
@@ -1303,10 +1346,12 @@ class LiveController extends LiveBoxNotifier {
         sessionRecording: d.sessionId != null ? d.sessionRecording : null,
         audio: d.audio,
         viewers: d.sessionId != null ? d.viewers : const [],
-        otherLive: !live && d.sessionId != null
+        // Never our own start: a status read while this device is still starting (the answer, the name and the own-session
+        // mark have not all arrived) must not paint the live as another device's, with a Henti kecemasan.
+        otherLive: !live && d.sessionId != null && !d.mine && !_startingNow
             ? OtherLive(
                 sessionId: d.sessionId!,
-                starter: d.startedBy ?? _s.liveOtherDevice,
+                starter: readableWho(d.startedBy, _s.liveOtherDevice),
                 video: d.video,
                 videoPath: d.videoPath,
                 startedAt: d.startedAt,
@@ -1577,11 +1622,14 @@ class LiveController extends LiveBoxNotifier {
     // The box pulls the camera: this phone sends nothing (and records nothing).
     if (controller) return;
     await _applyBrightness(publisher);
+    await _applyLostCard(publisher);
+    _watchLostCard();
     try {
       await publisher.start(targets);
     } catch (_) {
       // No picture will come: free the box side again and say so.
       logStop('start_failed', sessionId: result.sessionId);
+      _unwatchLostCard();
       _targets = null;
       _put(
         state.copyWith(sessionId: null, ingestReady: null, startedAt: null, videoPath: null, notice: _s.liveStartFailed),
@@ -1605,6 +1653,43 @@ class LiveController extends LiveBoxNotifier {
       await (publisher as LiveBrightnessControl).setBrightness(level);
     } on Object catch (e) {
       debugPrint('brightness not set: ${e.runtimeType}');
+    }
+  }
+
+  /// The camera-lost picture (option C, 2026-11-29) is drawn by the phone's engine: it is told the language of the box
+  /// screen, the surau's name and its logo before the picture starts. A publisher without the control has nothing to
+  /// set; the logo is waited for a moment only; a failure never stops a live (the defaults are BM and the MAXCOM mark).
+  /// It is sent again during the live when the box language, the surau name or the logo changes (see [build]).
+  Future<void> _applyLostCard(LivePublisher publisher) async {
+    if (publisher is! LiveLostCardControl) return;
+    try {
+      final settings = ref.exists(settingsProvider) ? ref.read(settingsProvider).value?.value : null;
+      final info = ref.read(surauInfoProvider);
+      Uint8List? logo;
+      if (info?.logo != null) {
+        try {
+          logo = await ref.read(surauLogoProvider.future).timeout(const Duration(seconds: 2));
+        } on Object {
+          logo = null;
+          // too slow now: the picture is told again when the logo arrives (a failed read never does)
+          unawaited(
+            ref.read(surauLogoProvider.future).then<void>((b) {
+              if (b != null && !_disposed) _lostCardAgain();
+            }, onError: (Object _) {}),
+          );
+        }
+      }
+      await (publisher as LiveLostCardControl).setLostCard(
+        LostCardInfo(
+          lang: boxScreenLanguage(settings),
+          // the engine decides: the name is left out only when the logo is drawn and the surau says it carries the name
+          name: info?.name ?? '',
+          nameWithLogo: info?.showName ?? true,
+          logo: logo,
+        ),
+      );
+    } on Object catch (e) {
+      debugPrint('lost card not set: ${e.runtimeType}');
     }
   }
 
@@ -1851,6 +1936,7 @@ class LiveController extends LiveBoxNotifier {
   }
 
   void _clearSession() {
+    _unwatchLostCard();
     _stopRetry();
     _mine = null;
     _put(
@@ -1983,7 +2069,7 @@ class LiveController extends LiveBoxNotifier {
 
   static String _deviceIn(String message, S s) {
     final m = RegExp(r'\(([^)]+)\)\s*$').firstMatch(message);
-    return m?.group(1) ?? s.liveOtherDevice;
+    return readableWho(m?.group(1), s.liveOtherDevice);
   }
 
   /// The text of one box warning code in the language of [lang] (BM when

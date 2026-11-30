@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, it } from 'vitest';
 import { GOLD_OUTLINE_THEMES, KIOSK_TEMPLATE_IDS, THEME_TITLES } from '@surau/core';
-import { BUILT_IN_THEMES, resolveTheme } from '../src/themes/index.ts';
+import { ARAB_LOOKS, BUILT_IN_THEMES, liveLayoutOf, resolveTheme } from '../src/themes/index.ts';
 import { srcDir } from './themeCss.ts';
 const file = (id: string, name: string) => resolve(srcDir(), 'themes', id, name);
 it('every built-in is a pack: theme.json and theme.css', () => {
@@ -24,16 +24,26 @@ it('the reduced-motion rules moved with their template and stayed inside the med
     .reduce((a, b) => a + b, 0);
   expect(total).toBe(4); // today's block holds one selector each for oldschool, minimal, colourful, creative
 });
-it('templates.css is the six imports, in order', () => {
+it('templates.css is the nine imports, in order', () => {
   const css = readFileSync(resolve(srcDir(), 'templates.css'), 'utf8');
-  const imports = [...css.matchAll(/@import '\.\/themes\/([a-z]+)\/theme\.css';/g)].map((m) => m[1]);
-  expect(imports).toEqual(['default', 'colourful', 'creative', 'oldschool', 'minimal', 'arabic']);
+  const imports = [...css.matchAll(/@import '\.\/themes\/([a-z]+\/[a-z.]+)';/g)].map((m) => m[1]);
+  expect(imports).toEqual(['default/theme.css', 'colourful/theme.css', 'creative/theme.css', 'oldschool/theme.css', 'minimal/theme.css', 'arabic/theme.css', 'arabic/arabic.css', 'bar/theme.css', 'flipboard/theme.css']);
   expect(css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/@import '[^']+';/g, '').trim()).toBe('');
 });
 it('the sixth built-in is Arabic Art', () => {
-  expect(KIOSK_TEMPLATE_IDS).toEqual(['default', 'colourful', 'creative', 'oldschool', 'minimal', 'arabic']);
+  expect(KIOSK_TEMPLATE_IDS.slice(0, 6)).toEqual(['default', 'colourful', 'creative', 'oldschool', 'minimal', 'arabic']);
   expect(THEME_TITLES.arabic).toBe('Arabic Art');
   expect(resolveTheme({ kioskTemplate: { enabled: true, templateId: 'arabic' } } as never)).toMatchObject({ name: 'arabic', base: 'arabic', builtIn: true });
+});
+it('bar and flipboard are the seventh and eighth built-ins, with their own manifest and no Arabic looks', () => {
+  expect(KIOSK_TEMPLATE_IDS.slice(6)).toEqual(['bar', 'flipboard']);
+  expect(THEME_TITLES.bar).toBe('Bar');
+  expect(THEME_TITLES.flipboard).toBe('Flipboard');
+  for (const id of ['bar', 'flipboard'] as const) {
+    expect(resolveTheme({ kioskTemplate: { enabled: true, templateId: id } } as never)).toMatchObject({ name: id, base: id, builtIn: true });
+    expect(ARAB_LOOKS[id]).toEqual([]);
+    expect(liveLayoutOf({ base: id })).toBe('framed');
+  }
 });
 it('resolveTheme: built-in ids resolve to themselves, anything else to default', () => {
   const builtIn = (id: string) => ({ name: id, base: id, builtIn: true, pack: null, cssUrl: null });

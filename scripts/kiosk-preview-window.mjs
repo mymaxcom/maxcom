@@ -5,7 +5,7 @@
 //
 //   node scripts/kiosk-preview-window.mjs [template] [card] [variant] [settings.json]
 //
-//   template  default | minimal | colourful | creative | oldschool | arabic   (default: default)
+//   template  default | minimal | colourful | creative | oldschool | arabic | bar | flipboard   (default: default)
 //   card      a rotation card to hold on screen, e.g. kuliahCard, hadis, posters (default: kuliahCard)
 //   variant   fixture content variant of ui-preview/fixtures/content.mjs, e.g. islamic, long (default: islamic)
 //   settings  optional JSON of settings features merged over the defaults, e.g. {"kitabCover":{"enabled":false}}

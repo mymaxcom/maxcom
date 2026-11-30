@@ -6715,11 +6715,15 @@ class SMs extends S {
 
   @override
   String get liveExtMicLostHint =>
-      'Mikrofon disambung semula secara automatik dan diselaraskan sebelum dicampur semula. Kekalkan skrin iPad terbuka.';
+      'Mikrofon disambung semula secara automatik dan siaran kembali kepada bunyinya. Kekalkan skrin iPad terbuka.';
 
   @override
   String get liveExtMicRefused =>
       'Mikrofon iPad tidak dapat dibuka. Siaran diteruskan dengan audio kamera.';
+
+  @override
+  String get liveExtMicRefusedSilent =>
+      'Mikrofon iPad tidak dapat dibuka dan kamera tiada audio. Siaran diteruskan tanpa bunyi.';
 
   @override
   String get liveExtChipRealign => 'Diselaraskan semula bila kembali';
@@ -6741,7 +6745,7 @@ class SMs extends S {
 
   @override
   String liveExtAlignFailedCamera(String source) {
-    return 'Penyelarasan automatik belum berjaya, jadi $source belum dicampur supaya suara tidak kedengaran berganda. Pastikan ada suara di dalam surau dan kamera boleh mendengarnya.';
+    return 'Penyelarasan automatik belum berjaya, jadi bunyi $source mungkin tidak selari dengan gambar. Pastikan ada suara di dalam surau dan kamera boleh mendengarnya.';
   }
 
   @override
@@ -7211,6 +7215,37 @@ class SMs extends S {
 
   @override
   String get errcThemeBuiltIn => 'Tema bawaan MAXCOM tidak boleh dipadam';
+
+  @override
+  String get errcImportLimitDay =>
+      'Had fail harian untuk import jadual sudah dicapai. Cuba semula esok.';
+
+  @override
+  String get errcImportLimitMonth =>
+      'Had fail bulanan untuk import jadual sudah dicapai. Cuba semula bulan depan.';
+
+  @override
+  String get errcImportNotComplete =>
+      'Bacaan jadual tidak selesai. Tekan Cuba lagi, atau pilih gambar yang lebih jelas dan menunjukkan seluruh jadual.';
+
+  @override
+  String get errcImportReaderFailed =>
+      'Bacaan jadual gagal. Cuba lagi sebentar lagi. Jika masih gagal, pilih gambar lain.';
+
+  @override
+  String get errcImportReaderStopped =>
+      'Bacaan jadual dihentikan sebelum siap. Cuba lagi.';
+
+  @override
+  String get errcImportReaderUnavailable =>
+      'Perkhidmatan membaca jadual belum tersedia. Cuba lagi nanti atau tambah kuliah satu per satu.';
+
+  @override
+  String get errcImportReaderWaiting =>
+      'Bacaan jadual terhenti kerana fail ini tidak dapat dibaca dengan jelas. Pilih gambar yang lebih jelas dan cuba lagi.';
+
+  @override
+  String get errcServerBusy => 'Pelayan sedang sibuk. Cuba lagi sebentar lagi.';
 
   @override
   String errcContentInUse(int count) {
@@ -10593,7 +10628,7 @@ class SMs extends S {
       'Video tidak dipaparkan pada peranti ini. Lihat pada TV atau YouTube.';
 
   @override
-  String get liveCtlCloseApp => 'Tutup aplikasi kamera (OBSBOT) semasa siaran.';
+  String get liveCtlCloseApp => 'Tutup aplikasi kamera semasa siaran.';
 
   @override
   String get liveCtlCloseAppWhy =>
@@ -10728,10 +10763,11 @@ class SMs extends S {
 
   @override
   String get liveAudioBoxMicMainHint =>
-      'Mic-in pada MAXCOM. Suara penceramah, sentiasa dalam campuran.';
+      'Mic-in pada MAXCOM. Apabila dihidupkan, ini satu-satunya bunyi siaran.';
 
   @override
-  String get liveAudioCamBoxHint => 'Naikkan hanya jika mahu bunyi dewan';
+  String get liveAudioCamBoxHint =>
+      'Memilih bunyi kamera menggantikan mikrofon';
 
   @override
   String get liveAudioCamNotOnAir => 'Tidak ke udara';
@@ -10924,7 +10960,7 @@ class SMs extends S {
       'Gunakan kad bunyi USB yang ada input mikrofon.';
 
   @override
-  String get liveMicSilentTip3 => 'Atau naikkan bunyi kamera luaran.';
+  String get liveMicSilentTip3 => 'Atau pilih bunyi kamera luaran.';
 
   @override
   String get liveMicSilentUseCamera => 'Gunakan bunyi kamera';
@@ -11027,5 +11063,692 @@ class SMs extends S {
   @override
   String liveRelayReconnects(int count) {
     return 'Sambungan ke YouTube disambung semula $count kali';
+  }
+
+  @override
+  String get kimpEntryButton => 'Import jadual';
+
+  @override
+  String get kimpEntryButtonHint =>
+      'Gambar atau PDF jadual bulanan, dibaca secara automatik';
+
+  @override
+  String get kimpRecordsLink => 'Rekod import';
+
+  @override
+  String get kimpStripReadingTitle => 'Jadual sedang dibaca';
+
+  @override
+  String kimpStripReadingBody(String file, String time) {
+    return '$file, dihantar $time. Anda boleh terus guna aplikasi. Senarai semakan muncul di sini bila siap.';
+  }
+
+  @override
+  String get kimpStripReadyTitle => 'Jadual sudah dibaca';
+
+  @override
+  String kimpStripReadyBody(String file, int count, String time) {
+    return '$file: $count baris menunggu semakan. Disimpan hingga $time.';
+  }
+
+  @override
+  String get kimpStripReadyAction => 'Semak sekarang';
+
+  @override
+  String get kimpTitle => 'Import jadual kuliah';
+
+  @override
+  String get kimpTargetLabel => 'SASARAN IMPORT';
+
+  @override
+  String get kimpTargetWhere => 'Kandungan, Kuliah';
+
+  @override
+  String get kimpStepPick => 'Pilih fail';
+
+  @override
+  String get kimpStepRead => 'Dibaca';
+
+  @override
+  String get kimpStepReview => 'Semakan';
+
+  @override
+  String get kimpStepConfirm => 'Sahkan';
+
+  @override
+  String get kimpIntroTitle => 'Baca jadual secara automatik';
+
+  @override
+  String get kimpIntroBody =>
+      'Muat naik gambar atau PDF jadual kuliah bulanan. MAXCOM membaca tarikh, penceramah dan tajuk, kemudian anda semak senarainya sebelum apa-apa disimpan.';
+
+  @override
+  String get kimpPickCamera => 'Ambil gambar';
+
+  @override
+  String get kimpPickCameraHint => 'Guna kamera telefon';
+
+  @override
+  String get kimpPickGallery => 'Pilih dari galeri';
+
+  @override
+  String get kimpPickGalleryHint => 'Gambar yang sudah ada di peranti';
+
+  @override
+  String get kimpPickPdf => 'Pilih fail PDF';
+
+  @override
+  String get kimpPickPdfHint => 'Contoh: jadual yang dihantar dalam WhatsApp';
+
+  @override
+  String get kimpLimitsTitle => 'Had fail';
+
+  @override
+  String get kimpLimitsImage => 'Gambar JPEG, PNG atau WebP, hingga 8 MB.';
+
+  @override
+  String get kimpLimitsPdf => 'PDF hingga 10 MB dan 6 halaman.';
+
+  @override
+  String get kimpLimitsNote =>
+      'Satu jadual untuk surau ini. Tulisan tangan belum boleh dibaca.';
+
+  @override
+  String get kimpQuotaTitle => 'Baki untuk surau ini';
+
+  @override
+  String kimpQuotaMonth(int left, int max) {
+    return '$left daripada $max fail bulan ini';
+  }
+
+  @override
+  String kimpQuotaDay(int left, int max) {
+    return '$left daripada $max fail hari ini';
+  }
+
+  @override
+  String get kimpPrivacy =>
+      'Fail dihantar ke awan MAXCOM untuk dibaca secara automatik. Ia dipadam sebaik anda sahkan, atau selepas 24 jam.';
+
+  @override
+  String get kimpChosenOther => 'Pilih fail lain';
+
+  @override
+  String get kimpChosenSend => 'Muat naik dan baca';
+
+  @override
+  String kimpRefusedPages(int pages) {
+    return 'PDF ini ada $pages halaman. Had 6 halaman. Simpan halaman jadual sahaja sebagai PDF baharu, atau ambil gambar jadual.';
+  }
+
+  @override
+  String get kimpRefusedBig => 'Fail ini melebihi 8 MB.';
+
+  @override
+  String get kimpRefusedBigPdf => 'Fail PDF ini melebihi 10 MB.';
+
+  @override
+  String get kimpRefusedType =>
+      'Fail ini bukan gambar atau PDF yang boleh dibaca.';
+
+  @override
+  String get kimpRefusedNotCounted =>
+      'Fail ini tidak dikira dalam baki bulan ini.';
+
+  @override
+  String get kimpNoCloudTitle => 'Surau ini belum dipautkan ke awan MAXCOM';
+
+  @override
+  String get kimpNoCloudBody =>
+      'Jadual dibaca secara automatik di awan MAXCOM. Surau perlu dipautkan ke awan dahulu. Kuliah masih boleh ditambah satu per satu.';
+
+  @override
+  String get kimpNoCloudHowTitle => 'Cara memautkan';
+
+  @override
+  String get kimpNoCloudHow1 => 'Buka Tetapan, Awan.';
+
+  @override
+  String get kimpNoCloudHow2 =>
+      'Hidupkan Penyelarasan awan dan ikut langkahnya.';
+
+  @override
+  String get kimpNoCloudHow3 => 'Kembali ke sini dan pilih Import jadual.';
+
+  @override
+  String get kimpNoCloudOpenSettings => 'Buka Tetapan awan';
+
+  @override
+  String get kimpNoCloudMedia =>
+      'Hanya Pentadbir surau boleh memautkan surau ke awan. Minta Pentadbir buka Tetapan, Awan.';
+
+  @override
+  String get kimpOfflineTitle => 'Awan MAXCOM tidak dapat dihubungi';
+
+  @override
+  String get kimpOfflineBody =>
+      'Jadual dibaca di awan MAXCOM, jadi peranti ini perlukan internet. Semak sambungan internet dan cuba lagi.';
+
+  @override
+  String get kimpAddOneByOne => 'Tambah kuliah satu per satu';
+
+  @override
+  String get kimpTryAgain => 'Cuba lagi';
+
+  @override
+  String get kimpBackToKuliah => 'Kembali ke Kuliah';
+
+  @override
+  String get kimpWaitUploadTitle => 'Memuat naik jadual';
+
+  @override
+  String kimpWaitUploadSize(String sent, String total) {
+    return '$sent daripada $total';
+  }
+
+  @override
+  String get kimpWaitCloudTitle => 'Menyediakan awan MAXCOM';
+
+  @override
+  String get kimpWaitCloudBody =>
+      'Awan sedang dihidupkan. Kali pertama hari ini boleh mengambil masa hingga seminit.';
+
+  @override
+  String get kimpWaitReadTitle => 'Membaca jadual';
+
+  @override
+  String get kimpWaitReadBody => 'Biasanya kurang daripada dua minit.';
+
+  @override
+  String get kimpWaitStep1 => 'Fail diterima';
+
+  @override
+  String get kimpWaitStep2 => 'Halaman disediakan';
+
+  @override
+  String get kimpWaitStep3 => 'Membaca tarikh, penceramah dan tajuk';
+
+  @override
+  String get kimpWaitStep4 => 'Memadankan penceramah sedia ada';
+
+  @override
+  String get kimpWaitMayClose =>
+      'Anda boleh tutup aplikasi atau skrin ini. Bacaan diteruskan di awan, dan senarai semakan menunggu di Kandungan, Kuliah.';
+
+  @override
+  String get kimpWaitClose => 'Tutup, saya semak nanti';
+
+  @override
+  String get kimpWaitCancel => 'Batalkan bacaan';
+
+  @override
+  String get kimpFailNoneTitle => 'Tiada jadual kuliah dijumpai';
+
+  @override
+  String get kimpFailNoneBody =>
+      'Fail ini tidak mempunyai tarikh dan nama penceramah yang boleh dibaca.';
+
+  @override
+  String get kimpFailNoneWhy => 'Sebab biasa';
+
+  @override
+  String get kimpFailNoneWhy1 =>
+      'Gambar terpotong: seluruh jadual tidak kelihatan.';
+
+  @override
+  String get kimpFailNoneWhy2 =>
+      'Gambar kabur, gelap atau diambil dari sudut senget.';
+
+  @override
+  String get kimpFailNoneWhy3 =>
+      'Fail bukan jadual kuliah, contohnya poster program.';
+
+  @override
+  String get kimpFailNoneWhy4 => 'Jadual ditulis tangan.';
+
+  @override
+  String get kimpFailRetryTitle => 'Bacaan tidak selesai';
+
+  @override
+  String kimpFailRetryBody(String time) {
+    return 'Awan MAXCOM tidak dapat menyiapkan bacaan jadual ini sekarang. Fail anda masih disimpan hingga $time.';
+  }
+
+  @override
+  String get kimpFailRetryNote => 'Cuba lagi tidak dikira sebagai fail baharu.';
+
+  @override
+  String get kimpFailMonthTitle => 'Had bulanan surau ini sudah dicapai';
+
+  @override
+  String kimpFailMonthBody(int max, String when) {
+    return 'Surau ini sudah menghantar $max fail bulan ini. Import jadual boleh digunakan semula pada $when.';
+  }
+
+  @override
+  String get kimpFailDayTitle => 'Had harian sudah dicapai';
+
+  @override
+  String kimpFailDayBody(int max, String when) {
+    return 'Surau ini sudah menghantar $max fail hari ini. Cuba semula $when.';
+  }
+
+  @override
+  String get kimpFailBusyTitle => 'Satu jadual lain sedang dibaca';
+
+  @override
+  String kimpFailBusyBody(String name, String file, String time) {
+    return '$name menghantar $file pada $time. Satu jadual dibaca pada satu masa untuk setiap surau.';
+  }
+
+  @override
+  String get kimpFailBusyOpen => 'Lihat bacaan itu';
+
+  @override
+  String get kimpFailOffTitle => 'Import jadual dimatikan sementara';
+
+  @override
+  String get kimpFailOffBody =>
+      'MAXCOM sedang menyelenggara bacaan jadual. Kuliah masih boleh ditambah satu per satu.';
+
+  @override
+  String kimpSummaryFound(int found, int lectures, int other) {
+    return '$found baris dijumpai: $lectures kuliah dan $other bukan kuliah.';
+  }
+
+  @override
+  String kimpSummaryRest(int newLecturers, int duplicates, int attention) {
+    return '$newLecturers penceramah baharu, $duplicates sudah ada, $attention perlu perhatian. Belum disimpan.';
+  }
+
+  @override
+  String get kimpFilterAll => 'Semua baris';
+
+  @override
+  String get kimpFilterAttention => 'Perlu perhatian';
+
+  @override
+  String get kimpFilterNotLecture => 'Bukan kuliah';
+
+  @override
+  String get kimpPosterTapRow => 'Ketik baris untuk betulkan';
+
+  @override
+  String get kimpPosterZoom => 'Besarkan';
+
+  @override
+  String get kimpChipDup => 'Sudah ada';
+
+  @override
+  String get kimpChipNew => 'Baharu';
+
+  @override
+  String get kimpChipComputed => 'dikira';
+
+  @override
+  String get kimpChipSet => 'ditetapkan';
+
+  @override
+  String get kimpChipLow => 'Kurang pasti';
+
+  @override
+  String get kimpWhyDup => 'Sudah ada dalam jadual. Tidak diimport.';
+
+  @override
+  String get kimpWhyNewFace =>
+      'Penceramah baharu. Gambar dari poster menunggu diterima.';
+
+  @override
+  String get kimpWhyNewNoFace =>
+      'Penceramah baharu. Tiada gambar dijumpai di poster.';
+
+  @override
+  String get kimpNameShort =>
+      'Nama penceramah mesti sekurang-kurangnya 3 huruf.';
+
+  @override
+  String get kimpDupOtherTime =>
+      'Sudah ada pada masa lain? Tukar masa untuk menyimpannya sebagai kuliah baharu.';
+
+  @override
+  String get kimpWhyNear => 'Pilih penceramah yang dimaksudkan.';
+
+  @override
+  String get kimpWhyOutside =>
+      'Tarikh ini mungkin bukan dalam bulan jadual ini. Semak tarikh sebelum menanda.';
+
+  @override
+  String get kimpWhyNoTime =>
+      'Tiada waktu solat untuk tarikh ini. Masukkan masa.';
+
+  @override
+  String get kimpWhyBadDate => 'Tarikh tidak sah. Betulkan tarikh.';
+
+  @override
+  String get kimpWhyNoLecturer => 'Tiada nama penceramah. Pilih penceramah.';
+
+  @override
+  String get kimpWhyNotLecture => 'Bukan kuliah. Tidak disimpan.';
+
+  @override
+  String get kimpWhyChooseSlot =>
+      'Jadual tidak menyatakan waktu kuliah ini. Pilih Subuh, Maghrib atau waktu lain.';
+
+  @override
+  String get kimpContinue => 'Teruskan';
+
+  @override
+  String kimpContinueBlocked(int count) {
+    return 'Betulkan atau nyahtanda $count baris merah dahulu';
+  }
+
+  @override
+  String get kimpEditTitle => 'Betulkan baris';
+
+  @override
+  String get kimpEditDate => 'Tarikh';
+
+  @override
+  String get kimpEditLabel => 'Nama kuliah';
+
+  @override
+  String get kimpEditTime => 'Masa';
+
+  @override
+  String get kimpEditTopic => 'Tajuk';
+
+  @override
+  String get kimpEditLecturer => 'Penceramah';
+
+  @override
+  String kimpEditTimeComputed(String prayer, String time, int gap, int round) {
+    return 'Dikira: waktu $prayer $time tambah $gap minit, dibundarkan ke $round minit. Tukar untuk tetapkan sendiri.';
+  }
+
+  @override
+  String get kimpEditTimeHow => 'Cara masa dikira';
+
+  @override
+  String get kimpNearTitle => 'Adakah maksud anda';
+
+  @override
+  String get kimpNearExisting => 'Penceramah sedia ada';
+
+  @override
+  String kimpNearNew(String name) {
+    return 'Penceramah baharu: $name';
+  }
+
+  @override
+  String get kimpNearPickOther => 'Pilih penceramah lain';
+
+  @override
+  String get kimpNewNote => 'Rekod penceramah baharu dicipta semasa simpan';
+
+  @override
+  String get kimpFaceTitle => 'Gambar penceramah dari poster';
+
+  @override
+  String get kimpFaceOnTv => 'Begini di TV';
+
+  @override
+  String kimpFaceFrom(String date) {
+    return 'Dipotong dari sel $date. Gambar boleh ditukar kemudian di Penceramah.';
+  }
+
+  @override
+  String get kimpFaceAccept => 'Terima gambar';
+
+  @override
+  String get kimpFaceReject => 'Tolak gambar';
+
+  @override
+  String get kimpHowTitle => 'Cara masa kuliah dikira';
+
+  @override
+  String get kimpHowBody =>
+      'Jadual ini tidak menulis masa. Masa diambil daripada waktu solat surau ini pada tarikh itu, termasuk pembetulan, kemudian ditambah jarak.';
+
+  @override
+  String kimpHowPrayer(String prayer, String date) {
+    return 'Waktu $prayer, $date';
+  }
+
+  @override
+  String get kimpHowGap => 'Tambah jarak';
+
+  @override
+  String get kimpHowTotal => 'Jumlah';
+
+  @override
+  String kimpHowRounded(int round) {
+    return 'Dibundarkan ke atas ke $round minit';
+  }
+
+  @override
+  String get kimpHowLegendComputed => 'Dikira daripada waktu solat';
+
+  @override
+  String get kimpHowLegendPoster => 'Ditulis di poster, sentiasa diguna';
+
+  @override
+  String get kimpHowLegendSet => 'Ditukar oleh anda';
+
+  @override
+  String get kimpHowLegendMissing => 'Tiada waktu solat untuk tarikh itu';
+
+  @override
+  String kimpNoPrayerBody(String date, String last) {
+    return 'Tiada waktu solat untuk $date. Data waktu solat surau ini sampai $last, jadi masa tidak dapat dikira.';
+  }
+
+  @override
+  String kimpNoPrayerAction(String year) {
+    return 'Import waktu solat $year dahulu';
+  }
+
+  @override
+  String kimpNoPrayerActionHint(String time) {
+    return 'Selepas itu masa dikira sendiri. Senarai semakan ini disimpan hingga $time.';
+  }
+
+  @override
+  String get kimpConfirmTitle => 'Simpan kuliah ini?';
+
+  @override
+  String get kimpConfirmNew => 'Kuliah baharu';
+
+  @override
+  String kimpConfirmRange(String from, String to) {
+    return '$from hingga $to';
+  }
+
+  @override
+  String get kimpConfirmLecturers => 'Penceramah baharu';
+
+  @override
+  String get kimpConfirmSkipDup => 'Dilangkau: sudah ada';
+
+  @override
+  String get kimpConfirmSkipOther => 'Dilangkau: bukan kuliah';
+
+  @override
+  String get kimpConfirmNote =>
+      'Satu rekod import dicipta dan boleh dibatalkan kemudian di Rekod import.';
+
+  @override
+  String get kimpConfirmSave => 'Simpan';
+
+  @override
+  String get kimpSaving => 'Menyimpan';
+
+  @override
+  String kimpDoneTitle(int count) {
+    return '$count kuliah disimpan';
+  }
+
+  @override
+  String get kimpDoneTv =>
+      'Kuliah ini akan dipaparkan di TV dalam masa kira-kira dua minit.';
+
+  @override
+  String get kimpDoneSee => 'Lihat jadual kuliah';
+
+  @override
+  String get kimpDoneRecords => 'Lihat Rekod import';
+
+  @override
+  String get kimpRecIntro =>
+      'Setiap import jadual kuliah untuk surau ini sahaja. Kuliah yang ditambah satu per satu tidak disenaraikan di sini.';
+
+  @override
+  String get kimpRecActive => 'Aktif';
+
+  @override
+  String kimpRecUndone(String date) {
+    return 'Dibatalkan $date';
+  }
+
+  @override
+  String get kimpRecLectures => 'Kuliah';
+
+  @override
+  String get kimpRecNewLecturers => 'Penceramah baharu';
+
+  @override
+  String get kimpRecRange => 'Julat';
+
+  @override
+  String get kimpRecBy => 'Oleh';
+
+  @override
+  String get kimpRecWhen => 'Bila';
+
+  @override
+  String get kimpRecUndo => 'Batalkan import';
+
+  @override
+  String get kimpUndoTitle => 'Batalkan import?';
+
+  @override
+  String kimpUndoBody(int count, String file) {
+    return '$count kuliah dari $file dibuang dari jadual dan TV.';
+  }
+
+  @override
+  String get kimpUndoBody2 =>
+      'Penceramah baharu dari import ini juga dibuang jika tiada kuliah lain menggunakannya. Kuliah yang ada sebelum import ini tidak disentuh.';
+
+  @override
+  String get kimpUndoBlockedTitle => 'Tidak boleh dibatalkan lagi';
+
+  @override
+  String kimpUndoBlockedBody(String date, String name, String when) {
+    return 'Import ini tidak boleh dibatalkan kerana kuliah $date telah dibetulkan oleh $name pada $when, selepas import.';
+  }
+
+  @override
+  String get kimpUndoBlockedBody2 =>
+      'Kuliah lain dari import ini kekal. Jika perlu, padam atau betulkan kuliah satu per satu di Kuliah.';
+
+  @override
+  String kimpUndoBlockedOpen(String date) {
+    return 'Buka kuliah $date';
+  }
+
+  @override
+  String get kimpUnderstood => 'Faham';
+
+  @override
+  String kimpUndoDone(int lectures, int lecturers) {
+    return 'Import dibatalkan. $lectures kuliah dan $lecturers penceramah dibuang.';
+  }
+
+  @override
+  String get kimpPinTitle => 'Masukkan PIN';
+
+  @override
+  String get kimpPinBody =>
+      'Untuk menghantar jadual ke awan MAXCOM, masukkan PIN aplikasi sekali lagi.';
+
+  @override
+  String get kimpAddHint => 'Satu kuliah pada satu masa';
+
+  @override
+  String get kimpChosenInfo =>
+      'Pastikan seluruh jadual kelihatan dan tulisan boleh dibaca. Tiada apa-apa disimpan sebelum anda semak dan sahkan.';
+
+  @override
+  String get kimpFailRetryBodyPlain =>
+      'Awan MAXCOM tidak dapat menyiapkan bacaan jadual ini sekarang. Sila cuba lagi.';
+
+  @override
+  String get kimpKindImage => 'Gambar';
+
+  @override
+  String get kimpKindPdf => 'PDF';
+
+  @override
+  String kimpPageCount(int count) {
+    return '$count halaman';
+  }
+
+  @override
+  String kimpWeekHead(int n, String from, String to) {
+    return 'Minggu $n: $from hingga $to';
+  }
+
+  @override
+  String kimpTickedCount(int count) {
+    return '$count kuliah ditanda';
+  }
+
+  @override
+  String get kimpReviewTitle => 'Semak jadual kuliah';
+
+  @override
+  String get kimpHowChangeGap => 'Tukar jarak';
+
+  @override
+  String kimpUseTimeForMissing(int count, String month) {
+    return 'Guna masa ini untuk $count baris $month';
+  }
+
+  @override
+  String get kimpEditTimeRequired => 'Masa (wajib)';
+
+  @override
+  String get kimpEditTimeHint => 'Contoh: 19:20';
+
+  @override
+  String get kimpEditTimeSave => 'Simpan masa';
+
+  @override
+  String get kimpFromPoster => 'Dari poster';
+
+  @override
+  String kimpPosterName(String name) {
+    return 'Nama di poster: $name';
+  }
+
+  @override
+  String get kimpConfirmFailed =>
+      'Tidak dapat menyimpan sekarang. Semak sambungan internet dan cuba lagi. Mengetik Cuba lagi tidak menyimpan dua kali.';
+
+  @override
+  String get kimpUndoFailedTitle => 'Import belum dibatalkan';
+
+  @override
+  String get kimpUndoFailed =>
+      'Tidak dapat membatalkan import sekarang. Semak sambungan internet dan cuba lagi.';
+
+  @override
+  String kimpConfirmLecturerFace(String name) {
+    return '$name dengan gambar';
+  }
+
+  @override
+  String kimpConfirmLecturerNoFace(String name) {
+    return '$name tanpa gambar';
   }
 }

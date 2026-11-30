@@ -197,7 +197,7 @@ class _Stage {
 }
 
 /// Port of `buildStages` in core's kiosk state machine for the five
-/// prayers (syuruk, isyraq and tarawih are not previewed), same defaults.
+/// prayers (syuruk, isyraq, dhuha and tarawih are not previewed), same defaults.
 List<_Stage> _stages(Map<String, dynamic> day, Map<String, dynamic> settings, Duration off) {
   final out = <_Stage>[];
   final date = day['date'] as String;

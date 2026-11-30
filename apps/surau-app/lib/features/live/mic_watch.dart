@@ -455,7 +455,9 @@ class MicAutoNotifier extends Notifier<MicAutoState> {
     state = state.copyWith(mic: mic, chosenKey: mic.key);
     if (!announce) return true;
     final wasOff = ref.read(liveSourceProvider).external && !before.enabled;
-    if (wasOff) await src.setDeviceMic(const AudioSourceMix(enabled: true, volume: 100));
+    final mixed = !wasOff || await src.setDeviceMic(const AudioSourceMix(enabled: true, volume: 100), automatic: true);
+    // the mix change failed (put back): the microphone is not added to the sound, so no "added" toast and no Undo
+    if (!mixed) return true;
     // Android: the system chose the microphone, only the mix can be undone
     final canUndo = ctl != null || wasOff;
     _undo = canUndo ? _Undo(prev, wasOff ? before : null) : null;

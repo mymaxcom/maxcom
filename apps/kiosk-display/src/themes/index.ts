@@ -1,4 +1,4 @@
-// The five built-in themes as packs (theme.json + theme.css in the pack layout) and how the stage picks one.
+// The eight built-in themes as packs (theme.json + theme.css in the pack layout) and how the stage picks one.
 // Serif headings of the Old School theme (Latin only; Arabic keeps Amiri Quran / QPC Hafs).
 import '@fontsource/amiri/latin-400.css';
 import '@fontsource/amiri/latin-700.css';
@@ -6,12 +6,14 @@ import '@fontsource/amiri/latin-700.css';
 import '@fontsource/plus-jakarta-sans/latin-300.css';
 import { isThemeName, KIOSK_TEMPLATE_IDS, sanitizePacks, THEME_BUNDLE_FORMAT, THEME_CONTRACT } from '@surau/core';
 import type { FeatureSettings, InstalledPack, KioskTemplateId, Settings, ThemeManifest } from '@surau/core';
-import colourful from './colourful/theme.json';
-import creative from './creative/theme.json';
-import defaultTheme from './default/theme.json';
-import arabic from './arabic/theme.json';
-import minimal from './minimal/theme.json';
-import oldschool from './oldschool/theme.json';
+import colourful from './colourful/theme.json' with { type: 'json' };
+import creative from './creative/theme.json' with { type: 'json' };
+import defaultTheme from './default/theme.json' with { type: 'json' };
+import arabic from './arabic/theme.json' with { type: 'json' };
+import bar from './bar/theme.json' with { type: 'json' };
+import flipboard from './flipboard/theme.json' with { type: 'json' };
+import minimal from './minimal/theme.json' with { type: 'json' };
+import oldschool from './oldschool/theme.json' with { type: 'json' };
 
 export const BUILT_IN_THEMES: Readonly<Record<KioskTemplateId, ThemeManifest>> = {
   default: defaultTheme as ThemeManifest,
@@ -20,6 +22,8 @@ export const BUILT_IN_THEMES: Readonly<Record<KioskTemplateId, ThemeManifest>> =
   oldschool: oldschool as ThemeManifest,
   minimal: minimal as ThemeManifest,
   arabic: arabic as ThemeManifest,
+  bar: bar as ThemeManifest,
+  flipboard: flipboard as ThemeManifest,
 };
 
 const KNOWN: ReadonlySet<string> = new Set(KIOSK_TEMPLATE_IDS);
@@ -44,7 +48,7 @@ export function templateOf(s: FeatureSettings | null | undefined): KioskTemplate
 
 /**
  * Which Arabic-led looks a built-in turns on (spec 6.8): ONE place to change when the operator decides per theme. Arabic
- * Art turns all three on; the other five keep today's looks of ayat, hadis and zikir (their mockups exist, the choice is
+ * Art turns all three on; the others keep today's looks of ayat, hadis and zikir (their mockups exist, the choice is
  * the operator's).
  */
 export const ARAB_LOOKS: Readonly<Record<KioskTemplateId, readonly ('arab-ayat' | 'arab-hadis' | 'arab-zikir')[]>> = {
@@ -54,6 +58,8 @@ export const ARAB_LOOKS: Readonly<Record<KioskTemplateId, readonly ('arab-ayat' 
   oldschool: [],
   minimal: [],
   arabic: ['arab-ayat', 'arab-hadis', 'arab-zikir'],
+  bar: [],
+  flipboard: [],
 };
 
 export interface ResolvedTheme {

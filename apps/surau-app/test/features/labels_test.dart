@@ -89,6 +89,11 @@ void main() {
     expect(choiceLabelMs('templateId', 'oldschool'), 'Old School');
   });
 
+  test('choiceLabelMs templateId bar is Bar', () {
+    expect(choiceLabelMs('templateId', 'bar'), 'Bar');
+    expect(choiceLabelMs('templateId', 'flipboard'), 'Flipboard');
+  });
+
   test('every enum choice has a BM label', () {
     for (final n in names) {
       final rule = ruleFor(n);
@@ -347,9 +352,17 @@ void main() {
           expect(k.fieldHint(f, AppLang.ms), f.hintMs);
           if (f.hintMs != null) {
             hintKeys.add('${k.key}.${f.key}');
-            // A switch's help explains Yes and No (poster Regangkan gambar) or what No means (video Bunyi); every other hint is an example.
+            // A switch's help explains Yes and No (poster Regangkan gambar) or what No means (video Bunyi), a Susunan hint says how the number sorts; every other hint is an example.
             final en = k.fieldHint(f, AppLang.en)!;
-            expect(f.type == FieldType.bool ? (en.startsWith('Yes:') || en.startsWith('No:')) : en.startsWith('Example:'), isTrue, reason: '${k.key}.${f.key}');
+            expect(
+              f.type == FieldType.bool
+                  ? (en.startsWith('Yes:') || en.startsWith('No:'))
+                  : f.key == 'order'
+                      ? en.startsWith('Smaller numbers show first.')
+                      : en.startsWith('Example:'),
+              isTrue,
+              reason: '${k.key}.${f.key}',
+            );
             expect(arabic.hasMatch(k.fieldHint(f, AppLang.ar)!), isTrue, reason: '${k.key}.${f.key}');
           }
           for (final c in f.choices) {

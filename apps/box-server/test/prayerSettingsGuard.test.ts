@@ -124,8 +124,12 @@ describe('zone and location routes', () => {
     expect(r.suggested).toBeNull();
     await app.inject({ method: 'PUT', url: '/api/settings/location', headers: admin.headers, payload: { latitude: 3.0738, longitude: 101.5183 } });
     r = (await app.inject({ method: 'GET', url: '/api/prayer/zones', headers: ajk.headers })).json();
+    // the zone already set (the default SGR01) fits the place: nothing is suggested
+    expect(r.suggested).toBeNull();
+    // a set zone far from the place does not stop the place's own zone being suggested
+    await app.inject({ method: 'PUT', url: '/api/settings/zone', headers: admin.headers, payload: { zone: 'KTN01' } });
+    r = (await app.inject({ method: 'GET', url: '/api/prayer/zones', headers: ajk.headers })).json();
     expect(r.suggested).toMatchObject({ code: 'SGR01' });
-    expect(r.warning).toBeNull();
   });
 
   it('POST /api/prayer/zones/refresh: admin only, runs the guarded fetch, answers the counts', async () => {

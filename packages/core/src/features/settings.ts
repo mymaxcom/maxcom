@@ -42,11 +42,23 @@ const leafRuleName = (top: string, k: string): string => (SOURCE_KEYS.has(top) ?
 const MIN120: Rule = { t: 'int', min: 0, max: 120 };
 const SEC600: Rule = { t: 'int', min: 0, max: 600 };
 
-function ruleFor(name: string): Rule | undefined {
+/** Ranges that belong to one feature's leaf, keyed '<feature>.<name>'; they beat the name rule below (the isyraq leaves of the same names keep 0..120). */
+const FEATURE_LEAF_RULES: Readonly<Record<string, Rule>> = {
+  'dhuha.durationMinutes': { t: 'int', min: 1, max: 30 },
+  'dhuha.minutesAfterSyuruk': { t: 'int', min: 15, max: 60 },
+};
+
+function ruleFor(name: string, feature?: string): Rule | undefined {
+  if (feature !== undefined) {
+    const own = FEATURE_LEAF_RULES[`${feature}.${name}`];
+    if (own) return own;
+  }
   if (name === 'segmentMinutes') return { t: 'int', min: 5, max: 60 };
   // Explicit cases first: both names also match the generic minutes rule below, which would allow 0..120.
   if (name === 'adjustMinutes') return { t: 'int', min: -30, max: 30 };
   if (name === 'imsakMinutes') return { t: 'int', min: 5, max: 20 };
+  if (name === 'importGapMinutes') return { t: 'int', min: 5, max: 45 };
+  if (name === 'importRoundMinutes') return { t: 'intSet', vals: [0, 5, 10] };
   if (name === 'startAfterMinutes') return { t: 'int', min: 0, max: 30 };
   if (name === 'minutes' || name.startsWith('minutes') || name.endsWith('Minutes')) return MIN120;
   if (name === 'screenSeconds' || name === 'endWarningSeconds' || name === 'durationSeconds') return SEC600;
@@ -151,7 +163,7 @@ function clone<T>(v: T): T {
 }
 
 /** Error text for a leaf value against the default's type and the name rule, or null if fine. */
-function leafError(path: string, name: string, v: unknown, d: unknown): string | null {
+function leafError(path: string, name: string, v: unknown, d: unknown, feature?: string): string | null {
   // The logo is the one setting that holds an image: '' (none), a plain asset id, or an adjusted image.
   if (name === 'logo') {
     if (v === '') return null;
@@ -159,7 +171,7 @@ function leafError(path: string, name: string, v: unknown, d: unknown): string |
     validateImageRef(path, v, errs, 'logo');
     return errs.length === 0 ? null : errs[0]!;
   }
-  const rule = ruleFor(name);
+  const rule = ruleFor(name, feature);
   if (typeof d === 'boolean') return typeof v === 'boolean' ? null : `${path} must be true or false`;
   if (typeof d === 'number') {
     if (rule?.t === 'intSet') {
@@ -238,14 +250,14 @@ function checkObject(path: string, name: string, v: unknown, d: Plain, errors: s
 }
 
 /** Stored value for a leaf if usable; for the background list, drops bad entries and falls back to the default. */
-function storedLeaf(name: string, stored: Plain, k: string, dv: unknown): { v: unknown } | null {
+function storedLeaf(name: string, stored: Plain, k: string, dv: unknown, feature?: string): { v: unknown } | null {
   if (!has(stored, k)) return null;
   const raw = stored[k];
   if (name === 'images' && Array.isArray(dv) && Array.isArray(raw)) {
     const kept = raw.filter(validImage).slice(0, MAX_IMAGES);
     return { v: kept.length > 0 ? kept : dv };
   }
-  return leafError(k, name, raw, dv) === null ? { v: raw } : null;
+  return leafError(k, name, raw, dv, feature) === null ? { v: raw } : null;
 }
 
 /** Deep-merge stored over defaults; invalid or unknown stored data is ignored. Never throws. */
@@ -276,7 +288,7 @@ export function resolveSettings(stored: Partial<Record<string, Partial<FeatureSe
       if (MAP_FIELDS.has(k)) merged[k] = mapFieldClean(k, has(s, k) ? s[k] : undefined);
       else if (isPlain(dv)) merged[k] = mergeObject(k, s[k], dv);
       else {
-        const hit = storedLeaf(k, s, k, dv);
+        const hit = storedLeaf(k, s, k, dv, f.key);
         merged[k] = clone(hit ? hit.v : dv);
       }
     }
@@ -334,7 +346,7 @@ export function validateFeatureSettings(
       if (e) errors.push(e);
     } else if (isPlain(dv)) checkObject(k, k, patch[k], dv, errors);
     else {
-      const e = leafError(k, k, patch[k], dv);
+      const e = leafError(k, k, patch[k], dv, key);
       if (e) errors.push(e);
     }
   }

@@ -15,7 +15,7 @@ vi.mock('../src/data/kiosk.ts', () => ({ useKiosk: () => holder.view }));
 
 import { App } from '../src/app.tsx';
 
-const TEMPLATES = ['default', 'colourful', 'creative', 'oldschool', 'minimal', 'arabic'];
+const TEMPLATES = ['default', 'colourful', 'creative', 'oldschool', 'minimal', 'arabic', 'bar', 'flipboard'];
 const PHASES: { phase: string; date: string; at: string; title: string }[] = [
   { phase: 'azanCountdown', date: '2026-11-03', at: '16:12', title: 'أذان العصر بعد' },
   { phase: 'masukWaktu', date: '2026-11-03', at: '16:20', title: 'حان الآن وقت صلاة العصر' },

@@ -120,6 +120,19 @@ describe('suggestZone and listZones', () => {
     expect(suggestZone(db, -1.29, 36.82, 'sdm')).toBeNull();
     expect(suggestZone(db, Number.NaN, 1, 'sdm')).toBeNull();
   });
+  it('no suggestion when the zone already set is within 60 km, else the nearest zone as before', () => {
+    const db = newDb();
+    // Kajang: the nearest centre is WLY01, but SGR01 is set and fits
+    expect(suggestZone(db, 2.9541, 101.7810, 'sdm')?.code).toBe('WLY01');
+    expect(suggestZone(db, 2.9541, 101.7810, 'sdm', 'SGR01')).toBeNull();
+    // Kota Bharu with SGR01 set: far from it, so its own zone is suggested
+    const kb = suggestZone(db, 6.1254, 102.2381, 'sdm', 'SGR01');
+    expect(kb).not.toBeNull();
+    expect(kb!.code).not.toBe('SGR01');
+    // unknown or empty current zone behaves as no zone
+    expect(suggestZone(db, 2.9541, 101.7810, 'sdm', '')?.code).toBe('WLY01');
+    expect(suggestZone(db, 2.9541, 101.7810, 'sdm', 'ZZZ99')?.code).toBe('WLY01');
+  });
   it('does not suggest a removed zone', async () => {
     const db = newDb();
     db.prepare("UPDATE jakim_zones SET removed_at = 'x' WHERE code = 'SGR01'").run();

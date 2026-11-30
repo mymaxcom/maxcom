@@ -53,7 +53,7 @@ it('packs: a removal marker is accepted on write and never shown on read', () =>
   expect(packsError({ 'hijau-siti': { removed: true } })).toBeNull();
   expect(packsError({ 'hijau-siti': { removed: false } })).not.toBeNull();
   expect(packsError({ 'hijau-siti': { removed: true, version: 1 } })).not.toBeNull();
-  expect(packsError({ creative: { removed: true } })).not.toBeNull();
+  expect(packsError({ creative: { removed: true } })).toBeNull();
   expect(sanitizePacks({ 'hijau-siti': { removed: true }, 'x-y': pack() })).toEqual({ 'x-y': pack() });
 });
 it('packs: unknown keys and screens refused, screens bounded, total 64 KB', () => {

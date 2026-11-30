@@ -556,7 +556,7 @@ class SettingsForm extends StatelessWidget {
       );
     }
     if (d is num) {
-      final rule = ruleFor(name);
+      final rule = ruleFor(name, feature.key);
       if (rule != null && rule.type == SettingRuleType.intOf) {
         return ChoiceField(
           path: path,

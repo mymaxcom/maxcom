@@ -22,6 +22,8 @@ import { boxId as boxIdOfData } from './auth/secrets.ts';
 import { hardenServer } from './serverLimits.ts';
 import { enableCloudDiskGuard } from './surau/storage.ts';
 import { workerAdminFrom } from './sync/workerOutbox.ts';
+import { globalPerDayFrom, kuliahImportPortsFrom, partsLine } from './kuliahImport/index.ts';
+import { guardedFetch } from './net/safeFetch.ts';
 import { rootCaFingerprint } from './auth/routes.ts';
 import { startBoxNaming } from './mdns/service.ts';
 import type { BoxNaming } from './mdns/service.ts';
@@ -185,6 +187,9 @@ export async function startListeners(o: StartOptions): Promise<Listeners> {
   // the certificate now serving (a reload replaces it), read by the health route, the QR and the profile
   let currentTls: TlsMaterial | null = o.tls;
   let damaged = false;
+  // the lecture timetable import: the cloud only; the reader service and its key come from the environment alone
+  const kuliahPorts = o.role === 'cloud' ? kuliahImportPortsFrom(o.env, { fetchImpl: guardedFetch(), dataDir: o.dataDir ?? dirname(o.dbPath) }) : null;
+  if (kuliahPorts !== null) console.log(partsLine(kuliahPorts));
   const buildOrDamaged = (): FastifyInstance => {
     try {
       return buildApp(o.dbPath, {
@@ -204,6 +209,7 @@ export async function startListeners(o: StartOptions): Promise<Listeners> {
         corsOrigins: corsOriginsFrom(o.env),
         cloud: { url: o.env.SURAU_CLOUD_URL?.trim() || null, workerUrl: o.env.SURAU_WORKER_URL?.trim() || null },
         ...(o.role === 'cloud' ? { workerAdmin: workerAdminFrom(o.env) } : {}),
+        ...(kuliahPorts !== null ? { kuliahImport: { ports: kuliahPorts, globalPerDay: globalPerDayFrom(o.env) } } : {}),
         ...(o.env.SURAU_BOX_ID !== undefined && /^[0-9a-f]{16}$/.test(o.env.SURAU_BOX_ID.trim()) ? { boxId: o.env.SURAU_BOX_ID.trim() } : {}),
         ...(o.liveFirewall !== undefined ? { liveFirewall: o.liveFirewall } : {}),
         ...(o.linkRestart !== undefined ? { link: { restart: o.linkRestart } } : {}),

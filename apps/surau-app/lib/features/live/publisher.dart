@@ -9,6 +9,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../shell/live_camera_gateway.dart' show LiveAudioMix;
+import 'lost_card.dart';
 
 /// Where the publisher is in one session.
 enum PublisherPhase {
@@ -482,6 +483,13 @@ abstract interface class LiveRecordingControl {
 /// `liveCamera.brightness` setting: `auto`, `normal`, `bright` or `brighter`; anything else counts as `auto`.
 abstract interface class LiveBrightnessControl {
   Future<void> setBrightness(String level);
+}
+
+/// The camera-lost picture of the phone's engine (option C, 2026-11-29): the words in the language of the box screen,
+/// the surau's name and logo. Sent before the live starts and again when it changes; an engine without it keeps the
+/// Bahasa Melayu words and the MAXCOM mark. Android only (the browser publisher draws no such picture).
+abstract interface class LiveLostCardControl {
+  Future<void> setLostCard(LostCardInfo info);
 }
 
 /// F1: keeps this phone's screen on while it only controls a live (the box pulls the camera, so the engine runs

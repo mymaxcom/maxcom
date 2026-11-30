@@ -365,7 +365,7 @@ class _VideoEditorState extends ConsumerState<VideoEditor> {
   // ---- save and delete ----
 
   List<SettingError> _errors(S s) => [
-    ...validateContent('video', _item, s: s).errors,
+    ...validateContent('video', _item, s: s, initial: widget.initial).errors,
     if (_needsEstimate && _estimateMinutes == null) SettingError('estimate', s.videoEstimateBad),
   ];
 

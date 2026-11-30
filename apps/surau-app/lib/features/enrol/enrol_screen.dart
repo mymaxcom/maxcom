@@ -80,31 +80,53 @@ Widget defaultScanner(
   void Function(String) onCode,
   VoidCallback onCameraError,
 ) {
+  return _DefaultScanner(onCode: onCode, onCameraError: onCameraError);
+}
+
+/// Holds the reader-ready future in state, so a rebuild of the parent (for
+/// example the link screen polling every 2 seconds) keeps the same camera
+/// view instead of disposing and reopening it.
+class _DefaultScanner extends StatefulWidget {
+  const _DefaultScanner({required this.onCode, required this.onCameraError});
+
+  final void Function(String) onCode;
+  final VoidCallback onCameraError;
+
+  @override
+  State<_DefaultScanner> createState() => _DefaultScannerState();
+}
+
+class _DefaultScannerState extends State<_DefaultScanner> {
   // On web the QR reader is bundled under zxing/ and must be ready before
   // the scanner starts; prepareZxing never throws and is a no-op on Android.
-  return FutureBuilder<void>(
-    future: prepareZxing(),
-    builder: (context, snapshot) {
-      if (snapshot.connectionState != ConnectionState.done) {
-        return const ColoredBox(color: SurauColors.glass);
-      }
-      return MobileScanner(
-        onDetect: (capture) {
-          for (final b in capture.barcodes) {
-            final v = b.rawValue;
-            if (v != null && (v.startsWith('surau1:') || v.startsWith('maxcom1:'))) {
-              onCode(v);
-              return;
-            }
-          }
-        },
-        errorBuilder: (context, error) {
-          WidgetsBinding.instance.addPostFrameCallback((_) => onCameraError());
+  late final Future<void> _ready = prepareZxing();
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<void>(
+      future: _ready,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
           return const ColoredBox(color: SurauColors.glass);
-        },
-      );
-    },
-  );
+        }
+        return MobileScanner(
+          onDetect: (capture) {
+            for (final b in capture.barcodes) {
+              final v = b.rawValue;
+              if (v != null && (v.startsWith('surau1:') || v.startsWith('maxcom1:'))) {
+                widget.onCode(v);
+                return;
+              }
+            }
+          },
+          errorBuilder: (context, error) {
+            WidgetsBinding.instance.addPostFrameCallback((_) => widget.onCameraError());
+            return const ColoredBox(color: SurauColors.glass);
+          },
+        );
+      },
+    );
+  }
 }
 
 class EnrolScreen extends StatefulWidget {

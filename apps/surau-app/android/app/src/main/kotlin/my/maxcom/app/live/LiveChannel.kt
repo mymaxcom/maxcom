@@ -129,6 +129,11 @@ class LiveChannel private constructor(
                 engine.setBrightness(call.argument<String>("level"))
                 result.success(null)
             }
+            "setLostCard" -> {
+                // The words of the camera-lost picture: the box screen language, the surau name and logo (bytes).
+                engine.setLostCard(LostCardConfig.fromMap(call.arguments as? Map<*, *>))
+                result.success(null)
+            }
             "startYoutube" -> {
                 val err = engine.startYoutube(call.argument<String>("url"))
                 if (err != null) result.error(err, null, null) else result.success(null)

@@ -93,12 +93,28 @@ class LiveSourceLogicTest {
     // ---- the phone mixer settings and "Mic-in only" ----
 
     @Test
-    fun cameraAndMicVolumesPassThroughWhenSomethingIsAudible() {
+    fun aChosenMicrophoneLeavesTheCameraSoundOutOfTheMixer() {
+        // one sound at a time: a microphone that is on wins, the camera's stored volume does not reach the mixer
         val s = SourceLogic.mixSettings(mix(cam = true to 40, mic = true to 80))
-        assertEquals(40, s.cameraVolume)
+        assertEquals(0, s.cameraVolume)
         assertEquals(80, s.micVolume)
         assertTrue(s.micEnabled)
         assertFalse(s.referenceForced)
+    }
+
+    @Test
+    fun aDisabledCameraKeepsItsStoredVolumeOutOfTheMixer() {
+        // solo mix: the camera is off but its volume stays 100 in the mix; the mic would be held out against it
+        val s = SourceLogic.mixSettings(mix(cam = false to 100, mic = true to 100))
+        assertEquals(0, s.cameraVolume)
+        assertTrue(s.micEnabled)
+    }
+
+    @Test
+    fun theChosenCameraSoundKeepsItsVolume() {
+        val s = SourceLogic.mixSettings(mix(cam = true to 100, mic = false to 100))
+        assertEquals(100, s.cameraVolume)
+        assertFalse(s.micEnabled)
     }
 
     @Test
@@ -222,6 +238,8 @@ class LiveSourceLogicTest {
     @Test
     fun theLostMessageIsTheAcceptedWording() {
         assertEquals("Siaran akan bersambung sebentar lagi", SourceLogic.LOST_MESSAGE)
+        // the Bahasa Melayu card says exactly this; the other languages are in LostCardTest
+        assertEquals(SourceLogic.LOST_MESSAGE, LostCardLogic.textFor(LostCardLogic.LANG_MS).main)
         assertEquals("camera_lost", SourceLogic.ENDED_CAMERA_LOST)
     }
 

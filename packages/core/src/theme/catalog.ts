@@ -54,8 +54,8 @@ export function isScreenId(s: unknown): s is ScreenId {
   return typeof s === 'string' && (SCREEN_IDS as readonly string[]).includes(s);
 }
 
-/** The three phases that keep their phase name as the stage id and have no catalog screen. */
-export const PHASE_ONLY_SCREEN_IDS = ['syuruk', 'isyraq', 'tarawih'] as const;
+/** The phases that keep their phase name as the stage id and have no catalog screen. */
+export const PHASE_ONLY_SCREEN_IDS = ['syuruk', 'isyraq', 'dhuha', 'tarawih'] as const;
 export type PhaseOnlyScreenId = (typeof PHASE_ONLY_SCREEN_IDS)[number];
 /**
  * The full-stage content screens with no catalog screen of their own (operator 2026-11-17, "use the whole screen"): the
@@ -87,7 +87,7 @@ export function isBuiltInTheme(s: unknown): s is KioskTemplateId {
 }
 
 export const THEME_TITLES: Readonly<Record<KioskTemplateId, string>> = {
-  default: 'Default', colourful: 'Colourful', creative: 'Creative', oldschool: 'Old School', minimal: 'Minimal', arabic: 'Arabic Art',
+  default: 'Default', colourful: 'Colourful', creative: 'Creative', oldschool: 'Old School', minimal: 'Minimal', arabic: 'Arabic Art', bar: 'Bar', flipboard: 'Flipboard',
 };
 
 export interface ThemeManifest { name: string; title: string; version: number; contract: number; base: KioskTemplateId; defaults: Record<string, unknown> }

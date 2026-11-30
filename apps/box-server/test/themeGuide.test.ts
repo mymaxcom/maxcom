@@ -1,12 +1,15 @@
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { PNG } from 'pngjs';
-import { SCREEN_IDS } from '@surau/core';
+import { KIOSK_TEMPLATE_IDS, SCREEN_IDS, THEME_TITLES } from '@surau/core';
 import { BOX_SCREEN_IDS } from '../src/themes/cssCheck.ts';
 import { EN_SRC, MS_SRC, buildGuide, fillSlots, guideTables } from '../../../scripts/build-theme-guide.mjs';
 
+/** The Arabic guide (built from its own source and the English tables; no generator in this repository). */
+const AR_GUIDE = fileURLToPath(new URL('../../../References/Arabic/theme-guide-ar.html', import.meta.url));
 const ms = guideTables('ms');
 const en = guideTables('en');
 
@@ -14,10 +17,10 @@ const en = guideTables('en');
 function fixtureShots(): string {
   const dir = mkdtempSync(join(tmpdir(), 'guide-shots-'));
   const png = PNG.sync.write(Object.assign(new PNG({ width: 16, height: 9 }), { data: Buffer.alloc(16 * 9 * 4, 200) }));
-  const states = ['biasa', 'azan', 'masuk-waktu', 'iqamah', 'solat', 'jumaat', 'tiada-data', 'poster', 'normal', 'program', 'hadis', 'pengumuman', 'takwim', 'tabung', 'ayat'];
+  const states = ['biasa', 'azan', 'masuk-waktu', 'iqamah', 'solat', 'jumaat', 'tiada-data', 'poster', 'normal', 'program', 'hadis', 'pengumuman', 'takwim', 'tabung', 'ayat', 'dhuha'];
   for (const s of states) writeFileSync(join(dir, `creative-${s}.png`), png);
   writeFileSync(join(dir, 'creative-normal-regions.png'), png);
-  for (const t of ['default', 'colourful', 'creative', 'oldschool', 'minimal', 'arabic']) writeFileSync(join(dir, `${t}-biasa.png`), png);
+  for (const t of ['default', 'colourful', 'creative', 'oldschool', 'minimal', 'arabic', 'bar', 'flipboard']) writeFileSync(join(dir, `${t}-biasa.png`), png);
   return dir;
 }
 
@@ -50,8 +53,8 @@ describe('the theme guide, generated from the contract', () => {
     expect(en.warnings).not.toContain('backdrop-filter');
   });
 
-  it('theme names are the six English names in both languages', () => {
-    for (const n of ['Default', 'Colourful', 'Creative', 'Old School', 'Minimal', 'Arabic Art']) {
+  it('theme names are the eight English names in both languages', () => {
+    for (const n of ['Default', 'Colourful', 'Creative', 'Old School', 'Minimal', 'Arabic Art', 'Bar', 'Flipboard']) {
       expect(ms.themes).toContain(n);
       expect(en.themes).toContain(n);
     }
@@ -90,6 +93,59 @@ describe('the theme guide, generated from the contract', () => {
     expect(en.protected).toContain('z-index: 35');
     expect(en.protected).toContain('every 60 seconds');
     expect(ms.protected).toContain('setiap 60 saat');
+  });
+
+
+  it('the themes table has a figure for every built-in id', () => {
+    for (const t of [ms, en]) {
+      expect((t.themes.match(/<figure>/g) ?? []).length).toBe(KIOSK_TEMPLATE_IDS.length);
+      for (const id of KIOSK_TEMPLATE_IDS) {
+        expect(t.themes, id).toContain(`<strong>${THEME_TITLES[id]}</strong> (<code>${id}</code>)`);
+        expect(t.themes, id).toContain(`${id}-biasa.png`);
+      }
+    }
+  });
+
+  it('the guide names Bar and Flipboard with their ids in the three languages', () => {
+    const ar = readFileSync(AR_GUIDE, 'utf8');
+    const pages = [fillSlots(readFileSync(MS_SRC, 'utf8'), ms), fillSlots(readFileSync(EN_SRC, 'utf8'), en), ar];
+    for (const html of pages) {
+      for (const [name, id] of [['Bar', 'bar'], ['Flipboard', 'flipboard']]) {
+        expect(html, name).toContain(`<strong>${name}</strong> (<code>${id}</code>)`);
+      }
+    }
+    // no sentence still counts six themes
+    expect(pages[0]).toContain('Lapan tema bawaan MAXCOM');
+    expect(pages[0]).not.toContain('Enam tema bawaan');
+    expect(pages[1]).toContain('The eight built-in themes');
+    expect(pages[1]).not.toContain('The six built-in');
+    expect(ar).toContain('القوالب المدمجة الثمانية');
+    expect(ar).not.toContain('القوالب المدمجة الستة');
+  });
+
+  it('pack authors are told about the tab, the cells and the screens that keep the clock, in the three languages', () => {
+    const ar = readFileSync(AR_GUIDE, 'utf8');
+    const pages = [fillSlots(readFileSync(MS_SRC, 'utf8'), ms), fillSlots(readFileSync(EN_SRC, 'utf8'), en), ar];
+    for (const html of pages) {
+      for (const w of ['<code>.pcell-tag</code>', '<code>.fd</code>', '<code>--hair</code>', '<code>--text</code>', '<code>--accent</code>', '<code>--ink</code>']) expect(html, w).toContain(w);
+    }
+  });
+
+  it('the guide text has no dash, arrow or approx sign, in the three languages', () => {
+    const ar = readFileSync(AR_GUIDE, 'utf8').replace(/<style>[\s\S]*?<\/style>/g, ' ').replace(/data:[^"')]+/g, ' ').replace(/<[^>]+>/g, ' ');
+    for (const text of [
+      fillSlots(readFileSync(MS_SRC, 'utf8'), ms).replace(/<[^>]+>/g, ' '),
+      fillSlots(readFileSync(EN_SRC, 'utf8'), en).replace(/<[^>]+>/g, ' '),
+      ar,
+    ]) {
+      for (const sym of ['—', '–', '→', '←', '≈']) expect(text).not.toContain(sym);
+    }
+    // the new paragraphs never use the word for a camera brand or the box in the word the app avoids
+    const msText = fillSlots(readFileSync(MS_SRC, 'utf8'), ms);
+    const from = msText.indexOf('Dua tema baharu');
+    const para = msText.slice(from, msText.indexOf('</p>', from));
+    expect(para.length).toBeGreaterThan(100);
+    expect(para.toLowerCase()).not.toContain('kotak');
   });
 
   it('a slot without a table, or a table without a slot, throws', () => {

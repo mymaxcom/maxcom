@@ -1,0 +1,10 @@
+{
+  "name": "bar",
+  "title": "Bar",
+  "version": 1,
+  "contract": 1,
+  "base": "bar",
+  "defaults": {
+    "semua": { "shade": 35 }
+  }
+}

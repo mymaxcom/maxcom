@@ -4,6 +4,8 @@ import { THEME_BUNDLE_FORMAT, THEME_CONTRACT, isThemeName } from '@surau/core';
 import type { KioskLive } from '@surau/core';
 import type { ChangeBus } from '../events.ts';
 import type { PinnedClient } from '../link/peerClient.ts';
+import { LINK_VERSION_HEADER } from '../link/versionNote.ts';
+import { boxVersion } from '../productVersion.ts';
 import { LOCAL_SURAU_ID } from '../tenant.ts';
 import { assetKey, themeKey } from './cache.ts';
 import type { FileKind, FollowCache, PutResult } from './cache.ts';
@@ -255,7 +257,8 @@ export function createMirror(d: MirrorDeps): Mirror {
     lastOkMs = d.now().getTime();
   };
 
-  const cookieOf = (rec: FollowRecord): Record<string, string> => ({ cookie: `surau_kiosk=${rec.token}` });
+  /** The TV cookie, and this box's own software version so the main box's list of boxes stays current. */
+  const cookieOf = (rec: FollowRecord): Record<string, string> => ({ cookie: `surau_kiosk=${rec.token}`, [LINK_VERSION_HEADER]: boxVersion() });
 
   /** One GET with the TV cookie. 401 and 403 mean the token is revoked; anything that fails to answer is `Down`. */
   const get = async (rec: FollowRecord, origin: string, path: string, extra: Record<string, string> = {}, timeoutMs?: number): Promise<IncomingMessage> => {

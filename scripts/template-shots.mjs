@@ -1,5 +1,6 @@
 // Screenshots of every kiosk presentation template (kioskTemplate.templateId) at 1920x1080 with realistic BM
 // content, from the Vite dev server and the seeded offline cache (same method as ui-preview.mjs; no box needed).
+//   Env SHOT_SURAU_NAME=<name> sets the surau name shown in the pictures (default: the fixture name; guide pictures use Surau Contoh).
 //
 //   node scripts/template-shots.mjs <outDir> [template,template...] [state,state...] [settings.json]
 //
@@ -9,7 +10,7 @@
 // States: normal (kuliah card, ticker, source footer), iqamah (countdown), emergency (calculated-times band),
 // solat (the dimmed calm screen), poster (full-height poster screen), poster-light (pale poster), poster-wide (16:9 picture, 1600x900), poster-xwide (3:1 banner), and the same three with -nostretch (Regangkan off), azan, masuk-waktu, jumaat, tiada-data, hadis, ayat,
 // cloud-online, cloud-offline (the cloud icon), pengumuman, pengumuman-pic, pengumuman-pic-tall, pengumuman-pic-missing, takwim, tabung, tabung-1, tabung-3, tabung-6, tabung-15,
-// tabung-15-summary, tabung-hot, tabung-over, tabung-noqr, tabung-manual, tabung-featured, tabung-40-summary1..3, tabung-month-neg, program, logo, logo-poster, logo-iqamah, arab-ayat, arab-hadis, arab-zikir, live, live-nologo (the live screen's waiting panel
+// tabung-15-summary, tabung-hot, tabung-over, tabung-noqr, tabung-manual, tabung-featured, tabung-40-summary1..3, tabung-month-neg, program, logo, logo-poster, logo-iqamah, logo-biasa, logo-solat, arab-ayat, arab-hadis, arab-zikir, syuruk, isyraq, dhuha, logo-dhuha, live-syuruk, live-isyraq, live-dhuha (the notice in the strip's place), live, live-nologo (the live screen's waiting panel
 // through the preview mechanism). Files: <outDir>/<template>-<state>.png.
 // Env SHOT_SIZE=<w>x<h>@<dsf> (default 1920x1080@1). Reduced motion is emulated so two runs are pixel-equal, and every
 // state declares the data-phase it expects (the run fails when the stage differs).
@@ -29,7 +30,7 @@ if (!SIZE) throw new Error(`SHOT_SIZE must look like 1920x1080@1, got ${process.
 const viewport = { width: Number(SIZE[1]), height: Number(SIZE[2]) };
 const deviceScaleFactor = Number(SIZE[3]);
 const outDir = resolve(process.argv[2] ?? resolve(repo, 'ui-preview/templates'));
-const ALL_TEMPLATES = ['default', 'colourful', 'creative', 'oldschool', 'minimal', 'arabic'];
+const ALL_TEMPLATES = ['default', 'colourful', 'creative', 'oldschool', 'minimal', 'arabic', 'bar', 'flipboard'];
 const templates = process.argv[3] ? process.argv[3].split(',') : ALL_TEMPLATES;
 // SHOT_PORT moves the script's own dev server off 5181 (two runs side by side); SHOT_VITE_CACHE gives it its own
 // optimiser cache, so it never rewrites the cache a dev server of the operator is using from the same checkout.
@@ -133,10 +134,14 @@ const STATES = {
   logo: { now: `${DAY}T15:52:00+08:00`, content: 'islamic', card: 'kuliahCard', wait: '[data-layer="content"] [data-card]', logo: true, expectPhase: 'normal' },
   'logo-poster': { now: `${DAY}T15:52:00+08:00`, content: 'default', card: 'posters', wait: '[data-layer="content"] [data-card="posters"]', logo: true, expectPhase: 'normal' },
   'logo-iqamah': { now: `${DAY}T16:25:00+08:00`, logo: true, expectPhase: 'iqamah' },
+  // The main screen with nothing in the content band (clock at its largest, logo set), and the dimmed calm screen with a logo.
+  'logo-biasa': { now: `${DAY}T15:52:00+08:00`, logo: true, expectPhase: 'normal' },
+  'logo-solat': { now: `${DAY}T16:35:00+08:00`, logo: true, expectPhase: 'solat' },
   // The Arabic-led looks (Arabic Art turns them on; any other theme shows the normal ayat, hadis and zikir screens).
   'arab-ayat': card('ayatCard', '.arab-ayat, [data-layer="content"] [data-card]'),
   'arab-hadis': card('hadis', '.arab-hadis, [data-layer="content"] [data-card]'),
-  'arab-zikir': { now: `${DAY}T16:50:00+08:00`, content: 'islamic', wait: '.arab-zikir, [data-layer="zikir"]', expectPhase: 'normal' },
+  // inside the zikir window after Asar (see zikir below): the zikir in the Arabic-led look where the theme has it
+  'arab-zikir': { now: at(DAY, row.asar, 25 * 60 + 30), content: 'islamic', settings: { zikirSelepasSolat: { enabled: true } }, wait: '.arab-zikir, [data-layer="zikir"]', expectPhase: 'normal' },
   // Long content on the full-stage screens (review focus of plan D: shrink or page, never under the strip or the clock).
   // Use with a settings file that sets the text size to XL (themeStyle styles per theme, semua.scale 'XL').
   'kuliah-long': { now: `${DAY}T15:52:00+08:00`, content: 'long', card: 'kuliahCard', wait: '[data-layer="content"] [data-card]', expectPhase: 'normal' },
@@ -145,8 +150,43 @@ const STATES = {
   'arab-hadis-long': { now: `${DAY}T15:52:00+08:00`, content: 'islamic-long', card: 'hadis', wait: '[data-layer="content"] [data-card]', expectPhase: 'normal' },
   // The live screen as the admin app's preview draws it (no player: the waiting panel in the frame). Preview mode: the
   // page is handed a token and a theme request by postMessage and reads the bundle and the live status from routes.
+  // The phases that have no catalog screen of their own, on their full screen (dhuha is switched on for the shot).
+  dhuha: { now: at(DAY, row.syuruk, 28 * 60 + 60), settings: { dhuha: { enabled: true } }, expectPhase: 'dhuha' },
+  'logo-dhuha': { now: at(DAY, row.syuruk, 28 * 60 + 60), settings: { dhuha: { enabled: true } }, logo: true, expectPhase: 'dhuha' },
+  // The live screen with the notice of syuruk, isyraq or dhuha in the strip's place (the preview mechanism has no player).
+  'live-syuruk': { now: at(DAY, row.syuruk, -180), previewScreen: 'live', logo: true, wait: '.live-notice', expectPhase: 'syuruk' },
+  'live-isyraq': { now: at(DAY, row.syuruk, 15 * 60 + 60), previewScreen: 'live', logo: true, wait: '.live-notice', expectPhase: 'isyraq' },
+  'live-dhuha': { now: at(DAY, row.syuruk, 28 * 60 + 60), settings: { dhuha: { enabled: true } }, previewScreen: 'live', logo: true, wait: '.live-notice', expectPhase: 'dhuha' },
   live: { now: `${DAY}T15:52:00+08:00`, previewScreen: 'live', logo: true, wait: '.screen--live', expectPhase: 'normal' },
   'live-nologo': { now: `${DAY}T15:52:00+08:00`, previewScreen: 'live', wait: '.screen--live', expectPhase: 'normal' },
+  // The phases with no state above (each turned on through its own setting), the azan countdown in the panel (the whole
+  // screen version off), and the main screen just after a prayer (the zikir off).
+  syuruk: { now: at(DAY, row.syuruk, -120), settings: { syurukWarning: { enabled: true } }, expectPhase: 'syuruk' },
+  isyraq: { now: at(DAY, row.syuruk, 16 * 60), settings: { isyraq: { enabled: true } }, expectPhase: 'isyraq' },
+  // Tarawih in the fixture's Hijri month (Jamadilawal, 5), after Isyak's iqamah and solat and the gap.
+  tarawih: { now: at(DAY, row.isyak, 40 * 60), settings: { tarawih: { enabled: true, hijriMonth: 5 } }, expectPhase: 'tarawih' },
+  'azan-panel': { now: at(DAY, row.asar, -60), settings: { azanCountdown: { fullScreen: false } }, expectPhase: 'azanCountdown' },
+  'selepas-solat': { now: at(DAY, row.asar, 26 * 60), expectPhase: 'normal' },
+  // The zikir after a prayer: its window is the item count times the item duration (5 x 20 s) from the end of solat
+  // (Asar 16:20 + 10 min iqamah + 15 min solat = 16:45), so 16:45:30 is inside it (arab-zikir above uses it too).
+  zikir: { now: at(DAY, row.asar, 25 * 60 + 30), content: 'islamic', settings: { zikirSelepasSolat: { enabled: true } }, wait: '[data-layer="zikir"], .arab-zikir', expectPhase: 'normal' },
+  'zikir-arab': { now: at(DAY, row.asar, 25 * 60 + 30), content: 'islamic', settings: { zikirSelepasSolat: { enabled: true, look: 'arab' } }, wait: '.arab-zikir, [data-layer="zikir"]', expectPhase: 'normal' },
+  // A live on while a prayer screen is up (the live blurred under it).
+  'live-iqamah': { now: `${DAY}T16:25:00+08:00`, liveApi: true, logo: true, expectPhase: 'iqamah' },
+  // The cell and clock variants of the main screen (lane V of the theme plan): 24 h, seconds on, 5 and 6 prayer cells
+  // (Imsak and Syuruk hidden), a long surau name, the ticker off, a Friday, and the dhuha alarm notice in the strip.
+  'biasa-24h': { now: `${DAY}T15:52:00+08:00`, settings: { prayerBar: { timeFormat: '24h' } }, expectPhase: 'normal' },
+  'biasa-seconds': { now: `${DAY}T15:52:00+08:00`, settings: { clock: { showSeconds: true } }, expectPhase: 'normal' },
+  'biasa-6': { now: `${DAY}T15:52:00+08:00`, settings: { prayerBar: { showImsak: false } }, expectPhase: 'normal' },
+  'biasa-5': { now: `${DAY}T15:52:00+08:00`, settings: { prayerBar: { showImsak: false, showSyuruk: false } }, expectPhase: 'normal' },
+  'biasa-longname': { now: `${DAY}T15:52:00+08:00`, settings: { surauInfo: { name: 'Surau Jamek Taman Seri Bayu Indah Fasa Dua' } }, logo: true, expectPhase: 'normal' },
+  'normal-noticker': { ...card('kuliahCard'), settings: { ticker: { enabled: false } } },
+  'biasa-jumaat': { now: `${friday}T15:52:00+08:00`, expectPhase: 'normal' },
+  'kuliah-24h-seconds': { ...card('kuliahCard'), settings: { prayerBar: { timeFormat: '24h' }, clock: { showSeconds: true } } },
+  'iqamah-seconds': { now: `${DAY}T16:25:00+08:00`, settings: { clock: { showSeconds: true } }, expectPhase: 'iqamah' },
+  // The main screen through the preview messages (scripts/flip-proof.mjs puts a staged pack on it).
+  'preview-biasa': { now: `${DAY}T15:52:00+08:00`, previewScreen: 'biasa', liveOff: true, wait: '.screen--main', expectPhase: 'normal' },
+  'emergency-poster': { now: `${DAY}T15:52:00+08:00`, content: 'default', card: 'posters', emergency: true, wait: '[data-testid="emergency-band"]', expectPhase: 'normal' },
 };
 const states = process.argv[4] ? process.argv[4].split(',') : Object.keys(STATES);
 const withAssetIds = (v) => {
@@ -209,7 +249,7 @@ try {
     for (const stateName of states) {
       const st = STATES[stateName];
       const stored = {
-        surauInfo: { name: 'Surau Al-Hidayah' },
+        surauInfo: { name: process.env.SHOT_SURAU_NAME ?? 'Surau Al-Hidayah' },
         kioskTemplate: { templateId: template },
       };
       for (const [feature, value] of Object.entries({ ...extraSettings, ...(st.settings ?? {}) })) {
@@ -246,12 +286,12 @@ try {
       const errors = [];
       page.on('pageerror', (e) => errors.push(String(e)));
       const card = st.card ? `&card=${st.card}` : '';
-      if (st.previewScreen) {
+      if (st.previewScreen || st.liveApi) {
         await ctx.route('**/api/kiosk/bundle', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(bundle) }));
         await ctx.route('**/api/kiosk/live', (route) => route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({ live: true, since: '2026-11-03T07:40:00.000Z', kuliah: { label: 'Kuliah Maghrib', penceramah: 'Ustaz Abu Bakar Ahmad', topic: 'Tafsir Surah Al-Kahfi (siri 4)' }, audio: false, volume: 50 }),
+          body: st.liveOff ? JSON.stringify({ live: false }) : JSON.stringify({ live: true, since: '2026-11-03T07:40:00.000Z', kuliah: { label: 'Kuliah Maghrib', penceramah: 'Ustaz Abu Bakar Ahmad', topic: 'Tafsir Surah Al-Kahfi (siri 4)' }, audio: false, volume: 50 }),
         }));
       }
       // The page clock is frozen and only moves by the explicit steps below, so two runs are pixel-equal (the kiosk
@@ -270,7 +310,14 @@ try {
       await page.evaluate(() => document.fonts.ready);
       if (st.wait) {
         for (let i = 0; i < 40 && !(await page.$(st.wait)); i++) { await page.clock.runFor(250); await page.waitForTimeout(50); }
-        await page.waitForSelector(st.wait);
+        // a state whose screen never comes (a build without it) fails on its own line; the run goes on
+        const came = await page.waitForSelector(st.wait, { timeout: 10000 }).then(() => true, () => false);
+        if (!came) {
+          failed = true;
+          console.log(`FAIL ${template}-${stateName}.png never showed ${st.wait}`);
+          await ctx.close();
+          continue;
+        }
       }
       await page.waitForFunction(() => [...document.images].every((i) => i.complete));
       await page.clock.runFor(1300);

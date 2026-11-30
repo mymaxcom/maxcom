@@ -33,7 +33,12 @@ const Map<String, List<Color>> themeBandColours = {
   'oldschool': [Color(0xFFF1E6CF), Color(0xFF7A1F2B), Color(0xFF1F4D3A)],
   'minimal': [Color(0xFFF3F3F0), Color(0xFF0F6E63)],
   'arabic': [Color(0xFF0A1630), Color(0xFFD9B25F), Color(0xFF0A1630)],
+  'bar': [Color(0xFFFFFFFF), Color(0xFF08347F), Color(0xFFFFD23F)],
+  'flipboard': [Color(0xFF0A0A0A), Color(0xFF262626), Color(0xFFFFD400)],
 };
+
+/// A band whose first colour is this light gets a hairline under it, so it does not melt into the card.
+const double _lightBandLuminance = 0.85;
 const List<Color> _uploadedBand = [Color(0xFFD9DEDC), Color(0xFFB9C2BF)];
 
 /// The phone's mark that the Arabic TV language was asked about (Ya or Tidak).
@@ -51,9 +56,8 @@ class ThemeGalleryScreen extends ConsumerWidget {
     final support = ref.watch(themeSupportProvider).value;
     final canCustomise = canWrite && supportsThemeEditing(support);
     final full = ref.watch(themeSupportFullProvider).value;
-    // Arabic Art is offered only when every box of the surau lists it (a box without it would refuse the name).
-    final arabicOffered = full != null && themeOfferable(full, contract: 1, builtIn: 'arabic');
-    final cards = [for (final c in themeCards(settings)) if (c.name != 'arabic' || c.active || arabicOffered) c];
+    // The newer built-in themes are offered only when every box of the surau lists them.
+    final cards = offeredThemeCards(themeCards(settings), full);
     final health = ref.watch(healthProvider).value?.value.themeHealth;
     final active = cards.firstWhere((c) => c.active, orElse: () => cards.first);
     final width = MediaQuery.sizeOf(context).width;
@@ -222,6 +226,8 @@ class _ThemeCard extends StatelessWidget {
                         Expanded(flex: i == 0 ? 3 : 1, child: ColoredBox(color: c)),
                     ],
                   ),
+                  if (colours.first.computeLuminance() >= _lightBandLuminance)
+                    const Positioned(left: 0, right: 0, bottom: 0, height: 1, child: ColoredBox(color: SurauColors.line)), // dir-ok: full width hairline, both sides 0
                   if (data.active)
                     const PositionedDirectional(
                       top: 6,
@@ -247,7 +253,7 @@ class _ThemeCard extends StatelessWidget {
                     runSpacing: 4,
                     children: [
                       _Badge(data.builtIn ? s.themeBuiltIn : s.themeUploadedBadge(data.version ?? 0), tone: _BadgeTone.plain),
-                      if (data.name == 'arabic') _Badge(s.themeNewBadge, key: const ValueKey('theme-new-badge'), tone: _BadgeTone.plain),
+                      if (newerBuiltIns.contains(data.name)) _Badge(s.themeNewBadge, key: const ValueKey('theme-new-badge'), tone: _BadgeTone.plain),
                       if (invalid) _Badge(s.themeInvalidBadge, key: const ValueKey('theme-invalid-badge'), tone: _BadgeTone.warn),
                     ],
                   ),

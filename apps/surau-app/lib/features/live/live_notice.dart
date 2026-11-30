@@ -193,7 +193,7 @@ const Map<AppLang, _Words> _words = {
     withWord: 'with',
     title: 'Title',
     kuliah: 'Talk',
-    slots: ['Subuh Talk', 'Zohor Talk', 'Asar Talk', 'Maghrib Talk', 'Isyak Talk'],
+    slots: ['Fajr Talk', 'Dhuhr Talk', 'Asr Talk', 'Maghrib Talk', 'Isha Talk'],
   ),
   AppLang.ar: _Words(
     follow: 'تابعوا',

@@ -261,7 +261,10 @@ class _ImageAdjustScreenState extends ConsumerState<ImageAdjustScreen> {
           onPressed: () => Navigator.of(context).pop(),
         ),
       ),
-      body: LayoutBuilder(
+      // The app bar covers the status bar; the buttons must clear the navigation bar and a cutout.
+      body: SafeArea(
+        top: false,
+        child: LayoutBuilder(
         builder: (context, constraints) {
           final editorH = (constraints.maxHeight * 0.42).clamp(220.0, 520.0);
           return Column(
@@ -388,6 +391,7 @@ class _ImageAdjustScreenState extends ConsumerState<ImageAdjustScreen> {
             ],
           );
         },
+      ),
       ),
     );
   }

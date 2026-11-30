@@ -42,6 +42,7 @@ import { Background, ownListPictureOn, pictureTone, resolveTone, themeListPictur
 import { useBeep } from './ui/Beep.ts';
 import { useFirstAzan } from './audio/firstAzan.ts';
 import { CloudIcon } from './ui/CloudIcon.tsx';
+import { MainBoxIcon } from './ui/MainBoxIcon.tsx';
 import { HostExit } from './ui/HostExit.tsx';
 import { QuietBoundary } from './ui/QuietBoundary.tsx';
 import { useBoxNav } from './ui/LangSwitch.tsx';
@@ -53,7 +54,9 @@ import { usePackCss, usePackPicture } from './themes/packLoader.ts';
 import { useThemeHealth } from './themes/useThemeHealth.ts';
 import { createFailedPictures } from './themes/failedPictures.ts';
 import { effectiveShade, harakatOn, stageStyleFor, styleVars } from './themes/styleVars.ts';
-import { SCALE_FACTOR, sanitizeThemeStyles, tvLanguage } from '@surau/core';
+import { ThemeTraitsContext, traitsOf } from './themes/traits.ts';
+import { FlipContext, useFlipControl } from './ui/flip.ts';
+import { SCALE_FACTOR, isAlarmBeep, sanitizeThemeStyles, tvLanguage } from '@surau/core';
 import { ScaleContext } from './content/scale.ts';
 // After every component import, so the contract's rules follow styles.css and content.css and a template's rules follow the contract.
 import './themes/contract.css';
@@ -84,7 +87,7 @@ function menuImageIds(settings: Settings, theme: string, override?: ThemeStyleEn
 const DEFAULT_FONT = "'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif";
 
 /** The themes whose ground (and so the scrim over a picture) is light. */
-const LIGHT_GROUND: ReadonlySet<string> = new Set(['minimal', 'oldschool']);
+const LIGHT_GROUND: ReadonlySet<string> = new Set(['minimal', 'oldschool', 'bar']);
 
 export function App() {
   const view = useKiosk();
@@ -103,6 +106,9 @@ export function App() {
   // The preview page may be asked (Ubah suai) to wear another theme, another screen and unsaved values.
   const previewTheme = usePreviewTheme();
   const themeNow: ResolvedTheme = resolvePreviewTheme(previewTheme, settings);
+  // What the theme (or the base of an uploaded one) needs of the markup, and how its digit cells flip: never under a pack.
+  const traits = traitsOf(themeNow);
+  const flip = useFlipControl(traits.flip, themeNow.pack !== null, !preview);
   // A failed poll keeps the last answer, and no answer yet means the normal kiosk: display fails safe.
   const box = useBoxState(preview ? { fetchImpl: noBoxFetch } : {}).view;
   const locked = box?.state === 'locked';
@@ -112,6 +118,8 @@ export function App() {
   const follower = followerInfoOf(box);
   const linkNow = Date.now() + link.offsetMs;
   const lostSince = useMasterLostSince(box, link.view, linkNow);
+  // A follower talks to its main box, not to the cloud: it shows the main-box icon where the cloud icon would be.
+  const isFollowerBox = follower.follower || link.view?.mode === 'follower';
   const linkScreen = !preview && box !== null && !locked && box.state !== 'recovery' ? linkScreenOf(link.view, linkNow) : null;
   // A follower with nothing stored yet says whom it is connecting to; with data on screen a lost master is a small mark (K11).
   const connecting =
@@ -162,7 +170,10 @@ export function App() {
   // A stopped box shows nothing of the surau, and that includes the prayer tones. While the live has priority
   // (clear) no prayer tone sounds over it either: the tones of the windows (masuk waktu, the iqamah end warning)
   // still sound, because their screens are up then.
-  useBeep(locked || liveMode === 'clear' ? { ...state, beep: null } : state, settings);
+  // The syuruk, isyraq and dhuha alarms are the exception (owner decision 2026-11-28): they still sound over a live,
+  // from their own <audio>, while their notice shows beside the picture. Locked stays silent.
+  const aloneOverLive = liveMode === 'clear' && !isAlarmBeep(state.beep);
+  useBeep(locked || aloneOverLive ? { ...state, beep: null } : state, settings);
   // The first Subuh azan (an audio file) follows the same rule: silent on a stopped box and under a live with priority.
   useFirstAzan(state, settings, { muted: locked || liveMode === 'clear', now: view.now });
   // The card (or the zikir overlay) Main has on screen: the stage names the catalog screen after it.
@@ -334,6 +345,8 @@ export function App() {
     style: screenStyle,
   };
   return (
+    <ThemeTraitsContext.Provider value={traits}>
+    <FlipContext.Provider value={flip}>
     <ScaleContext.Provider value={scaleFactor}>
     <ArabEnvContext.Provider value={arabEnv}>
     <LiveDecoderContext.Provider value={liveWanted !== 'none' && live.playable}>
@@ -350,6 +363,7 @@ export function App() {
       data-template={themeNow.base}
       data-theme={packLoad.state === 'failed' ? themeNow.base : themeNow.name}
       data-pack={themeNow.pack !== null ? packLoad.state : undefined}
+      data-flip={traits.flip ? flip.level : undefined}
       data-lang={lang}
       lang={lang}
       dir={dirOfLang(lang)}
@@ -396,7 +410,9 @@ export function App() {
             {t('pairBadge', lang)}
           </div>
         ) : null}
-        {cloud.linked && cloud.enabled && !preview && !dim ? (
+        {isFollowerBox && !preview && !dim ? (
+          <MainBoxIcon lost={follower.away || lostSince !== null} lang={lang} dim={!normal} />
+        ) : cloud.linked && cloud.enabled && !preview && !dim ? (
           <CloudIcon offline={cloud.offline} lastOkAt={cloud.lastOkAt} settings={settings} lang={lang} dim={!normal} />
         ) : null}
         {showDot ? <span class="status-dot" data-testid="status-dot" aria-hidden="true" /> : null}
@@ -418,5 +434,7 @@ export function App() {
     </LiveDecoderContext.Provider>
     </ArabEnvContext.Provider>
     </ScaleContext.Provider>
+    </FlipContext.Provider>
+    </ThemeTraitsContext.Provider>
   );
 }

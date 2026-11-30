@@ -4,8 +4,8 @@ import type { KioskState, PhaseOnlyScreenId, ScreenId, ShellOnlyScreenId, SlotFe
 export type { ShellOnlyScreenId } from '@surau/core';
 
 /**
- * The stable, short screen id the stage wears as `data-screen` (the theme contract's screen catalog, plus the three
- * phases that have no catalog screen of their own: syuruk, isyraq and tarawih keep their phase names, and the two
+ * The stable, short screen id the stage wears as `data-screen` (the theme contract's screen catalog, plus the
+ * phases that have no catalog screen of their own: syuruk, isyraq, dhuha and tarawih keep their phase names, and the two
  * full-stage content screens that are not in the catalog: tugasan and waktu-dunia).
  */
 export type StageScreenId = ScreenId | PhaseOnlyScreenId | ShellOnlyScreenId;

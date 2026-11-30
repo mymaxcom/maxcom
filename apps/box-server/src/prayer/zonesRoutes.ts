@@ -19,7 +19,7 @@ export function registerZonesRoutes(app: FastifyInstance, deps: PrayerDeps): voi
   app.get('/api/prayer/zones', async (request, reply) => {
     const settings = getSettings(db, reqSurau(request));
     const suggested = located(settings) && hasOfficialSource(settings.location.country)
-      ? suggestZone(db, settings.location.latitude as number, settings.location.longitude as number, reqSurau(request))
+      ? suggestZone(db, settings.location.latitude as number, settings.location.longitude as number, reqSurau(request), String(settings.zone.zone))
       : null;
     reply.header('Cache-Control', 'no-store');
     return {

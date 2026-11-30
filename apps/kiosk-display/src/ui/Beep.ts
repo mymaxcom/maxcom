@@ -1,10 +1,14 @@
 import { useEffect, useRef } from 'preact/hooks';
+import { isAlarmBeep } from '@surau/core';
 import type { KioskState, Settings } from '@surau/core';
 import shortUrl from '../assets/sounds/beep-short.wav';
 import longUrl from '../assets/sounds/beep-long.wav';
+import alarmUrl from '../assets/sounds/alarm.wav';
 import { isPreview } from '../data/preview.ts';
 
-export type BeepKind = 'short' | 'long';
+export type BeepKind = 'short' | 'long' | 'alarm';
+
+const URL_OF: Record<BeepKind, string> = { short: shortUrl, long: longUrl, alarm: alarmUrl };
 
 export interface BeepPlayer {
   play(kind: BeepKind, volume: number): void;
@@ -17,7 +21,7 @@ export function createAudioPlayer(): BeepPlayer {
     let el = cache[kind];
     if (!el) {
       el = document.createElement('audio');
-      el.src = kind === 'short' ? shortUrl : longUrl;
+      el.src = URL_OF[kind];
       el.preload = 'auto';
       cache[kind] = el;
     }
@@ -40,8 +44,9 @@ function player(): BeepPlayer {
   return defaultPlayer;
 }
 
-/** Short tone for the countdown start, the iqamah end warning and imsak; long tone when the time enters. */
+/** Alarm tone for syuruk, isyraq and dhuha; short tone for the countdown start, the iqamah end warning and imsak; long tone when the time enters. */
 export function kindFor(beep: NonNullable<KioskState['beep']>): BeepKind {
+  if (isAlarmBeep(beep)) return 'alarm';
   return beep === 'masukWaktu' ? 'long' : 'short';
 }
 

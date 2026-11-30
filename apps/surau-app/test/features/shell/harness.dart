@@ -26,6 +26,7 @@ import 'package:surau_app/content/image_bg.dart';
 import 'package:surau_app/content/image_prep.dart';
 import 'package:surau_app/features/common/surau_info.dart';
 import 'package:surau_app/features/enrol/enrol_flow.dart';
+import 'package:surau_app/features/enrol/enrol_screen.dart' show ScannerBuilder;
 import 'package:surau_app/features/live/fake_publisher.dart';
 import 'package:surau_app/features/live/live_screen.dart' show livePublisherProvider;
 import 'package:surau_app/features/registry.g.dart';
@@ -469,6 +470,8 @@ class ShellHarness {
     List<Override> overrides = const [],
     String? boxName,
     this.routes,
+    bool cameraAvailable = false,
+    ScannerBuilder? scanner,
   }) : settings = settingsJson(features),
        health = health ?? Map.of(healthyJson) {
     box = FakeBox(_handle);
@@ -491,8 +494,8 @@ class ShellHarness {
       clientFor: (uri) => box.client(uri),
       enrolledClient: (b) async => box.client(b.box),
       platform: 'android',
-      cameraAvailable: false,
-      scannerBuilder: (_, _, _) => const SizedBox.shrink(),
+      cameraAvailable: cameraAvailable,
+      scannerBuilder: scanner ?? (_, _, _) => const SizedBox.shrink(),
       healthPollInterval: null,
       openUrl: opener.call,
       now: fixedNow,
@@ -849,6 +852,8 @@ Future<ShellHarness> pumpShell(
   bool showName = true,
   GoldenSize size = GoldenSize.phone,
   List<Override> overrides = const [],
+  bool cameraAvailable = false,
+  ScannerBuilder? scanner,
 }) async {
   SharedPreferences.setMockInitialValues({});
   final h = ShellHarness(
@@ -859,6 +864,8 @@ Future<ShellHarness> pumpShell(
     wideLogo: wideLogo,
     showName: showName,
     overrides: overrides,
+    cameraAvailable: cameraAvailable,
+    scanner: scanner,
   );
   if (unlocked) h.unlock();
   await pumpAtSize(tester, h.app, size);

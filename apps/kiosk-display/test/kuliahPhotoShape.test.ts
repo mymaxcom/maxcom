@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 // penceramahPhoto.shape (round | square) must win in every built-in theme: a theme may colour or frame the kuliah
 // photo, but a rule that gives it its outline (border-radius, clip-path) has to name the shape it is for.
 const themesDir = join(fileURLToPath(import.meta.url), '..', '..', 'src', 'themes');
-const THEMES = ['default', 'minimal', 'colourful', 'creative', 'oldschool', 'arabic'];
+const THEMES = ['default', 'minimal', 'colourful', 'creative', 'oldschool', 'arabic', 'bar', 'flipboard'];
 
 function rules(css: string): Array<{ selector: string; body: string }> {
   const out: Array<{ selector: string; body: string }> = [];

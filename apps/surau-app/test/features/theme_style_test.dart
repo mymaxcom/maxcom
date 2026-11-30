@@ -40,6 +40,12 @@ void main() {
     expect(themeDefaultsOf('creative').semua, {'shade': 35});
     expect(themeDefaultsOf('oldschool').semua, {'shade': 35, 'goldOutline': 'on'});
   });
+  test('the default shade of bar is 35, and neither new theme has a gold outline', () {
+    expect(themeDefaultsOf('bar').semua, {'shade': 35});
+    expect(themeDefaultsOf('flipboard').semua, {'shade': 35});
+    expect(goldOutlineThemes, isNot(contains('bar')));
+    expect(goldOutlineThemes, isNot(contains('flipboard')));
+  });
   test('setValue edits one screen; null removes; an emptied screen disappears', () {
     var e = setValue(const ThemeStyleEntry(), 'kuliah', 'shade', 20);
     expect(e.skrin, {'kuliah': {'shade': 20}});

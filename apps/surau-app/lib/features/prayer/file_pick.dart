@@ -47,6 +47,12 @@ List<String> mimeTypesFor(List<String> extensions) {
   const known = {
     'csv': ['text/csv', 'text/comma-separated-values'],
     'xlsx': ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+    // The lecture timetable: a PDF or a picture.
+    'pdf': ['application/pdf'],
+    'jpg': ['image/jpeg'],
+    'jpeg': ['image/jpeg'],
+    'png': ['image/png'],
+    'webp': ['image/webp'],
     // A theme file has no registered type: providers call it a zip or a plain binary.
     'maxtheme': ['application/octet-stream', 'application/vnd.maxcom.theme+zip', 'application/zip', 'application/x-zip-compressed'],
   };

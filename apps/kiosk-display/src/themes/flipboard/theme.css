@@ -1,0 +1,696 @@
+/* MAXCOM kiosk theme: flipboard. The departure board: a split-flap clock as the hero, the next-prayer countdown on yellow
+   flaps under it, the card in a panel on the right and the prayer times as a row of flap tiles across the foot. Black
+   ground, white flaps, one signal yellow for what matters now (the countdown, the highlighted prayer, the ticker caption).
+   Every selector starts with .stage[data-template='flipboard'] (test/builtinThemes.test.ts checks it).
+
+   The digit cells and their flip are the display's (FlapText.tsx, the flap block of contract.css): this file only sizes
+   and colours them. A cell is one static tile (.fd, the tile colour is on it) with the digit in .fd__v and the hinge line
+   across its middle; during a flip three leaves cover it for 450 ms and move transform only. The cell has no padding and
+   no top border, its line height is its height, so the digit of a leaf (twice the leaf high) lands on the resting digit.
+   Nothing in this file animates, and nothing repaints each second but the cells themselves (flat colour, small radius).
+
+   Grid of every screen kind (main, content shell, phase), mockup px / 19.2:
+     brand              | dates
+     clock (flap tiles) | panel (the card, the phase plate)
+     next (countdown)   | panel
+     emergency band
+     prayer row (seven flap tiles)
+     ticker
+     source line
+   The main screen has the mockup's hero (34.4rem panel); the content and phase screens keep the same grid with the hero
+   two thirds the size and the panel wider; the four list screens (tabung, takwim, tugasan, world clocks) and the whole
+   screen azan put the clock and the count on small flaps in the top row and give the panel the whole width.
+   Chrome 91: grid, :is(), logical longhands; no filter, blend, perspective, backdrop-filter or will-change. */
+.stage[data-template='flipboard'] {
+  --paper: #0a0a0a;
+  --hair: #262626;
+  --text: #ffffff;
+  --muted: #d0d0d0;
+  --accent: #ffd400;
+  --accent-rgb: 255 212 0;
+  --ink: #000000;
+  /* the panel and the ticker ground (#1c1c1c) */
+  --glass-rgb: 28 28 28;
+  --radius-lg: 0.94rem;
+  --radius-md: 0.63rem;
+  /* the hinge line of every flap: the ground colour, cut across the tile */
+  --flap-gap: var(--paper);
+  --flap-gap-h: 0.21rem;
+  /* the live screen (live.css reads these) */
+  --live-frame-ring: rgb(var(--accent-rgb) / 0.9);
+  --live-frame-fill: rgb(var(--glass-rgb));
+  --live-veil: rgb(10 10 10 / 0.8);
+  --live-veil-dim: rgb(0 0 0 / 0.92);
+  --live-side-shadow: none;
+}
+
+/* ---- Ground ---------------------------------------------------------------------------------------------------- */
+.stage[data-template='flipboard'] .bg { background: var(--paper); }
+.stage[data-template='flipboard'] .bg__img,
+.stage[data-template='flipboard'] .bg__shade,
+.stage[data-template='flipboard'] .deco { display: none; }
+/* The surau's own picture (themeStyle bgImage): above the black ground, below every region; the shade is theirs. */
+.stage[data-template='flipboard'][data-bg='image'] .bg__menu { z-index: 0; }
+.stage[data-template='flipboard'][data-bg='image'] .bg__shade { display: block; background: rgb(0 0 0 / var(--shade, 0)); }
+.stage[data-template='flipboard'] .bg__dim { background: rgb(0 0 0 / 0.86); }
+.stage[data-template='flipboard'] :is(.ident, .clock__hm, .phase__head, .phase__centre, .source-footer, .ticker, .card, .zikir) { text-shadow: none; }
+.stage[data-template='flipboard'] .ident__logo { filter: none; }
+
+/* ---- One grid on the three screen kinds ----------------------------------------------------------------------- */
+.stage[data-template='flipboard'] :is(.screen--main, .screen--shell, .screen--phase) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 34.375rem;
+  grid-template-rows: 5.208rem auto minmax(0, 1fr) auto auto auto auto;
+  grid-template-areas:
+    'brand dates'
+    'clock panel'
+    'next panel'
+    'emerg emerg'
+    'bar bar'
+    'ticker ticker'
+    'foot foot';
+  column-gap: 2.6rem;
+  row-gap: 0;
+  padding: 1.771rem 3.125rem 0.94rem;
+}
+.stage[data-template='flipboard'] :is(.screen--main .ident, .screen--shell .shell-top, .screen--phase .phase__head) { display: contents; }
+
+/* Brand: the logo beside the name, white, bold, at the inline start of the top row. */
+.stage[data-template='flipboard'] :is(.ident__head, .screen--shell .region-brand) {
+  grid-area: brand;
+  align-self: center;
+  justify-self: start;
+  position: static;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 1.15rem;
+  color: var(--text);
+}
+.stage[data-template='flipboard'] :is(.ident__head, .region-brand) .ident__logo { height: min(4.79rem, var(--logo-cap, 999rem)); max-width: 24rem; }
+.stage[data-template='flipboard'] .screen--main.is-idle .ident__logo { height: min(4.79rem, var(--logo-cap, 999rem)); }
+.stage[data-template='flipboard'] :is(.ident__name, .brand-name) {
+  min-width: 0;
+  margin: 0;
+  color: var(--text);
+  font-size: 2.6rem;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.stage[data-template='flipboard'] .screen--main.is-idle .ident__name { font-size: 2.6rem; margin: 0; }
+.stage[data-template='flipboard'][data-kind='content'] .brand-name { --bn-fs: 2.6rem; --bn-ls: 0.03em; }
+.stage[data-template='flipboard'][data-kind='content'] .brand-text { position: static; display: block; min-width: 0; }
+
+/* Dates: two lines at the inline end of the top row, the Hijri date quieter. */
+.stage[data-template='flipboard'] :is(.ident__dates, .phase__dates, .shell-date) {
+  grid-area: dates;
+  align-self: center;
+  justify-self: end;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0;
+  color: var(--text);
+  font-size: 2.08rem;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: end;
+  white-space: nowrap;
+  opacity: 1;
+}
+.stage[data-template='flipboard'] .screen--main.is-idle .ident__dates { margin: 0; gap: 0; font-size: 2.08rem; }
+.stage[data-template='flipboard'] :is(.ident__dates, .phase__dates, .shell-date) .sep { display: none; }
+.stage[data-template='flipboard'] :is(.ident__hijri, .phase__hijri, .shell-hijri) { color: var(--muted); font-weight: 700; opacity: 1; }
+/* The content shell keeps the dates inside the brand block: they are placed on the top row's inline end. */
+.stage[data-template='flipboard'][data-kind='content'] .shell-date {
+  position: absolute;
+  top: 1.771rem;
+  inset-inline-end: 3.125rem;
+  height: 5.208rem;
+  justify-content: center;
+  margin: 0;
+}
+
+/* ---- The hero clock: hours and minutes on large flaps, AM/PM in yellow over the small seconds flaps --------------- */
+.stage[data-template='flipboard'] :is(.screen--main .clock, .screen--shell .clock--compact, .phase__clock) {
+  grid-area: clock;
+  align-self: start;
+  justify-self: start;
+  margin: 1.875rem 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: auto auto;
+  grid-template-rows: auto auto;
+  align-content: center;
+  align-items: center;
+  column-gap: 0.94rem;
+  row-gap: 0.73rem;
+  border: 0;
+  color: var(--text);
+  line-height: 1;
+  white-space: nowrap;
+  font-size: 1rem;
+}
+.stage[data-template='flipboard'] .screen--main .clock__aside { display: contents; }
+.stage[data-template='flipboard'] :is(.clock__hm, .screen--shell .clock--compact .hm, .phase__clock > .num[data-flaps='hm']) { grid-column: 1; grid-row: 1 / 3; }
+/* AM/PM (the aside's word, the compact clock's .ap, the phase clock's plain small) */
+.stage[data-template='flipboard'] :is(.clock__aside > span:not(.num), .screen--shell .clock--compact .ap, .phase__clock > small:not(.num)) {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: end;
+  margin: 0;
+  color: var(--accent);
+  font-size: 3.33rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  opacity: 1;
+}
+.stage[data-template='flipboard'] :is(.clock__aside > .num, .screen--shell .clock--compact small.num, .phase__clock > small.num) {
+  grid-column: 2;
+  grid-row: 2;
+  align-self: start;
+  margin: 0;
+  opacity: 1;
+}
+/* Without seconds the AM/PM word sits in the middle of the tiles' height. */
+.stage[data-template='flipboard'] :is(.clock__aside > span:only-child, .screen--shell .clock--compact .hm + .ap, .phase__clock > .num + small:not(.num)) { grid-row: 1 / 3; align-self: center; }
+
+/* ---- Flap cells: size and colour by where they are ------------------------------------------------------------- */
+.stage[data-template='flipboard'] [data-flaps] {
+  --cw: 10.21rem;
+  --ch: 15.63rem;
+  --cfs: 13.02rem;
+  --cg: 0.73rem;
+  --sepw: 2.71rem;
+  --sepfs: 9.4rem;
+  --flap-r: 0.83rem;
+  --flap-bg: var(--hair);
+  --flap-fg: var(--text);
+  --sep-fg: var(--text);
+  align-items: center;
+  gap: var(--cg);
+  font-family: var(--font);
+  font-weight: 800;
+  letter-spacing: 0;
+  line-height: 1;
+}
+.stage[data-template='flipboard'] [data-flaps] > .fd {
+  flex: none;
+  width: var(--cw);
+  height: var(--ch);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--flap-r);
+  background: var(--flap-bg);
+  color: var(--flap-fg);
+  font-size: var(--cfs);
+  line-height: var(--ch);
+  font-weight: 800;
+  letter-spacing: 0;
+}
+.stage[data-template='flipboard'] [data-flaps] > .fd-sep {
+  flex: none;
+  width: var(--sepw);
+  height: var(--ch);
+  color: var(--sep-fg);
+  font-size: var(--sepfs);
+  line-height: var(--ch);
+  font-weight: 800;
+}
+.stage[data-template='flipboard'] [data-flaps='s'] {
+  --cw: 3.96rem;
+  --ch: 5.73rem;
+  --cfs: 4.58rem;
+  --cg: 0.42rem;
+  --flap-r: 0.52rem;
+  --flap-gap-h: 0.1rem;
+}
+.stage[data-template='flipboard'] [data-flaps='cd'] {
+  --cw: 5.83rem;
+  --ch: 8.54rem;
+  --cfs: 7.29rem;
+  --cg: 0.42rem;
+  --sepw: 2.92rem;
+  --sepfs: 5.73rem;
+  --flap-r: 0.63rem;
+  --flap-bg: var(--accent);
+  --flap-fg: var(--ink);
+  --sep-fg: var(--accent);
+  --flap-gap-h: 0.16rem;
+}
+
+/* ---- Next prayer: the label line, then the countdown on yellow flaps ------------------------------------------- */
+.stage[data-template='flipboard'] :is(.screen--main .next, .screen--shell .next--chip, .screen--phase .next--chip) {
+  grid-area: next;
+  align-self: start;
+  justify-self: start;
+  min-width: 0;
+  max-width: 100%;
+  height: auto;
+  margin: 2rem 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--text);
+  text-align: start;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.stage[data-template='flipboard'] .screen--main .next__label {
+  display: block;
+  font-size: 2.6rem;
+  font-weight: 800;
+  line-height: 1.1;
+  opacity: 1;
+}
+.stage[data-template='flipboard'] .screen--main .next .num { display: inline-flex; margin-top: 0.73rem; color: var(--ink); font-size: 1rem; line-height: 1; }
+/* The chip of the content and phase screens, in the same shape: name and time on the label line, the count below. */
+.stage[data-template='flipboard'] :is(.screen--shell, .screen--phase) .next--chip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 1.1rem;
+  row-gap: 0.73rem;
+  white-space: nowrap;
+}
+.stage[data-template='flipboard'] :is(.screen--shell, .screen--phase) .chip-k { font-size: 2.6rem; font-weight: 800; line-height: 1.1; letter-spacing: 0; text-transform: none; color: var(--text); }
+.stage[data-template='flipboard'] :is(.screen--shell, .screen--phase) .chip-t { font-size: 2.6rem; font-weight: 700; line-height: 1.1; color: var(--muted); }
+.stage[data-template='flipboard'] :is(.screen--shell, .screen--phase) .chip-ap { font-size: 1.7rem; font-weight: 700; margin-inline-start: 0.4rem; }
+.stage[data-template='flipboard'] :is(.screen--shell, .screen--phase) .chip-cd {
+  flex-basis: 100%;
+  display: flex;
+  height: auto;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--ink);
+}
+.stage[data-template='flipboard'] :is(.screen--shell, .screen--phase) .chip-hg { display: none; }
+.stage[data-template='flipboard'] :is(.screen--shell, .screen--phase) .chip-cd > b { display: inline-flex; font-size: 1rem; line-height: 1; }
+/* For three minutes after a prayer time: "Masuk waktu" on one yellow tile. */
+.stage[data-template='flipboard'] :is(.screen--shell, .screen--phase) .chip-cd--now {
+  flex-basis: auto;
+  height: 8.54rem;
+  align-items: center;
+  padding: 0 2.2rem;
+  border-radius: 0.63rem;
+  background: var(--accent);
+  color: var(--ink);
+  font-size: 4rem;
+  font-weight: 800;
+}
+
+/* ---- The panel: the card, the phase plate ------------------------------------------------------------------------ */
+.stage[data-template='flipboard'] :is(.screen--main .content, .screen--shell .content, .screen--shell .zikir, .screen--shell > .arab-zikir, .screen--phase .phase__centre) {
+  grid-area: panel;
+  position: relative;
+  inset: auto;
+  width: auto;
+  min-width: 0;
+  min-height: 0;
+  margin: 1.875rem 0 0;
+  border-top: 0.625rem solid var(--accent);
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  background: rgb(var(--glass-rgb));
+  overflow: hidden;
+  z-index: auto;
+}
+.stage[data-template='flipboard'] .card { border-radius: 0; background: none; border: 0; box-shadow: none; }
+
+/* ---- The prayer row: seven flap tiles, the name above each ------------------------------------------------------- */
+.stage[data-template='flipboard'][data-phase] :is(.screen .pbar, .screen .strip.region-prayers) {
+  grid-area: bar;
+  position: relative;
+  inset: auto;
+  height: 9.375rem;
+  margin: 1.56rem 0 0;
+  padding: 0;
+  display: flex;
+  gap: 0.83rem;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  opacity: 1;
+}
+.stage[data-template='flipboard'][data-phase] :is(.screen .pbar, .screen .strip.region-prayers) .pcell {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  height: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+}
+.stage[data-template='flipboard'][data-phase] :is(.screen .pbar, .screen .strip.region-prayers) :is(.pcell__label, .pcell-label) {
+  flex: none;
+  height: 2.6rem;
+  margin: 0;
+  color: var(--text);
+  font-size: 1.875rem;
+  font-weight: 800;
+  line-height: 2.2rem;
+  letter-spacing: 0;
+  text-align: center;
+  text-transform: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 1;
+}
+.stage[data-template='flipboard'][data-phase] :is(.screen .pbar, .screen .strip.region-prayers) :is(.pcell__time, .pcell-time) {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  border-radius: var(--radius-md);
+  background: var(--hair);
+  color: var(--text);
+  font-size: 4.3rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  opacity: 1;
+}
+.stage[data-template='flipboard'][data-phase] :is(.screen .pbar, .screen .strip.region-prayers) .pcell.is-minor :is(.pcell__time, .pcell-time) { padding: 0; font-size: 3.6rem; opacity: 1; }
+.stage[data-template='flipboard'][data-phase] :is(.screen .pbar, .screen .strip.region-prayers) .pcell.is-current { background: none; color: var(--text); }
+.stage[data-template='flipboard'][data-phase] :is(.screen .pbar, .screen .strip.region-prayers) .pcell.is-current :is(.pcell__label, .pcell-label) { color: var(--accent); opacity: 1; }
+.stage[data-template='flipboard'][data-phase] :is(.screen .pbar, .screen .strip.region-prayers) .pcell.is-current :is(.pcell__time, .pcell-time) { background: var(--accent); color: var(--ink); }
+/* The hinge of a prayer tile: decoration only (a pack's protected rules remove it and the tile still reads). It crosses
+   the middle of the time tile, which starts under the 2.6rem name line. */
+.stage[data-template='flipboard'][data-phase] :is(.screen .pbar, .screen .strip.region-prayers) .pcell::after {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0;
+  inset-inline-end: 0;
+  top: calc(50% + 1.3rem);
+  height: 0.16rem;
+  margin-top: -0.08rem;
+  background: var(--flap-gap);
+  pointer-events: none;
+}
+
+/* ---- Content and phase screens: the hero shrinks as one block, the panel takes the room ---------------------------
+   A card of the product (tabung pages, takwim, the duty roster, the world clocks, a programme picture) and the iqamah
+   count with its hours need far more than the mockup's narrow panel: on these screens the flap clock and the countdown
+   keep their tiles at about two thirds of the main screen's size, top and bottom of a 38rem column, and the panel is
+   the rest of the row. The prayer row and the ticker do not move. */
+.stage[data-template='flipboard'] :is(.screen--shell, .screen--phase) { grid-template-columns: 38rem minmax(0, 1fr); column-gap: 2.1rem; }
+.stage[data-template='flipboard'] :is(.screen--shell, .screen--phase) [data-flaps='hm'] { --cw: 7rem; --ch: 10.8rem; --cfs: 9rem; --cg: 0.5rem; --sepw: 1.9rem; --sepfs: 6.5rem; --flap-r: 0.6rem; --flap-gap-h: 0.16rem; }
+.stage[data-template='flipboard'] :is(.screen--shell, .screen--phase) [data-flaps='s'] { --cw: 2.75rem; --ch: 4rem; --cfs: 3.2rem; --cg: 0.3rem; --flap-r: 0.36rem; --flap-gap-h: 0.1rem; }
+.stage[data-template='flipboard'] :is(.screen--shell, .screen--phase) [data-flaps='cd'] { --cw: 4.6rem; --ch: 6.7rem; --cfs: 5.7rem; --cg: 0.3rem; --sepw: 2.1rem; --sepfs: 4.5rem; --flap-r: 0.5rem; --flap-gap-h: 0.13rem; }
+.stage[data-template='flipboard'] :is(.screen--shell .clock--compact, .screen--phase .phase__clock) { column-gap: 0.6rem; row-gap: 0.5rem; }
+.stage[data-template='flipboard'] :is(.screen--shell .clock--compact .ap, .screen--phase .phase__clock > small:not(.num)) { font-size: 2.3rem; }
+/* The clock and the count stay one group, as on the main screen, centred on the panel's height (the clock row and the
+   count row share the height; the clock sits on the shared line, the count hangs under it). */
+.stage[data-template='flipboard'] :is(.screen--shell, .screen--phase) { grid-template-rows: 5.208rem minmax(0, 1fr) minmax(0, 1fr) auto auto auto auto; }
+.stage[data-template='flipboard'] :is(.screen--shell .clock--compact, .screen--phase .phase__clock) { align-self: end; }
+.stage[data-template='flipboard'] :is(.screen--shell, .screen--phase) .next--chip { align-self: start; margin-top: 1.8rem; }
+.stage[data-template='flipboard'] :is(.screen--shell, .screen--phase) :is(.chip-k, .chip-t) { font-size: 2.3rem; }
+.stage[data-template='flipboard'] :is(.screen--shell, .screen--phase) .chip-cd--now { height: 6.7rem; font-size: 3.4rem; }
+
+/* ---- Azan on the whole screen (Tetapan: Skrin penuh). screens/azan-full.css names the stage twice and loads after the
+   themes; these rules name it once more so the Flipboard grid holds: the plate across the middle, the clock on small flaps
+   in the top row, the prayer row of tiles, the source line under it. */
+.stage[data-template='flipboard'][data-azan-full][data-phase] .screen--azanfull {
+  display: grid;
+  padding: 1.771rem 3.125rem 0.94rem;
+}
+.stage[data-template='flipboard'][data-azan-full][data-phase] .screen--azanfull .phase__head { display: contents; position: static; }
+.stage[data-template='flipboard'][data-azan-full][data-phase] .screen--azanfull .phase__centre {
+  position: relative;
+  inset: auto;
+  grid-column: 1 / -1;
+  grid-row: 2 / 4;
+  width: auto;
+  margin: 1.875rem 0 0;
+  padding: 1.6rem 2.1rem;
+}
+.stage[data-template='flipboard'][data-azan-full][data-phase] .screen--azanfull .phase__title { color: var(--ink); font-size: calc(4rem * var(--scale, 1)); font-weight: 800; }
+.stage[data-template='flipboard'][data-azan-full][data-phase] .screen--azanfull .phase__big { margin: 0.4rem 0 0; color: var(--ink); font-size: 17rem; letter-spacing: -0.02em; }
+.stage[data-template='flipboard'][data-azan-full][data-phase] .screen--azanfull .azanfull__at { margin-top: 0.6rem; color: var(--ink); font-size: calc(3.2rem * var(--scale, 1)); font-weight: 800; }
+.stage[data-template='flipboard'][data-azan-full][data-phase] .screen--azanfull .source-footer { position: static; inset: auto; }
+
+/* ---- Ticker, emergency band, source line ------------------------------------------------------------------------- */
+.stage[data-template='flipboard'] .ticker {
+  grid-area: ticker;
+  height: 3.125rem;
+  margin: 1.146rem 0 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: rgb(var(--glass-rgb));
+  box-shadow: none;
+  color: var(--text);
+}
+.stage[data-template='flipboard'] .ticker__cap {
+  padding: 0 1.15rem;
+  background: var(--accent);
+  color: var(--ink);
+  font-size: 1.46rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+}
+.stage[data-template='flipboard'] :is(.ticker__track, .ticker__static) { font-size: 1.67rem; font-weight: 600; }
+.stage[data-template='flipboard'] .ticker__dot { color: var(--accent); }
+.stage[data-template='flipboard'] .emergency-band {
+  grid-area: emerg;
+  position: relative;
+  inset: auto;
+  margin: 1.2rem 0 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--accent);
+  color: var(--ink);
+  font-size: 1.46rem;
+  font-weight: 800;
+}
+.stage[data-template='flipboard'] .source-footer {
+  grid-area: foot;
+  position: static;
+  margin: 0.4rem 0 0;
+  color: var(--muted);
+  font-size: 0.94rem;
+  opacity: 1;
+}
+
+/* ---- Main screen with nothing in rotation: the hero takes the whole middle, centred ------------------------------- */
+.stage[data-template='flipboard'] .screen--main.is-idle .content { display: none; }
+.stage[data-template='flipboard'] .screen--main.is-idle :is(.clock, .next) { grid-column: 1 / -1; justify-self: center; align-self: start; }
+.stage[data-template='flipboard'] .screen--main.is-idle .clock { margin-top: 2.2rem; }
+.stage[data-template='flipboard'] .screen--main.is-idle .next { margin-top: 2.2rem; padding: 0; font-size: 1rem; text-align: center; }
+.stage[data-template='flipboard'] .screen--main.is-idle .next__label { font-size: 2.9rem; }
+.stage[data-template='flipboard'] .screen--main.is-idle .next .num { margin-top: 0.9rem; font-size: 1rem; }
+.stage[data-template='flipboard'] .screen--main.is-idle .next [data-flaps='cd'] { --cw: 6.6rem; --ch: 9.7rem; --cfs: 8.25rem; --sepw: 3.2rem; --sepfs: 6.4rem; }
+
+/* ---- Phases: the plate is the panel, white with black words --------------------------------------------------------- */
+.stage[data-template='flipboard'] .screen--phase .phase__centre {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 1.6rem 2.1rem;
+  background: var(--text);
+  color: var(--ink);
+  text-align: center;
+}
+.stage[data-template='flipboard'] .screen--phase .phase__title { margin: 0; color: var(--ink); font-size: calc(3rem * var(--scale, 1)); font-weight: 800; line-height: 1.15; }
+.stage[data-template='flipboard'] .screen--phase .phase__big { margin: 0.6rem 0 0; color: var(--ink); font-size: 11rem; font-weight: 800; line-height: 1; letter-spacing: -0.02em; }
+.stage[data-template='flipboard'] .screen--phase .phase__big.is-warning { animation: none; padding: 0 1.6rem; border-radius: var(--radius-md); background: var(--accent); color: var(--ink); }
+.stage[data-template='flipboard'] .screen--phase .phase__sub { margin: 1rem 0 0; color: var(--ink); font-size: calc(2.2rem * var(--scale, 1)); font-weight: 800; opacity: 1; }
+.stage[data-template='flipboard'] .screen--phase .phase__time { margin: 0.8rem 0 0; color: var(--ink); font-size: 8.4rem; font-weight: 800; }
+.stage[data-template='flipboard'] .screen--phase .phase__calm .phase__title { font-size: calc(3.6rem * var(--scale, 1)); max-width: 100%; }
+.stage[data-template='flipboard'] .screen--phase .phase__calm .phase__sub { font-size: calc(2.2rem * var(--scale, 1)); }
+.stage[data-template='flipboard'] .screen--phase .azanfull__at { margin-top: 0.8rem; color: var(--ink); font-size: 3rem; font-weight: 800; }
+
+/* Azan on the whole screen: the plate takes the middle row across, the clock steps up into the top row, small. */
+.stage[data-template='flipboard'][data-phase] .screen--azanfull .phase__centre { grid-column: 1 / -1; grid-row: 2 / 4; }
+.stage[data-template='flipboard'][data-phase] .screen--azanfull .phase__clock { grid-row: 1; grid-column: 1 / -1; justify-self: center; align-self: center; margin: 0; }
+.stage[data-template='flipboard'][data-phase] .screen--azanfull .phase__clock [data-flaps='hm'] { --cw: 3.4rem; --ch: 4.9rem; --cfs: 4.1rem; --cg: 0.26rem; --sepw: 1.2rem; --sepfs: 3rem; --flap-r: 0.42rem; --flap-gap-h: 0.1rem; }
+.stage[data-template='flipboard'][data-phase] .screen--azanfull .phase__clock [data-flaps='s'] { --cw: 1.6rem; --ch: 2.2rem; --cfs: 1.8rem; --cg: 0.16rem; --flap-r: 0.26rem; }
+.stage[data-template='flipboard'][data-phase] .screen--azanfull .phase__clock > small:not(.num) { font-size: 1.5rem; }
+.stage[data-template='flipboard'][data-phase] .screen--azanfull .phase__clock { column-gap: 0.5rem; row-gap: 0.2rem; }
+
+/* Solat, tarawih: the dimmed look. The flaps go quiet grey, the highlighted prayer keeps yellow words on a dark tile. */
+.stage[data-template='flipboard'][data-dim='true'] .screen--phase .phase__centre { background: rgb(var(--glass-rgb)); color: var(--muted); }
+.stage[data-template='flipboard'][data-dim='true'] .screen--phase :is(.phase__title, .phase__sub) { color: var(--muted); }
+.stage[data-template='flipboard'][data-dim='true'] [data-flaps] { --flap-fg: var(--muted); --sep-fg: var(--muted); }
+.stage[data-template='flipboard'][data-dim='true'] [data-flaps='cd'] { --flap-bg: var(--hair); --flap-fg: var(--accent); --sep-fg: var(--accent); }
+.stage[data-template='flipboard'][data-dim='true'][data-phase] :is(.screen .pbar, .screen .strip.region-prayers) :is(.pcell__time, .pcell-time) { color: var(--muted); }
+.stage[data-template='flipboard'][data-dim='true'][data-phase] :is(.screen .pbar, .screen .strip.region-prayers) .pcell.is-current :is(.pcell__time, .pcell-time) { background: var(--hair); color: var(--accent); box-shadow: inset 0 0 0 0.21rem var(--accent); }
+.stage[data-template='flipboard'][data-dim='true'] :is(.ident__name, .ident__dates, .phase__dates, .chip-k, .chip-t) { color: var(--muted); }
+
+/* No prayer data: no row, no chip; the flap clock, the date and the message across the middle. */
+.stage[data-template='flipboard'][data-phase='noData'] .phase__centre {
+  grid-column: 1 / -1;
+  grid-row: 2 / -1;
+  margin: 1.875rem 0 3rem;
+  border: 0;
+  background: none;
+  color: var(--text);
+}
+.stage[data-template='flipboard'] .phase__nodata { align-items: center; }
+.stage[data-template='flipboard'] .phase__nodata .clock { display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; column-gap: 0.94rem; row-gap: 0.73rem; align-items: center; margin: 0; line-height: 1; }
+.stage[data-template='flipboard'] .phase__nodata .clock__aside { display: contents; }
+.stage[data-template='flipboard'] .phase__date { margin-top: 1.6rem; color: var(--text); font-size: 2.6rem; font-weight: 700; opacity: 1; }
+.stage[data-template='flipboard'] .phase__nodata .phase__title { margin-top: 1.6rem; color: var(--muted); font-size: calc(2.2rem * var(--scale, 1)); font-weight: 600; opacity: 1; }
+
+/* ---- Live (framed): the video in the frame, the side column carries the board: the flap clock across the column's
+   width with AM/PM (and the seconds) on a line under it, then the next prayer and its yellow count. While the video
+   plays only the changed cells repaint, on tiles of about 85 by 120 device px at the TV box size. */
+.stage[data-template='flipboard'] .screen--live .live-screen__time .region-clock.clock--compact { display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; column-gap: 0.6rem; row-gap: 0.5rem; align-items: center; justify-content: center; }
+.stage[data-template='flipboard'] .screen--live .clock--compact .hm { grid-column: 1 / -1; grid-row: 1; }
+.stage[data-template='flipboard'] .screen--live .clock--compact small.num { grid-column: 1; grid-row: 2; justify-self: end; margin: 0; }
+.stage[data-template='flipboard'] .screen--live .live-screen__time .clock--compact small.ap { grid-column: 1 / -1; grid-row: 2; justify-self: center; margin: 0; color: var(--accent); font-size: 2rem; font-weight: 800; opacity: 1; }
+.stage[data-template='flipboard'] .screen--live .live-screen__time .clock--compact small.num + small.ap { grid-column: 2; justify-self: start; }
+.stage[data-template='flipboard'] .screen--live [data-flaps='hm'] { --cw: 4.4rem; --ch: 6.4rem; --cfs: 5.4rem; --cg: 0.3rem; --sepw: 1.3rem; --sepfs: 4rem; --flap-r: 0.45rem; --flap-gap-h: 0.12rem; }
+.stage[data-template='flipboard'] .screen--live [data-flaps='s'] { --cw: 2rem; --ch: 2.9rem; --cfs: 2.35rem; --cg: 0.2rem; --flap-r: 0.3rem; }
+.stage[data-template='flipboard'] .screen--live [data-flaps='cd'] { --cw: 3rem; --ch: 4.4rem; --cfs: 3.6rem; --cg: 0.21rem; --sepw: 1.2rem; --sepfs: 2.9rem; --flap-r: 0.36rem; --flap-gap-h: 0.1rem; }
+.stage[data-template='flipboard'] .screen--live .next--chip { background: none; border: 0; color: var(--text); box-shadow: none; }
+.stage[data-template='flipboard'] .screen--live .chip-k { color: var(--text); font-size: 2.2rem; letter-spacing: 0; text-transform: none; }
+.stage[data-template='flipboard'] .screen--live .chip-t { font-size: 2.4rem; }
+.stage[data-template='flipboard'] .screen--live .chip-t { color: var(--muted); }
+.stage[data-template='flipboard'] .screen--live .chip-hg { display: none; }
+.stage[data-template='flipboard'][data-kind='live'] .screen--live .next--chip .chip-cd { background: none; padding: 0; height: auto; margin-top: 0.6rem; color: var(--ink); }
+.stage[data-template='flipboard'] .screen--live .chip-cd > b { display: inline-flex; font-size: 1rem; }
+.stage[data-template='flipboard'][data-kind='live'] .screen--live .next--chip .chip-cd.chip-cd--now { padding: 0.4rem 1.2rem; border-radius: var(--radius-md); background: var(--accent); color: var(--ink); font-size: 1.8rem; }
+.stage[data-template='flipboard'] :is(.live-screen__ident, .live-screen__time) { background: none; border: 0; box-shadow: none; }
+.stage[data-template='flipboard'] .live-screen__ident .brand-name { color: var(--text); font-size: 1.6rem; letter-spacing: 0.03em; white-space: normal; }
+.stage[data-template='flipboard'] .live-strip { background: rgb(var(--glass-rgb)); border: 0; border-top: 0.42rem solid var(--accent); border-radius: 0 0 var(--radius-lg) var(--radius-lg); box-shadow: none; color: var(--text); text-shadow: none; }
+.stage[data-template='flipboard'] .live-strip__tag { background: var(--accent); color: var(--ink); border: 0; }
+.stage[data-template='flipboard'] .live-strip__label { color: var(--accent); }
+.stage[data-template='flipboard'] .live-strip .sep { background: var(--accent); }
+/* The notice of syuruk, isyraq or dhuha in the strip's place: the strip's field with its yellow rule along the top,
+   the figures in yellow. */
+.stage[data-template='flipboard'] .live-notice { background: rgb(var(--glass-rgb)); border: 0; border-top: 0.42rem solid var(--accent); border-radius: 0 0 var(--radius-lg) var(--radius-lg); box-shadow: none; color: var(--text); text-shadow: none; }
+.stage[data-template='flipboard'] .live-notice__value { color: var(--accent); }
+.stage[data-template='flipboard'] .live-screen__waiting { color: var(--text); }
+.stage[data-template='flipboard'] .live-screen__waiting-tag { color: var(--accent); }
+
+/* ---- Content screens: the card inside the panel ----------------------------------------------------------------- */
+.stage[data-template='flipboard'][data-kind='content'] .eyebrow { color: var(--accent); }
+.stage[data-template='flipboard'][data-kind='content'] .kul-photo { border-color: var(--accent); }
+/* Kuliah in the panel: the photo and the words; the book's cover steps aside (its title stays in the facts line). */
+.stage[data-template='flipboard'][data-kind='content'] .kuliah { gap: 2.4rem; padding: 1.6rem 2.4rem; }
+.stage[data-template='flipboard'][data-kind='content'] .kuliah .kul-kitab { display: none; }
+.stage[data-template='flipboard'][data-kind='content'] .kuliah .kul-photo,
+.stage[data-template='flipboard'][data-kind='content'] .kuliah.has-kitab .kul-photo { width: 15rem; height: 15rem; }
+.stage[data-template='flipboard'][data-kind='content'] .kul-label { color: var(--accent); }
+/* The ayat in the panel: the words a step larger than the whole-stage card's (its fit still shrinks a long one). */
+.stage[data-template='flipboard'][data-kind='content'] .card--ayat { --boost: 1.9; }
+/* The panel is about 54rem by 30rem: the kuliah words start a step smaller than on the whole stage (the card's fit
+   still shrinks a long name, the menu's text size still grows them), so a large text size never runs out of the top. */
+.stage[data-template='flipboard'][data-kind='content'] .kuliah .kul-body { max-height: 100%; }
+.stage[data-template='flipboard'][data-kind='content'] .kul-day-word { font-size: calc(2.6rem * var(--scale, 1) * var(--fit, 1)); }
+.stage[data-template='flipboard'][data-kind='content'] .kul-day-date { font-size: calc(2.2rem * var(--scale, 1) * var(--fit, 1)); }
+.stage[data-template='flipboard'][data-kind='content'] .kul-label { font-size: calc(2rem * var(--scale, 1) * var(--fit, 1)); margin-top: calc(0.8rem * var(--fit, 1)); }
+.stage[data-template='flipboard'][data-kind='content'] .kul-name { font-size: calc(4.2rem * var(--scale, 1) * var(--fit, 1)); }
+.stage[data-template='flipboard'][data-kind='content'] .kul-topic { font-size: calc(2.6rem * var(--scale, 1) * var(--fit, 1)); }
+.stage[data-template='flipboard'][data-kind='content'] .kul-facts { margin-top: calc(1.4rem * var(--fit, 1)); }
+.stage[data-template='flipboard'][data-kind='content'] .kul-facts span { font-size: 1.15rem; }
+.stage[data-template='flipboard'][data-kind='content'] .kul-facts b { font-size: calc(1.8rem * var(--scale, 1) * var(--fit, 1)); }
+/* The Arabic-led zikir in the panel: the ring, the doa and the count at two thirds of their whole-stage size, the
+   label along the panel's top. */
+.stage[data-template='flipboard'][data-kind='content'] .arab-zikir { --zk: 0.66; }
+.stage[data-template='flipboard'][data-kind='content'] .arab-zikir.is-l { --zk: 0.5; }
+.stage[data-template='flipboard'][data-kind='content'] .arab-zikir.is-m { --zk: 0.4; }
+.stage[data-template='flipboard'][data-kind='content'] .arab-zikir.is-s { --zk: 0.32; }
+.stage[data-template='flipboard'][data-kind='content'] .arab-zikir .zk-ring { width: 26rem; height: 26rem; }
+.stage[data-template='flipboard'][data-kind='content'] .arab-zikir .zk-side { inset-inline-start: 1.6rem; top: 1.2rem; width: auto; transform: none; }
+.stage[data-template='flipboard'][data-kind='content'] .arab-zikir .zk-text { inset-inline-start: 2.4rem; inset-inline-end: 12rem; top: 4rem; bottom: 1.6rem; }
+.stage[data-template='flipboard'][data-kind='content'] .arab-zikir .zk-count { inset-inline-end: 1.2rem; width: 10.5rem; }
+.stage[data-template='flipboard'][data-kind='content'] .arab-zikir .zk-count b { font-size: 6.4rem; }
+.stage[data-template='flipboard'][data-kind='content'] .arab-zikir .zk-count span { font-size: 1.4rem; }
+
+/* ---- The board: the four screens of figures and lists (tabung, takwim, tugasan, world clocks) ---------------------
+   These cards are drawn for the whole width and set for reading from the back of the surau. On them the flap clock and
+   the countdown move up into the top row on small flaps, the two dates go under the name, and the panel takes the width. */
+.stage[data-template='flipboard'][data-kind='content']:is([data-screen='tabung'], [data-screen='takwim'], [data-screen='tugasan'], [data-screen='waktu-dunia']) .screen--shell {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-rows: 6.2rem minmax(0, 1fr) auto auto auto auto;
+  grid-template-areas:
+    'brand clock next'
+    'panel panel panel'
+    'emerg emerg emerg'
+    'bar bar bar'
+    'ticker ticker ticker'
+    'foot foot foot';
+  column-gap: 2.4rem;
+}
+.stage[data-template='flipboard'][data-kind='content']:is([data-screen='tabung'], [data-screen='takwim'], [data-screen='tugasan'], [data-screen='waktu-dunia']) .screen--shell :is(.clock--compact, .next--chip) { align-self: center; margin: 0; }
+.stage[data-template='flipboard'][data-kind='content']:is([data-screen='tabung'], [data-screen='takwim'], [data-screen='tugasan'], [data-screen='waktu-dunia']) .screen--shell .clock--compact { column-gap: 0.42rem; row-gap: 0.21rem; }
+.stage[data-template='flipboard'][data-kind='content']:is([data-screen='tabung'], [data-screen='takwim'], [data-screen='tugasan'], [data-screen='waktu-dunia']) .screen--shell .clock--compact .ap { font-size: 1.5rem; }
+.stage[data-template='flipboard'][data-kind='content']:is([data-screen='tabung'], [data-screen='takwim'], [data-screen='tugasan'], [data-screen='waktu-dunia']) .screen--shell [data-flaps='hm'] { --cw: 3.4rem; --ch: 5rem; --cfs: 4.1rem; --cg: 0.26rem; --sepw: 1.2rem; --sepfs: 3rem; --flap-r: 0.42rem; --flap-gap-h: 0.1rem; }
+.stage[data-template='flipboard'][data-kind='content']:is([data-screen='tabung'], [data-screen='takwim'], [data-screen='tugasan'], [data-screen='waktu-dunia']) .screen--shell [data-flaps='s'] { --cw: 1.6rem; --ch: 2.3rem; --cfs: 1.85rem; --cg: 0.16rem; --flap-r: 0.26rem; }
+.stage[data-template='flipboard'][data-kind='content']:is([data-screen='tabung'], [data-screen='takwim'], [data-screen='tugasan'], [data-screen='waktu-dunia']) .screen--shell [data-flaps='cd'] { --cw: 2.8rem; --ch: 4.1rem; --cfs: 3.4rem; --cg: 0.21rem; --sepw: 1.2rem; --sepfs: 2.7rem; --flap-r: 0.36rem; --flap-gap-h: 0.1rem; }
+.stage[data-template='flipboard'][data-kind='content']:is([data-screen='tabung'], [data-screen='takwim'], [data-screen='tugasan'], [data-screen='waktu-dunia']) .screen--shell .next--chip { flex-wrap: nowrap; align-items: center; column-gap: 0.8rem; }
+.stage[data-template='flipboard'][data-kind='content']:is([data-screen='tabung'], [data-screen='takwim'], [data-screen='tugasan'], [data-screen='waktu-dunia']) .screen--shell :is(.chip-k, .chip-t) { font-size: 1.9rem; }
+.stage[data-template='flipboard'][data-kind='content']:is([data-screen='tabung'], [data-screen='takwim'], [data-screen='tugasan'], [data-screen='waktu-dunia']) .screen--shell .chip-cd { flex-basis: auto; margin-inline-start: 0.4rem; }
+.stage[data-template='flipboard'][data-kind='content']:is([data-screen='tabung'], [data-screen='takwim'], [data-screen='tugasan'], [data-screen='waktu-dunia']) .screen--shell .chip-cd--now { height: 4.1rem; padding: 0 1.2rem; font-size: 1.9rem; }
+.stage[data-template='flipboard'][data-kind='content']:is([data-screen='tabung'], [data-screen='takwim'], [data-screen='tugasan'], [data-screen='waktu-dunia']) .shell-date {
+  position: static;
+  height: auto;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  justify-content: flex-start;
+  align-self: flex-start;
+  margin-top: 0.1rem;
+  font-size: 1.5rem;
+  line-height: 1.2;
+  text-align: start;
+}
+.stage[data-template='flipboard'][data-kind='content']:is([data-screen='tabung'], [data-screen='takwim'], [data-screen='tugasan'], [data-screen='waktu-dunia']) .brand-text { display: flex; flex-direction: column; align-items: flex-start; }
+.stage[data-template='flipboard'][data-kind='content']:is([data-screen='tabung'], [data-screen='takwim'], [data-screen='tugasan'], [data-screen='waktu-dunia']) .shell-date .sep { display: none; }
+.stage[data-template='flipboard'][data-kind='content']:is([data-screen='tabung'], [data-screen='takwim'], [data-screen='tugasan'], [data-screen='waktu-dunia']) .brand-name { font-size: 2.2rem; }
+.stage[data-template='flipboard'][data-kind='content']:is([data-screen='tabung'], [data-screen='takwim'], [data-screen='tugasan'], [data-screen='waktu-dunia']) .ident__logo { height: min(4.4rem, var(--logo-cap, 999rem)); }
+.stage[data-template='flipboard'][data-kind='content']:is([data-screen='tabung'], [data-screen='takwim'], [data-screen='tugasan'], [data-screen='waktu-dunia']) .content { margin-top: 1.3rem; }
+/* The tabung's own panels sit on the panel ground: one ground, the funds and the code on the tile colour. */
+.stage[data-template='flipboard'][data-kind='content'] .tabung {
+  --tb-amt: var(--text); --tb-muted: var(--muted); --tb-title: var(--accent); --tb-qr-h: var(--accent); --tb-on-acc: var(--ink);
+  --tb-row-bg: var(--hair); --tb-row-border: 0; --tb-track: rgb(255 255 255 / 0.14); --tb-fill: var(--accent); --tb-pct: var(--accent);
+  --tb-ring: var(--accent); --tb-dot: rgb(255 255 255 / 0.24); --tb-hair: rgb(255 255 255 / 0.12);
+  --tb-hot-bg: var(--hair);
+}
+/* The panel is a little lower than the default's card band (the row of tiles is taller than a strip): the rows a step smaller. */
+.stage[data-template='flipboard'][data-kind='content'] .tabung__rows.n-2 { --nm: 2.6rem; --amt: 6.6rem; --barh: 1.5rem; --pct: 3.2rem; --tgt: 1.56rem; --rpad: 1rem; }
+.stage[data-template='flipboard'][data-kind='content'] .tabung__rows.n-3 { --nm: 1.95rem; --amt: 4.4rem; --barh: 1.15rem; --pct: 2.3rem; --tgt: 1.3rem; --rpad: 0.35rem; }
+.stage[data-template='flipboard'][data-kind='content'] .tabung__rows.n-4 { --nm: 1.8rem; --amt: 3.7rem; --barh: 1rem; --pct: 2rem; --tgt: 1.25rem; --rpad: 0.35rem; }
+.stage[data-template='flipboard'][data-kind='content'] :is(.tabung__panel, .tabung__qr) { background: none; border: 0; box-shadow: none; }
+
+/* ---- Free text over a menu picture (spec 6.3) --------------------------------------------------------------------
+   Flipboard always reads light on black: over any picture, light or dark, each group of free text (the name, the dates,
+   the clock with its AM/PM, the next-prayer line, the count row, the source line) sits on a black plate, so the white
+   words, the yellow and the colons between the tiles stay as they are. ONE plate per group. */
+.stage[data-template='flipboard'][data-pic='dark'] { --plate-bg: rgb(10 10 10 / 0.82); }
+.stage[data-template='flipboard'][data-pic='light'] { --plate-bg: rgb(10 10 10 / 0.9); }
+.stage[data-template='flipboard'][data-pic] .screen :is(.ident__name, .brand-name, .ident__dates, .phase__dates, .shell-date, .next__label, .chip-k, .chip-t, .source-footer.free-text, .clock, .clock--compact, .phase__clock, [data-flaps='cd'], .phase__nodata .phase__title) {
+  background-color: var(--plate-bg);
+  box-shadow: 0 0 0 var(--plate-pad) var(--plate-bg);
+  border-radius: var(--plate-radius);
+}
+.stage[data-template='flipboard'][data-pic] .screen .phase__plate { padding: 0; }

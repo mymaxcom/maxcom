@@ -15,6 +15,7 @@ import type { YoutubeService } from './youtube/api.ts';
 import { YoutubeError, youtubeErrorCode, youtubeErrorStatus, youtubeErrorText } from './youtube/oauth.ts';
 import type { YoutubeReason } from './youtube/oauth.ts';
 import { YOUTUBE_AT_BOX_MSG, readYoutubeFlag } from '../sync/youtubeBoxCloud.ts';
+import { NOTICE_AT_SURAU_MSG, readLiveNotice } from '../sync/liveNoticeCloud.ts';
 
 export interface LiveRouteDeps {
   sessions: LiveSessions;
@@ -31,6 +32,8 @@ export interface LiveRouteDeps {
    * from before, until the box takes it over).
    */
   cloud?: boolean;
+  /** The clock (the cloud's notice reads the age of the pushed row with it). */
+  now?: () => Date;
   /** Announces the settings version of the surau after a write (the box passes its change bus); the route calls it only when something was written. */
   announceSettings?: (surauId: string) => void;
 }
@@ -223,8 +226,13 @@ export function registerLiveRoutes(app: FastifyInstance, deps: LiveRouteDeps): v
     const r = request.server.surau.db.prepare('SELECT name FROM users WHERE id = ?').get(a.userId) as { name?: unknown } | undefined;
     return typeof r?.name === 'string' ? r.name.slice(0, 80) : '';
   };
-  app.get('/api/live/notice', async (_request, reply) => reply.header('Cache-Control', 'no-store').send(sessions.noticeView()));
+  // On the cloud there is no session: the notice is the one the surau's box pushed (`sync/liveNoticeCloud.ts`), `active:false` when none or too old.
+  app.get('/api/live/notice', async (request, reply) =>
+    reply.header('Cache-Control', 'no-store').send(deps.cloud === true ? readLiveNotice(request.server.surau.db, reqSurau(request), (deps.now?.() ?? new Date()).getTime()) : sessions.noticeView()),
+  );
   app.patch('/api/live/notice', async (request, reply) => {
+    // the notice is edited where the live runs: over the cloud it is refused, never lost
+    if (deps.cloud === true) return reply.code(409).header('Cache-Control', 'no-store').send({ errors: [NOTICE_AT_SURAU_MSG], code: 'at_surau_only' });
     try {
       const b = request.body;
       if (typeof b !== 'object' || b === null || !('editedText' in b)) throw new LiveError(400, 'bad_notice', LIVE_MSG.badNotice);

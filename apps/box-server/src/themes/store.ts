@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
-import { isBuiltInTheme, SCREEN_IDS, THEME_BUNDLE_FORMAT, THEME_CONTRACT } from '@surau/core';
+import { isBuiltInTheme, isPackTombstone, SCREEN_IDS, THEME_BUNDLE_FORMAT, THEME_CONTRACT } from '@surau/core';
 import type { InstalledPack } from '@surau/core';
 import { AssetError, deletePackAsset, getAssetPath, putAsset } from '../assets/store.ts';
 import { keepFolderBeforeDelete, keepMediaBeforeDelete } from '../assets/video.ts';
@@ -113,6 +113,57 @@ export function buildBundleCss(files: PackFiles, base: string): string {
   return `${out.join('\n')}\n`;
 }
 
+/** The surau ids that hold a stored `themeStyle` row (a box: its own; the cloud: every surau). */
+function surauIdsWithThemeStyle(db: DatabaseSync): string[] {
+  return db.prepare("SELECT DISTINCT surau_id FROM settings WHERE feature = 'themeStyle'").all()
+    .map((r) => r.surau_id).filter((x): x is string => typeof x === 'string');
+}
+
+/**
+ * A pack stored before a release added a built-in theme of the same name (an uploaded `bar` or `flipboard`) must not
+ * stop the surau's packs map from being written, and the TV shows the built-in. Each such record is replaced by the
+ * removal marker (so the retirement travels to the other boxes and the cloud), its extracted folder goes, and on a box
+ * its stored file too when no other record uses it. The surau's `styles` entry of that name stays (it now styles the
+ * built-in) and `kioskTemplate.templateId` is not touched. Runs at start; a second run finds nothing. Returns the
+ * retired names, each once.
+ */
+export function retireCollidingPacks(
+  db: DatabaseSync,
+  opts: { dataDir: string; now: Date; role?: 'box' | 'cloud' },
+): string[] {
+  const retired = new Set<string>();
+  for (const surauId of surauIdsWithThemeStyle(db)) {
+    const row = db.prepare("SELECT json FROM settings WHERE surau_id = ? AND feature = 'themeStyle'").get(surauId);
+    let packs: Record<string, unknown> = {};
+    try {
+      const parsed: unknown = typeof row?.json === 'string' ? JSON.parse(row.json) : null;
+      const p = typeof parsed === 'object' && parsed !== null ? (parsed as { packs?: unknown }).packs : undefined;
+      if (typeof p === 'object' && p !== null && !Array.isArray(p)) packs = p as Record<string, unknown>;
+    } catch { continue; }
+    for (const name of Object.keys(packs)) {
+      if (!isBuiltInTheme(name) || isPackTombstone(packs[name])) continue;
+      const rec = packs[name];
+      const assetId = typeof rec === 'object' && rec !== null && typeof (rec as { assetId?: unknown }).assetId === 'string' ? (rec as { assetId: string }).assetId : null;
+      try {
+        putFeature(db, 'themeStyle', { packs: { [name]: { removed: true } } }, 'system', undefined, surauId);
+      } catch (error) {
+        console.error(`theme ${name} (surau ${surauId}) is named like a built-in theme and could not be retired: ${error instanceof Error ? error.message : String(error)}`);
+        continue;
+      }
+      const dir = join(themesDirOf(opts.dataDir), name);
+      keepFolderBeforeDelete(opts.dataDir, relative(opts.dataDir, dir));
+      rmSync(dir, { recursive: true, force: true });
+      if (assetId !== null && opts.role !== 'cloud') {
+        const stillUsed = Object.values(getSettings(db, surauId).themeStyle.packs).some((p) => p.assetId === assetId);
+        if (!stillUsed) deletePackAsset(db, opts.dataDir, assetId, (rel) => keepMediaBeforeDelete(opts.dataDir, rel));
+      }
+      console.log(`${opts.now.toISOString()} theme ${name} (surau ${surauId}) is a built-in theme now: the uploaded theme of that name was retired`);
+      retired.add(name);
+    }
+  }
+  return [...retired];
+}
+
 interface Staged { buf: Buffer; at: number; name: string; version: number }
 
 export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
@@ -180,6 +231,7 @@ export function createThemeStore(deps: ThemeStoreDeps): ThemeStore {
       else pruneVersions(entry, new Set([hashOf(rec.assetId)]));
     }
   }
+  retireCollidingPacks(db, { dataDir, now: deps.now(), role: cloudRole ? 'cloud' : 'box' });
   startUpClean();
 
   function dropStaged(id: string): void {

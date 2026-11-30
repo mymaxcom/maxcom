@@ -106,6 +106,7 @@ final liveBoxNoticeProvider = FutureProvider<BoxLiveNotice?>((ref) async {
   ref.watch(liveBoxProvider.select((b) => b.noticeRev));
   // a session opened or ended (here or on another device): the notice is read again
   ref.watch(liveBoxProvider.select((b) => b.sessionId != null || b.otherLive != null));
+  final viaCloud = ref.watch(isCloudGatewayProvider);
   final gateway = ref.watch(gatewayProvider);
   if (gateway == null || !can(ref.watch(rolesProvider), 'live:control')) return null;
   try {
@@ -115,9 +116,14 @@ final liveBoxNoticeProvider = FutureProvider<BoxLiveNotice?>((ref) async {
     // if YouTube still says the broadcast is live. A status that does not answer, or does not say, keeps the notice.
     // While this device's own live is running or starting (the controller holds its session id) a momentary
     // `session: null` is a race with the box, not the end: the notice is kept.
+    // Through the MAXCOM cloud (the phone is not on the surau Wi-Fi) the cloud holds the notice the box pushed but
+    // no session object: its status always says `session: null`, so that is not the end of the live. The notice alone
+    // decides (the cloud lets it lapse when the box stops renewing it), and the slow poll below keeps it current.
     if (ref.read(liveBoxProvider).sessionId == null) {
-      final over = await _boxSessionOver(gateway);
-      if (over == true) return null;
+      if (!viaCloud) {
+        final over = await _boxSessionOver(gateway);
+        if (over == true) return null;
+      }
       // The banner follows the box (B13): while it is shown, a slow poll of the box's status stays alive, so it
       // goes within one poll after the live ends. A read that failed is tried again by the same poll instead of
       // leaving the banner up for good.

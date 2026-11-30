@@ -6,7 +6,7 @@ import { makeView } from './helpers.tsx';
 import type { KioskView } from '../src/data/kiosk.ts';
 import type { ContentView } from '../src/data/content.ts';
 import type { ElMetrics } from '../src/themes/health.ts';
-import minSizes from '../src/themes/minSizes.json';
+import minSizes from '../src/themes/minSizes.json' with { type: 'json' };
 
 const holder = vi.hoisted(() => ({
   view: null as unknown as KioskView,
@@ -123,7 +123,7 @@ describe('the health check', () => {
 
 
   it('the size table was measured for every built-in theme', () => {
-    expect(Object.keys(MIN).sort()).toEqual(['arabic', 'colourful', 'creative', 'default', 'minimal', 'oldschool']);
+    expect(Object.keys(MIN).sort()).toEqual(['arabic', 'bar', 'colourful', 'creative', 'default', 'flipboard', 'minimal', 'oldschool']);
     for (const t of Object.values(MIN)) {
       expect(Object.keys(t)).toEqual(expect.arrayContaining(['biasa', 'azan', 'iqamah']));
       for (const screen of Object.values(t)) for (const rem of Object.values(screen)) expect(rem).toBeGreaterThan(0);
@@ -198,10 +198,11 @@ describe('the health check', () => {
     expect(checkScreenHealth(stage, 'biasa', { logoSet: false, base: 'creative', viewport: vp, measure: m }).failed).toEqual(['clock']);
   });
 
-  it('syuruk, isyraq and tarawih require the clock and the prayer times', () => {
+  it('syuruk, isyraq, dhuha and tarawih require the clock and the prayer times', () => {
     expect(requiredRoles('tarawih', false)).toEqual(['clock', 'prayers']);
     expect(requiredRoles('syuruk', false)).toEqual(['clock', 'prayers']);
     expect(requiredRoles('isyraq', true)).toEqual(['clock', 'prayers', 'logo']);
+    expect(requiredRoles('dhuha', true)).toEqual(['clock', 'prayers', 'logo']);
   });
 
   it('a screen with no table entry uses the smallest value of that role across the theme', () => {

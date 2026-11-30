@@ -430,5 +430,261 @@
       "clock": 1,
       "next": 1
     }
+  },
+  "bar": {
+    "biasa": {
+      "clock": 1,
+      "next": 3.125,
+      "prayers": 1,
+      "logo": 4.999
+    },
+    "kuliah": {
+      "next": 1,
+      "clock": 3.333,
+      "prayers": 1,
+      "logo": 4.999
+    },
+    "iqamah": {
+      "clock": 3.333,
+      "next": 1,
+      "countdown": 11.25,
+      "prayers": 1,
+      "logo": 4.999
+    },
+    "pengumuman": {
+      "next": 1,
+      "clock": 3.333,
+      "prayers": 1
+    },
+    "solat": {
+      "clock": 3.333,
+      "next": 1,
+      "prayers": 1,
+      "logo": 4.999
+    },
+    "poster": {
+      "next": 1,
+      "clock": 3.333,
+      "prayers": 1,
+      "logo": 4.999
+    },
+    "azan": {
+      "clock": 3.333,
+      "countdown": 11.25,
+      "prayers": 1
+    },
+    "masuk-waktu": {
+      "clock": 3.333,
+      "next": 1,
+      "prayers": 1
+    },
+    "jumaat": {
+      "clock": 3.333,
+      "next": 1,
+      "prayers": 1
+    },
+    "tiada-data": {
+      "clock": 1
+    },
+    "hadis": {
+      "next": 1,
+      "clock": 3.333,
+      "prayers": 1
+    },
+    "ayat": {
+      "next": 1,
+      "clock": 3.333,
+      "prayers": 1
+    },
+    "takwim": {
+      "next": 1,
+      "clock": 3.333,
+      "prayers": 1
+    },
+    "tugasan": {
+      "next": 1,
+      "clock": 3.333,
+      "prayers": 1
+    },
+    "waktu-dunia": {
+      "next": 1,
+      "clock": 3.333,
+      "prayers": 1
+    },
+    "tabung": {
+      "next": 1,
+      "clock": 3.333,
+      "prayers": 1
+    },
+    "program": {
+      "next": 1,
+      "clock": 3.333,
+      "prayers": 1
+    },
+    "dhuha": {
+      "clock": 3.333,
+      "next": 1,
+      "prayers": 1,
+      "logo": 4.999
+    },
+    "live": {
+      "logo": 4.999,
+      "clock": 3.333,
+      "next": 1,
+      "countdown": 3.6
+    },
+    "syuruk": {
+      "clock": 3.333,
+      "countdown": 11.25,
+      "prayers": 1
+    },
+    "isyraq": {
+      "clock": 3.333,
+      "next": 1,
+      "prayers": 1
+    },
+    "tarawih": {
+      "clock": 3.333,
+      "next": 1,
+      "prayers": 1
+    },
+    "zikir": {
+      "next": 1,
+      "clock": 3.333,
+      "prayers": 1
+    },
+    "arab-zikir": {
+      "next": 1,
+      "clock": 3.333,
+      "prayers": 1
+    }
+  },
+  "flipboard": {
+    "biasa": {
+      "clock": 1,
+      "next": 1,
+      "prayers": 1,
+      "logo": 4.789
+    },
+    "kuliah": {
+      "next": 1,
+      "clock": 1,
+      "prayers": 1,
+      "logo": 4.789
+    },
+    "iqamah": {
+      "clock": 1,
+      "next": 1,
+      "countdown": 11,
+      "prayers": 1,
+      "logo": 4.789
+    },
+    "pengumuman": {
+      "next": 1,
+      "clock": 1,
+      "prayers": 1
+    },
+    "solat": {
+      "clock": 1,
+      "next": 1,
+      "prayers": 1,
+      "logo": 4.789
+    },
+    "poster": {
+      "next": 1,
+      "clock": 1,
+      "prayers": 1,
+      "logo": 4.789
+    },
+    "azan": {
+      "clock": 1,
+      "countdown": 11,
+      "prayers": 1
+    },
+    "masuk-waktu": {
+      "clock": 1,
+      "next": 1,
+      "prayers": 1
+    },
+    "jumaat": {
+      "clock": 1,
+      "next": 1,
+      "prayers": 1
+    },
+    "tiada-data": {
+      "clock": 1
+    },
+    "hadis": {
+      "next": 1,
+      "clock": 1,
+      "prayers": 1
+    },
+    "ayat": {
+      "next": 1,
+      "clock": 1,
+      "prayers": 1
+    },
+    "takwim": {
+      "next": 1,
+      "clock": 1,
+      "prayers": 1
+    },
+    "tugasan": {
+      "next": 1,
+      "clock": 1,
+      "prayers": 1
+    },
+    "waktu-dunia": {
+      "next": 1,
+      "clock": 1,
+      "prayers": 1
+    },
+    "tabung": {
+      "next": 1,
+      "clock": 1,
+      "prayers": 1
+    },
+    "program": {
+      "next": 1,
+      "clock": 1,
+      "prayers": 1
+    },
+    "dhuha": {
+      "clock": 1,
+      "next": 1,
+      "prayers": 1,
+      "logo": 4.789
+    },
+    "live": {
+      "logo": 4.789,
+      "clock": 1,
+      "next": 1,
+      "countdown": 3.6
+    },
+    "syuruk": {
+      "clock": 1,
+      "countdown": 11,
+      "prayers": 1
+    },
+    "isyraq": {
+      "clock": 1,
+      "next": 1,
+      "prayers": 1
+    },
+    "tarawih": {
+      "clock": 1,
+      "next": 1,
+      "prayers": 1
+    },
+    "zikir": {
+      "next": 1,
+      "clock": 1,
+      "prayers": 1
+    },
+    "arab-zikir": {
+      "next": 1,
+      "clock": 1,
+      "prayers": 1
+    }
   }
 }

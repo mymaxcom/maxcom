@@ -81,7 +81,7 @@ describe('registry', () => {
     expect(FEATURES.every((f) => f.labelMs && f.labelEn && f.labelAr)).toBe(true);
     const keys = FEATURES.map((f) => f.key as FeatureKey);
     expect(new Set(keys).size).toBe(keys.length);
-    expect(keys).toHaveLength(57);
+    expect(keys).toHaveLength(58);
     expect(new Set(FEATURES.map((f) => f.group)).size).toBe(11);
     expect(FEATURES.filter((f) => f.locked)).toHaveLength(12);
   });
@@ -372,6 +372,9 @@ describe('kioskTemplate', () => {
   });
 });
 
+it('kioskTemplate accepts bar and flipboard', () => {
+  for (const id of ['bar', 'flipboard']) expect(validateFeatureSettings('kioskTemplate', { templateId: id }).ok, id).toBe(true);
+});
 it('kioskTemplate.templateId accepts any theme name and refuses anything else', () => {
   for (const id of ['default', 'arabic', 'hijau-siti']) expect(validateFeatureSettings('kioskTemplate', { templateId: id }).ok).toBe(true);
   for (const id of ['Hijau', '', '../x', 'a'.repeat(33)]) expect(validateFeatureSettings('kioskTemplate', { templateId: id }).ok).toBe(false);

@@ -75,7 +75,9 @@ describe('the live screen: the frame and the video share one box', () => {
       .split('}')
       // (the background's frame / slab pseudo-elements shared with the blurred veil are full-stage by design)
       .filter((b) => !/\.bg::/.test(b.split('{')[0] ?? ''))
-      .filter((b) => /live-screen|screen--live|live-strip|\.live\b|\.live--/.test(b.split('{')[0] ?? ''));
+      // (only rules whose own subject is a live piece place anything; a rule that lays out the children INSIDE a
+      // piece, such as the clock in the time region, is the piece's own business and is not a placement)
+      .filter((b) => (b.split('{')[0] ?? '').split(',').some((sel) => /live-screen|screen--live|live-strip|\.live\b|\.live--/.test(sel.trim().split(/\s+/).pop() ?? '')));
     expect(liveRules.length).toBeGreaterThan(10);
     for (const r of liveRules) {
       const body = r.split('{')[1] ?? '';
@@ -120,7 +122,7 @@ describe('the kuliah strip: read across the hall', () => {
   it('the side column and the next prayer chip are legible too', () => {
     expect(rem(rule(live, ".stage[data-kind='live'] .screen--live .live-screen__time .clock--compact .hm"), 'font-size')).toBeGreaterThanOrEqual(4);
     expect(rem(rule(live, ".stage[data-kind='live'] .screen--live .next--chip .chip-t"), 'font-size')).toBeGreaterThanOrEqual(2);
-    expect(rem(rule(live, ".stage[data-kind='live'] .screen--live .next--chip .chip-cd b"), 'font-size')).toBeGreaterThanOrEqual(1.8);
+    expect(rem(rule(live, ".stage[data-kind='live'] .screen--live .next--chip .chip-cd > b"), 'font-size')).toBeGreaterThanOrEqual(1.8);
     expect(rem(rule(live, '.live-screen__ident .brand-name'), 'font-size')).toBeGreaterThanOrEqual(FLOOR);
   });
 });

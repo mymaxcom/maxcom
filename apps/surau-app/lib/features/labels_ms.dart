@@ -214,6 +214,8 @@ const Map<String, String> settingLabelsMs = {
   'joinSegments': 'Gabungkan fail rakaman sebelum muat naik',
   'replaceGappyLive': 'Siaran langsung yang terputus',
   'keepDays': 'Simpan selepas disahkan di YouTube',
+  'importGapMinutes': 'Jarak selepas waktu solat',
+  'importRoundMinutes': 'Bundarkan masa',
   // sistem (Lanjutan)
   'noVideoSeconds': 'Amaran tiada video (saat)',
   'cloudWakeSeconds': 'Tunggu awan bangun (saat)',
@@ -253,15 +255,15 @@ const Map<String, String> settingLabelsEn = {
   'khamis': 'Thursday',
   'jumaat': 'Friday',
   'sabtu': 'Saturday',
-  'subuh': 'Subuh',
-  'zohor': 'Zohor',
-  'asar': 'Asar',
+  'subuh': 'Fajr',
+  'zohor': 'Dhuhr',
+  'asar': 'Asr',
   'maghrib': 'Maghrib',
-  'isyak': 'Isyak',
+  'isyak': 'Isha',
   'imsak': 'Imsak',
   'syuruk': 'Sunrise',
   'showImsak': 'Show Imsak time',
-  'showSyuruk': 'Show Syuruk time',
+  'showSyuruk': 'Show Sunrise time',
   'timeFormat': 'Time format',
   'showSeconds': 'Show seconds',
   'zone': 'Prayer time zone',
@@ -274,7 +276,7 @@ const Map<String, String> settingLabelsEn = {
   'madhab': 'Asr madhab',
   'highLatitude': 'High latitude rule',
   'adjustMinutes': 'Adjust minutes',
-  'imsakMinutes': 'Imsak before Subuh (minutes)',
+  'imsakMinutes': 'Imsak before Fajr (minutes)',
   'sourceOrder': 'Source order',
   'crossCheck': 'Cross-check with the calculation',
   'minutesBefore': 'Minutes before',
@@ -289,7 +291,7 @@ const Map<String, String> settingLabelsEn = {
   'solatMinutes': 'Prayer length (minutes)',
   'hijriMonth': 'Hijri month',
   'gapMinutes': 'Gap between rakaat (minutes)',
-  'minutesAfterSyuruk': 'Minutes after syuruk',
+  'minutesAfterSyuruk': 'Minutes after sunrise',
   'durationMinutes': 'Length (minutes)',
   'audioFile': 'Audio file',
   'name': 'Surau name',
@@ -390,6 +392,8 @@ const Map<String, String> settingLabelsEn = {
   'joinSegments': 'Join recording files before upload',
   'replaceGappyLive': 'Live broadcast with gaps',
   'keepDays': 'Keep after YouTube has verified it',
+  'importGapMinutes': 'Gap after the prayer time',
+  'importRoundMinutes': 'Round the time',
   'noVideoSeconds': 'No-video warning (seconds)',
   'cloudWakeSeconds': 'Wait for the cloud to wake (seconds)',
   'syncHistoryDays': 'Keep sync history (days)',
@@ -416,6 +420,8 @@ const Map<String, Map<String, String>> choiceLabelsMs = {
     'oldschool': 'Old School',
     'minimal': 'Minimal',
     'arabic': 'Arabic Art',
+    'bar': 'Bar',
+    'flipboard': 'Flipboard',
   },
   'rotate': {
     'daily': 'Setiap hari',
@@ -502,6 +508,7 @@ const Map<String, Map<String, String>> choiceLabelsMs = {
     '7': '7 hari',
     '30': '30 hari',
   },
+  'importRoundMinutes': {'0': 'Tidak', '5': '5 minit', '10': '10 minit'},
   'replaceGappyLive': {
     'ask': 'Tanya dahulu',
     'never': 'Jangan ganti',
@@ -543,6 +550,11 @@ const Map<String, String> settingHelpMs = {
       'diteruskan tanpa awan.',
   'syncHistoryDays':
       'Peranti yang tidak diselaraskan lebih lama dari ini perlu dimuat semula sepenuhnya.',
+  'importGapMinutes':
+      'Untuk kuliah yang diimport dari jadual tanpa masa. Antara 5 dan 45 minit. '
+      'Masa yang ditulis di poster sentiasa diguna.',
+  'importRoundMinutes':
+      'Masa dibundarkan ke atas supaya jarak tidak kurang dari tetapan.',
   'dirtyCheckSeconds':
       'Lebih kerap, perubahan dari rumah sampai lebih cepat, tetapi awan lebih kerap dibangunkan.',
   'lang':
@@ -581,6 +593,8 @@ const Map<String, Map<String, String>> choiceLabelsEn = {
     'oldschool': 'Old School',
     'minimal': 'Minimal',
     'arabic': 'Arabic Art',
+    'bar': 'Bar',
+    'flipboard': 'Flipboard',
   },
   'rotate': {
     'daily': 'Every day',
@@ -667,6 +681,7 @@ const Map<String, Map<String, String>> choiceLabelsEn = {
     '7': '7 days',
     '30': '30 days',
   },
+  'importRoundMinutes': {'0': 'No', '5': '5 minutes', '10': '10 minutes'},
   'replaceGappyLive': {
     'ask': 'Ask first',
     'never': 'Do not replace',
@@ -705,6 +720,11 @@ const Map<String, String> settingHelpEn = {
       'carries on without it.',
   'syncHistoryDays':
       'A device that has not synced for longer than this must reload everything.',
+  'importGapMinutes':
+      'For lectures imported from a timetable that shows no time. Between 5 and 45 minutes. '
+      'A time printed on the poster is always used.',
+  'importRoundMinutes':
+      'The time is rounded up so the gap is never shorter than the setting.',
   'dirtyCheckSeconds':
       'More often means changes from home arrive sooner, but the cloud is woken more often.',
   'fontSize': 'The base text size. Text size in Customise adds a scale on top of it.',

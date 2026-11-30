@@ -400,11 +400,15 @@ abstract final class SurauTheme {
     EdgeInsets padding = pagePadding,
     ScrollController? controller,
   }) {
+    // An explicit padding switches off the list's own safe-area padding, so add the
+    // bottom inset (navigation bar, gesture area) back: the last row stays reachable.
     return ContentColumn(
-      child: ListView(
-        controller: controller,
-        padding: padding,
-        children: children,
+      child: Builder(
+        builder: (context) => ListView(
+          controller: controller,
+          padding: padding.copyWith(bottom: padding.bottom + MediaQuery.paddingOf(context).bottom),
+          children: children,
+        ),
       ),
     );
   }

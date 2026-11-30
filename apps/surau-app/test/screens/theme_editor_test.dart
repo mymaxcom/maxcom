@@ -96,6 +96,35 @@ void main() {
     });
   });
 
+  testWidgets('customise on flipboard offers shade, accent, text, font, size and alignment and no gold outline', (tester) async {
+    final h = await open(tester, theme: 'flipboard');
+    expect(h.location, '/settings/templat/flipboard');
+    await tester.ensureVisible(k('theme-screen-kuliah'));
+    await tester.pump();
+    await tester.tap(k('theme-screen-kuliah'));
+    await settle(tester);
+    for (final key in ['ctl-shade', 'ctl-accent-follow', 'ctl-text-follow', 'ctl-font-follow', 'ctl-scale-follow', 'ctl-align-follow']) {
+      await reveal(tester, k(key));
+      expect(k(key), findsOneWidget, reason: key);
+    }
+    expect(k('ctl-gold-follow'), findsNothing);
+    expect(k('ctl-gold-on'), findsNothing);
+    expect(lastTheme(h).theme, 'flipboard');
+  });
+
+  testWidgets('customise on bar offers the same and no gold outline', (tester) async {
+    await open(tester, theme: 'bar');
+    await tester.ensureVisible(k('theme-screen-kuliah'));
+    await tester.pump();
+    await tester.tap(k('theme-screen-kuliah'));
+    await settle(tester);
+    for (final key in ['ctl-shade', 'ctl-accent-follow', 'ctl-text-follow', 'ctl-font-follow', 'ctl-scale-follow', 'ctl-align-follow']) {
+      await reveal(tester, k(key));
+      expect(k(key), findsOneWidget, reason: key);
+    }
+    expect(k('ctl-gold-follow'), findsNothing);
+  });
+
   testWidgets('changing a control re-posts to the preview and saves nothing', (tester) async {
     final h = await open(tester);
     await tester.ensureVisible(k('theme-screen-kuliah'));

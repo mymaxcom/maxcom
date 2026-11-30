@@ -7,11 +7,33 @@ feature can be switched on or off.
 *MAXCOM ialah perisian percuma untuk surau, masjid dan musalla: paparan waktu solat, kuliah, pengumuman dan
 kandungan Islam, dengan aplikasi pentadbir untuk telefon dan iPad. Berfungsi tanpa internet.*
 
-## MAXCOM R2 (2026.11.15)
+## MAXCOM R2 (2026.11.16)
 
-MAXCOM R2 is the current release, now at version 2026.11.15: a free, open source system for surau and masjid, used
+MAXCOM R2 is the current release, now at version 2026.11.16: a free, open source system for surau and masjid, used
 under its licence (CC BY-NC-SA 4.0, see "Licence" below). Downloads: [mymaxcom.my](https://mymaxcom.my) or the
 [Releases](https://github.com/mymaxcom/maxcom/releases) of this repository.
+
+### Kemas kini 2026.11.16 / Update 2026.11.16
+
+- **Import the lecture timetable.** Choose a picture or PDF of the monthly timetable; MAXCOM reads the dates,
+  lecturers and topics and you check every row before anything is saved. An import can be undone later.
+- **Two new TV themes: Bar and Flipboard**, with a permanent side column for the clock, dates, countdown and prayer
+  times.
+- **Dhuha time and alarm sounds** for syuruk, isyraq and dhuha.
+- **Live notice on phones away from the surau**, with Share the link.
+- **Main box icon on a follower TV**, with a red X when the main box cannot be reached.
+- **International prayer names in English** (Fajr, Sunrise, Dhuhr, Asr, Maghrib, Isha, Jumu'ah).
+- **Video guide** in [References/Video-Guide](References/Video-Guide/README.md): timetable import, prayer times
+  (Malaysia and international), videos, card order, finance.
+- **Security and reliability improvements.**
+
+*Kemas kini 2026.11.16: import jadual kuliah daripada gambar atau PDF (setiap baris disemak sebelum disimpan, boleh
+dibatalkan kemudian); dua tema TV baharu, Bar dan Flipboard; waktu Dhuha dan bunyi penggera syuruk, isyraq dan
+dhuha; notis siaran langsung pada telefon yang jauh dari surau; ikon box utama pada TV pengikut dengan tanda X merah
+apabila box utama tidak dapat dihubungi; panduan video baharu; penambahbaikan keselamatan dan kebolehpercayaan.*
+
+Upgrading from 2026.11.15: update every MAXCOM Kiosk Box of a surau together (main box first), then the MAX Admin
+Client. Import timetable needs the surau linked to the MAXCOM cloud.
 
 ### Kemas kini 2026.11.15 / Update 2026.11.15
 

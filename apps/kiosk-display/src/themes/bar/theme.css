@@ -1,0 +1,906 @@
+/* MAXCOM kiosk theme: bar. A light theme: all prayer times in a bar across the top, the highlighted prayer as a tab
+   that drops below the bar. Every selector starts with .stage[data-template='bar'] (test/builtinThemes.test.ts checks it).
+   ======================================================================================================
+   BAR: one page on every screen. Row 1 is the blue bar of prayer times across the whole width; the highlighted prayer
+   is a yellow tab that hangs below it (by layout: a taller grid item, never a transform). Row 2 is the side column on the
+   inline start (logo and name, a large clock, both dates, the blue next-prayer block) and the panel beside it (the card,
+   the phase words, the poster, the live video). Row 3 is the notice line and the emergency band. The main screen, the
+   content screens and the prayer screens wear the same grid, so a change of screen never moves the clock or the times.
+   Sizes are the approved mockup's pixels divided by 19.2 (1 rem is 1 percent of the stage width).
+   Colours come only from the variables a pack may set; the helpers (--jl-*) are built from them.
+   ====================================================================================================== */
+.stage[data-template='bar'] {
+  --glass-rgb: 255 255 255;
+  --accent: #ffd23f;
+  --accent-rgb: 255 210 63;
+  --accent-2: #08347f;
+  --ink: #0b1f3a;
+  --text: #0e1f3a;
+  --muted: #33445c;
+  --paper: #ffffff;
+  --hair: #eef1f6;
+  --rule: #2c5bb0;
+  --jl-blue-rgb: 8 52 127;
+  --radius-lg: 1.25rem;
+  --radius-md: 1.042rem;
+  /* The highlight colour and its ink, kept as the stage has them: inside the panel --accent turns blue for text. */
+  --jl-hi: var(--accent);
+  --jl-on-hi: var(--ink);
+  /* The live screen: the video frame at the inline start, as wide as the panel, centred in the height (the app's video
+     element takes the same box from these). */
+  --live-pad-top: 7.5rem;
+  --live-pad-x: 3.125rem;
+  --live-pad-bottom: 7.5rem;
+  --live-gap: 2rem;
+  --live-frame-w: 57.292rem;
+  --live-frame-radius: 1.25rem;
+  --live-frame-ring: var(--accent-2);
+  --live-frame-fill: var(--ink);
+  --live-veil: rgb(255 255 255 / 0.8);
+  --live-veil-dim: rgb(11 31 58 / 0.95);
+  --live-side-shadow: none;
+}
+/* Solat and tarawih: the page goes to deep navy, the text to light, the bar quiet. */
+.stage[data-template='bar'][data-dim='true'] {
+  --text: #eef3fa;
+  --muted: #b9c7da;
+  --hair: #13294a;
+  --rule: #24406b;
+}
+
+/* ---- Ground: plain white; the surau's picture over it with its shade; navy when dimmed ---- */
+.stage[data-template='bar'] .bg { background: var(--paper); }
+.stage[data-template='bar'] .bg__img,
+.stage[data-template='bar'] .bg__shade { display: none; }
+.stage[data-template='bar'] .bg__dim { background: var(--ink); }
+/* The surau's own picture (themeStyle bgImage): above this theme's own field, below all content; the shade is theirs. */
+.stage[data-template='bar'][data-bg='image'] .bg__menu { z-index: 0; }
+.stage[data-template='bar'][data-bg='image'] .bg__shade { display: block; background: rgb(0 0 0 / var(--shade, 0)); }
+.stage[data-template='bar'] .deco { display: none; }
+.stage[data-template='bar'] .screen,
+.stage[data-template='bar'] .screen :is(.ident, .clock__hm, .phase__head, .phase__centre, .card, .ticker, .zikir, .source-footer, .region-brand, .region-clock, .safe) { text-shadow: none; }
+.stage[data-template='bar'] .glass { background: var(--hair); border: 0; box-shadow: none; }
+
+/* ---- The grid: the same on the main screen, the content screens and the prayer screens ----
+   Columns: margin | logo | name | gutter | panel | margin. Rows: bar | the tab's drop | brand | clock | dates | room |
+   next | emergency | notice line | TV margin. */
+.stage[data-template='bar'] .screen--main,
+.stage[data-template='bar'] .screen--shell,
+.stage[data-template='bar'] .screen--phase {
+  display: grid;
+  grid-template-columns: 3.125rem auto minmax(0, 1fr) 3.125rem 55.208rem 3.125rem;
+  grid-template-rows: 13.021rem 4.167rem auto auto auto minmax(0, 1fr) auto auto auto 2.1rem;
+  grid-template-areas:
+    'bar   bar   bar   bar   bar   bar'
+    '.     .     .     .     .     .'
+    '.     brand brand .     band  .'
+    '.     clock clock .     band  .'
+    '.     dates dates .     band  .'
+    '.     .     .     .     band  .'
+    '.     next  next  .     band  .'
+    '.     emerg emerg emerg emerg .'
+    '.     tick  tick  tick  tick  .'
+    '.     .     .     .     .     .';
+  gap: 0;
+  padding: 0;
+  color: var(--text);
+}
+/* The content screens: the logo and the name are separate items there (the brand block is unwrapped). */
+.stage[data-template='bar'] .screen--shell {
+  grid-template-areas:
+    'bar   bar   bar   bar   bar   bar'
+    '.     .     .     .     .     .'
+    '.     logo  name  .     band  .'
+    '.     clock clock .     band  .'
+    '.     dates dates .     band  .'
+    '.     .     .     .     band  .'
+    '.     next  next  .     band  .'
+    '.     emerg emerg emerg emerg .'
+    '.     tick  tick  tick  tick  .'
+    '.     .     .     .     .     .';
+}
+.stage[data-template='bar'] .screen--main .ident,
+.stage[data-template='bar'] .screen--shell .region-brand,
+.stage[data-template='bar'] .screen--shell .brand-text,
+.stage[data-template='bar'] .screen--shell .shell-top,
+.stage[data-template='bar'] .screen--phase .phase__head { display: contents; }
+
+/* ---- Row 1: the bar of prayer times (the main bar and the compact strip look the same) ---- */
+.stage[data-template='bar'] .screen .pbar,
+.stage[data-template='bar'] .screen .strip {
+  grid-area: bar;
+  position: relative;
+  inset-inline-start: auto;
+  inset-inline-end: auto;
+  top: auto;
+  bottom: auto;
+  z-index: 3;
+  width: auto;
+  height: 13.021rem;
+  margin: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  overflow: visible;
+  background: var(--accent-2);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  color: var(--paper);
+  opacity: 1;
+}
+.stage[data-template='bar'] .pbar .pcell,
+.stage[data-template='bar'] .strip .pcell {
+  flex: 1.2 1 0;
+  min-width: 0;
+  height: 13.021rem;
+  margin: 0;
+  padding: 0 0.3rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  background: none;
+  color: var(--paper);
+  border: 0;
+  border-inline-start: 0.156rem solid var(--rule);
+  border-radius: 0;
+  box-shadow: none;
+}
+.stage[data-template='bar'] .pbar .pcell:first-child,
+.stage[data-template='bar'] .strip .pcell:first-child { border-inline-start: 0; }
+/* Imsak and Syuruk: narrower cells, smaller figures. */
+.stage[data-template='bar'] .pbar .pcell.is-minor,
+.stage[data-template='bar'] .strip .pcell.is-minor { flex-grow: 1; }
+.stage[data-template='bar'] .pbar .pcell__label,
+.stage[data-template='bar'] .strip .pcell-label {
+  margin: 0;
+  font-size: 2.083rem;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  opacity: 1;
+  color: inherit;
+}
+.stage[data-template='bar'] .pbar .pcell__time,
+.stage[data-template='bar'] .strip .pcell-time {
+  margin: 0.2rem 0 0;
+  padding: 0;
+  font-size: 4.9rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  opacity: 1;
+  color: inherit;
+}
+.stage[data-template='bar'] .pbar .pcell.is-minor .pcell__label,
+.stage[data-template='bar'] .strip .pcell.is-minor .pcell-label { font-size: 1.771rem; }
+.stage[data-template='bar'] .pbar .pcell.is-minor .pcell__time,
+.stage[data-template='bar'] .strip .pcell.is-minor .pcell-time { padding: 0; font-size: 4.167rem; opacity: 1; }
+/* The tab: the highlighted prayer drops below the bar. Its label and time sit on the same lines as the other cells'
+   (the same top padding as a centred cell), the tag line sits in the drop. */
+.stage[data-template='bar'] .pbar .pcell.is-current,
+.stage[data-template='bar'] .strip .pcell.is-current {
+  height: 15.625rem;
+  align-self: flex-start;
+  justify-content: flex-start;
+  padding-top: 2.7rem;
+  position: relative;
+  z-index: 1;
+  background: var(--jl-hi);
+  color: var(--jl-on-hi);
+  border-inline-start: 0;
+  border-radius: 0 0 1.146rem 1.146rem;
+  box-shadow: 0 0.417rem 0 var(--ink);
+}
+.stage[data-template='bar'] .pbar .pcell.is-current + .pcell,
+.stage[data-template='bar'] .strip .pcell.is-current + .pcell { border-inline-start: 0; }
+.stage[data-template='bar'] .pbar .pcell.is-current .pcell__label,
+.stage[data-template='bar'] .strip .pcell.is-current .pcell-label { opacity: 1; }
+.stage[data-template='bar'] .pcell .pcell-tag {
+  display: block;
+  margin-top: auto;
+  padding-bottom: 1.25rem;
+  font-size: 1.563rem;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* ---- Row 2, side column: brand, clock, dates, next prayer ---- */
+.stage[data-template='bar'] .screen--main .ident__head,
+.stage[data-template='bar'] .screen--phase .ident__head {
+  grid-area: brand;
+  align-self: center;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 1.146rem;
+  min-width: 0;
+  margin: 0;
+}
+.stage[data-template='bar'] .screen .ident__logo {
+  height: min(5rem, var(--logo-cap, 999rem));
+  max-width: 16rem;
+  filter: none;
+}
+.stage[data-template='bar'] .screen--shell .ident__logo { grid-area: logo; align-self: center; margin-inline-end: 1.146rem; }
+.stage[data-template='bar'] .screen .ident__name,
+.stage[data-template='bar'] .screen .brand-name {
+  margin: 0;
+  min-width: 0;
+  color: var(--text);
+  font-size: 2.396rem;
+  font-weight: 800;
+  line-height: 1.22;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.stage[data-template='bar'] .screen--shell .brand-name { grid-area: name; align-self: center; --bn-fs: 2.396rem; --bn-ls: 0.02em; }
+
+/* The clock: the hours and minutes large, the AM/PM word over the seconds beside them (all three variants). */
+.stage[data-template='bar'] .screen--main .clock {
+  grid-area: clock;
+  display: flex;
+  align-items: flex-end;
+  margin-top: 1.042rem;
+  line-height: 0.9;
+  white-space: nowrap;
+  color: var(--text);
+}
+.stage[data-template='bar'] .screen--main .clock__hm {
+  font-size: 10.417rem;
+  font-weight: 800;
+  line-height: 0.9;
+  letter-spacing: -0.01em;
+}
+.stage[data-template='bar'] .screen--main .clock__aside {
+  display: flex;
+  flex-direction: column;
+  row-gap: 0.21rem;
+  margin-inline-start: 0.938rem;
+  padding-bottom: 0.625rem;
+  font-size: 3.333rem;
+  font-weight: 800;
+  line-height: 1;
+  opacity: 1;
+  color: var(--accent-2);
+}
+.stage[data-template='bar'] .screen--main .clock__aside > * + * { margin-top: 0; }
+.stage[data-template='bar'] .screen--main .clock__aside > :not(.num) { order: -1; }
+.stage[data-template='bar'] .screen--main .clock__aside .num { font-size: 3.021rem; font-weight: 800; color: var(--muted); }
+.stage[data-template='bar'] .screen .clock--compact,
+.stage[data-template='bar'] .screen .phase__clock {
+  grid-area: clock;
+  display: grid;
+  grid-template-columns: auto auto;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  justify-content: start;
+  align-items: end;
+  column-gap: 0.938rem;
+  margin: 1.042rem 0 0;
+  padding: 0;
+  line-height: 0.9;
+  white-space: nowrap;
+  color: var(--text);
+  font-size: 3.333rem;
+}
+.stage[data-template='bar'] .screen .clock--compact .hm,
+.stage[data-template='bar'] .screen .phase__clock > span.num {
+  grid-column: 1;
+  grid-row: 1 / 4;
+  font-size: 10.417rem;
+  font-weight: 800;
+  line-height: 0.9;
+  letter-spacing: -0.01em;
+}
+.stage[data-template='bar'] .screen .clock--compact small,
+.stage[data-template='bar'] .screen .phase__clock > small {
+  grid-column: 2;
+  margin: 0;
+  font-size: 3.333rem;
+  font-weight: 800;
+  line-height: 1;
+  opacity: 1;
+}
+.stage[data-template='bar'] .screen .clock--compact .ap,
+.stage[data-template='bar'] .screen .phase__clock > small:not(.num) { grid-row: 2; margin-bottom: 0.625rem; color: var(--accent-2); }
+.stage[data-template='bar'] .screen .clock--compact small.num,
+.stage[data-template='bar'] .screen .phase__clock > small.num { grid-row: 3; margin-bottom: 0.625rem; font-size: 3.021rem; color: var(--muted); }
+.stage[data-template='bar'] .screen .clock--compact small.num + .ap,
+.stage[data-template='bar'] .screen .phase__clock > small.num + small { margin-bottom: 0.21rem; }
+
+/* Both dates under the clock: the Gregorian in the text colour, the Hijri quieter. */
+.stage[data-template='bar'] .screen .ident__dates,
+.stage[data-template='bar'] .screen .shell-date,
+.stage[data-template='bar'] .screen .phase__dates {
+  grid-area: dates;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  margin: 0.521rem 0 0;
+  font-size: 2.188rem;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: 0;
+  white-space: normal;
+  color: var(--text);
+  opacity: 1;
+}
+.stage[data-template='bar'] .screen :is(.ident__dates, .shell-date, .phase__dates) .sep { display: none; }
+.stage[data-template='bar'] .screen :is(.ident__hijri, .shell-hijri, .phase__hijri) { color: var(--muted); font-weight: 700; opacity: 1; }
+
+/* The next prayer: a blue block, the line of words over the figures in the highlight colour. On the main screen it is
+   `.next` (label and countdown), on the content and prayer screens the chip (name, time, countdown). */
+.stage[data-template='bar'] .screen--main .next {
+  grid-area: next;
+  align-self: end;
+  justify-self: stretch;
+  min-width: 0;
+  margin: 0;
+  padding: 1.25rem 1.771rem 1.35rem;
+  text-align: start;
+  background: var(--accent-2);
+  color: var(--paper);
+  border: 0;
+  border-radius: var(--radius-md);
+  box-shadow: none;
+  font-size: 2.083rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+.stage[data-template='bar'] .screen--main .next .next__label { display: block; }
+.stage[data-template='bar'] .screen--main .next .num {
+  display: block;
+  margin-top: 0.3rem;
+  font-size: 5rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  color: var(--jl-hi);
+}
+.stage[data-template='bar'] .screen .next--chip {
+  grid-area: next;
+  align-self: end;
+  justify-self: stretch;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: 0.8rem;
+  row-gap: 0.3rem;
+  height: auto;
+  min-width: 0;
+  margin: 0;
+  padding: 1.25rem 1.771rem 1.35rem;
+  background: var(--accent-2);
+  color: var(--paper);
+  border: 0;
+  border-radius: var(--radius-md);
+  box-shadow: none;
+  white-space: nowrap;
+}
+.stage[data-template='bar'] .screen .next--chip .chip-k {
+  font-size: 2.083rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+  line-height: 1.15;
+}
+.stage[data-template='bar'] .screen .next--chip .chip-t { font-size: 2.083rem; font-weight: 700; line-height: 1.15; letter-spacing: 0; }
+.stage[data-template='bar'] .screen .next--chip .chip-ap { font-size: 1.458rem; font-weight: 700; }
+.stage[data-template='bar'] .screen .next--chip .chip-cd {
+  grid-column: 1 / -1;
+  display: block;
+  height: auto;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--jl-hi);
+}
+.stage[data-template='bar'] .chip-hg { display: none; }
+.stage[data-template='bar'] .screen .next--chip .chip-cd > b {
+  display: block;
+  font-size: 5rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.01em;
+}
+.stage[data-template='bar'] .screen .next--chip .chip-cd--now { font-size: 3.2rem; font-weight: 800; line-height: 1.1; }
+
+/* ---- Row 2, the panel: the card, the zikir, the phase words ---- */
+.stage[data-template='bar'] .screen .content,
+.stage[data-template='bar'] .screen .zikir {
+  grid-area: band;
+  position: relative;
+  z-index: 1;
+  width: auto;
+  height: auto;
+  min-height: 0;
+  margin: 0;
+  overflow: hidden;
+  background: var(--hair);
+  color: var(--text);
+  border: 0;
+  border-inline-start: 0.938rem solid var(--accent-2);
+  border-radius: var(--radius-lg);
+  box-shadow: none;
+  /* inside the panel the accent is the blue (text on a pale ground); the yellow stays for the tags (--jl-hi) */
+  --accent: var(--accent-2);
+  --ink: var(--paper);
+}
+/* The Arabic-led zikir (Tetapan zikir look "Arab") is drawn for the whole stage: in the panel at 0.58 of its size (the
+   panel is 0.58 of the stage's width), its frame widths divided by the same factor so they match the other panels. */
+.stage[data-template='bar'] .screen .arab-zikir {
+  grid-area: band;
+  position: relative;
+  inset: auto;
+  z-index: 1;
+  zoom: 0.58;
+  overflow: hidden;
+  background: var(--hair);
+  color: var(--text);
+  border-inline-start: 1.617rem solid var(--accent-2);
+  border-radius: 2.155rem;
+  --accent: var(--accent-2);
+  --accent-rgb: var(--jl-blue-rgb);
+}
+.stage[data-template='bar'] .screen .arab-zikir .zk-ms { font-size: calc(2.3rem * var(--scale, 1) * var(--fit, 1)); color: var(--muted); opacity: 1; }
+.stage[data-template='bar'] .screen .arab-zikir .eyebrow { font-size: 2.6rem; }
+.stage[data-template='bar'] .screen .card:not(.card--poster) {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 2.396rem 2.813rem;
+  color: var(--text);
+}
+.stage[data-template='bar'] .screen .card--wide { inset-inline-end: 0; }
+.stage[data-template='bar'] .screen .card__tag { color: var(--accent-2); font-weight: 800; font-size: 1.563rem; letter-spacing: 0.02em; text-transform: none; }
+.stage[data-template='bar'] .screen .eyebrow { color: var(--accent-2); letter-spacing: 0.02em; text-transform: none; font-size: 2.083rem; }
+/* Kuliah (mockup kuliah): the round photo with a blue ring, "Hari ini" on the yellow tag, the name large. */
+.stage[data-template='bar'] .screen .kuliah { gap: 2.292rem; padding: 1.25rem 2.396rem; }
+.stage[data-template='bar'] .screen .kul-photo { width: 17.188rem; height: 17.188rem; border: 0.521rem solid var(--accent-2); }
+.stage[data-template='bar'] .screen .kuliah.has-kitab { gap: 1.8rem; }
+.stage[data-template='bar'] .screen .kuliah.has-kitab .kul-photo { width: 12.5rem; height: 12.5rem; }
+.stage[data-template='bar'] .screen .kuliah.has-kitab .kul-kitab { width: 9.6rem; height: 13.6rem; }
+.stage[data-template='bar'] .screen .kul-day-word { font-size: calc(2.083rem * var(--scale, 1) * var(--fit, 1)); color: var(--accent-2); }
+.stage[data-template='bar'] .screen .kul-day.is-today .kul-day-word { background: var(--jl-hi); color: var(--jl-on-hi); padding: 0.1rem 1.15rem 0.2rem; border-radius: 0.625rem; }
+.stage[data-template='bar'] .screen .kul-day-date { font-size: calc(1.875rem * var(--scale, 1) * var(--fit, 1)); color: var(--muted); }
+.stage[data-template='bar'] .screen .kul-label { font-size: calc(2.083rem * var(--scale, 1) * var(--fit, 1)); color: var(--accent-2); font-weight: 800; }
+.stage[data-template='bar'] .screen .kul-name { font-size: calc(3.958rem * var(--scale, 1) * var(--fit, 1)); font-weight: 800; color: var(--text); }
+.stage[data-template='bar'] .screen .kul-topic { font-size: calc(2.708rem * var(--scale, 1) * var(--fit, 1)); font-weight: 800; color: var(--accent-2); }
+.stage[data-template='bar'] .screen .kul-facts { margin-top: calc(1.4rem * var(--fit, 1)); gap: calc(0.8rem * var(--fit, 1)) 1.8rem; }
+.stage[data-template='bar'] .screen .kul-facts span { font-size: 1.25rem; letter-spacing: 0.04em; text-transform: none; color: var(--muted); opacity: 1; }
+.stage[data-template='bar'] .screen .kul-facts b { font-size: calc(2.188rem * var(--scale, 1) * var(--fit, 1)); color: var(--text); }
+/* The Islamic text cards in the narrower panel: the source and credit lines wrap rather than cut an attribution short,
+   and the hadis keeps its clamp height so the card's own fit shrinks a long text. */
+.stage[data-template='bar'] .screen .ayat__credit { flex-wrap: wrap; white-space: normal; row-gap: 0.2rem; line-height: 1.25; }
+.stage[data-template='bar'] .screen .hadis__foot { flex-wrap: wrap; row-gap: 0.2rem; }
+.stage[data-template='bar'] .screen .hadis__body > * { flex-shrink: 0; }
+.stage[data-template='bar'] .screen .card__head { flex-wrap: wrap; row-gap: 0.3rem; }
+.stage[data-template='bar'] .screen .hadis-src,
+.stage[data-template='bar'] .screen .ayat__credit { color: var(--muted); }
+/* Notices and programmes. */
+.stage[data-template='bar'] .screen .card--pengumuman { justify-content: center; }
+.stage[data-template='bar'] .screen .pengumuman__title { font-size: calc(3.646rem * var(--fit, 1) * var(--scale, 1)); font-weight: 800; color: var(--text); }
+.stage[data-template='bar'] .screen .pengumuman__body { font-size: calc(2.292rem * var(--fit, 1) * var(--scale, 1)); font-weight: 600; line-height: 1.35; color: var(--muted); }
+.stage[data-template='bar'] .screen .card--pengumuman.is-priority { box-shadow: inset 0 0 0 0.313rem var(--jl-hi); }
+.stage[data-template='bar'] .screen .card--program { gap: 2rem; }
+.stage[data-template='bar'] .screen .program__title { font-size: calc(3.3rem * var(--scale, 1)); line-height: 1.18; color: var(--text); }
+.stage[data-template='bar'] .screen .program__when { font-size: calc(2.188rem * var(--scale, 1)); color: var(--accent-2); }
+.stage[data-template='bar'] .screen .program__note { font-size: calc(1.875rem * var(--scale, 1)); line-height: 1.3; color: var(--muted); opacity: 1; }
+/* Tabung: pale rows on the panel, blue figures and fills. */
+.stage[data-template='bar'] .screen .tabung {
+  --tb-amt: var(--accent-2); --tb-muted: var(--muted); --tb-title: var(--accent-2); --tb-qr-h: var(--accent-2); --tb-on-acc: var(--paper);
+  --tb-row-bg: var(--paper); --tb-row-border: 0; --tb-track: var(--hair); --tb-fill: var(--accent-2); --tb-dot: var(--muted);
+  --tb-hair: var(--hair); --tb-hot-bg: var(--paper);
+}
+/* The tabung screen is drawn for the whole width; in the panel it keeps its own layout at a smaller size. */
+.stage[data-template='bar'] .screen .tabung { zoom: 0.6; }
+.stage[data-template='bar'] .screen .tabung__title { line-height: 1.3; }
+.stage[data-template='bar'] .screen :is(.tabung__panel, .tabung__qr) { background: none; border: 0; box-shadow: none; border-radius: var(--radius-md); }
+.stage[data-template='bar'] .screen .tabung__qrbox { box-shadow: none; }
+/* The calendar, the duty roster and the world clocks are also drawn for the whole width: smaller in the panel. */
+.stage[data-template='bar'] .screen :is(.card--takwim, .card--wt) { zoom: 0.72; }
+.stage[data-template='bar'] .screen .card--tugasan { zoom: 0.62; }
+/* An event's name may take two lines in the panel rather than end in an ellipsis. */
+.stage[data-template='bar'][data-kind='content'] .card--takwim .takwim__list .takwim__title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+  font-size: calc(3.4rem * min(var(--scale, 1), 1.1));
+  line-height: 1.18;
+}
+/* Duty roster and world clocks in the same sentence case. */
+.stage[data-template='bar'] .screen :is(.tugasan__role, .wt__city, .takwim__days small, .ayat__mode) { letter-spacing: 0; text-transform: none; }
+
+/* ---- Row 3: the notice line, the emergency band, the source line ---- */
+.stage[data-template='bar'] .screen .ticker {
+  grid-area: tick;
+  position: relative;
+  z-index: 2;
+  height: 3.333rem;
+  margin: 1.875rem 0 0;
+  background: var(--ink);
+  color: var(--paper);
+  border: 0;
+  border-radius: 0.729rem;
+  box-shadow: none;
+}
+.stage[data-template='bar'] .screen .ticker__cap {
+  padding: 0 1.25rem;
+  background: var(--jl-hi);
+  color: var(--jl-on-hi);
+  font-size: 1.563rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+}
+.stage[data-template='bar'] .screen .ticker__strip { -webkit-mask-image: none; mask-image: none; }
+.stage[data-template='bar'] .screen :is(.ticker__track, .ticker__static) { font-size: 1.771rem; font-weight: 600; color: var(--paper); }
+.stage[data-template='bar'] .screen .ticker__static { padding: 0 1.354rem; }
+.stage[data-template='bar'] .screen .ticker__dot { color: var(--jl-hi); }
+.stage[data-template='bar'] .screen .emergency-band {
+  grid-area: emerg;
+  position: relative;
+  inset-inline-start: auto;
+  inset-inline-end: auto;
+  bottom: auto;
+  z-index: 2;
+  margin: 1.25rem 0 0;
+  background: var(--jl-hi);
+  color: var(--jl-on-hi);
+  border: 0.2rem solid var(--ink);
+  border-radius: 0.729rem;
+  font-family: var(--font);
+  text-shadow: none;
+}
+.stage[data-template='bar'] .screen .source-footer { color: var(--muted); opacity: 1; bottom: 0.45rem; line-height: 1.3; }
+/* With the emergency band as well as the notice line, the rows close up so the side column keeps its room. */
+.stage[data-template='bar'] .screen.has-emergency .ticker,
+.stage[data-template='bar'] .screen.has-emergency .emergency-band { margin-top: 0.8rem; }
+.stage[data-template='bar'] .screen.has-emergency :is(.clock, .clock--compact) { margin-top: 0.3rem; }
+.stage[data-template='bar'] .screen.has-emergency :is(.next, .next--chip) { padding-top: 0.9rem; padding-bottom: 0.95rem; }
+.stage[data-template='bar'] .screen.has-emergency :is(.next .num, .next--chip .chip-cd > b) { font-size: 4.4rem; }
+
+/* ---- The main screen with nothing in rotation: the clock is the screen, the next prayer fills the panel's place ---- */
+.stage[data-template='bar'] .screen--main.is-idle {
+  grid-template-columns: 3.125rem auto minmax(0, 1fr) 3.125rem 38rem 3.125rem;
+  grid-template-rows: 13.021rem 4.167rem minmax(0, 1fr) auto auto auto minmax(0, 1fr) auto auto 2.1rem;
+  grid-template-areas:
+    'bar   bar   bar   bar   bar   bar'
+    '.     .     .     .     .     .'
+    '.     .     .     .     band  .'
+    '.     brand brand .     band  .'
+    '.     clock clock .     band  .'
+    '.     dates dates .     band  .'
+    '.     .     .     .     band  .'
+    '.     emerg emerg emerg emerg .'
+    '.     tick  tick  tick  tick  .'
+    '.     .     .     .     .     .';
+}
+.stage[data-template='bar'] .screen--main.is-idle .content { display: none; }
+.stage[data-template='bar'] .screen--main.is-idle .clock__hm { font-size: 14.583rem; letter-spacing: -0.02em; }
+.stage[data-template='bar'] .screen--main.is-idle .clock__aside { font-size: 4.167rem; margin-inline-start: 1.2rem; padding-bottom: 1rem; }
+.stage[data-template='bar'] .screen--main.is-idle .clock__aside .num { font-size: 3.75rem; }
+.stage[data-template='bar'] .screen--main.is-idle .ident__dates { font-size: 2.604rem; margin-top: 1rem; }
+.stage[data-template='bar'] .screen--main.is-idle .ident__name { font-size: 2.604rem; }
+.stage[data-template='bar'] .screen--main.is-idle .next {
+  grid-area: band;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  margin: 0;
+  padding: 2.6rem 2.4rem;
+  border-radius: var(--radius-lg);
+  font-size: 3.125rem;
+  font-weight: 700;
+}
+.stage[data-template='bar'] .screen--main.is-idle .next .num { margin-top: 0.8rem; font-size: 7.5rem; }
+
+/* ---- Prayer screens: the panel holds the phase words on deep navy (mockup iqamah) ---- */
+.stage[data-template='bar'] .screen--phase .phase__centre {
+  grid-area: band;
+  position: relative;
+  inset-inline-start: auto;
+  inset-inline-end: auto;
+  top: auto;
+  bottom: auto;
+  z-index: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 1.6rem;
+  overflow: hidden;
+  text-align: center;
+  background: var(--ink);
+  color: var(--paper);
+  border: 0;
+  border-inline-start: 0.938rem solid var(--accent-2);
+  border-radius: var(--radius-lg);
+}
+.stage[data-template='bar'] .screen--phase .phase__title {
+  margin: 0;
+  font-size: calc(3.125rem * var(--scale, 1));
+  font-weight: 800;
+  line-height: 1.15;
+  color: var(--jl-hi);
+}
+.stage[data-template='bar'] .screen--phase .phase__big {
+  margin: 0.4rem 0 0;
+  font-size: 11.25rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  color: var(--paper);
+}
+.stage[data-template='bar'] .screen--phase .phase__big.is-warning { color: var(--jl-hi); animation: none; }
+.stage[data-template='bar'] .screen--phase .phase__sub { margin-top: 0.8rem; font-size: calc(2.708rem * var(--scale, 1)); font-weight: 600; line-height: 1.25; color: var(--paper); opacity: 1; }
+.stage[data-template='bar'] .screen--phase .phase__time { margin-top: 0.6rem; font-size: 12.5rem; font-weight: 800; line-height: 1; letter-spacing: -0.02em; color: var(--paper); }
+.stage[data-template='bar'] .screen--phase .phase__calm .phase__title { font-size: calc(4.583rem * var(--scale, 1)); max-width: 100%; }
+.stage[data-template='bar'] .screen--phase .phase__calm .phase__sub { font-size: calc(2.5rem * var(--scale, 1)); margin-top: 1.2rem; }
+/* Solat and tarawih: the navy page, the panel a shade lighter, the bar quiet with the tab drawn as an outline. */
+.stage[data-template='bar'][data-dim='true'] .screen--phase .phase__centre { background: var(--hair); border-inline-start-color: var(--rule); }
+.stage[data-template='bar'][data-dim='true'] .screen .pbar { background: var(--hair); }
+.stage[data-template='bar'][data-dim='true'] .screen .pbar .pcell { color: var(--text); border-inline-start-color: var(--rule); }
+.stage[data-template='bar'][data-dim='true'] .screen .pbar .pcell.is-current {
+  background: var(--ink);
+  color: var(--jl-hi);
+  box-shadow: inset 0 0 0 0.26rem var(--jl-hi);
+}
+.stage[data-template='bar'][data-dim='true'] .screen .pbar.is-dimmed { opacity: 1; }
+.stage[data-template='bar'][data-dim='true'] .screen :is(.clock__aside, .clock--compact .ap, .phase__clock > small:not(.num)) { color: var(--jl-hi); }
+/* No prayer data: no bar; the brand at the top, the clock and the date in a wide panel under it. */
+.stage[data-template='bar'][data-phase='noData'] .screen--phase { grid-template-rows: 3.125rem 0 auto 0 0 minmax(0, 1fr) 0 0 0 2.1rem; }
+.stage[data-template='bar'][data-phase='noData'] .screen--phase .phase__centre {
+  grid-column: 2 / 6;
+  grid-row: 4 / 9;
+  margin-top: 2rem;
+  background: var(--hair);
+  color: var(--text);
+}
+.stage[data-template='bar'][data-phase='noData'] .phase__nodata .clock { display: flex; align-items: flex-end; justify-content: center; color: var(--text); line-height: 0.9; }
+.stage[data-template='bar'][data-phase='noData'] .phase__nodata .clock__hm { font-size: 14.583rem; font-weight: 800; letter-spacing: -0.02em; }
+.stage[data-template='bar'][data-phase='noData'] .phase__nodata .clock__aside {
+  display: flex;
+  flex-direction: column;
+  row-gap: 0.21rem;
+  margin-inline-start: 1.2rem;
+  padding-bottom: 1rem;
+  font-size: 4.167rem;
+  font-weight: 800;
+  line-height: 1;
+  opacity: 1;
+  color: var(--accent-2);
+}
+.stage[data-template='bar'][data-phase='noData'] .phase__nodata .clock__aside > * + * { margin-top: 0; }
+.stage[data-template='bar'][data-phase='noData'] .phase__nodata .clock__aside > :not(.num) { order: -1; }
+.stage[data-template='bar'][data-phase='noData'] .phase__nodata .clock__aside .num { color: var(--muted); }
+.stage[data-template='bar'][data-phase='noData'] .phase__date { margin-top: 1.4rem; font-size: 2.604rem; font-weight: 700; color: var(--text); opacity: 1; }
+.stage[data-template='bar'][data-phase='noData'] .phase__nodata .phase__title { margin-top: 2.4rem; font-size: calc(2.604rem * var(--scale, 1)); font-weight: 600; color: var(--muted); opacity: 1; }
+
+/* The azan countdown on the whole screen: the bar stays on top, the brand, the clock and the dates sit in one row under
+   it, the words take the whole width below. (Named twice so it wins over screens/azan-full.css, which loads later.) */
+.stage[data-template='bar'][data-azan-full] .screen--phase.screen--azanfull {
+  display: grid;
+  grid-template-columns: 3.125rem auto minmax(0, 1fr) auto 3.125rem;
+  grid-template-rows: 13.021rem 4.167rem auto minmax(0, 1fr) auto 2.1rem;
+  grid-template-areas:
+    'bar   bar   bar   bar   bar'
+    '.     .     .     .     .'
+    '.     brand dates clock .'
+    '.     band  band  band  .'
+    '.     emerg emerg emerg .'
+    '.     .     .     .     .';
+  padding: 0;
+}
+.stage[data-template='bar'][data-azan-full] .screen--phase.screen--azanfull .phase__head { display: contents; position: static; }
+.stage[data-template='bar'][data-azan-full] .screen--phase.screen--azanfull .phase__clock { margin: 0; align-self: center; }
+.stage[data-template='bar'][data-azan-full] .screen--phase.screen--azanfull .phase__clock > span.num { font-size: 6.25rem; }
+.stage[data-template='bar'][data-azan-full] .screen--phase.screen--azanfull .phase__clock > small { font-size: 2.188rem; }
+.stage[data-template='bar'][data-azan-full] .screen--phase.screen--azanfull .phase__dates { align-self: center; margin: 0 2rem; }
+.stage[data-template='bar'][data-azan-full] .screen--phase.screen--azanfull .phase__centre {
+  grid-area: band;
+  position: relative;
+  inset-inline-start: auto;
+  inset-inline-end: auto;
+  top: auto;
+  bottom: auto;
+  margin: 1.6rem 0 0;
+  padding: 1.6rem 2.6rem;
+}
+.stage[data-template='bar'][data-azan-full] .screen--phase.screen--azanfull .phase__title { font-size: calc(4.167rem * var(--scale, 1)); color: var(--jl-hi); }
+.stage[data-template='bar'][data-azan-full] .screen--phase.screen--azanfull .phase__big { font-size: 17.5rem; margin: 0.4rem 0 0; color: var(--paper); }
+.stage[data-template='bar'][data-azan-full] .screen--phase.screen--azanfull .azanfull__at { margin-top: 0.6rem; font-size: calc(3.125rem * var(--scale, 1)); color: var(--paper); }
+.stage[data-template='bar'][data-azan-full] .screen--phase.screen--azanfull .strip {
+  grid-area: bar;
+  position: relative;
+  inset-inline-start: auto;
+  inset-inline-end: auto;
+  bottom: auto;
+  height: 13.021rem;
+  margin: 0;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: var(--accent-2);
+  color: var(--paper);
+}
+.stage[data-template='bar'][data-azan-full] .screen--phase.screen--azanfull .strip .pcell {
+  flex: 1.2 1 0;
+  height: 13.021rem;
+  padding: 0 0.3rem;
+  gap: 0;
+  justify-content: center;
+  border-inline-start: 0.156rem solid var(--rule);
+  background: none;
+  color: var(--paper);
+}
+.stage[data-template='bar'][data-azan-full] .screen--phase.screen--azanfull .strip .pcell:first-child { border-inline-start: 0; }
+.stage[data-template='bar'][data-azan-full] .screen--phase.screen--azanfull .strip .pcell.is-minor { flex-grow: 1; }
+.stage[data-template='bar'][data-azan-full] .screen--phase.screen--azanfull .strip .pcell.is-current {
+  height: 15.625rem;
+  justify-content: flex-start;
+  padding-top: 2.7rem;
+  background: var(--jl-hi);
+  color: var(--jl-on-hi);
+  border-inline-start: 0;
+  border-radius: 0 0 1.146rem 1.146rem;
+  box-shadow: 0 0.417rem 0 var(--ink);
+}
+.stage[data-template='bar'][data-azan-full] .screen--phase.screen--azanfull .strip .pcell.is-current + .pcell { border-inline-start: 0; }
+.stage[data-template='bar'][data-azan-full] .screen--phase.screen--azanfull .strip .pcell-label { font-size: 2.083rem; opacity: 1; }
+.stage[data-template='bar'][data-azan-full] .screen--phase.screen--azanfull .strip .pcell-time { font-size: 4.9rem; opacity: 1; }
+.stage[data-template='bar'][data-azan-full] .screen--phase.screen--azanfull .strip .pcell.is-minor .pcell-label { font-size: 1.771rem; }
+.stage[data-template='bar'][data-azan-full] .screen--phase.screen--azanfull .strip .pcell.is-minor .pcell-time { font-size: 4.167rem; }
+
+/* ---- Poster and video: the picture fills the panel on navy (no blurred copy) ---- */
+.stage[data-template='bar'][data-screen='poster'] .screen .content,
+.stage[data-template='bar'][data-screen='video'] .screen .content {
+  grid-area: band;
+  position: relative;
+  inset: auto;
+  z-index: 1;
+  background: var(--ink);
+}
+.stage[data-template='bar'] .poster-fill { display: none; }
+.stage[data-template='bar'] .poster-frame { top: 1.042rem; bottom: 1.042rem; inset-inline-start: 1.042rem; inset-inline-end: 1.042rem; }
+.stage[data-template='bar'] .poster-frame[data-stretch='false'] img { height: min(100%, calc(51.2rem / var(--poster-ar, 0.707))); }
+.stage[data-template='bar'][data-screen='poster'] .screen :is(.region-brand, .region-clock, .brand-name, .clock--compact) { text-shadow: none; }
+.stage[data-template='bar'][data-screen='video'] .screen :is(.region-brand, .region-clock) { text-shadow: none; }
+
+/* ---- Live: the framed video, the kuliah strip under it and the side column beside it (the shared live layout: the video
+   and its frame take one box from the --live-* variables, so a theme sets those and dresses the pieces, never moves them) ---- */
+.stage[data-template='bar'] .screen--live { color: var(--text); }
+.stage[data-template='bar'] .screen--live .live-screen__frame { box-shadow: 0 0 0 0.26rem var(--accent-2); }
+.stage[data-template='bar'] .screen--live .live-screen__waiting { color: var(--paper); }
+.stage[data-template='bar'] .screen--live .live-screen__waiting-tag { color: var(--jl-hi); }
+.stage[data-template='bar'] .screen--live .live-screen__side { gap: 1.4rem; justify-content: flex-start; }
+.stage[data-template='bar'] .screen--live .live-screen__ident { gap: 1.146rem; flex-wrap: nowrap; }
+.stage[data-template='bar'] .screen--live .live-screen__ident .ident__logo { height: min(5rem, var(--logo-cap, 999rem)); max-width: 16rem; }
+.stage[data-template='bar'] .screen--live .live-screen__ident .brand-name { font-size: 2.396rem; letter-spacing: 0.02em; }
+.stage[data-template='bar'] .screen--live .live-screen__dates { display: flex; flex-direction: column; margin-top: 0.521rem; font-size: 2.188rem; font-weight: 700; line-height: 1.25; color: var(--text); }
+.stage[data-template='bar'] .screen--live .live-screen__hijri { color: var(--muted); opacity: 1; }
+.stage[data-template='bar'][data-kind='live'] .screen--live .live-screen__time .region-clock { align-items: end; column-gap: 0.938rem; margin: 0; }
+.stage[data-template='bar'][data-kind='live'] .screen--live .live-screen__time .clock--compact .hm { font-size: 10.417rem; }
+.stage[data-template='bar'][data-kind='live'] .screen--live .live-screen__time .clock--compact small { margin: 0 0 0.625rem; font-size: 3.333rem; }
+.stage[data-template='bar'][data-kind='live'] .screen--live .live-screen__time .clock--compact small.num { font-size: 3.021rem; }
+.stage[data-template='bar'][data-kind='live'] .screen--live .next--chip {
+  align-self: stretch;
+  margin-top: auto;
+  padding: 1.25rem 1.771rem 1.35rem;
+  text-align: start;
+  border-radius: var(--radius-md);
+}
+.stage[data-template='bar'][data-kind='live'] .screen--live .next--chip .chip-t { font-size: 2.083rem; line-height: 1.15; }
+.stage[data-template='bar'][data-kind='live'] .screen--live .next--chip .chip-cd { height: auto; margin-top: 0; }
+.stage[data-template='bar'][data-kind='live'] .screen--live .next--chip .chip-cd > b { font-size: 5rem; }
+.stage[data-template='bar'] .live-strip { background: var(--ink); color: var(--paper); border: 0; border-radius: 0.729rem; box-shadow: none; text-shadow: none; }
+.stage[data-template='bar'] .live-strip__tag { background: var(--jl-hi); color: var(--jl-on-hi); border-inline-end: 0; }
+.stage[data-template='bar'] .screen--live .live-screen__strip { align-self: start; }
+.stage[data-template='bar'] .live-strip__label { color: var(--jl-hi); }
+.stage[data-template='bar'] .live-strip .sep { background: var(--jl-hi); }
+/* The notice of syuruk, isyraq or dhuha in the strip's place: the strip's navy field and radius, the yellow of its
+   tag as the bar at the start and on the figures. */
+.stage[data-template='bar'] .live-notice { background: var(--ink); color: var(--paper); border: 0; border-inline-start: 0.729rem solid var(--jl-hi); border-radius: 0.729rem; box-shadow: none; text-shadow: none; }
+.stage[data-template='bar'] .screen--live .live-notice { align-self: start; min-height: 6.667rem; }
+.stage[data-template='bar'] .live-notice__value { color: var(--jl-hi); }
+
+/* ---- The safe screen (a screen that failed to draw is replaced by it for a moment): the name, the clock, the date
+   and the day's times as the blue bar, on the white page ---- */
+.stage[data-template='bar'] .screen--safe .safe { padding: 0 3.125rem; color: var(--text); }
+.stage[data-template='bar'] .screen--safe .ident__name { margin-bottom: 1.2rem; }
+.stage[data-template='bar'] .screen--safe .clock { display: flex; align-items: flex-end; justify-content: center; line-height: 0.9; color: var(--text); }
+.stage[data-template='bar'] .screen--safe .clock__hm { font-size: 12.5rem; font-weight: 800; letter-spacing: -0.02em; }
+.stage[data-template='bar'] .screen--safe .clock__aside {
+  display: flex;
+  flex-direction: column;
+  row-gap: 0.21rem;
+  margin-inline-start: 1rem;
+  padding-bottom: 0.8rem;
+  font-size: 3.646rem;
+  font-weight: 800;
+  line-height: 1;
+  opacity: 1;
+  color: var(--accent-2);
+}
+.stage[data-template='bar'] .screen--safe .clock__aside > * + * { margin-top: 0; }
+.stage[data-template='bar'] .screen--safe .clock__aside > :not(.num) { order: -1; }
+.stage[data-template='bar'] .screen--safe .clock__aside .num { color: var(--muted); }
+.stage[data-template='bar'] .screen--safe .safe__date { margin-top: 1rem; font-size: 2.604rem; font-weight: 700; opacity: 1; }
+.stage[data-template='bar'] .screen--safe .safe__times { width: 100%; height: 10.417rem; background: var(--accent-2); color: var(--paper); border: 0; border-radius: var(--radius-md); }
+.stage[data-template='bar'] .screen--safe .safe__times .pcell { border-inline-start: 0.156rem solid var(--rule); }
+.stage[data-template='bar'] .screen--safe .safe__times .pcell:first-child { border-inline-start: 0; }
+.stage[data-template='bar'] .screen--safe .safe__times .pcell__label { font-size: 1.875rem; font-weight: 800; letter-spacing: 0.06em; opacity: 1; }
+.stage[data-template='bar'] .screen--safe .safe__times .pcell__time { margin-top: 0.3rem; font-size: 4.375rem; opacity: 1; }
+
+/* ---- The box's own marks: the way out and the cloud icon on the theme's blue ---- */
+.stage[data-template='bar'][data-phase] .host-exit { --mark-plate: var(--accent-2); box-shadow: none; }
+.stage[data-template='bar'][data-phase] .cloud-icon { --mark-plate: var(--accent-2); box-shadow: none; }
+
+/* ---- A picture under the page (the surau's menu picture, a pack picture or the backgrounds list) ----
+   The contract lays a white scrim over it (--glass-rgb is white here) and a light glow on the text; the bar, the panel,
+   the next block and the notice line are solid and need nothing. Free text on the stage (the name, the clock, the dates,
+   the source line) sits on one plate per group, in the tone App measured. */
+.stage[data-template='bar'][data-picture] { --glow: 0 0 0.4rem rgb(255 255 255 / 0.85), 0 0.06rem 0.12rem rgb(255 255 255 / 0.7); }
+.stage[data-template='bar'][data-pic='dark'] { --plate-bg: rgb(11 31 58 / 0.72); }
+.stage[data-template='bar'][data-pic='light'] { --plate-bg: rgb(255 255 255 / 0.84); }
+.stage[data-template='bar'][data-pic='dark'] .screen .free-text,
+.stage[data-template='bar'][data-pic='dark'] .screen .free-text * {
+  color: var(--paper);
+}
+.stage[data-template='bar'][data-pic='light'] .screen .free-text,
+.stage[data-template='bar'][data-pic='light'] .screen .free-text * {
+  color: var(--text);
+}
+.stage[data-template='bar'][data-pic] .screen :is(.ident__hijri, .shell-hijri, .phase__hijri) { color: var(--muted); }
+.stage[data-template='bar'][data-pic] .screen .ident__name.free-text,
+.stage[data-template='bar'][data-pic] .screen--shell .brand-name,
+.stage[data-template='bar'][data-pic] .screen .ident__dates,
+.stage[data-template='bar'][data-pic] .screen .shell-date,
+.stage[data-template='bar'][data-pic] .screen .phase__dates,
+.stage[data-template='bar'][data-pic] .screen .live-screen__dates,
+.stage[data-template='bar'][data-pic] .screen .clock,
+.stage[data-template='bar'][data-pic] .screen .clock--compact,
+.stage[data-template='bar'][data-pic] .screen .phase__clock,
+.stage[data-template='bar'][data-pic] .screen .source-footer.free-text {
+  background-color: var(--plate-bg);
+  box-shadow: 0 0 0 var(--plate-pad) var(--plate-bg);
+  border-radius: var(--plate-radius);
+}
+.stage[data-template='bar'][data-pic] .screen :is(.ident__dates, .shell-date, .phase__dates, .clock, .clock--compact, .phase__clock) { justify-self: start; width: auto; }
+.stage[data-template='bar'][data-pic] .screen :is(.ident__dates, .shell-date, .phase__dates) { margin-top: 1.6rem; }
+/* The contract's picture plates are for see-through bars and panels; Bar's bar, panel and notice line are solid, so
+   they keep their own grounds over a picture (named higher than the contract's rules). */
+.stage[data-template='bar'][data-picture][data-kind] .screen .strip,
+.stage[data-template='bar'][data-picture][data-kind] .screen .pbar { background-color: var(--accent-2); }
+.stage[data-template='bar'][data-picture][data-kind] .screen .ticker { background-color: var(--ink); }
+.stage[data-template='bar'][data-picture][data-kind] .screen--shell > .region-main.content,
+.stage[data-template='bar'][data-picture][data-kind] .screen--main > .region-main.content { background-color: var(--hair); }
+.stage[data-template='bar'][data-picture][data-screen='poster'] .screen--shell > .region-main.content { background-color: var(--ink); }
+/* The glow of the picture is for the free text only: the solid bar, panel and blocks need none. */
+.stage[data-template='bar'][data-picture][data-picture] .screen :is(.pbar, .strip, .region-main, .region-next, .ticker, .emergency-band),
+.stage[data-template='bar'][data-picture][data-picture] .screen :is(.pbar, .strip, .region-main, .region-next, .ticker, .emergency-band) * { text-shadow: none; }
+/* Dimmed (solat, tarawih): the page is always navy, so the text is always light, whatever text colour the surau chose for
+   the white page (the stage carries that choice; the screen sets the light one for everything under it). */
+.stage[data-template='bar'][data-dim='true'] .screen { --text: var(--paper); }
+.stage[data-template='bar'][data-dim='true'][data-picture] .screen,
+.stage[data-template='bar'][data-dim='true'][data-picture] .screen * { text-shadow: none; }

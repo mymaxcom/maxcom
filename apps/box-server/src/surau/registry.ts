@@ -158,8 +158,8 @@ export class SurauError extends Error {
   }
 }
 
-/** Tables whose surau rows do not make a surau non-empty: the audit trail, the version counter, the cloud-fetched prayer cache. */
-const NOT_CONTENT_TABLES: ReadonlySet<string> = new Set(['change_log', 'meta', 'prayer_days']);
+/** Tables whose surau rows do not make a surau non-empty: the audit trail, the version counter, the cloud-fetched prayer cache, the timetable import's work records and the pushed live notice (a notice is not content the surau made). */
+const NOT_CONTENT_TABLES: ReadonlySet<string> = new Set(['change_log', 'meta', 'prayer_days', 'kuliah_import_jobs', 'kuliah_import_usage', 'kuliah_imports', 'kuliah_import_items', 'live_notice']);
 
 /** Every table with a `surau_id` column, read from the schema at run time (a new table is covered without a change here). */
 function surauTables(db: DatabaseSync): string[] {

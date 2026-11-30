@@ -201,7 +201,7 @@ describe('theme packs through the cloud', () => {
     expect(toCloud.length).toBeGreaterThanOrEqual(3);
     expect(toCloud.some((s) => s.url.endsWith('/api/sync/theme-support'))).toBe(true);
     for (const s of toCloud) expect(s.headers['x-maxcom-themes'], s.url).toBe(THEMES_HEADER_VALUE);
-    expect(THEMES_HEADER_VALUE).toBe('1;default,colourful,creative,oldschool,minimal,arabic');
+    expect(THEMES_HEADER_VALUE).toBe('1;default,colourful,creative,oldschool,minimal,arabic,bar,flipboard');
   });
 });
 
@@ -216,7 +216,7 @@ describe('which boxes support which contract', () => {
     const s = r.json();
     expect(s).toMatchObject({ contract: 1, complete: true });
     expect(s.boxes).toHaveLength(2);
-    for (const b of s.boxes) expect(b).toMatchObject({ contract: 1, builtIn: ['default', 'colourful', 'creative', 'oldschool', 'minimal', 'arabic'] });
+    for (const b of s.boxes) expect(b).toMatchObject({ contract: 1, builtIn: ['default', 'colourful', 'creative', 'oldschool', 'minimal', 'arabic', 'bar', 'flipboard'] });
     expect(s.boxes.map((b: { name: string }) => b.name).sort()).toEqual(['Kotak A', 'Kotak B']);
   });
 
@@ -269,7 +269,7 @@ describe('which boxes support which contract', () => {
     const admin = await loginAs(app, 'admin');
     const s = (await app.inject({ method: 'GET', url: '/api/themes/support', headers: admin.headers })).json();
     expect(s).toMatchObject({ complete: true, contract: 1 });
-    expect(s.boxes).toEqual([{ boxId: app.surau.boxId, name: expect.any(String), contract: 1, builtIn: ['default', 'colourful', 'creative', 'oldschool', 'minimal', 'arabic'] }]);
+    expect(s.boxes).toEqual([{ boxId: app.surau.boxId, name: expect.any(String), contract: 1, builtIn: ['default', 'colourful', 'creative', 'oldschool', 'minimal', 'arabic', 'bar', 'flipboard'] }]);
   });
 
   it('a site token may call theme-support and nothing new besides; a device session and a box get 404', async () => {

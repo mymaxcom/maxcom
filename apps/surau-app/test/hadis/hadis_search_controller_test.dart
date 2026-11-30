@@ -188,16 +188,22 @@ void main() {
   });
 
   group('search', () {
-    test('under two characters asks nothing; after the pause it asks once', () async {
+    testWidgets('under two characters asks nothing; after the pause it asks once', (tester) async {
+      // Fake time: the debounce timer runs on the test clock, which only moves when the test pumps it, so load cannot
+      // change the result.
+      const pause = Duration(milliseconds: 200);
       rig.searchResults = [summary('66513')];
       ctl().search('a');
-      await pause();
+      await tester.pump(pause);
       expect(rig.requests('GET', '/api/hadis/search'), isEmpty);
       expect(st().results, isEmpty);
       ctl().search('am');
       ctl().search('ama');
       ctl().search('amalan');
-      await pause();
+      // still inside the debounce: nothing asked yet
+      await tester.pump(const Duration(milliseconds: 10));
+      expect(rig.requests('GET', '/api/hadis/search'), isEmpty);
+      await tester.pump(pause);
       final asked = rig.requests('GET', '/api/hadis/search');
       expect(asked, hasLength(1));
       expect(asked.single.url.queryParameters['q'], 'amalan');

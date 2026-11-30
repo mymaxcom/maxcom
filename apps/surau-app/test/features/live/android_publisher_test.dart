@@ -5,6 +5,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:surau_app/features/live/android_publisher.dart';
+import 'package:surau_app/features/live/lost_card.dart';
 import 'package:surau_app/features/live/publisher.dart';
 
 const _key = 'abcd-efgh-ijkl-mnop-qrst';
@@ -57,6 +58,26 @@ void main() {
         'srt://10.168.1.10:8890?streamid=publish:surau:live-1:pw&passphrase=$_pass',
     youtubeUrl: youtube ? 'rtmps://a.rtmps.youtube.com:443/live2/$_key' : null,
   );
+
+  test('setLostCard sends the box screen language, the name and the logo bytes', () async {
+    final logo = Uint8List.fromList([1, 2, 3, 4]);
+    await pub.setLostCard(LostCardInfo(lang: 'ar', name: 'Surau Contoh', logo: logo));
+    expect(calls.single.method, 'setLostCard');
+    final a = calls.single.arguments as Map;
+    expect(a['lang'], 'ar');
+    expect(a['name'], 'Surau Contoh');
+    expect(a['logo'], logo);
+    expect(a.keys.toSet(), {'lang', 'name', 'logo'});
+  });
+
+  test('setLostCard without a logo sends none, an unknown language falls back to BM, and a refusal is swallowed', () async {
+    replies['setLostCard'] = PlatformException(code: 'boom');
+    await pub.setLostCard(const LostCardInfo(lang: 'fr'));
+    final a = calls.single.arguments as Map;
+    expect(a['lang'], 'ms');
+    expect(a['name'], '');
+    expect(a.containsKey('logo'), isFalse);
+  });
 
   test('prepare asks the plugin for 720p30 and maps the answer', () async {
     replies['prepare'] = {

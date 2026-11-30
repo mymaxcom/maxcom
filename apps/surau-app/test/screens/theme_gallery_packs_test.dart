@@ -87,6 +87,11 @@ void main() {
     expect(proposedThemeName('oldschool', 'Masjid Jamek (Kg. Baru) & Anak-Anak Yatim Piatu'), hasLength(lessThanOrEqualTo(32)));
     expect(proposedThemeName('minimal', '!!!'), 'minimal');
     expect(proposedThemeName('minimal', ''), 'minimal');
+    expect(proposedThemeName('flipboard', 'Surau Contoh'), 'flipboard-surau-contoh');
+    expect(themeNameUsable(proposedThemeName('flipboard', 'Surau Contoh')), isTrue);
+    expect(themeNameUsable(proposedThemeName('bar', 'Surau Contoh')), isTrue);
+    expect(themeNameUsable('bar'), isFalse);
+    expect(themeNameUsable('flipboard'), isFalse);
     expect(themeNameUsable('hijau-siti'), isTrue);
     for (final bad in ['Creative', 'creative', 'arabic', '', '-a', 'a-', 'a_b', 'a b', 'a' * 33]) {
       expect(themeNameUsable(bad), isFalse, reason: bad);
@@ -196,6 +201,20 @@ void main() {
 
   testWidgets('Q4: the same theme is offered when every box carries Arabic Art', (tester) async {
     await open(tester, packBase: 'arabic', supportJson: support([1, 1], boxBuiltIn: [...builtIn, 'arabic']));
+    await openSheet(tester, 'hijau-siti');
+    expect(find.text('Belum boleh digunakan'), findsNothing);
+    expect(k('theme-use'), findsOneWidget);
+  });
+
+  testWidgets('an uploaded theme made on bar is offered only when every box lists bar', (tester) async {
+    await open(tester, packBase: 'bar', supportJson: support([1, 1]));
+    await openSheet(tester, 'hijau-siti');
+    expect(find.text('Belum boleh digunakan'), findsOneWidget);
+    expect(k('theme-use'), findsNothing);
+  });
+
+  testWidgets('the same theme is offered when every box lists bar', (tester) async {
+    await open(tester, packBase: 'bar', supportJson: support([1, 1], boxBuiltIn: [...builtIn, 'bar', 'flipboard']));
     await openSheet(tester, 'hijau-siti');
     expect(find.text('Belum boleh digunakan'), findsNothing);
     expect(k('theme-use'), findsOneWidget);

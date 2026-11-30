@@ -67,4 +67,15 @@ describe('Locked screen', () => {
     expect(holder.beeps.length).toBeGreaterThan(0);
     expect(holder.beeps.every((b) => b === null || b === undefined)).toBe(true);
   });
+
+  it('stays silent: the syuruk, isyraq and dhuha alarms never play on a stopped box either', () => {
+    for (const beep of ['syuruk', 'isyraq', 'dhuha'] as const) {
+      holder.beeps = [];
+      const v = makeView('2026-11-03', '15:52');
+      show({ ...v, state: { ...v.state, beep } });
+      expect(holder.beeps.length).toBeGreaterThan(0);
+      expect(holder.beeps.every((b) => b === null || b === undefined)).toBe(true);
+      cleanup();
+    }
+  });
 });

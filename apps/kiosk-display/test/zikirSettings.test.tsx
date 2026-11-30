@@ -152,7 +152,7 @@ describe('zikir meaning in the TV language', () => {
     const r = show(viewAt('16:45:05'), 'en');
     expect(r.getByText('I seek the forgiveness of Allah')).toBeTruthy();
     expect(r.queryByText('Aku memohon keampunan Allah')).toBeNull();
-    expect(r.getByText('Zikir after Asar prayer', { exact: false })).toBeTruthy();
+    expect(r.getByText('Zikir after Asr prayer', { exact: false })).toBeTruthy();
     cleanup();
     const noEn = show(viewAt('16:45:25'), 'en');
     expect(noEn.getByText('Maha Suci Allah')).toBeTruthy();

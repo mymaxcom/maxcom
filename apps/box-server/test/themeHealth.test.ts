@@ -84,6 +84,7 @@ describe('theme health reports', () => {
       expect((await post(app, bad)).statusCode, JSON.stringify(bad)).toBe(400);
     }
     expect(parseHealthBody(report({ screen: 'tarawih' }))).not.toBeNull();
+    expect(parseHealthBody(report({ screen: 'dhuha' }))).not.toBeNull();
     expect((await app.inject({ method: 'POST', url: '/api/kiosk/theme-health', headers: { 'content-type': 'text/plain' }, payload: 'x' })).statusCode).toBeGreaterThanOrEqual(400);
   });
 

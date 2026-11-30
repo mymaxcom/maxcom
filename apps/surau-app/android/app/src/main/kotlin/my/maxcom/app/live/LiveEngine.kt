@@ -10,7 +10,6 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
-import android.graphics.Color
 import android.graphics.SurfaceTexture
 import android.hardware.display.DisplayManager
 import android.media.AudioDeviceCallback
@@ -34,7 +33,7 @@ import android.util.Log
 import android.view.TextureView
 import com.pedro.common.ConnectChecker
 import com.pedro.encoder.input.gl.render.filters.ExposureFilterRender
-import com.pedro.encoder.input.gl.render.filters.`object`.TextObjectFilterRender
+import com.pedro.encoder.input.gl.render.filters.`object`.ImageFilterRender
 import com.pedro.encoder.input.sources.OrientationConfig
 import com.pedro.encoder.input.sources.OrientationForced
 import com.pedro.encoder.input.sources.audio.AudioSource
@@ -299,7 +298,18 @@ class LiveEngine private constructor(private val app: Context) {
     private var appliedMicEnabled: Boolean? = null
     @Volatile private var camW = 0
     @Volatile private var camH = 0
-    private var lostFilter: TextObjectFilterRender? = null
+    // The camera-lost picture (pill, then card): one full-frame image filter, drawn again only when its state,
+    // language, name or logo changes. The words and the logo come from Dart (setLostCard); the default is BM, no logo.
+    private var lostFilter: ImageFilterRender? = null
+    private var lostShown = LostCardState.NONE
+    private var lostCardDirty = false
+    private var lostCardCfg = LostCardConfig.DEFAULT
+    private var lostLogo: android.graphics.Bitmap? = null
+    private var lostMark: android.graphics.Bitmap? = null
+    /** The camera has delivered at least one picture in this source: a loss then holds a last picture (pill first). */
+    private var cameraEverPlayed = false
+    private var streamW = 1280
+    private var streamH = 720
 
     // B7: picture brightness. One exposure filter in the GL chain, present only while a lift is wanted.
     private var brightnessLevel = PictureBrightness.AUTO
@@ -590,6 +600,7 @@ class LiveEngine private constructor(private val app: Context) {
                 pendingExternal = null
                 return "encoder_unsupported"
             }
+            streamW = width; streamH = height // the lost-camera picture is drawn at the real stream size
             val cam = built.video as? Camera2Source
             if (cam != null && front != (cam.getCameraFacing() == CameraHelper.Facing.FRONT)) cam.switchCamera()
             commitSources(sp, built)
@@ -821,7 +832,8 @@ class LiveEngine private constructor(private val app: Context) {
         stream = null; camera = null; mic = null; prepared = false; previewing = false
         // The camera address and its sources go with the session; nothing of it is kept.
         rtspVideo = null; rtspAudio = null; mixedAudio = null; aligner = null; extCam = null; pendingExternal = null
-        lostFilter = null; exposureFilter = null; appliedStep = 0; camW = 0; camH = 0; endedByCamera = false
+        lostFilter = null; lostShown = LostCardState.NONE; cameraEverPlayed = false
+        exposureFilter = null; appliedStep = 0; camW = 0; camH = 0; endedByCamera = false
         videoKind = VideoKind.PHONE
     }
 
@@ -1170,6 +1182,7 @@ class LiveEngine private constructor(private val app: Context) {
             LiveService.session.videoChanged(spec.video)
             segmentSawPhone = true // the running segment has frames of more than one source: never judged empty
             applyForceRender()
+            cameraEverPlayed = false
             setLostOverlay(false) // the new source starts connecting, the old one's message goes
             applyMixSettings()
             setAvOffsetMs(spec.avOffsetMs)
@@ -1223,29 +1236,67 @@ class LiveEngine private constructor(private val app: Context) {
     private fun onCameraLink(source: RtspVideoSource, st: CameraLinkState) {
         if (source !== rtspVideo) return
         Diag.log("camera_link", "state=${SourceLogic.linkWire(st)} transport=${source.transportInUse?.name?.lowercase() ?: "-"}")
-        setLostOverlay(st == CameraLinkState.LOST)
+        if (st == CameraLinkState.PLAYING) cameraEverPlayed = true
+        refreshLostCard()
         applyMixSettings()
         emitAudio()
     }
 
     /**
-     * Draws "Siaran akan bersambung sebentar lagi" over the held last picture while the camera is lost (4.5 item 6),
-     * in the stream and in the preview; removes it when the camera returns. The picture itself is the last frame the
-     * decoder left in the SurfaceTexture.
+     * The camera-lost picture over the held last picture (4.5 item 6, option C of 2026-11-29): for the first ten
+     * seconds a small pill at the top right ("Menyambung semula kamera", in the box screen language), then, or at once
+     * when the camera never delivered a picture, the full card with the surau's logo and name. Same picture on the
+     * TV, YouTube and the recording; it goes the moment the picture returns. Main thread.
      */
+    private fun refreshLostCard() {
+        val v = rtspVideo
+        val want = if (v == null) LostCardState.NONE
+        else LostCardLogic.stateFor(v.linkState, cameraEverPlayed, v.lostSinceMs, System.currentTimeMillis())
+        if (want == lostShown && !lostCardDirty) return
+        applyLostCard(want)
+    }
+
+    /** Takes the words and the logo the screen sent; a picture already showing is drawn again at once. */
+    fun setLostCard(cfg: LostCardConfig) {
+        lostCardCfg = cfg
+        lostLogo = LostCardRenderer.decodeLogo(cfg.logo)
+        lostCardDirty = true
+        refreshLostCard()
+    }
+
     private fun setLostOverlay(on: Boolean) {
+        if (!on) applyLostCard(LostCardState.NONE)
+    }
+
+    private fun markBitmap(): android.graphics.Bitmap? {
+        lostMark?.let { return it }
+        return try {
+            android.graphics.BitmapFactory.decodeResource(app.resources, my.maxcom.app.R.mipmap.ic_launcher).also { lostMark = it }
+        } catch (_: RuntimeException) {
+            null
+        }
+    }
+
+    private fun applyLostCard(want: LostCardState) {
         val gl = stream?.getGlInterface() ?: return
         try {
-            if (on && lostFilter == null) {
-                val f = TextObjectFilterRender()
-                f.setText(SourceLogic.LOST_MESSAGE, 26f, Color.WHITE)
-                f.setPosition(TranslateTo.BOTTOM)
-                gl.addFilter(f)
-                lostFilter = f
-            } else if (!on) {
-                lostFilter?.let { gl.removeFilter(it) }
-                lostFilter = null
+            var fresh: ImageFilterRender? = null
+            if (want != LostCardState.NONE) {
+                val cfg = lostCardCfg
+                val bmp = LostCardRenderer.render(
+                    want, streamW, streamH, LostCardLogic.textFor(cfg.lang), LostCardLogic.nameFor(cfg, lostLogo != null), lostLogo, markBitmap(),
+                )
+                fresh = ImageFilterRender().also {
+                    it.setImage(bmp)
+                    it.setScale(100f, 100f) // the bitmap is the stream's own size: the whole frame, never stretched
+                    it.setPosition(TranslateTo.CENTER)
+                    gl.addFilter(it)
+                }
             }
+            lostFilter?.let { gl.removeFilter(it) } // the new picture is in first, so nothing flashes between the two
+            lostFilter = fresh
+            lostShown = want
+            lostCardDirty = false
         } catch (e: RuntimeException) {
             Log.w(TAG, "lost overlay failed: ${e.javaClass.simpleName}")
         }
@@ -1388,6 +1439,7 @@ class LiveEngine private constructor(private val app: Context) {
             // The microphone may have been aligned since the last look: the camera volume rule depends on it.
             applyCameraVolume(SourceLogic.mixSettings(mixCfg, rtspAudio?.let { if (it.formatKnown) it.hasAudio else true } ?: true))
             emitAudio()
+            refreshLostCard() // the pill becomes the card ten seconds into a loss
             checkCameraLost()
             main.postDelayed(this, METER_MS)
         }

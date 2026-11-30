@@ -13,7 +13,7 @@ import '../../l10n/generated/s.dart';
 import '../../l10n/s_lookup.dart';
 import '../labels.dart' show appLangOfS;
 import '../labels_cam.dart' show externalMixFailedMessage;
-import '../shell/live_camera_gateway.dart' show LiveAudioMix;
+import '../shell/live_camera_gateway.dart' show AudioSourceMix, LiveAudioMix;
 
 /// Where the picture of an external-camera session comes from right now.
 enum ExternalVideo {
@@ -126,8 +126,26 @@ String externalMicLostMessage({required bool cameraAudible, S? lang}) {
 
 String externalMicLostHint([S? lang]) => (lang ?? sBm).liveExtMicLostHint;
 
-/// The microphone could not be opened at the start (permission refused).
-String externalMicRefusedMessage([S? lang]) => (lang ?? sBm).liveExtMicRefused;
+/// The microphone could not be opened at the start (permission refused). With a camera that has sound the live
+/// carries the camera sound; without one it has none.
+String externalMicRefusedMessage({bool cameraHasAudio = true, S? lang}) {
+  final s = lang ?? sBm;
+  return cameraHasAudio ? s.liveExtMicRefused : s.liveExtMicRefusedSilent;
+}
+
+/// The mix to send when the iPad microphone cannot be opened: it goes off and, as in the box (a lost microphone
+/// falls back to the camera sound, at its volume or 100 when that is 0), the camera sound takes over when the camera
+/// has one. One sound stays on.
+LiveAudioMix micRefusedMix(LiveAudioMix m, {required bool cameraHasAudio}) {
+  final cam = m.camera;
+  return LiveAudioMix(
+    camera: cameraHasAudio && !m.boxInput.enabled
+        ? AudioSourceMix(enabled: true, volume: cam.enabled && cam.volume > 0 ? cam.volume : 100)
+        : cam,
+    deviceMic: AudioSourceMix(enabled: false, volume: m.deviceMic.volume),
+    boxInput: m.boxInput,
+  );
+}
 
 /// Chip on an added row. [started] is false before the live (mockup M4);
 /// [micLost] shows the wording of mockup 33.
@@ -348,11 +366,14 @@ class ExternalLiveState {
   if (warnings.contains('audio_mix_failed')) {
     return (message: externalMixFailedMessage(appLangOfS(s)), hint: null, micOnlyAction: false);
   }
+  // Build 6, one sound: while the microphone is gone the box carries the camera sound (at its volume, or 100 when that is
+  // 0) and goes back to the microphone when it is steady again. So the camera counts as heard whenever it has sound.
   final audible = cameraAudible(mix);
+  final fallbackAudible = cameraHasAudio && !warnings.contains('camera_no_audio');
   final boxMicLost = sources.any((s) => s.id == 'deviceMic' && s.lost);
   if (micInMix && (mic == ExternalMic.lost || boxMicLost)) {
     return (
-      message: externalMicLostMessage(cameraAudible: audible, lang: s),
+      message: externalMicLostMessage(cameraAudible: fallbackAudible, lang: s),
       hint: externalMicLostHint(s),
       micOnlyAction: false,
     );

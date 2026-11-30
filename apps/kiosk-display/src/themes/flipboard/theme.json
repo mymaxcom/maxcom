@@ -1,0 +1,10 @@
+{
+  "name": "flipboard",
+  "title": "Flipboard",
+  "version": 1,
+  "contract": 1,
+  "base": "flipboard",
+  "defaults": {
+    "semua": { "shade": 35 }
+  }
+}

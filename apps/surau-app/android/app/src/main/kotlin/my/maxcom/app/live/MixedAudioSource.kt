@@ -139,6 +139,16 @@ class MixerCore(
         set(v) {
             field = v.coerceIn(0, 100)
         }
+    /**
+     * The chosen microphone failed (could not open, or its capture stopped) and has not delivered since: the camera sound
+     * carries the broadcast at [fallbackCameraVolume] until the microphone is back. Still one sound at a time.
+     */
+    @Volatile var micFallback = false
+    @Volatile var fallbackCameraVolume = 100
+
+    /** True while the camera sound is on air only because the chosen microphone is out. */
+    fun cameraFallbackOnAir(): Boolean = micEnabled && micFallback && hasCamera && cameraVolume == 0 && (!cameraKnown || cameraHasAudio)
+
     @Volatile var micEnabled = false
         set(v) {
             // A source added again starts a new search and stays out of the mix until it is aligned (the old delay stays
@@ -233,7 +243,7 @@ class MixerCore(
 
         val micHeld = micHeldOut()
         val camHeld = cameraRejoinPending
-        val camTarget = if (camHeld) 0f else cameraVolume / 100f
+        val camTarget = if (camHeld) 0f else (if (cameraFallbackOnAir()) fallbackCameraVolume else cameraVolume) / 100f
         val micTarget = if (micOn && !micHeld) micVolume / 100f else 0f
         camGain.setTarget(camTarget, if (lastCamHeld != camHeld) FADE_IN_MS else GAIN_RAMP_MS)
         micGain.setTarget(micTarget, if (lastMicHeld != micHeld) FADE_IN_MS else GAIN_RAMP_MS)
@@ -283,6 +293,9 @@ class MixerCore(
         const val GAIN_RAMP_MS = 40
     }
 }
+
+/** How often a lost microphone is tried again while the camera sound carries the broadcast. */
+const val MIC_RETRY_MS = 5000L
 
 private const val OPEN_PENDING = 0
 private const val OPEN_READY = 1
@@ -411,6 +424,8 @@ class MixedAudioSource(
     private val captureFactory: (rate: Int, echo: Boolean, ns: Boolean) -> PcmCapture = { r, e, n -> AudioRecordCapture(r, e, n, routing, am) },
     private val nowNanos: () -> Long = System::nanoTime,
     private val useAgc: Boolean = true,
+    /** While the chosen microphone is lost (camera sound on air), how often it is tried again. */
+    private val micRetryMs: Long = MIC_RETRY_MS,
 ) : AudioSource() {
     @Volatile var onAlignChange: ((AlignState, Int) -> Unit)? = null
     /** The fixed offset ("Imbangan masa audio") used when the camera has no audio track. */
@@ -460,6 +475,7 @@ class MixedAudioSource(
     fun setMicEnabled(on: Boolean) {
         pendingMicOn = on
         core?.micEnabled = on
+        core?.micFallback = false
         if (on) {
             micFailed = false
             alignQueue.offer(AlignCommand(null, true))
@@ -540,12 +556,19 @@ class MixedAudioSource(
         var next = nowNanos()
         var micOn = false
         var routeSeen = routing?.version ?: 0
+        // The microphone that failed is tried again every [micRetryMs] (one attempt at a time, no log). While an attempt
+        // runs, and until it has delivered its first sound, the camera sound stays on air: one sound at a time.
+        var retryAt = 0L
+        var retrying = false
+        var probation = false
         while (running) {
             // A microphone plugged or unplugged, or another one chosen: open the capture again on the right device.
             val rv = routing?.version ?: 0
             if (rv != routeSeen) {
                 routeSeen = rv
                 micFailed = false
+                retrying = false
+                probation = false
                 cancelOpen()
                 if (micOn) {
                     capture?.stop()
@@ -555,28 +578,54 @@ class MixedAudioSource(
             }
             // The microphone follows the switch: opened when added, released when removed. The opening (a Bluetooth
             // link can take seconds) runs on its own thread, so the camera sound keeps flowing meanwhile.
-            if (c.micEnabled && !micOn && !micFailed) {
+            if (micFailed && !retrying && c.micEnabled && !micOn && nowNanos() >= retryAt) retrying = true
+            if (c.micEnabled && !micOn && (!micFailed || retrying)) {
                 when (pollOpen(echoCanceler, noiseSuppressor)) {
-                    OPEN_READY -> micOn = true
-                    OPEN_FAILED -> micFailed = true
+                    OPEN_READY -> {
+                        micOn = true
+                        if (retrying) {
+                            // back again: it takes over at its first sound (the flags are cleared below), not before
+                            retrying = false
+                            probation = true
+                        } else {
+                            c.micFallback = false
+                        }
+                    }
+                    OPEN_FAILED -> {
+                        micFailed = true
+                        c.micFallback = true
+                        retrying = false
+                        retryAt = nowNanos() + micRetryMs * 1_000_000L
+                    }
                     else -> {}
                 }
             } else if (!c.micEnabled && micOn) {
                 capture?.stop()
                 capture = null
                 micOn = false
+                retrying = false
+                probation = false
             } else if (!c.micEnabled) {
+                retrying = false
                 cancelOpen()
             }
 
             var mic: ShortArray? = null
             if (micOn) {
                 val n = capture!!.read(micBuf)
+                if (n > 0 && probation) {
+                    probation = false
+                    micFailed = false
+                    c.micFallback = false
+                }
                 if (n == chunk) mic = micBuf else if (n <= 0) {
                     capture?.stop()
                     capture = null
                     micOn = false
+                    probation = false
                     micFailed = true
+                    c.micFallback = true
+                    retryAt = nowNanos() + micRetryMs * 1_000_000L
                     continue
                 } else {
                     java.util.Arrays.fill(micBuf, n, chunk, 0.toShort())

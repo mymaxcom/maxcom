@@ -92,11 +92,11 @@ void main() {
 
     test('[W22-2] every standard slot has its own name in the three languages', () {
       final names = {
-        'subuh': ('Kuliah Subuh', 'Subuh Talk', 'درس الفجر'),
-        'zohor': ('Kuliah Zohor', 'Zohor Talk', 'درس الظهر'),
-        'asar': ('Kuliah Asar', 'Asar Talk', 'درس العصر'),
+        'subuh': ('Kuliah Subuh', 'Fajr Talk', 'درس الفجر'),
+        'zohor': ('Kuliah Zohor', 'Dhuhr Talk', 'درس الظهر'),
+        'asar': ('Kuliah Asar', 'Asr Talk', 'درس العصر'),
         'maghrib': ('Kuliah Maghrib', 'Maghrib Talk', 'درس المغرب'),
-        'isyak': ('Kuliah Isyak', 'Isyak Talk', 'درس العشاء'),
+        'isyak': ('Kuliah Isyak', 'Isha Talk', 'درس العشاء'),
       };
       names.forEach((slot, n) {
         final i = _full(slot: slot);

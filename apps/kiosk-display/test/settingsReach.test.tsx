@@ -191,7 +191,7 @@ afterEach(() => { cleanup(); play.mockRestore(); });
 /** `rotation`: the screens of every slot of that card in the rotation, one after the other (a window setting decides which
  * kuliah get a screen, not what the first one looks like). */
 interface Probe { param: string; change: Record<string, unknown>; card: SlotFeature | null; themes?: string[]; at?: string; rotation?: boolean }
-const ALL = ['default', 'colourful', 'creative', 'oldschool', 'minimal', 'arabic'];
+const ALL = ['default', 'colourful', 'creative', 'oldschool', 'minimal', 'arabic', 'bar', 'flipboard'];
 const PROBES: Probe[] = [
   { param: 'prayerBar.showImsak', change: { prayerBar: { showImsak: false } }, card: null },
   { param: 'prayerBar.showSyuruk', change: { prayerBar: { showSyuruk: false } }, card: 'kuliahCard' },

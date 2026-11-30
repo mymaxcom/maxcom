@@ -77,7 +77,7 @@ describe('the corner notice', () => {
   const show = (lang: 'ms' | 'en' | 'ar', since: string, timeFormat: '12h' | '24h' = '12h') =>
     render(<FollowerMarks info={info} lang={lang} lostSince={since} timeFormat={timeFormat} tz="Asia/Kuala_Lumpur" nowMs={NOW} />);
 
-  it('BM, the same day: the time only, in place of the short away mark', () => {
+  it('BM, the same day: the time only', () => {
     const r = show('ms', '2026-11-24T04:00:00.000Z');
     const mark = r.container.querySelector('[data-mark="lost"]')!;
     expect(mark.textContent).toBe('Tidak dapat menghubungi MAXCOM utama sejak 12:00 PTG');
@@ -100,9 +100,10 @@ describe('the corner notice', () => {
     expect(ar.getByTestId('follower-marks').getAttribute('dir')).toBe('rtl');
   });
 
-  it('without a lost time the marks are as before', () => {
+  it('without a lost time there is no strip at all (the main-box icon says it)', () => {
     const r = render(<FollowerMarks info={info} lang="ms" />);
-    expect(r.container.querySelector('[data-mark="away"]')).toBeTruthy();
+    expect(r.queryByTestId('follower-marks')).toBeNull();
+    expect(r.container.querySelector('[data-mark="away"]')).toBeNull();
     expect(r.container.querySelector('[data-mark="lost"]')).toBeNull();
   });
 });

@@ -20,3 +20,5 @@
 @import './themes/minimal/theme.css';
 @import './themes/arabic/theme.css';
 @import './themes/arabic/arabic.css';
+@import './themes/bar/theme.css';
+@import './themes/flipboard/theme.css';

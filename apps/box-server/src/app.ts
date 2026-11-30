@@ -60,15 +60,20 @@ import { createYoutubeService } from './live/youtube/api.ts';
 import { registerYoutubeCloudRoutes } from './sync/youtubeCloud.ts';
 import { registerYoutubeRoutes } from './live/youtube/routes.ts';
 import { registerYoutubeBoxCloudRoutes } from './sync/youtubeBoxCloud.ts';
+import { registerLiveNoticeCloudRoutes } from './sync/liveNoticeCloud.ts';
 import { sweepQuarantine } from './live/youtube/quarantine.ts';
 import { registerCameraSecretCloudRoutes } from './sync/cameraSecretCloud.ts';
 import { registerCameraRelayCloudRoutes } from './sync/cameraRelayCloud.ts';
 import { attachCameraSecretSync } from './sync/cameraSecretBox.ts';
 import { YoutubeBoxLink } from './sync/youtubeBoxLink.ts';
+import { LiveNoticeBoxLink } from './sync/liveNoticeBoxLink.ts';
 import { withBroadcastLog } from './live/youtube/boxLeg.ts';
 import type { YoutubeService } from './live/youtube/api.ts';
 import { isIP } from 'node:net';
 import { registerContentRoutes } from './content/routes.ts';
+import { registerKuliahImport } from './kuliahImport/index.ts';
+import { removeSurauFiles } from './kuliahImport/files.ts';
+import type { KuliahImportOption } from './kuliahImport/index.ts';
 import { registerPlayNowRoute } from './content/playNow.ts';
 import { openDb } from './db.ts';
 import { createChangeBus } from './events.ts';
@@ -96,7 +101,7 @@ import { registerIosProfileRoutes, DEFAULT_CLOUD_ORIGIN } from './iosProfile.ts'
 import { registerSurauLogoRoutes, kioskLogoAssetId, surauLogoUrl } from './surauLogo.ts';
 import { deriveImage, ImageAdjustError } from './imageAdjust.ts';
 import { AssetError, getAssetPath } from './assets/store.ts';
-import { SyncAgent } from './sync/agent.ts';
+import { SyncAgent, cloudFetch } from './sync/agent.ts';
 import { registerCors } from './sync/cors.ts';
 import { registerSyncRoutes, syncStatus } from './sync/routes.ts';
 import { registerSurauSleepRoutes } from './sync/surauSleep.ts';
@@ -202,6 +207,11 @@ export interface AppOptions {
    * Worker outbox on (dirty seq, device allowlist, wake secret); left out or null, nothing is queued.
    */
   workerAdmin?: WorkerAdminConfig | null;
+  /**
+   * Cloud role only: the lecture timetable import (the outside parts and the tuning). Left out, the routes answer but
+   * nothing is read; a box never runs it.
+   */
+  kuliahImport?: KuliahImportOption;
   /** Test seam: `auto: false` runs no timer, the test calls `app.workerOutbox.drain()`. */
   workerOutbox?: { auto?: boolean; pollMs?: number };
   /** TLS material, for the health report and the enrolment payload. */
@@ -252,6 +262,7 @@ declare module 'fastify' {
     workerOutbox: WorkerOutboxSender | null;
     /** The box's YouTube link to the cloud (client, flag, the old handover settled; box role with a data folder), else null. */
     youtubeBoxLink: YoutubeBoxLink | null;
+    liveNoticeLink: LiveNoticeBoxLink | null;
     /** Several boxes in one surau: the link sessions, the work after the agreement and the follow record (box role). */
     link?: { sessions: LinkSessions; work: LinkWork; follow: FollowStore; unlinks: Unlinks; /** follower only: what the mirror does with a master's answer to `peer/order` (tests drive it). */ takeOrder: ((answer: unknown) => boolean) | null };
   }
@@ -545,6 +556,7 @@ export function buildApp(dbPath: string, opts: AppOptions = {}): FastifyInstance
   const noDataFolder = dbPath === ':memory:' && opts.dataDir === undefined;
   /** Release 2026.11.13: the box's link to the cloud for YouTube (made with the camera block below); a sign-in or a sign-out here pushes the flag. */
   let youtubeBoxLink: YoutubeBoxLink | null = null;
+  let liveNoticeLink: LiveNoticeBoxLink | null = null;
   const localYoutube: YoutubeLeg | null =
     opts.live?.youtube ??
     (noDataFolder || role === 'cloud' ? null : createYoutubeService({ db, dataDir, fetchImpl, now, role, onChange: () => youtubeBoxLink?.changed() }));
@@ -1445,6 +1457,7 @@ data: ${JSON.stringify({ itemId })}
   const forgetSurau = (surauId: string): void => {
     autoFetch.forget(surauId);
     lastVersions.delete(surauId);
+    removeSurauFiles(dataDir, surauId);
   };
   registerFleetRoutes(app, { db, now, workerAdmin: opts.workerAdmin ?? null, role, onSurauDeleted: forgetSurau });
   if (role === 'cloud' && opts.autoPrune !== undefined && dbPath !== ':memory:') {
@@ -1488,7 +1501,7 @@ data: ${JSON.stringify({ itemId })}
     clearInterval(trimTimer);
     clearTimeout(trimFirst);
   });
-  registerLiveRoutes(app, { sessions: liveSessions, proxy: webrtcProxy, lanIps, youtube: youtubeService, cloud: role === 'cloud', announceSettings: (surauId) => bus.emit(getVersion(db, surauId), surauId) });
+  registerLiveRoutes(app, { sessions: liveSessions, proxy: webrtcProxy, lanIps, now, youtube: youtubeService, cloud: role === 'cloud', announceSettings: (surauId) => bus.emit(getVersion(db, surauId), surauId) });
   if (role === 'box') registerAudioInputRoutes(app, { db, inputs: audioInputs });
   // the recording of a live, joined on the box (pieces from the web and iPad app); 7 days at most, swept at start and hourly
   if (role === 'box') {
@@ -1533,12 +1546,24 @@ data: ${JSON.stringify({ itemId })}
       link.start();
       app.addHook('onClose', async () => link.stop());
     }
+    // 2026.11.16: the notice of a running live is told to the cloud (start, edit, end, and every 2 minutes while it runs)
+    {
+      const noticeLink = new LiveNoticeBoxLink({ db, dataDir, view: () => liveSessions.noticeView(), fetchImpl: opts.sync?.fetchImpl, cloudUrl: opts.cloud?.url, log: (m) => app.log.warn(m), auto: opts.sync?.auto });
+      liveNoticeLink = noticeLink;
+      liveSessions.setNoticeListener(() => noticeLink.changed());
+      noticeLink.start();
+      app.addHook('onClose', async () => {
+        noticeLink.stop();
+        liveSessions.setNoticeListener(null);
+      });
+    }
     withAgent((a) => a.setCycleHook(() => {
       void cameraSync.relayPoll();
       void youtubeBoxLink?.cycle();
     }));
   }
   app.decorate('youtubeBoxLink', youtubeBoxLink);
+  app.decorate('liveNoticeLink', liveNoticeLink);
   // the catch-up upload sessions (served by the box that holds the grant; the cloud answers `youtube_at_box`), and the
   // three old box-leg routes, which on the cloud only refuse with `youtube_at_box` (a box before 2026.11.13); 404 on a box
   registerYoutubeCloudRoutes(app, { role, db, now, youtube: youtubeService });
@@ -1546,12 +1571,20 @@ data: ${JSON.stringify({ itemId })}
   registerYoutubeRoutes(app, { role, db, now, boxId, youtube: youtubeService, sessionStore: liveSessionStore });
   // release 2026.11.13: the grant is the box's; the cloud keeps a flag and delivers the client
   registerYoutubeBoxCloudRoutes(app, { role, db, now, dataDir: realDataDir ? dataDir : null });
+  // 2026.11.16: the notice of a running live, pushed by the box so a phone away from the surau sees it (cloud routes; 404 on a box)
+  registerLiveNoticeCloudRoutes(app, { role, db, now });
   // the sealed backup of the camera address: cloud routes (404 on a box), and the box's push and restore (B5)
   registerCameraSecretCloudRoutes(app, { role, db, now, masterKey: role === 'cloud' && realDataDir ? loadBoxKey(dataDir) : null });
   // set the camera from anywhere: the sealed change the cloud relays to the box (cloud routes; a box answers its own camera routes)
   registerCameraRelayCloudRoutes(app, { role, db, now, masterKey: role === 'cloud' && realDataDir ? loadBoxKey(dataDir) : null });
   registerPrayerRoutes(app, prayerDeps);
   registerContentRoutes(app, { db, bus, dataDir, actorOf });
+  // the lecture timetable import: the routes on both roles (a box relays them to its cloud), the job machine on the cloud only
+  registerKuliahImport(app, {
+    db, dataDir, bus, now, role, actorOf, deviceOf, option: opts.kuliahImport, realDataDir, limiters,
+    // a box carries the import to its cloud over the signed relay (b2); the agent's wake starts a sleeping cloud
+    ...(role === 'box' ? { relay: { boxId, wake: wakeAgent, fetchImpl: opts.sync?.fetchImpl ?? cloudFetch(dataDir), cloudUrl: opts.cloud?.url } } : {}),
+  });
   // "Main sekarang": a box only (the cloud has no relay for content actions; the app shows the button on the surau Wi-Fi)
   if (role === 'box') {
     registerPlayNowRoute(app, {

@@ -20,6 +20,7 @@ import '../content/image_ref.dart' show ImageSlot;
 import '../content/kinds.dart';
 import '../content/play_now.dart';
 import '../content/video_rules.dart' show clockOf;
+import '../features/kuliah_import/entry_widgets.dart';
 import '../features/labels.dart' show appLangOf, appLangOfS;
 import '../features/registry.g.dart' show surahs;
 import '../features/surah_names.dart' show surahName;
@@ -118,7 +119,10 @@ class _ContentListScreenState extends ConsumerState<ContentListScreen> {
         ),
       );
     }
-    final canWrite = canSee(ref.watch(rolesProvider), 'content:write');
+    final roles = ref.watch(rolesProvider);
+    final canWrite = canSee(roles, 'content:write');
+    // The timetable import is for the kuliah list and for a role that may write both content and pictures (K16).
+    final canImport = spec.key == 'kuliah' && canWrite && canSee(roles, 'assets:write');
     // Names of referenced items, for kuliah (speaker) and tugasan (person).
     final refKind = switch (spec.key) {
       'kuliah' => 'penceramah',
@@ -145,7 +149,12 @@ class _ContentListScreenState extends ConsumerState<ContentListScreen> {
               child: Text(spec.description(s), style: text.bodyMedium!.copyWith(color: SurauColors.muted)),
             ),
           if (spec.key == 'zikir') const ZikirSettingsLink(),
-          if (canWrite) ...[
+          if (canImport)
+            KuliahImportEntry(
+              addLabel: s.contentAdd(spec.label(appLangOf(context)).toLowerCase()),
+              onAdd: () => context.go(AppRoutes.contentNewFor(spec.key)),
+            )
+          else if (canWrite) ...[
             FilledButton.icon(
               key: const ValueKey('content-add'),
               onPressed: () => context.go(AppRoutes.contentNewFor(spec.key)),

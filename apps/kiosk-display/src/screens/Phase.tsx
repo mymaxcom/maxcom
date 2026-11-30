@@ -1,17 +1,26 @@
+import { dhuhaTimeOf } from '@surau/core';
 import type { KioskView } from '../data/kiosk.ts';
-import { fmtGregorian, fmtPrayerTime, prayerLabel } from '../format.ts';
+import { fmtGregorian, fmtHijri, fmtPrayerTime, prayerLabel } from '../format.ts';
 import { silentPhoneText, surauNameOf, t } from '../i18n.ts';
 import type { Lang } from '../i18n.ts';
 import { Clock } from '../ui/Clock.tsx';
 import { Countdown } from '../ui/Countdown.tsx';
 import { nameShownOf, SurauLogo } from '../ui/Logo.tsx';
 import { EmergencyBand } from '../ui/EmergencyBand.tsx';
+import { NextChip } from '../ui/NextChip.tsx';
+import { useThemeTraits } from '../themes/traits.ts';
 import { PrayerBar } from '../ui/PrayerBar.tsx';
 import { SourceFooter } from '../ui/SourceFooter.tsx';
 
 export interface PhaseProps {
   view: KioskView;
   lang: Lang;
+}
+
+/** The minutes after syuruk the surau set for Dhuha; an older box that does not send the feature gets the default. */
+export function dhuhaMinutesOf(settings: KioskView['settings']): number {
+  const m = (settings as { dhuha?: { minutesAfterSyuruk?: unknown } }).dhuha?.minutesAfterSyuruk;
+  return typeof m === 'number' && Number.isFinite(m) ? m : 28;
 }
 
 /** Phases that dim the whole screen and quieten the bar. */
@@ -36,7 +45,8 @@ export function azanFullOf(view: Pick<KioskView, 'state' | 'settings'>): boolean
 
 /** Full-screen prayer states. Nothing from the content layer renders here (anti-goal 1). */
 export function Phase({ view, lang }: PhaseProps) {
-  const { state, settings, now, tz } = view;
+  const { state, settings, now, tz, hijri } = view;
+  const persistent = useThemeTraits().side === 'persistent';
   const timeFormat = settings.prayerBar.timeFormat === '24h' ? '24h' : '12h';
   const showSeconds = settings.clock.showSeconds === true;
   const prayer = state.prayer ? prayerLabel(state.prayer, lang) : '';
@@ -110,6 +120,17 @@ export function Phase({ view, lang }: PhaseProps) {
         </div>
       );
       break;
+    case 'dhuha': {
+      // The day's own Dhuha time, else syuruk plus the surau's minutes (core's one rule); never written back.
+      const at = state.today ? dhuhaTimeOf(state.today, dhuhaMinutesOf(settings)) : null;
+      centre = (
+        <div class="phase__calm">
+          <h1 class="phase__title">{t('dhuha', lang)}</h1>
+          {at ? <div class="phase__time num" data-role="dhuha-time">{fmtPrayerTime(at.time, timeFormat)}</div> : null}
+        </div>
+      );
+      break;
+    }
     case 'tarawih':
       centre = (
         <div class="phase__calm">
@@ -141,6 +162,19 @@ export function Phase({ view, lang }: PhaseProps) {
         {noData ? null : (
           <Clock now={now} timeFormat={timeFormat} showSeconds={showSeconds} lang={lang} variant="compact" tz={tz} />
         )}
+        {persistent && !noData ? (
+          <div class="phase__dates free-text">
+            <span class="phase__greg">{fmtGregorian(now, lang, tz)}</span>
+            {hijri ? (
+              <>
+                <span class="sep" aria-hidden="true" />
+                <span class="phase__hijri">{fmtHijri(hijri, lang)}</span>
+              </>
+            ) : null}
+          </div>
+        ) : null}
+        {/* The centre already counts down to the prayer in the azan countdown and the syuruk phase: no chip then. */}
+        {persistent && !noData && state.phase !== 'azanCountdown' && state.phase !== 'syuruk' ? <NextChip view={view} lang={lang} /> : null}
       </div>
       <div class="phase__centre region-main">
         <div class="phase__plate">{centre}</div>

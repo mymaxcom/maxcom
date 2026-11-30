@@ -51,6 +51,18 @@ Uint8List photo() {
   return Uint8List.fromList(img.encodeJpg(im, quality: 90));
 }
 
+/// Opens the Kuliah list the way a person does, through the kinds page. The engine keeps its text shaping between
+/// paragraphs of the same string, and the kinds page lays out the Kuliah description ("Jadual kuliah yang dipaparkan
+/// di TV.") first, so that line sits 1 px lower than when the list is the first thing drawn in the process. Going
+/// through the kinds page makes the `content_list_kuliah` golden the same whether this test runs alone or after the
+/// others (checked: the page then draws identically from a cold start).
+Future<ShellHarness> openKuliahList(WidgetTester tester) async {
+  final h = await openContent(tester);
+  await tester.tap(find.text('Kuliah').last);
+  await settle(tester);
+  return h;
+}
+
 void main() {
   testWidgets('the kinds page lists all 14 and opens one', (tester) async {
     final h = await openContent(tester);
@@ -79,7 +91,8 @@ void main() {
   });
 
   testWidgets('kuliah list: newest first, speaker names, Batal badge, search', (tester) async {
-    final h = await openContent(tester, '/content/kuliah');
+    final h = await openKuliahList(tester);
+    expect(h.location, '/content/kuliah');
     expect(find.text('Tambah kuliah'), findsOneWidget);
     final labels = tester
         .widgetList<Text>(find.byType(Text))
@@ -729,8 +742,9 @@ void main() {
 
   testWidgets('[C8] the number hint and the zone city names follow the language', (tester) async {
     await openIn(tester, AppLang.en, '/content/worldTime/new');
-    expect(find.text('0 to 1000000'), findsOneWidget);
-    expect(find.text('0 hingga 1000000'), findsNothing);
+    expect(find.text('Smaller numbers show first. If two share a number, their order cannot be chosen.'), findsOneWidget);
+    expect(find.textContaining('Nombor kecil'), findsNothing);
+    expect(find.textContaining('1000000'), findsNothing);
     await tester.tap(field('tz'));
     await settle(tester);
     expect(find.textContaining('Singapore ('), findsOneWidget);

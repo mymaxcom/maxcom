@@ -1,5 +1,5 @@
 {
- "coreSourceHash": "a29d7d5e2d6ca184fee0d69590655e750ffeb13dff68113f0519a1147ae7bad4",
+ "coreSourceHash": "eec97fbae2d30ba802372e867b51e09c666d7a38709e4ca68bb53e190d1f0e3a",
  "cases": [
   {
    "key": "prayerBar",
@@ -9196,7 +9196,8 @@
    "note": "defaults",
    "patch": {
     "minutesAfterSyuruk": 15,
-    "durationMinutes": 5
+    "durationMinutes": 5,
+    "beep": false
    },
    "ok": true
   },
@@ -9206,7 +9207,8 @@
    "patch": {
     "enabled": true,
     "minutesAfterSyuruk": 15,
-    "durationMinutes": 5
+    "durationMinutes": 5,
+    "beep": false
    },
    "ok": true
   },
@@ -9351,6 +9353,203 @@
    "note": "durationMinutes null",
    "patch": {
     "durationMinutes": null
+   },
+   "ok": false
+  },
+  {
+   "key": "isyraq",
+   "note": "beep flipped",
+   "patch": {
+    "beep": true
+   },
+   "ok": true
+  },
+  {
+   "key": "isyraq",
+   "note": "beep as text",
+   "patch": {
+    "beep": "true"
+   },
+   "ok": false
+  },
+  {
+   "key": "dhuha",
+   "note": "defaults",
+   "patch": {
+    "durationMinutes": 2,
+    "beep": false,
+    "minutesAfterSyuruk": 28
+   },
+   "ok": true
+  },
+  {
+   "key": "dhuha",
+   "note": "reset",
+   "patch": {
+    "enabled": false,
+    "durationMinutes": 2,
+    "beep": false,
+    "minutesAfterSyuruk": 28
+   },
+   "ok": true
+  },
+  {
+   "key": "dhuha",
+   "note": "enabled true",
+   "patch": {
+    "enabled": true
+   },
+   "ok": true
+  },
+  {
+   "key": "dhuha",
+   "note": "enabled false",
+   "patch": {
+    "enabled": false
+   },
+   "ok": true
+  },
+  {
+   "key": "dhuha",
+   "note": "enabled not bool",
+   "patch": {
+    "enabled": "yes"
+   },
+   "ok": false
+  },
+  {
+   "key": "dhuha",
+   "note": "unknown key",
+   "patch": {
+    "zzUnknown": 1
+   },
+   "ok": false
+  },
+  {
+   "key": "dhuha",
+   "note": "durationMinutes min",
+   "patch": {
+    "durationMinutes": 1
+   },
+   "ok": true
+  },
+  {
+   "key": "dhuha",
+   "note": "durationMinutes max",
+   "patch": {
+    "durationMinutes": 30
+   },
+   "ok": true
+  },
+  {
+   "key": "dhuha",
+   "note": "durationMinutes min-1",
+   "patch": {
+    "durationMinutes": 0
+   },
+   "ok": false
+  },
+  {
+   "key": "dhuha",
+   "note": "durationMinutes max+1",
+   "patch": {
+    "durationMinutes": 31
+   },
+   "ok": false
+  },
+  {
+   "key": "dhuha",
+   "note": "durationMinutes fraction",
+   "patch": {
+    "durationMinutes": 1.5
+   },
+   "ok": false
+  },
+  {
+   "key": "dhuha",
+   "note": "durationMinutes as text",
+   "patch": {
+    "durationMinutes": "2"
+   },
+   "ok": false
+  },
+  {
+   "key": "dhuha",
+   "note": "durationMinutes null",
+   "patch": {
+    "durationMinutes": null
+   },
+   "ok": false
+  },
+  {
+   "key": "dhuha",
+   "note": "beep flipped",
+   "patch": {
+    "beep": true
+   },
+   "ok": true
+  },
+  {
+   "key": "dhuha",
+   "note": "beep as text",
+   "patch": {
+    "beep": "true"
+   },
+   "ok": false
+  },
+  {
+   "key": "dhuha",
+   "note": "minutesAfterSyuruk min",
+   "patch": {
+    "minutesAfterSyuruk": 15
+   },
+   "ok": true
+  },
+  {
+   "key": "dhuha",
+   "note": "minutesAfterSyuruk max",
+   "patch": {
+    "minutesAfterSyuruk": 60
+   },
+   "ok": true
+  },
+  {
+   "key": "dhuha",
+   "note": "minutesAfterSyuruk min-1",
+   "patch": {
+    "minutesAfterSyuruk": 14
+   },
+   "ok": false
+  },
+  {
+   "key": "dhuha",
+   "note": "minutesAfterSyuruk max+1",
+   "patch": {
+    "minutesAfterSyuruk": 61
+   },
+   "ok": false
+  },
+  {
+   "key": "dhuha",
+   "note": "minutesAfterSyuruk fraction",
+   "patch": {
+    "minutesAfterSyuruk": 15.5
+   },
+   "ok": false
+  },
+  {
+   "key": "dhuha",
+   "note": "minutesAfterSyuruk as text",
+   "patch": {
+    "minutesAfterSyuruk": "28"
+   },
+   "ok": false
+  },
+  {
+   "key": "dhuha",
+   "note": "minutesAfterSyuruk null",
+   "patch": {
+    "minutesAfterSyuruk": null
    },
    "ok": false
   },
@@ -12096,7 +12295,9 @@
    "patch": {
     "durationSeconds": 15,
     "order": 1,
-    "daysAhead": 7
+    "daysAhead": 7,
+    "importGapMinutes": 15,
+    "importRoundMinutes": 5
    },
    "ok": true
   },
@@ -12107,7 +12308,9 @@
     "enabled": true,
     "durationSeconds": 15,
     "order": 1,
-    "daysAhead": 7
+    "daysAhead": 7,
+    "importGapMinutes": 15,
+    "importRoundMinutes": 5
    },
    "ok": true
   },
@@ -12308,6 +12511,118 @@
    "note": "daysAhead null",
    "patch": {
     "daysAhead": null
+   },
+   "ok": false
+  },
+  {
+   "key": "kuliahCard",
+   "note": "importGapMinutes min",
+   "patch": {
+    "importGapMinutes": 5
+   },
+   "ok": true
+  },
+  {
+   "key": "kuliahCard",
+   "note": "importGapMinutes max",
+   "patch": {
+    "importGapMinutes": 45
+   },
+   "ok": true
+  },
+  {
+   "key": "kuliahCard",
+   "note": "importGapMinutes min-1",
+   "patch": {
+    "importGapMinutes": 4
+   },
+   "ok": false
+  },
+  {
+   "key": "kuliahCard",
+   "note": "importGapMinutes max+1",
+   "patch": {
+    "importGapMinutes": 46
+   },
+   "ok": false
+  },
+  {
+   "key": "kuliahCard",
+   "note": "importGapMinutes fraction",
+   "patch": {
+    "importGapMinutes": 5.5
+   },
+   "ok": false
+  },
+  {
+   "key": "kuliahCard",
+   "note": "importGapMinutes as text",
+   "patch": {
+    "importGapMinutes": "15"
+   },
+   "ok": false
+  },
+  {
+   "key": "kuliahCard",
+   "note": "importGapMinutes null",
+   "patch": {
+    "importGapMinutes": null
+   },
+   "ok": false
+  },
+  {
+   "key": "kuliahCard",
+   "note": "importRoundMinutes min",
+   "patch": {
+    "importRoundMinutes": 5
+   },
+   "ok": true
+  },
+  {
+   "key": "kuliahCard",
+   "note": "importRoundMinutes max",
+   "patch": {
+    "importRoundMinutes": 5
+   },
+   "ok": true
+  },
+  {
+   "key": "kuliahCard",
+   "note": "importRoundMinutes min-1",
+   "patch": {
+    "importRoundMinutes": 4
+   },
+   "ok": false
+  },
+  {
+   "key": "kuliahCard",
+   "note": "importRoundMinutes max+1",
+   "patch": {
+    "importRoundMinutes": 6
+   },
+   "ok": false
+  },
+  {
+   "key": "kuliahCard",
+   "note": "importRoundMinutes fraction",
+   "patch": {
+    "importRoundMinutes": 5.5
+   },
+   "ok": false
+  },
+  {
+   "key": "kuliahCard",
+   "note": "importRoundMinutes as text",
+   "patch": {
+    "importRoundMinutes": "5"
+   },
+   "ok": false
+  },
+  {
+   "key": "kuliahCard",
+   "note": "importRoundMinutes null",
+   "patch": {
+    "importRoundMinutes": null
    },
    "ok": false
   },

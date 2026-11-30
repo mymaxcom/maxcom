@@ -2803,6 +2803,13 @@ export class LiveSessions {
   }
 
   /** Emits a `live` event when the kiosk-visible state changed (also called when the settings change). */
+  /** Told after every publish (and so after a start, an edit and an end) that the live notice may have changed; never breaks the live. */
+  setNoticeListener(fn: (() => void) | null): void {
+    this.noticeListener = fn;
+  }
+
+  private noticeListener: (() => void) | null = null;
+
   publishKiosk(): void {
     this.syncAudioLeg();
     const k = this.kioskLive();
@@ -2810,6 +2817,11 @@ export class LiveSessions {
     // a change too (the listeners apply the profile per TV)
     const tvs = getSettings(this.d.db, LOCAL_SURAU_ID).tvProfiles.tvs;
     const text = JSON.stringify([k, Object.entries(tvs).map(([id, p]) => [id, p.live ?? null])]);
+    try {
+      this.noticeListener?.();
+    } catch {
+      /* a broken listener never breaks live */
+    }
     if (text === this.lastKiosk) return;
     this.lastKiosk = text;
     try {

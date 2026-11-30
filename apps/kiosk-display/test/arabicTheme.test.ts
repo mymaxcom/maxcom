@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { srcDir } from './themeCss.ts';
 import { checkScreenHealth, minSizeOf, requiredRoles } from '../src/themes/health.ts';
 import type { ElMetrics } from '../src/themes/health.ts';
-import minSizes from '../src/themes/minSizes.json';
+import minSizes from '../src/themes/minSizes.json' with { type: 'json' };
 
 const dir = resolve(srcDir(), 'themes/arabic');
 const css = readFileSync(resolve(dir, 'theme.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
@@ -99,7 +99,7 @@ describe('the Arabic Art theme stylesheet', () => {
 
 describe('the health check with the measured table', () => {
   const MIN = minSizes as unknown as Record<string, Record<string, Partial<Record<string, number>>>>;
-  const good: ElMetrics = { displayed: true, visible: true, opacity: 1, rect: { left: 10, top: 10, right: 300, bottom: 100 }, fontRem: 10, heightRem: 4 };
+  const good: ElMetrics = { displayed: true, visible: true, opacity: 1, rect: { left: 10, top: 10, right: 300, bottom: 100 }, fontRem: 10, heightRem: 4, covered: false, textHidden: false, contrast: null };
   const vp = { width: 1920, height: 1080 };
   const SCREENS = ['biasa', 'azan', 'masuk-waktu', 'iqamah', 'solat', 'jumaat', 'tiada-data', 'kuliah', 'poster', 'hadis', 'ayat', 'pengumuman', 'takwim', 'program', 'zikir', 'arab-ayat', 'arab-hadis', 'arab-zikir', 'live'];
 

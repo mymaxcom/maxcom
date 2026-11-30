@@ -181,7 +181,7 @@
 }
 .stage[data-kind='live'] .screen--live .next--chip .chip-t { font-size: 2.6rem; line-height: 1.05; }
 .stage[data-kind='live'] .screen--live .next--chip .chip-cd { height: 2.917rem; margin-top: 0.3rem; }
-.stage[data-kind='live'] .screen--live .next--chip .chip-cd b { font-size: 1.875rem; }
+.stage[data-kind='live'] .screen--live .next--chip .chip-cd > b { font-size: 1.875rem; }
 
 .live-screen__strip {
   grid-area: strip;
@@ -243,7 +243,7 @@
 }
 .stage[data-live-layout='full'] .screen--live .next--chip .chip-t { font-size: 2.188rem; line-height: 1; }
 .stage[data-live-layout='full'] .screen--live .next--chip .chip-cd { height: 3.385rem; margin-top: 0; }
-.stage[data-live-layout='full'] .screen--live .next--chip .chip-cd b { font-size: 2.292rem; }
+.stage[data-live-layout='full'] .screen--live .next--chip .chip-cd > b { font-size: 2.292rem; }
 .stage[data-live-layout='full'] .live-screen__strip {
   position: absolute;
   inset-inline-start: 2.5rem;
@@ -356,4 +356,45 @@
 @media (prefers-reduced-motion: reduce) {
   .live__video { transition: none; }
   .live-strip, .live-strip__dot { animation: none; }
+}
+
+/* ---- The notice of syuruk, isyraq and dhuha beside a live ---------------------------------------------------
+   While a live has the screen these three phases have no screen of their own: the notice takes the strip's place
+   (under the video in the framed layouts, the pill at the bottom of the video in the full-screen ones), so it never
+   covers more of the picture than the strip does. The title and the value read from the back of the hall (about 3rem
+   and 3.6rem, 58px and 69px at 1080p). A shared base for every theme: the glass field, an accent bar at the start,
+   the text colour of the theme; a theme may restyle `.live-notice` the way it styles `.live-strip`. */
+.live-notice {
+  flex: 1;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2rem;
+  min-width: 0;
+  padding: 0.6rem 2rem;
+  border-radius: var(--radius-md);
+  border-inline-start: 0.7rem solid var(--accent);
+  overflow: hidden;
+  animation: screen-in 600ms ease-out both;
+}
+.live-notice__title {
+  min-width: 0;
+  font-size: 3rem;
+  font-weight: 800;
+  line-height: 1.1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.live-notice__value {
+  flex: none;
+  font-size: 3.6rem;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-notice { animation: none; }
 }

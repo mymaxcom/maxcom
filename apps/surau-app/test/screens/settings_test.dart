@@ -161,7 +161,7 @@ void main() {
       if (find.descendant(of: row, matching: find.text('Sentiasa hidup')).evaluate().isNotEmpty) locked++;
     }
     expect(locked, 9, reason: 'prayerBar, clock, prayerSequenceSafety, zone, location, prayerSources, prayerCalc, surauInfo, language; the Lanjutan features are hidden from an admin');
-    expect(off, unorderedEquals(['firstAzanSubuh', 'tilawah', 'appLock', 'finance', 'tabungCard', 'youtubeCatchUp']), reason: 'the features with no settings are switches now; Kewangan and Kad tabung are off until switched on; this test surau has the catch-up upload switched off (harness)');
+    expect(off, unorderedEquals(['dhuha', 'firstAzanSubuh', 'tilawah', 'appLock', 'finance', 'tabungCard', 'youtubeCatchUp']), reason: 'the features with no settings are switches now; Waktu dhuha (new in 2026.11.16, off by default), Kewangan and Kad tabung are off until switched on; this test surau has the catch-up upload switched off (harness)');
 
     await reveal(tester, find.text('Kiraan detik iqamah'));
     await tester.tap(find.text('Kiraan detik iqamah'));

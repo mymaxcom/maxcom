@@ -132,7 +132,7 @@ class _ContentFormState extends ConsumerState<ContentForm> {
     final s = S.of(context);
     final spec = widget.spec;
     final item = _clean;
-    final result = validateContent(spec.key, item, s: s);
+    final result = validateContent(spec.key, item, s: s, initial: widget.initial);
     if (!result.ok) {
       setState(() => _submitted = true);
       return;
@@ -202,7 +202,7 @@ class _ContentFormState extends ConsumerState<ContentForm> {
     final s = S.of(context);
     final spec = widget.spec;
     final readOnly = widget.readOnly || _busy;
-    final result = validateContent(spec.key, _clean, s: s);
+    final result = validateContent(spec.key, _clean, s: s, initial: widget.initial);
     final errors = <String, String>{};
     for (final e in result.errors) {
       if (_submitted || _touched.contains(e.path)) errors.putIfAbsent(e.path, () => e.message);
@@ -920,6 +920,7 @@ class _IntInputState extends State<IntInput> with _FollowsValue<IntInput> {
             decoration: InputDecoration(
               labelText: widget.label,
               helperText: widget.hint ?? s.valRange(widget.min, widget.max),
+              helperMaxLines: 3,
               errorText: widget.error,
               errorMaxLines: 3,
             ),

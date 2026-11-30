@@ -334,9 +334,9 @@ describe('follower marks', () => {
     expect(at(10).masterName).toBe('Dewan Utama');
   });
   for (const lang of LANGS) {
-    it(`draws both marks in ${lang}, in the corner of its side`, () => {
+    it(`draws the update mark, and no away strip, in ${lang}, in the corner of its side`, () => {
       const r = render(<FollowerMarks info={{ follower: true, masterName: 'Dewan Utama', away: true, needsUpdate: true }} lang={lang} />);
-      expect(r.container.textContent).toContain(tl('linkMasterAway', lang));
+      expect(r.container.querySelector('[data-mark="away"]')).toBeNull();
       expect(r.container.textContent).toContain(tl('linkNeedsUpdate', lang));
       expect(r.getByTestId('follower-marks').getAttribute('dir')).toBe(lang === 'ar' ? 'rtl' : 'ltr');
     });
@@ -399,12 +399,13 @@ describe('the whole page', () => {
     expect(r.getByTestId('link-code').textContent).toBe('482 193');
   });
 
-  it('a follower shows the away mark after 10 minutes, and no full screen', async () => {
+  it('a follower away 10 minutes shows no strip (the icon says it), only the update mark, and no full screen', async () => {
     holder.view = makeView('2026-11-03', '15:52');
     stubBox(stateView({ mode: 'follower', master: { name: 'Dewan Utama' }, connected: false, awayMinutes: 12, needsUpdate: true }), NONE);
     const r = render(<App />);
     await waitFor(() => expect(r.queryByTestId('follower-marks')).not.toBeNull());
-    expect(r.container.querySelector('[data-mark="away"]')).not.toBeNull();
+    expect(r.container.querySelector('[data-mark="away"]')).toBeNull();
+    expect(r.getByTestId('main-box-icon').getAttribute('data-state')).toBe('lost');
     expect(r.container.querySelector('[data-mark="update"]')).not.toBeNull();
     expect(r.container.querySelector('[data-screen="link"]')).toBeNull();
   });

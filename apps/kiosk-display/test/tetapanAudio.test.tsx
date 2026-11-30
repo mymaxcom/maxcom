@@ -169,7 +169,7 @@ describe('syurukWarning.beep', () => {
   const at = `${String(h).padStart(2, '0')}:${String(m - 5).padStart(2, '0')}`;
   const BEEP_ON = { syurukWarning: { beep: true } };
 
-  it('one short beep when the warning starts, once that day', () => {
+  it('one alarm when the warning starts, once that day', () => {
     const r = show(makeView(D, at, { settings: BEEP_ON }));
     for (const ms of [500, 1500, 2500, 60_000]) {
       holder.view = makeView(D, at, { settings: BEEP_ON, at: new Date(klInstant(D, at).getTime() + ms) });
@@ -177,7 +177,7 @@ describe('syurukWarning.beep', () => {
     }
     expect(play).toHaveBeenCalledTimes(1);
     const el = play.mock.instances[0] as HTMLAudioElement;
-    expect(el.src).toMatch(/beep-short/);
+    expect(el.src).toMatch(/alarm/);
     expect(el.volume).toBeCloseTo(0.7, 5);
   });
 

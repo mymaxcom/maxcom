@@ -34,7 +34,14 @@ it('theme names: lowercase, digits, hyphens, 1 to 32, no edge hyphen', () => {
 });
 it('titles are one English name per built-in', () => {
   expect(THEME_TITLES).toMatchObject({ default: 'Default', colourful: 'Colourful', creative: 'Creative', oldschool: 'Old School', minimal: 'Minimal', arabic: 'Arabic Art' });
-  expect(KIOSK_TEMPLATE_IDS).toEqual(['default', 'colourful', 'creative', 'oldschool', 'minimal', 'arabic']);
   for (const id of KIOSK_TEMPLATE_IDS) expect(isBuiltInTheme(id)).toBe(true);
   expect(isBuiltInTheme('hijau-siti')).toBe(false); expect(isScreenId('setup')).toBe(false); expect(isScreenId('azan')).toBe(true);
+});
+
+it('the built-in list ends with bar and flipboard and the first six keep their order', () => {
+  expect(KIOSK_TEMPLATE_IDS).toEqual(['default', 'colourful', 'creative', 'oldschool', 'minimal', 'arabic', 'bar', 'flipboard']);
+});
+it('the titles are Bar and Flipboard', () => {
+  expect(THEME_TITLES.bar).toBe('Bar');
+  expect(THEME_TITLES.flipboard).toBe('Flipboard');
 });

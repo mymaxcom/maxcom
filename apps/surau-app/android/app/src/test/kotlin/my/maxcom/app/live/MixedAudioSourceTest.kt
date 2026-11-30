@@ -282,6 +282,217 @@ class MixedAudioSourceTest {
     }
 
     @Test
+    fun theSourceOutputsOnlyTheMicrophoneWhenTheCameraVolumeIsZeroAndBothFeed() {
+        val rate16 = 16000
+        val cam = RtspAudioSource(rate16, prebufferMs = 20)
+        cam.onFormat(CameraAudioCodec.G711_ALAW, 8000, 1, null)
+        val code = (0 until 256).first { G711.ALAW[it] in 900..1100 }
+        val camValue = G711.ALAW[code].toInt()
+        val pkt = ByteArray(800) { code.toByte() }
+        var feeding = true
+        val feeder = Thread {
+            while (feeding) {
+                cam.onSample(pkt, 0, pkt.size) // the camera keeps sending while the microphone is the chosen sound
+                Thread.sleep(100)
+            }
+        }
+        feeder.start()
+        val mic = FakeCapture(2000)
+        val src = MixedAudioSource(cam, AudioAligner(rate16, 2000), 16000, captureFactory = { _, _, _ -> mic }, useAgc = false)
+        src.setCameraVolume(0)
+        src.setMicEnabled(true)
+        assertTrue(src.init(rate16, false, false, false))
+        val sink = Collect()
+        src.start(sink)
+        try {
+            assertTrue(waitFor { sink.last.size > 20 && mic.started })
+            // no lock was ever reported: the microphone is not held out, and nothing of the camera is in the output
+            assertTrue(
+                "last=${sink.last.lastOrNull()} cam=$camValue",
+                waitFor { sink.last.size > 20 && sink.last.takeLast(10).all { abs(it - 2000) <= 3 } },
+            )
+            assertTrue(sink.last.takeLast(10).none { abs(it - (camValue + 2000)) <= 100 })
+        } finally {
+            feeding = false
+            feeder.join()
+            src.stop()
+            src.release()
+        }
+    }
+
+    // ---- the chosen microphone fails: the camera sound carries the broadcast, one sound at a time, until it is back ----
+
+    /** A microphone that opens only while [ok] is true and whose capture stops (read < 0) once [dropped] is true. */
+    private class FlakyCapture(val value: Int, val gate: Gate) : PcmCapture {
+        class Gate {
+            @Volatile var ok = true
+            @Volatile var dropped = false
+        }
+
+        override fun start(): Boolean = gate.ok
+
+        override fun read(out: ShortArray): Int {
+            Thread.sleep(20)
+            if (gate.dropped) return -1
+            java.util.Arrays.fill(out, value.toShort())
+            return out.size
+        }
+
+        override fun stop() {}
+    }
+
+    private class Fallback(val camValue: Int, micValue: Int = 2000, retryMs: Long = MIC_RETRY_MS) {
+        val gate = FlakyCapture.Gate()
+        @Volatile var opens = 0
+        val routing = MicRouting()
+        val cam = RtspAudioSource(16000, prebufferMs = 20)
+        var feeding = true
+        val sink = Collect()
+        val src: MixedAudioSource
+        private val feeder: Thread
+
+        init {
+            cam.onFormat(CameraAudioCodec.G711_ALAW, 8000, 1, null)
+            val code = (0 until 256).first { G711.ALAW[it] in 900..1100 }
+            val pkt = ByteArray(800) { code.toByte() }
+            feeder = Thread {
+                while (feeding) {
+                    cam.onSample(pkt, 0, pkt.size)
+                    Thread.sleep(100)
+                }
+            }
+            feeder.start()
+            src = MixedAudioSource(
+                cam, AudioAligner(16000, 2000), 16000, routing = routing,
+                captureFactory = { _, _, _ -> opens++; FlakyCapture(micValue, gate) }, useAgc = false, micRetryMs = retryMs,
+            )
+            src.setCameraVolume(0) // the microphone is the chosen sound
+            src.setMicEnabled(true)
+            check(src.init(16000, false, false, false))
+        }
+
+        fun start() = src.start(sink)
+
+        fun close() {
+            feeding = false
+            feeder.join()
+            src.stop()
+            src.release()
+        }
+
+        fun lastNear(v: Int) = sink.last.size > 20 && sink.last.takeLast(10).all { abs(it - v) <= 3 }
+    }
+
+    private fun camLevel(): Int {
+        val code = (0 until 256).first { G711.ALAW[it] in 900..1100 }
+        return G711.ALAW[code].toInt()
+    }
+
+    @Test
+    fun aMicrophoneThatCannotOpenLetsTheCameraSoundCarryThenTheMicrophoneTakesOverWhenItIsBack() {
+        val f = Fallback(camLevel())
+        f.gate.ok = false
+        f.start()
+        try {
+            // the switch: the camera sound alone (never mixed with the microphone), though its volume is 0
+            assertTrue("last=${f.sink.last.lastOrNull()}", waitFor { f.lastNear(f.camValue) })
+            assertTrue(f.src.micFailed)
+            // the return: the microphone is reachable again and the route is opened again
+            f.gate.ok = true
+            f.routing.devicesChanged()
+            assertTrue("last=${f.sink.last.lastOrNull()}", waitFor { f.lastNear(2000) })
+            assertFalse(f.src.micFailed)
+        } finally {
+            f.close()
+        }
+    }
+
+    @Test
+    fun aMicrophoneThatDropsMidLiveLetsTheCameraSoundCarryThenTheMicrophoneTakesOverWhenItIsBack() {
+        val f = Fallback(camLevel())
+        f.start()
+        try {
+            assertTrue(waitFor { f.lastNear(2000) }) // the chosen microphone is the only sound
+            f.gate.dropped = true // the Bluetooth or USB microphone goes away
+            assertTrue("last=${f.sink.last.lastOrNull()}", waitFor { f.lastNear(f.camValue) })
+            assertTrue(f.src.micFailed)
+            f.gate.dropped = false
+            f.routing.devicesChanged()
+            assertTrue("last=${f.sink.last.lastOrNull()}", waitFor { f.lastNear(2000) })
+        } finally {
+            f.close()
+        }
+    }
+
+    @Test
+    fun aLostMicrophoneIsTriedAgainOnItsOwnAndTakesOverWhenItDeliversWithNoRouteChange() {
+        val f = Fallback(camLevel(), retryMs = 150)
+        f.gate.ok = false
+        f.start()
+        try {
+            assertTrue("last=${f.sink.last.lastOrNull()}", waitFor { f.lastNear(f.camValue) })
+            assertTrue(f.src.micFailed)
+            // tried again now and then, never in a busy loop (a 150 ms wait between tries: far fewer than one per chunk)
+            Thread.sleep(700)
+            val n = f.opens
+            assertTrue("opens=$n", n in 3..8)
+            assertTrue(f.lastNear(f.camValue)) // still the camera sound alone while it keeps failing
+            f.gate.ok = true // the microphone is back: nothing else is touched
+            assertTrue("last=${f.sink.last.lastOrNull()}", waitFor { f.lastNear(2000) })
+            assertFalse(f.src.micFailed)
+            val after = f.opens
+            Thread.sleep(400)
+            assertEquals("no more tries once it is back", after, f.opens)
+        } finally {
+            f.close()
+        }
+    }
+
+    @Test
+    fun aMicrophoneThatDropsAndComesBackIsTakenAgainByTheRetryAlone() {
+        val f = Fallback(camLevel(), retryMs = 150)
+        f.start()
+        try {
+            assertTrue(waitFor { f.lastNear(2000) })
+            f.gate.dropped = true
+            assertTrue("last=${f.sink.last.lastOrNull()}", waitFor { f.lastNear(f.camValue) })
+            assertTrue(f.src.micFailed)
+            // it opens again but still gives no sound: the camera sound never gives way to a mic that is not delivering
+            Thread.sleep(600)
+            assertTrue(f.src.micFailed)
+            assertTrue(f.lastNear(f.camValue))
+            f.gate.dropped = false
+            assertTrue("last=${f.sink.last.lastOrNull()}", waitFor { f.lastNear(2000) })
+            assertFalse(f.src.micFailed)
+        } finally {
+            f.close()
+        }
+    }
+
+    @Test
+    fun withoutAnyFailureTheCameraStaysOutAndAMicrophoneRemovedByThePersonIsNoFailure() {
+        val c = core()
+        audibleCamera(c)
+        c.micEnabled = true
+        c.cameraVolume = 0
+        assertFalse(c.cameraFallbackOnAir())
+        c.micFallback = true
+        assertTrue(c.cameraFallbackOnAir())
+        assertEquals(1000, Run(c).go(40, 1000, null)) // the camera alone at the fallback volume
+        // a camera with no audio has nothing to carry; the camera chosen itself is not a fallback
+        c.cameraHasAudio = false
+        assertFalse(c.cameraFallbackOnAir())
+        c.cameraHasAudio = true
+        c.cameraVolume = 50
+        assertFalse(c.cameraFallbackOnAir())
+        // the person removes the microphone: no fallback is left behind
+        val s = MixedAudioSource(null, null, 16000)
+        s.setMicEnabled(true)
+        s.setMicEnabled(false)
+        assertFalse(s.micFailed)
+    }
+
+    @Test
     fun aRemovedAndReAddedMicrophoneIsHeldOutAgainUntilItLocksAgain() {
         val c = core(initialDelayMs = 120)
         audibleCamera(c)

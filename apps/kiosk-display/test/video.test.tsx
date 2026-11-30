@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/preact';
 import type { KioskContent, KioskVideo, TilawahSlot } from '@surau/core';
 import { VIDEO_LIMITS } from '@surau/core';
@@ -24,9 +25,9 @@ function content(videos: KioskVideo[], slots: TilawahSlot[] = [], available: Kio
   };
 }
 
-function props(id: string, c: KioskContent, opts: ViewOpts = {}, at = '12:00'): CardProps & { onFinished: ReturnType<typeof vi.fn>; onRendered: ReturnType<typeof vi.fn> } {
+function props(id: string, c: KioskContent, opts: ViewOpts = {}, at = '12:00'): CardProps & { onFinished: Mock<() => void>; onRendered: Mock<(rendered: boolean) => void> } {
   const view = makeView('2026-11-06', at, opts);
-  return { view, lang: 'ms', content: c, itemId: id, startedAt: view.now, durationSeconds: 60, onFinished: vi.fn(), onRendered: vi.fn() };
+  return { view, lang: 'ms', content: c, itemId: id, startedAt: view.now, durationSeconds: 60, onFinished: vi.fn<() => void>(), onRendered: vi.fn<(rendered: boolean) => void>() };
 }
 
 let play: ReturnType<typeof vi.spyOn>;

@@ -196,7 +196,8 @@ class _AppShellState extends ConsumerState<AppShell>
         }
         return Column(
           children: [
-            Expanded(child: page),
+            // The bar below takes the bottom inset, so the page above must not pad for it again.
+            Expanded(child: MediaQuery.removePadding(context: context, removeBottom: true, child: page)),
             _GlassBar(
               items: items,
               location: widget.location,
@@ -670,7 +671,10 @@ class _AccountSheet extends ConsumerWidget {
 
     void answer(_SheetChoice choice) => Navigator.of(context).pop(choice);
 
-    return SingleChildScrollView(
+    // The sheet's own safe area covers the top only; the last rows must clear the navigation bar.
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -747,6 +751,7 @@ class _AccountSheet extends ConsumerWidget {
           const SizedBox(height: 12),
         ],
       ),
+      ),
     );
   }
 }
@@ -764,7 +769,9 @@ Future<void> showHelpSheet(BuildContext context) {
         final deps = ref.watch(appDepsProvider);
         final info = ref.watch(surauInfoProvider);
         final box = ref.watch(enrolledBoxProvider);
-        return SingleChildScrollView(
+        return SafeArea(
+          top: false,
+          child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -778,6 +785,7 @@ Future<void> showHelpSheet(BuildContext context) {
                 ),
               ],
             ],
+          ),
           ),
         );
       },

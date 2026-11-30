@@ -135,6 +135,10 @@ const Map<String, String> contentFieldHintsEn = {
   'hadis.source': 'Example: Narrated by al-Bukhari',
   'worldTime.city': 'Example: Makkah',
   'poster.stretch': 'Yes: the picture fills the space, its shape may change. No: the whole picture, in its own shape.',
+  'poster.order': 'Smaller numbers show first. If two share a number, their order cannot be chosen.',
+  'video.order': 'Smaller numbers show first. If two share a number, their order cannot be chosen.',
+  'worldTime.order': 'Smaller numbers show first. If two share a number, their order cannot be chosen.',
+  'zikir.order': 'Smaller numbers show first. If two share a number, their order cannot be chosen.',
   'video.sound': 'No: the video is silent. It never sounds during azan, iqamah, prayer, a live or a recitation.',
 };
 
@@ -157,7 +161,7 @@ const Map<String, Map<String, String>> contentChoiceLabelsEn = {
   'tugasan.role': {'imam': 'Imam', 'bilal': 'Bilal', 'khatib': 'Khatib', 'ajk': 'Committee on duty'},
   'tilawahSlot.before': _slotLabelsEn,
   'video.source': {'upload': 'Upload', 'youtube': 'YouTube', 'rakaman': 'Recording'},
-  'video.afterPrayer': {'subuh': 'Subuh', 'zohor': 'Zohor', 'asar': 'Asar', 'maghrib': 'Maghrib', 'isyak': 'Isyak'},
+  'video.afterPrayer': {'subuh': 'Fajr', 'zohor': 'Dhuhr', 'asar': 'Asr', 'maghrib': 'Maghrib', 'isyak': 'Isha'},
 };
 
 /// The seven days and "every day", by day key.
@@ -310,6 +314,10 @@ const Map<String, String> contentFieldHintsAr = {
   'hadis.source': 'مثال: رواه البخاري',
   'worldTime.city': 'مثال: مكة المكرمة',
   'poster.stretch': 'نعم: تملأ الصورة المساحة وقد يتغير شكلها. لا: الصورة كاملة بشكلها الأصلي.',
+  'poster.order': 'الأرقام الأصغر تُعرض أولًا. إذا تساوى رقمان فلا يمكن اختيار ترتيبهما.',
+  'video.order': 'الأرقام الأصغر تُعرض أولًا. إذا تساوى رقمان فلا يمكن اختيار ترتيبهما.',
+  'worldTime.order': 'الأرقام الأصغر تُعرض أولًا. إذا تساوى رقمان فلا يمكن اختيار ترتيبهما.',
+  'zikir.order': 'الأرقام الأصغر تُعرض أولًا. إذا تساوى رقمان فلا يمكن اختيار ترتيبهما.',
   'video.sound': 'لا: يكون الفيديو صامتًا. ولا يُسمع صوته أثناء الأذان والإقامة والصلاة والبث المباشر والتلاوة.',
 };
 

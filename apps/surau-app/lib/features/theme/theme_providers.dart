@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/providers.dart';
 import '../../box/wire.dart';
 import '../registry.g.dart';
+import 'theme_api.dart' show ThemeSupportFull, themeOfferable;
 import 'theme_style.dart';
 
 /// The `themes` block of `GET /api/health` of whatever the gateway reaches
@@ -127,4 +128,21 @@ List<ThemeCardData> themeCards(Map<String, dynamic> settings) {
     cards.addAll(uploaded);
   }
   return cards;
+}
+
+/// Built-in themes that older boxes do not have: each is offered only when it is the one in use or every box of the
+/// surau lists it (a box without it would refuse the name), and each wears the new badge.
+const Set<String> newerBuiltIns = {'arabic', 'bar', 'flipboard'};
+
+/// The [cards] that may be offered now. A newer built-in theme needs every box to list it; with [uploads] an uploaded
+/// theme needs every box to be able to wear it (the rule of "Guna tema ini"). The theme named [keep] always stays, so
+/// a choice already made is never hidden. [full] null (not readable) offers none of the newer or uploaded ones.
+List<ThemeCardData> offeredThemeCards(List<ThemeCardData> cards, ThemeSupportFull? full, {bool uploads = false, String? keep}) {
+  bool ok(ThemeCardData c) {
+    if (c.name == keep || c.active) return true;
+    if (c.builtIn) return !newerBuiltIns.contains(c.name) || (full != null && themeOfferable(full, contract: 1, builtIn: c.name));
+    return !uploads || (full != null && themeOfferable(full, contract: c.contract ?? 1, builtIn: c.base));
+  }
+
+  return [for (final c in cards) if (ok(c)) c];
 }

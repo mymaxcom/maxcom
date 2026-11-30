@@ -109,7 +109,7 @@ describe('Main screen (layout C)', () => {
   it('switches the date language with language.lang', () => {
     const r = show(makeView('2026-11-03', '15:52', { settings: { language: { lang: 'en' } } }));
     expect(r.getByText('Tuesday, 3 November 2026')).toBeTruthy();
-    expect(r.getByText('Asar in')).toBeTruthy();
+    expect(r.getByText('Asr in')).toBeTruthy();
   });
 
   it('honours 24h format and seconds', () => {

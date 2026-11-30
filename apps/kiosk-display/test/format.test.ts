@@ -40,9 +40,17 @@ describe('fmt helpers', () => {
     expect(fmtHijri({ y: 1448, m: 5, d: 23 }, 'en')).toBe('23 Jumada al-Ula 1448 AH');
   });
   it('prayer labels', () => {
-    expect(prayerLabel('jumaat', 'en')).toBe('Jumaat');
+    expect(prayerLabel('jumaat', 'en')).toBe("Jumu'ah");
     expect(prayerLabel('isyak', 'ms')).toBe('Isyak');
     expect(prayerLabel('zzz', 'ms')).toBe('zzz');
+  });
+  it('English uses the international prayer names, Malay is unchanged', () => {
+    const ids = ['imsak', 'subuh', 'syuruk', 'zohor', 'asar', 'maghrib', 'isyak', 'jumaat'];
+    expect(ids.map((i) => prayerLabel(i, 'en'))).toEqual(['Imsak', 'Fajr', 'Sunrise', 'Dhuhr', 'Asr', 'Maghrib', 'Isha', "Jumu'ah"]);
+    expect(ids.map((i) => prayerLabel(i, 'ms'))).toEqual(['Imsak', 'Subuh', 'Syuruk', 'Zohor', 'Asar', 'Maghrib', 'Isyak', 'Jumaat']);
+    expect(t('nextIn', 'en', { prayer: prayerLabel('asar', 'en') })).toBe('Asr in');
+    expect(t('nextIn', 'ms', { prayer: prayerLabel('asar', 'ms') })).toBe('Asar dalam');
+    expect(t('subuhEnding', 'en')).toBe('Fajr time is ending soon');
   });
 });
 

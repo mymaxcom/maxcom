@@ -11,6 +11,7 @@ import 'package:surau_app/app/providers.dart';
 import 'package:surau_app/features/live/fake_publisher.dart';
 import 'package:surau_app/features/live/live_screen.dart' show livePublisherProvider;
 import 'package:surau_app/features/screens/tv_profile.dart';
+import 'package:surau_app/features/theme/theme_api.dart' show themeSupportFullProvider;
 
 import '../../golden_sizes.dart';
 import '../fakes.dart';
@@ -218,6 +219,103 @@ void main() {
     await tapKey(tester, 'tv-ed-save');
     expect((((puts.single['tvs']! as Map)['dev-b2']! as Map).containsKey('templateId')), isFalse);
     await close(tester);
+  });
+
+  group('the template list offers only what every box can wear', () {
+    const five = ['default', 'colourful', 'creative', 'oldschool', 'minimal'];
+    const eight = [...five, 'arabic', 'bar', 'flipboard'];
+
+    Map<String, Object?> support(List<List<String>> boxes, {List<int?>? contracts}) => {
+      'contract': 1,
+      'builtIn': eight,
+      'boxes': [
+        for (final (i, b) in boxes.indexed) {'boxId': 'b$i', 'name': 'Peti $i', 'contract': contracts == null ? 1 : contracts[i], 'builtIn': b},
+      ],
+      'complete': true,
+    };
+
+    Future<ShellHarness> open(
+      WidgetTester tester,
+      Map<String, Object?> answer, {
+      String tvId = 'dev-b3',
+      Map<String, Object?>? themeStyle,
+    }) async {
+      final h = await openEditor(tester, tvId);
+      h.handlers['GET /api/themes/support'] = (r) async => jsonResponse(200, answer);
+      if (themeStyle != null) h.settings['themeStyle'] = {'enabled': true, ...themeStyle};
+      h.container.invalidate(settingsProvider);
+      h.container.invalidate(themeSupportFullProvider);
+      await settle(tester);
+      await tapKey(tester, 'tv-ed-template');
+      return h;
+    }
+
+    Finder row(String name) => find.byKey(ValueKey('tv-template-$name'));
+
+    testWidgets('bar and flipboard are hidden when one box does not list them', (tester) async {
+      await open(tester, support([eight, five]));
+      expect(row('follow'), findsOneWidget);
+      expect(row('oldschool'), findsOneWidget);
+      expect(row('arabic'), findsNothing);
+      expect(row('bar'), findsNothing);
+      expect(row('flipboard'), findsNothing);
+      await close(tester);
+    });
+
+    testWidgets('they are shown when every box lists them', (tester) async {
+      await open(tester, support([eight, eight]));
+      for (final id in ['arabic', 'bar', 'flipboard']) {
+        expect(row(id), findsOneWidget, reason: id);
+      }
+      await close(tester);
+    });
+
+    testWidgets('they are hidden when the answer cannot be read', (tester) async {
+      final h = await openEditor(tester, 'dev-b3');
+      h.handlers['GET /api/themes/support'] = (r) async => jsonResponse(500, {'error': 'x'});
+      h.container.invalidate(themeSupportFullProvider);
+      await settle(tester);
+      await tapKey(tester, 'tv-ed-template');
+      expect(row('oldschool'), findsOneWidget);
+      expect(row('bar'), findsNothing);
+      await close(tester);
+    });
+
+    testWidgets('the current choice of the TV stays even when a box lacks it', (tester) async {
+      final puts = <Map<String, Object?>>[];
+      final h = await openEditor(
+        tester,
+        'dev-b2',
+        puts: puts,
+        profiles: {
+          'enabled': true,
+          'tvs': {
+            'dev-b2': {'templateId': 'flipboard'},
+          },
+        },
+      );
+      h.handlers['GET /api/themes/support'] = (r) async => jsonResponse(200, support([eight, five]));
+      h.container.invalidate(themeSupportFullProvider);
+      await settle(tester);
+      await tapKey(tester, 'tv-ed-template');
+      expect(row('flipboard'), findsOneWidget, reason: 'its own current choice');
+      expect(row('bar'), findsNothing, reason: 'not chosen, not offered');
+      await close(tester);
+    });
+
+    testWidgets('an uploaded theme is offered only when every box can wear it', (tester) async {
+      final packs = {
+        'packs': {
+          'zaman': {'title': 'Zaman', 'version': 1, 'contract': 1, 'base': 'default'},
+        },
+      };
+      await open(tester, support([eight, eight]), themeStyle: packs);
+      expect(row('zaman'), findsOneWidget);
+      await close(tester);
+      await open(tester, support([eight, eight], contracts: [1, 0]), themeStyle: packs);
+      expect(row('zaman'), findsNothing);
+      await close(tester);
+    });
   });
 
   testWidgets('fields this screen does not edit are kept as they were', (tester) async {

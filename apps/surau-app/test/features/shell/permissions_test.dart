@@ -168,6 +168,12 @@ void main() {
       '/content': '/api/content/announcements',
       '/content/:kind': '/api/content/announcements',
       '/content/hadis/cari': '/api/hadis/status',
+      // The timetable import reads the cloud's own routes (content:write and assets:write, checked by the router);
+      // the page sits in the content area, whose first read is the content list.
+      '/content/kuliah/import': '/api/content/announcements',
+      '/content/kuliah/import/:jobId': '/api/content/announcements',
+      '/content/kuliah/import/:jobId/review': '/api/content/announcements',
+      '/content/kuliah/imports': '/api/content/announcements',
       '/preview': '/api/kiosk/content',
       '/islamic': '/api/islamic/status',
       '/prayer-data': '/api/prayer/status',

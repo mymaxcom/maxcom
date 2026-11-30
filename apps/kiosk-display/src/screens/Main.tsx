@@ -13,6 +13,7 @@ import { arabLookFor } from './content/arabLook.ts';
 import type { ArabBase } from './content/arabLook.ts';
 import { num } from '../content/assets.ts';
 import { useArabEnv } from '../themes/arabContext.ts';
+import { useThemeTraits } from '../themes/traits.ts';
 import { useContent } from '../data/content.ts';
 import type { ContentView } from '../data/content.ts';
 import type { KioskView } from '../data/kiosk.ts';
@@ -134,6 +135,7 @@ function ContentRegion({ view, lang, shown, onTicker, onShown, onZikir, zikirSta
  */
 export function Main({ view, lang, onScreen, forceShell = false }: MainProps) {
   const { state, settings, now, hijri, logo, tz } = view;
+  const traits = useThemeTraits();
   const timeFormat = settings.prayerBar.timeFormat === '24h' ? '24h' : '12h';
   const showSeconds = settings.clock.showSeconds === true;
   // What the headline names as next is the prayer the bar highlights (a hidden Imsak or Syuruk is skipped).
@@ -163,8 +165,9 @@ export function Main({ view, lang, onScreen, forceShell = false }: MainProps) {
   // The shell takes the stage for every card that has a catalog screen, for the duty roster and the world clocks (shell
   // screens without a catalog entry), for the zikir overlay, and for a forced preview.
   const shell = zikirOn || (shownFeature !== null && (screenOfCard(shownFeature) !== null || shellOnlyScreenOf(shownFeature) !== null)) || forceShell;
-  // Rule 1: no prayer strip on the poster, pengumuman, programme and tabung screens (the zikir overlay keeps it).
-  const strip = !(shell && !zikirOn && shownFeature !== null && NO_STRIP.has(shownFeature));
+  // Rule 1: no prayer strip on the poster, pengumuman, programme and tabung screens (the zikir overlay keeps it); a theme
+  // with a persistent side keeps the strip on every screen.
+  const strip = traits.side === 'persistent' || !(shell && !zikirOn && shownFeature !== null && NO_STRIP.has(shownFeature));
   const name = surauNameOf(settings, lang);
   // The text name is left out only when the logo stands in for it (surauInfo.showName off) and there is one.
   const showName = nameShownOf(settings, logo);
@@ -218,7 +221,7 @@ export function Main({ view, lang, onScreen, forceShell = false }: MainProps) {
       {next && !shell ? (
         <div class="next region-next glass" data-role="next">
           <span class="next__label" data-must="">{t('nextIn', lang, { prayer: prayerLabel(next.name, lang) })}</span>
-          <Countdown to={next.at} now={now} must />
+          <Countdown to={next.at} now={now} must flaps={traits.digits === 'cells'} />
         </div>
       ) : null}
 

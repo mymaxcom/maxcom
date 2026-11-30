@@ -1181,18 +1181,8 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
     );
   }
 
-  double _mixedLevel(LiveSourceState view, Map<String, LiveRowInfo> info) {
-    final pa = _state.audio;
-    if (pa != null) return pa.mixed;
-    var best = 0.0;
-    for (final id in [idCamera, idDeviceMic, idBoxInput]) {
-      final m = mixOf(view.mix, id);
-      if (!m.enabled || m.volume == 0) continue;
-      final l = info[id]?.level ?? 0.5;
-      if (l > best) best = l;
-    }
-    return best;
-  }
+  /// The level of the one source the chip names (never the phone mixer's), so a dead cable shows no movement.
+  double _soundLevel(LiveSourceState view, Map<String, LiveRowInfo> info) => info[soundOnAir(view, info) ?? idDeviceMic]?.level ?? 0;
 
   /// "Tambah audio": the new source is on and every other one off. During a live that takes the sound from the one
   /// on air, so the person is asked first.
@@ -1421,8 +1411,8 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
         dim = false;
       } else if (id == idBoxInput && on && box.boxMicNoSignalSeconds != null && (box.boxMicSilent || box.boxMicSilentCovered)) {
         // build 5: the microphone is on air but sends no signal; with the camera sound carrying it reads plainly
-        final since = TimeOfDay.fromDateTime(now.subtract(Duration(seconds: box.boxMicNoSignalSeconds!)).toLocal());
-        sub = box.boxMicSilentCovered ? s.liveCtlSubNoSound : s.liveMicSilentRow(since.format(context));
+        // the banner above says how long and what to do: the row says it only in short
+        sub = s.liveCtlSubNoSound;
         bad = box.boxMicSilent;
       }
       return ControlSource(id: id, name: name, sub: sub, level: info[id]?.level ?? 0, dim: dim, bad: bad);
@@ -1999,12 +1989,8 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
                   title: liveBoxPullNote(lang, camName),
                 )
               : boxPull
-              // Rakam is not offered in this mode, and the start screen says clearly why (never silently hidden)
-              ? LiveNotice(
-                  key: const ValueKey('live-rec-no-box-pull'),
-                  icon: Icons.dns_rounded,
-                  title: s.liveRecNoBoxPullStart,
-                )
+              // Rakam is not offered in this mode; that is said once, under "Video diambil oleh" (where it is acted on)
+              ? null
               : LiveNotice(
                   key: const ValueKey('live-pull-note'),
                   icon: micInMix ? Icons.mic_rounded : Icons.smartphone_rounded,
@@ -2036,7 +2022,8 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
                 top: 10,
                 child: MixedLevelChip(
                   key: const ValueKey('live-mixed-level'),
-                  level: _mixedLevel(view, info),
+                  level: _soundLevel(view, info),
+                  name: liveSoundChipName(lang, soundOnAir(view, info) ?? idDeviceMic, micName: ctx.micName),
                   silent: mixAllMuted(view.mix, muted: _state.muted, phone: !ipad),
                 ),
               ),
@@ -2185,7 +2172,8 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
         : (LightTone.idle, youtubeOn ? s.liveReady : s.liveNotUsed);
     final rec = _state.recording;
     // With the box pulling the camera the phone receives no picture: nothing can be recorded on it.
-    final recordingWhy = (boxPull || control) && _recordingOn ? s.liveDestRecUnavailable : null;
+    // Said once per surface, whatever the remembered choice: the Rakam sheet shows its reason whenever recording is not available.
+    final recordingWhy = !recAvailable ? s.liveDestRecUnavailable : null;
     // a recording switched off (or stopped) during the live: what was recorded so far is kept, and the row says so
     final recStopped = live && recAvailable && !recordingOn && (rec.segments > 0 || rec.bytes > 0 || rec.lastError != null);
 
@@ -2215,8 +2203,8 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
         key: const ValueKey('live-recording'),
         icon: Icons.fiber_manual_record_rounded,
         title: s.liveRecording,
-        subtitle: recordingWhy != null
-            ? s.liveVideoPathBoxNote
+        subtitle: !recAvailable
+            ? liveRecordingNotAvailableShort(lang)
             : !recordingOn
             ? (recStopped ? s.liveRecordingStopped : s.liveRecordingOff)
             : (live || rec.segments > 0)
@@ -2227,7 +2215,9 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
             : live && rec.active
             ? LightTone.onAir
             : LightTone.idle,
-        status: !recordingOn
+        status: !recAvailable
+            ? ''
+            : !recordingOn
             ? s.liveRecordingOff
             : (live && rec.active ? s.liveRecordingOn : s.liveReady),
       ),
@@ -2455,12 +2445,6 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
               ),
               key: const ValueKey('live-out-summary'),
             ),
-            if (!recAvailable)
-              Text(
-                liveSectionOutputsNoRecording(lang),
-                key: const ValueKey('live-out-summary-norec'),
-                style: Theme.of(context).textTheme.bodySmall!.copyWith(color: SurauColors.muted),
-              ),
           ],
         ),
         open: _isOpen('out'),

@@ -5,6 +5,7 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,9 +16,11 @@ import 'package:surau_app/app/app_lang.dart';
 import 'package:surau_app/app/deps.dart';
 import 'package:surau_app/app/providers.dart';
 import 'package:surau_app/features/common/surau_info.dart';
+import 'package:surau_app/features/common/surau_logo.dart' show surauLogoProvider;
 import 'package:surau_app/features/enrol/enrol_flow.dart';
 import 'package:surau_app/features/live/fake_publisher.dart';
 import 'package:surau_app/box/wire.dart';
+import 'package:surau_app/features/labels_cam.dart' show liveOtherDeviceTitle;
 import 'package:surau_app/features/live/live_controller.dart';
 import 'package:surau_app/l10n/generated/s_ar.dart';
 import 'package:surau_app/l10n/generated/s_en.dart';
@@ -106,13 +109,14 @@ void _liveTest(String name, Future<void> Function(WidgetTester tester) body) {
 }
 
 class _Env {
-  _Env(this.platform, {bool throwingStop = false, FakePublisher Function(List<String> log)? publisher, bool liveOnly = false, Map<String, dynamic>? settings, Duration? ingestEvery}) {
+  _Env(this.platform, {bool throwingStop = false, FakePublisher Function(List<String> log)? publisher, bool liveOnly = false, Map<String, dynamic>? settings, Duration? ingestEvery, Map<String, Object?>? info, Uint8List? logo}) {
     pub = publisher != null ? publisher(log) : (throwingStop ? _ThrowingStopPublisher(log) : _LoggingPublisher(log));
     box = FakeBox(_handle);
     final enrolled = fixtureBox(roles: ['media']);
     deps = AppDeps(
       boxStore: MemoryEnrolledBoxStore()..save(enrolled),
-      surauInfoStore: MemorySurauInfoStore(SurauInfo.fromJson(fixtureInfoJson)),
+      surauInfoStore: MemorySurauInfoStore(SurauInfo.fromJson(info ?? fixtureInfoJson)),
+      initialSurau: SurauInfo.fromJson(info ?? fixtureInfoJson),
       key: FakeDeviceKey(present: true),
       trust: FakeTrust(),
       biometric: FakeBiometricPin(),
@@ -130,6 +134,7 @@ class _Env {
         livePublisherProvider.overrideWithValue(pub),
         recordingsStoreProvider.overrideWithValue(store),
         if (settings != null) settingsProvider.overrideWith(() => _FixedSettings(settings)),
+        if (logo != null) surauLogoProvider.overrideWith((ref) async => logo),
         if (ingestEvery != null) youtubeIngestPollIntervalProvider.overrideWithValue(ingestEvery),
         gatewayProvider.overrideWith(
           (ref) => liveOnly
@@ -164,6 +169,7 @@ class _Env {
   bool away = false;
   bool statusDown = false;
   Completer<void>? stopGate;
+  Completer<void>? startGate;
   int stopStatus = 200;
   String? stopCode;
   int signinStatus = 200;
@@ -193,6 +199,7 @@ class _Env {
     log.add('${r.method} ${r.url.path}');
     switch ('${r.method} ${r.url.path}') {
       case 'POST /api/live/start':
+        await startGate?.future;
         return startStatus == 200
             ? jsonResponse(200, startAnswer)
             : jsonResponse(startStatus, startError);
@@ -1257,6 +1264,71 @@ void revampTests() {
       expect(e.state.resume, LiveResume.none);
     });
 
+    group('the first poll of a live this device is starting', () {
+      const rawId = '3f2c9a1e-7b44-4d0a-9c1e-5a8d2b6f0e11';
+      final uuidShaped = RegExp(r'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}');
+
+      Map<String, Object?> statusFrom(String startedBy, {required bool mine}) {
+        final m = _statusMine(mine: mine);
+        return {...m, 'session': {...(m['session']! as Map<String, Object?>), 'startedBy': startedBy}};
+      }
+
+      _liveTest('status arrives before this device knows the session is its own: no foreign-live notice', (tester) async {
+        final e = _Env('android')
+          ..startAnswer = _startAnswer()
+          ..startGate = Completer<void>();
+        // the box has the new session already, the name is not resolved yet and the app has not seen the answer
+        e.status = statusFrom('user $rawId', mine: false);
+        final starting = e.ctrl.startLive(kuliahId: 'c3', youtube: false);
+        await _drain(tester);
+        await e.ctrl.pollOnce();
+        await _drain(tester);
+        expect(e.state.otherLive, isNull, reason: 'our own start is never another device\'s live');
+        e.startGate!.complete();
+        await starting;
+        await _drain(tester);
+        expect(e.state.otherLive, isNull);
+        expect(e.state.sessionId, 's1');
+      });
+
+      _liveTest('a session marked mine is never shown as another device\'s, even while not adopted', (tester) async {
+        final e = _Env('android')..startGate = Completer<void>();
+        e.status = statusFrom('user $rawId', mine: true);
+        final starting = e.ctrl.startLive(kuliahId: 'c3', youtube: false);
+        await _drain(tester);
+        await e.ctrl.pollOnce();
+        await _drain(tester);
+        expect(e.state.otherLive, isNull);
+        e.startGate!.complete();
+        await starting;
+      });
+
+      _liveTest('another device whose name the box could not give: a neutral phrase, never the id', (tester) async {
+        for (final raw in ['user $rawId', rawId, 'user $rawId ($rawId)', 'Pengguna ($rawId)', '']) {
+          final e = _Env('android');
+          e.status = statusFrom(raw, mine: false);
+          await e.ctrl.pollOnce();
+          final other = e.state.otherLive;
+          expect(other, isNotNull, reason: raw);
+          for (final text in [other!.starter, other.starterName, other.starterDevice ?? '', liveOtherDeviceTitle(AppLang.ms, other.starter)]) {
+            expect(uuidShaped.hasMatch(text), isFalse, reason: 'raw "$raw" leaked into "$text"');
+          }
+          expect(other.starter, sBm.liveOtherDevice, reason: raw);
+          expect(liveOtherDeviceTitle(AppLang.ms, other.starter), 'Siaran sedang berjalan dari peranti lain');
+        }
+      });
+
+      _liveTest('a known name is kept, and the device in brackets with it', (tester) async {
+        final e = _Env('android');
+        e.status = statusFrom('Ustaz Ali (Tablet Surau)', mine: false);
+        await e.ctrl.pollOnce();
+        expect(e.state.otherLive?.starter, 'Ustaz Ali (Tablet Surau)');
+        e.status = statusFrom('Ustaz Ali (user $rawId)', mine: false);
+        await e.ctrl.pollOnce();
+        expect(e.state.otherLive?.starter, 'Ustaz Ali', reason: 'the id in the brackets is dropped, the name stays');
+      });
+    });
+
     _liveTest('mine:false stays another device\'s live', (tester) async {
       final e = _Env('android');
       e.status = _statusMine(mine: false);
@@ -1571,6 +1643,68 @@ void revampTests() {
     await c.container.read(settingsProvider.future);
     await c.ctrl.startLive(kuliahId: null, youtube: false);
     expect(c.pub.brightnessLevels, ['auto']);
+  });
+
+  // ---- the camera-lost picture: the box screen language, the surau name and logo reach the phone engine ----
+
+  _liveTest('lost card: BM and the surau name by default, no logo; the engine is told before the start', (tester) async {
+    final e = _Env('android');
+    await e.ctrl.startLive(kuliahId: null, youtube: false);
+    expect(e.pub.lostCards, hasLength(1));
+    final c = e.pub.lostCards.single;
+    expect(c.lang, 'ms');
+    expect(c.name, 'Surau Contoh');
+    expect(c.logo, isNull);
+  });
+
+  _liveTest('lost card: the language is the box screen language, not the app language', (tester) async {
+    for (final (settings, want) in <(Map<String, dynamic>, String)>[
+      ({'language': {'enabled': true, 'lang': 'ar'}}, 'ar'),
+      ({'language': {'enabled': true, 'lang': 'en'}}, 'en'),
+      ({'language': {'enabled': true, 'lang': 'auto'}, 'location': {'country': 'SG'}}, 'en'),
+      ({'language': {'enabled': false, 'lang': 'ar'}, 'location': {'country': 'MY'}}, 'ms'),
+    ]) {
+      final e = _Env('android', settings: settings);
+      await e.container.read(settingsProvider.future);
+      await e.ctrl.startLive(kuliahId: null, youtube: false);
+      expect(e.pub.lostCards.single.lang, want, reason: '$settings');
+    }
+  });
+
+  _liveTest('lost card: the surau logo bytes are sent, and the name is left out when the logo carries it', (tester) async {
+    final logo = Uint8List.fromList([137, 80, 78, 71, 1, 2, 3]);
+    final withName = _Env('android', info: {...fixtureInfoJson, 'logo': '/surau-logo?v=abc123'}, logo: logo);
+    await withName.ctrl.startLive(kuliahId: null, youtube: false);
+    expect(withName.pub.lostCards.single.logo, logo);
+    expect(withName.pub.lostCards.single.name, 'Surau Contoh');
+    final wordmark = _Env('android', info: {...fixtureInfoJson, 'logo': '/surau-logo?v=abc123', 'showName': false}, logo: logo);
+    await wordmark.ctrl.startLive(kuliahId: null, youtube: false);
+    expect(wordmark.pub.lostCards.single.logo, logo);
+    // the name always goes; the flag tells the engine the logo carries it (it decides whether the logo is drawn)
+    expect(wordmark.pub.lostCards.single.name, 'Surau Contoh');
+    expect(wordmark.pub.lostCards.single.nameWithLogo, isFalse);
+    expect(withName.pub.lostCards.single.nameWithLogo, isTrue);
+  });
+
+  _liveTest('lost card: told again during the live when the box language or the surau name changes', (tester) async {
+    final e = _Env('android', settings: {'language': {'enabled': true, 'lang': 'en'}});
+    await e.container.read(settingsProvider.future);
+    await e.ctrl.startLive(kuliahId: null, youtube: false);
+    expect(e.pub.lostCards, hasLength(1));
+    // nothing changed: nothing sent
+    e.container.invalidate(surauLogoProvider);
+    await tester.pump();
+    final n0 = e.pub.lostCards.length;
+    // ignore: invalid_use_of_protected_member
+    e.container.read(settingsProvider.notifier).state = AsyncData(Read({'language': {'enabled': true, 'lang': 'ar'}}, at: DateTime.utc(2026, 11, 25), stale: false));
+    await tester.pump();
+    expect(e.pub.lostCards.length, n0 + 1);
+    expect(e.pub.lostCards.last.lang, 'ar');
+    // ignore: invalid_use_of_protected_member
+    e.container.read(surauInfoProvider.notifier).state = SurauInfo.fromJson({...fixtureInfoJson, 'name': 'Surau Baharu'});
+    await tester.pump();
+    expect(e.pub.lostCards.length, n0 + 2);
+    expect(e.pub.lostCards.last.name, 'Surau Baharu');
   });
 
   _liveTest('O34: Siarkan ke YouTube, relayed by the box: the answer is the status, the watch link and the leg follow', (tester) async {

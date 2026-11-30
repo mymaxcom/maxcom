@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const outDir = resolve(process.argv[2] ?? 'setting-matrix');
-const THEMES = ['default', 'colourful', 'creative', 'oldschool', 'minimal', 'arabic'];
+const THEMES = ['default', 'colourful', 'creative', 'oldschool', 'minimal', 'arabic', 'bar', 'flipboard'];
 const styles = (v) => ({ themeStyle: { styles: Object.fromEntries(THEMES.map((t) => [t, { semua: v, skrin: {} }])) } });
 const TEXT_SCREENS = ['normal', 'hadis', 'ayat', 'arab-ayat', 'arab-hadis', 'arab-zikir', 'pengumuman', 'program', 'takwim'];
 

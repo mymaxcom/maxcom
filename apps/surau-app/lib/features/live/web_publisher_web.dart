@@ -1234,9 +1234,10 @@ class WebPublisher implements LivePublisher, LiveMicControl, LiveLiftControl, Li
 
   // ---- external camera (plan 4.6 and 5, task C4) ----
   //
-  // The box pulls the camera and combines its sound with the iPad
-  // microphone. This device: sends the microphone alone by WHIP when it is
-  // in the mix (nothing at all otherwise), plays the box's combined stream
+  // The box pulls the camera and sends ONE sound at a time with its
+  // picture: the camera's or the iPad microphone's (build 6, one sound).
+  // This device: sends the microphone alone by WHIP when it is the sound on
+  // air (nothing at all otherwise), plays the box's combined stream
   // by WHEP, records that received stream, and changes the mix through
   // `POST /api/live/audio`. Volumes and the alignment state are the box's
   // (`applyBoxStatus`).
@@ -1355,20 +1356,17 @@ class WebPublisher implements LivePublisher, LiveMicControl, LiveLiftControl, Li
   }
 
   /// Permission refused (or no microphone): the live goes on with the
-  /// camera audio, and the box is told the microphone is not in the mix.
+  /// camera audio when the camera has some (one sound at a time, so the
+  /// camera sound is turned on as the microphone goes off), and the box is
+  /// told the microphone is not in the mix.
   Future<void> _micRefused() async {
-    final m = _mixNow;
-    final next = LiveAudioMix(
-      camera: m.camera,
-      deviceMic: AudioSourceMix(enabled: false, volume: m.deviceMic.volume),
-      boxInput: m.boxInput,
-    );
+    final next = micRefusedMix(_mixNow, cameraHasAudio: _ext.cameraHasAudio);
     _mix = next;
     _setKiosk(OutputState.up);
     _setExt(
       _ext.copyWith(
         mic: ExternalMic.off,
-        notice: externalMicRefusedMessage(_s),
+        notice: externalMicRefusedMessage(cameraHasAudio: _ext.cameraHasAudio, lang: _s),
         canUseMicOnly: false,
       ),
     );

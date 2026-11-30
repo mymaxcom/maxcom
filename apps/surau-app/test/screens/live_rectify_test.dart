@@ -290,7 +290,7 @@ void main() {
       await tester.tap(find.text('MAXCOM Kiosk Box'));
       await settle(tester);
       expect(k('live-no-video-note'), findsOneWidget);
-      expect(find.text('Tutup aplikasi kamera (OBSBOT) semasa siaran.'), findsOneWidget);
+      expect(find.text('Tutup aplikasi kamera semasa siaran.'), findsOneWidget);
       expect(find.text('Dua pembaca menjatuhkan gambar kepada 4 hingga 6 bingkai sesaat.'), findsOneWidget);
       expect(k('live-box-pull-idle'), findsNothing);
       // the phone's own camera: neither line
@@ -1106,8 +1106,9 @@ void main() {
       expect(textHas('sejak 3 minit'), findsOneWidget);
       expect(textHas('Semak kabel mikrofon pada lubang mic-in MAXCOM.'), findsOneWidget);
       expect(k('live-mic-use-camera'), findsOneWidget);
-      // the row of the box microphone says since when
-      expect(textHas('Ke udara, tiada bunyi sejak'), findsOneWidget);
+      // every fact once: the banner says how long; the row of the box microphone says it only in short
+      expect(textHas('Ke udara, tiada bunyi sejak'), findsNothing);
+      expect(tester.widget<Text>(k('live-control-source-sub-boxInput')).data, 'Tiada bunyi');
       await tester.tap(k('live-mic-use-camera'));
       await settle(tester);
       expect(t.source.mix.camera.volume, 100, reason: 'the existing mix call with the camera at 100');
@@ -1324,7 +1325,8 @@ void main() {
       expect(k('box-mic-test-row-0'), findsOneWidget);
       expect(k('box-mic-test-row-1'), findsOneWidget);
       expect(k('box-mic-test-silent'), findsOneWidget, reason: 'the chosen input tested silent');
-      expect(textHas('Diuji: senyap'), findsOneWidget);
+      // the silent result of the chosen input is said once, by the warning block (not also as a chip on its row)
+      expect(textHas('Diuji: senyap'), findsNothing);
       expect(textHas('Diuji: ada bunyi'), findsOneWidget);
       // the button runs it again
       await tester.tap(k('box-mic-test-again'));
@@ -1344,12 +1346,14 @@ void main() {
       t.h.container.dispose();
     });
 
-    testWidgets('the destinations summary of a box-pulled live: two lines, no recording words in the first', (tester) async {
+    testWidgets('the destinations summary of a box-pulled live: one line, no recording words in it', (tester) async {
       final t = await pullStart(tester);
       final first = tester.widget<Text>(k('live-out-summary')).data!;
       expect(first, isNot(contains('rakaman')));
       expect(first, startsWith('Skrin surau'));
-      expect(textHas('Rakaman: Tidak tersedia, video diambil oleh MAXCOM Kiosk Box'), findsOneWidget);
+      // every fact once: the reason is told under "Video diambil oleh", not again in this card
+      expect(textHas('Rakaman: Tidak tersedia, video diambil oleh MAXCOM Kiosk Box'), findsNothing);
+      expect(k('live-out-summary-norec'), findsNothing);
       t.h.container.dispose();
     });
 

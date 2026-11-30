@@ -10,7 +10,7 @@ export function srcDir(): string {
 
 /** The four non-default built-in theme stylesheets, joined in the order templates.css imports them. */
 export function themesCss(): string {
-  return ['colourful', 'creative', 'oldschool', 'minimal', 'arabic']
+  return ['colourful', 'creative', 'oldschool', 'minimal', 'arabic', 'bar', 'flipboard']
     .map((id) => readFileSync(resolve(srcDir(), `themes/${id}/theme.css`), 'utf8'))
     .join('\n');
 }

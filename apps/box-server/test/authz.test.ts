@@ -6,7 +6,7 @@ import { request as httpRequest } from 'node:http';
 import Fastify from 'fastify';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, describe, expect, it } from 'vitest';
-import { PERMISSIONS, ROLES, klInstant } from '@surau/core';
+import { PERMISSIONS, ROLES, can, klInstant } from '@surau/core';
 import type { Permission, Role } from '@surau/core';
 import { buildApp } from '../src/app.ts';
 import { putFeature } from '../src/settingsStore.ts';
@@ -747,6 +747,43 @@ describe('Plan 14 T10: the fleet rows', () => {
       expect(a.statusCode, `${method} ${path} (${a.body})`).toBe(404);
       const b = await app.inject({ method, url: path, headers: ajk.headers, ...(payload ? { payload } : {}) });
       expect(b.statusCode, `${method} ${path} as ajk`).toBe(403);
+    }
+  });
+});
+
+describe('the lecture timetable import rules', () => {
+  const rules = ROUTE_PERMISSIONS.filter((r) => r.sample.startsWith('/api/kuliah/'));
+
+  it('every import route asks content:write for one surau, and no other row mentions the import', () => {
+    expect(rules.length).toBe(10);
+    for (const r of rules) {
+      expect(r.permission, r.sample).toBe('content:write');
+      expect(r.tenant, r.sample).toBe('required');
+      expect(r.ops, r.sample).toBeUndefined();
+    }
+    const hooks = ROUTE_PERMISSIONS.filter((r) => r.sample.startsWith('/api/hooks/'));
+    expect(hooks).toHaveLength(1);
+    expect(hooks[0]).toMatchObject({ method: 'POST', permission: 'public', tenant: 'none', sample: '/api/hooks/reader' });
+  });
+
+  it('each sample is classified by its own rule, also with a trailing slash, upper case or a doubled slash', () => {
+    for (const r of rules) {
+      for (const url of [r.sample, `${r.sample}/`, r.sample.toUpperCase().replace('/API/', '/api/'), r.sample.replace('/api/', '/api//')]) {
+        expect(classifyRequest(r.method, url), `${r.method} ${url}`).toEqual({ kind: 'rule', permission: 'content:write' });
+      }
+    }
+  });
+
+  it('only Media, Pentadbir and the Pentadbir MAXCOM may use it; a site and a kiosk may not', () => {
+    const asked = (r: Role): boolean => can([r], 'content:write') && can([r], 'assets:write');
+    const may = ROLES.filter(asked);
+    expect(may.sort()).toEqual(['admin', 'media', 'superadmin'].sort());
+    for (const r of rules) expect(siteMayCall(r.method, r.sample), r.sample).toBe(false);
+  });
+
+  it('a verb the table does not list on an import path is not a rule', () => {
+    for (const [m, p] of [['DELETE', '/api/kuliah/import/jobs/abcdefghij0123456789'], ['PUT', '/api/kuliah/import/state'], ['GET', '/api/kuliah/import/jobs/abcdefghij0123456789/confirm'], ['GET', '/api/hooks/reader']] as const) {
+      expect(classifyRequest(m, p).kind, `${m} ${p}`).toBe('unlisted');
     }
   });
 });

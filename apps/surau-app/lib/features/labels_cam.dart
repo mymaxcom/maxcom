@@ -206,9 +206,9 @@ String cameraAudioHas(AppLang l, String codec) => codec.isEmpty
 String cameraAudioNone(AppLang l) => _t(l, 'Kamera ini tiada audio', 'This camera has no audio', 'هذه الكاميرا بلا صوت');
 String cameraAudioHelp(AppLang l) => _t(
       l,
-      'Audio kamera digunakan bersama gambarnya. Sumber lain boleh ditambah dan dicampur sebelum setiap siaran.',
-      'The camera audio is used together with its picture. Other sources can be added and mixed before each broadcast.',
-      'يُستخدم صوت الكاميرا مع صورتها. يمكن إضافة مصادر أخرى ودمجها قبل كل بث.',
+      'Audio kamera digunakan bersama gambarnya. Sumber lain boleh dipilih sebagai bunyi siaran sebelum setiap siaran.',
+      'The camera audio is used together with its picture. Another source can be chosen as the broadcast sound before each broadcast.',
+      'يُستخدم صوت الكاميرا مع صورتها. يمكن اختيار مصدر آخر كصوت للبث قبل كل بث.',
     );
 String cameraTest(AppLang l) => _t(l, 'Uji sambungan', 'Test connection', 'اختبار الاتصال');
 String cameraTestHelp(AppLang l) => _t(
@@ -494,12 +494,6 @@ String liveAudioAlignFailedMuted(AppLang l) => _t(
       'Automatic alignment has not worked yet. The sound may not match the picture.',
       'لم ينجح الضبط التلقائي بعد. قد لا يتوافق الصوت مع الصورة.',
     );
-String liveAudioCameraNoAudioAdded(AppLang l, String source) => _t(
-      l,
-      'Kamera ini tiada audio. $source digunakan bersendirian. Tetapkan Imbangan masa audio dengan Uji tepukan.',
-      'This camera has no audio. $source is used alone. Set Audio time offset with Clap test.',
-      'هذه الكاميرا بلا صوت. يُستخدم $source وحده. اضبط «إزاحة توقيت الصوت» باختبار التصفيق.',
-    );
 String liveAudioSourceLostAudible(AppLang l, String source) => _t(
       l,
       '$source terputus. Siaran diteruskan dengan audio kamera.',
@@ -523,6 +517,12 @@ String liveSourceSwitchFailed(AppLang l) => _t(
       'Sumber video tidak dapat ditukar. Sumber sebelumnya masih digunakan.',
       'The video source could not be changed. The previous source is still in use.',
       'تعذّر تغيير مصدر الفيديو. ما زال المصدر السابق قيد الاستخدام.',
+    );
+String liveSoundChangeFailed(AppLang l) => _t(
+      l,
+      'Bunyi tidak dapat ditukar. Bunyi sebelumnya masih digunakan.',
+      'The sound could not be changed. The previous sound is still in use.',
+      'تعذّر تغيير الصوت. ما زال الصوت السابق قيد الاستخدام.',
     );
 String liveCameraSourceFailed(AppLang l) => _t(
       l,
@@ -595,9 +595,9 @@ String liveAudioStatusCameraLost(AppLang l) =>
     _t(l, 'Terputus bersama gambar', 'Cut off together with the picture', 'انقطع مع الصورة');
 String liveAudioStatusCameraBack(AppLang l) => _t(
       l,
-      'Kembali. Dicampur semula bila selaras',
-      'Back. Mixed in again once aligned',
-      'عاد. يُدمج من جديد عند التوافق',
+      'Kembali',
+      'Back',
+      'عاد',
     );
 String liveAudioStatusMuted(AppLang l) => _t(l, 'Disenyapkan', 'Muted', 'مكتوم');
 String liveAudioStatusMixed(AppLang l) => _t(l, 'Dicampur', 'Mixed in', 'مدمج');
@@ -666,15 +666,15 @@ String liveAudioAligningMixed(AppLang l, String source) => _t(
     );
 String liveBoxLateNote(AppLang l) => _t(
       l,
-      'Mic-in pada MAXCOM dicampur di MAXCOM, jadi siaran sampai ke skrin surau dan YouTube 1 hingga 2 saat lewat.',
-      'The Mic-in on the box is mixed on the MAXCOM box, so the broadcast reaches the surau screen and YouTube 1 to 2 seconds late.',
-      'يُدمج مدخل الميكروفون في صندوق MAXCOM، لذلك يصل البث إلى شاشة المصلى وYouTube متأخرًا من ثانية إلى ثانيتين.',
+      'Bunyi Mic-in pada MAXCOM melalui MAXCOM, jadi siaran sampai ke skrin surau dan YouTube 1 hingga 2 saat lewat.',
+      'The Mic-in sound goes through the MAXCOM box, so the broadcast reaches the surau screen and YouTube 1 to 2 seconds late.',
+      'يمر صوت مدخل الميكروفون عبر صندوق MAXCOM، لذلك يصل البث إلى شاشة المصلى وYouTube متأخرًا من ثانية إلى ثانيتين.',
     );
 String liveBoxPullNote(AppLang l, String cameraName) => _t(
       l,
-      'Di iPad, MAXCOM yang menarik gambar dan audio dari $cameraName dan menghantar pratonton ke iPad ini. Siaran yang digabungkan di MAXCOM sampai ke skrin surau dan YouTube 1 hingga 2 saat lewat.',
-      'On the iPad, the MAXCOM box pulls the picture and audio from $cameraName and sends a preview to this iPad. The broadcast combined at the box reaches the surau screen and YouTube 1 to 2 seconds late.',
-      'على iPad، يسحب صندوق MAXCOM الصورة والصوت من $cameraName ويرسل معاينة إلى هذا الجهاز. يصل البث المدمج في الصندوق إلى شاشة المصلى وYouTube متأخرًا من ثانية إلى ثانيتين.',
+      'Di iPad, MAXCOM yang menarik gambar dan audio dari $cameraName dan menghantar pratonton ke iPad ini. Siaran melalui MAXCOM sampai ke skrin surau dan YouTube 1 hingga 2 saat lewat.',
+      'On the iPad, the MAXCOM box pulls the picture and audio from $cameraName and sends a preview to this iPad. The broadcast through the box reaches the surau screen and YouTube 1 to 2 seconds late.',
+      'على iPad، يسحب صندوق MAXCOM الصورة والصوت من $cameraName ويرسل معاينة إلى هذا الجهاز. يصل البث عبر الصندوق إلى شاشة المصلى وYouTube متأخرًا من ثانية إلى ثانيتين.',
     );
 String livePhonePullNote(AppLang l, String cameraName, {required bool mic}) => _t(
       l,
@@ -696,15 +696,15 @@ String liveAudioMute(AppLang l) => _t(l, 'Senyapkan mikrofon', 'Mute microphone'
 String liveAudioUnmute(AppLang l) => _t(l, 'Hidupkan mikrofon', 'Unmute microphone', 'تشغيل الميكروفون');
 String liveAudioAddHelpCamera(AppLang l) => _t(
       l,
-      'Sumber yang ditambah dicampur bersama audio kamera dan diselaraskan dengannya secara automatik. Setiap sumber ada kelantangannya sendiri.',
-      'Added sources are mixed with the camera audio and aligned with it automatically. Each source has its own volume.',
-      'تُدمج المصادر المضافة مع صوت الكاميرا ويُضبط توقيتها معه تلقائيًا. لكل مصدر مستوى صوت خاص به.',
+      'Sumber yang ditambah menggantikan bunyi yang sedang digunakan. Hanya satu bunyi ke udara pada satu masa.',
+      'An added source replaces the sound in use. Only one sound is on air at a time.',
+      'المصدر المضاف يحل محل الصوت المستخدم. صوت واحد فقط على الهواء في كل مرة.',
     );
 String liveAudioAddHelpPhone(AppLang l) => _t(
       l,
-      'Sumber yang ditambah dicampur bersama mikrofon telefon ini.',
-      'Added sources are mixed with this phone microphone.',
-      'تُدمج المصادر المضافة مع ميكروفون هذا الهاتف.',
+      'Sumber yang ditambah menggantikan bunyi yang sedang digunakan. Hanya satu bunyi ke udara pada satu masa.',
+      'An added source replaces the sound in use. Only one sound is on air at a time.',
+      'المصدر المضاف يحل محل الصوت المستخدم. صوت واحد فقط على الهواء في كل مرة.',
     );
 String liveAudioAddBoxHint(AppLang l) => _t(
       l,
@@ -822,11 +822,12 @@ String liveSettingsCameraShort(AppLang l, bool on) => on
     ? _t(l, 'ditawarkan', 'offered', 'معروضة')
     : _t(l, 'tidak ditawarkan', 'not offered', 'غير معروضة');
 String liveSettingsCameraOff(AppLang l) => _t(l, 'Tidak ditawarkan', 'Not offered', 'غير معروضة');
+String liveRecordingNotAvailableShort(AppLang l) => _t(l, 'Tidak tersedia', 'Not available', 'غير متاح');
 String liveSourcesRemembered(AppLang l) => _t(
       l,
-      'Sumber video dan campuran audio terakhir diingat untuk siaran seterusnya.',
-      'The last video source and audio mix are remembered for the next broadcast.',
-      'يُحتفظ بآخر مصدر فيديو ومزيج صوت للبث التالي.',
+      'Sumber video dan bunyi siaran terakhir diingat untuk siaran seterusnya.',
+      'The last video source and broadcast sound are remembered for the next live.',
+      'يُحتفظ بآخر مصدر فيديو وصوت البث للبث التالي.',
     );
 String liveSourcePhoneCameraHint(AppLang l) => _t(
       l,
@@ -861,6 +862,14 @@ String liveSourceCameraReady(AppLang l) => _t(l, 'Sedia', 'Ready', 'جاهزة')
 String liveSourceCameraUnreachable(AppLang l) => _t(l, 'Tidak dapat dihubungi', 'Cannot be reached', 'تعذّر الوصول');
 String liveSourceCameraUntested(AppLang l) => _t(l, 'Belum diuji', 'Not tested yet', 'لم تُختبر بعد');
 String liveMixedLevel(AppLang l) => _t(l, 'Campuran', 'Mix', 'المزيج');
+
+/// The chip over the preview: the name of the one sound on air.
+/// It is the full name the audio rows use for the same source, never a third name.
+String liveSoundChipName(AppLang l, String id, {required String micName}) => switch (id) {
+      'boxInput' => liveAudioBoxInputRow(l),
+      'camera' => liveAudioCameraRow(l),
+      _ => micName,
+    };
 String liveNoSound(AppLang l) => _t(l, 'Tiada bunyi', 'No sound', 'بلا صوت');
 String liveFromCamera(AppLang l, String name) => _t(l, 'Langsung dari $name', 'Live from $name', 'مباشر من $name');
 String liveFromBoxCamera(AppLang l, String name) =>
@@ -951,9 +960,9 @@ String liveCameraBackTitle(AppLang l, String name) =>
     _t(l, 'Gambar dari $name kembali', 'The picture from $name is back', 'عادت الصورة من $name');
 String liveCameraBackBody(AppLang l, String source) => _t(
       l,
-      'Audio kamera dicampur semula sebaik ia selaras dengan $source, supaya suara tidak kedengaran berganda.',
-      'The camera audio is mixed in again as soon as it is aligned with $source, to keep voices from sounding doubled.',
-      'يُدمج صوت الكاميرا من جديد فور توافقه مع $source، حتى لا يُسمع الصوت مزدوجًا.',
+      'Bunyi siaran kekal $source.',
+      'The broadcast sound stays $source.',
+      'يبقى صوت البث $source.',
     );
 
 // ---- the sources card during a live (were hardcoded BM in the screen, G7) ----

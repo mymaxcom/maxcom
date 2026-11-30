@@ -61,6 +61,7 @@ const SHOTS = [
   // Night background (day rotation lands on default-2) and the Isyak -> tomorrow Imsak path.
   { name: '12-normal-night-2130', now: '2026-11-04T21:30:00+08:00' },
   { name: '13-isyraq-0712', now: '2026-11-04T07:12:00+08:00' },
+  { name: '13b-dhuha-0724', now: '2026-11-04T07:24:00+08:00', settings: { dhuha: { enabled: true } } },
   { name: '14-tarawih-2050', now: '2026-11-04T20:50:00+08:00', settings: { tarawih: { hijriMonth: 5 } } },
   { name: '15-normal-24h-seconds', now: '2026-11-03T15:52:07+08:00', settings: { prayerBar: { timeFormat: '24h' }, clock: { showSeconds: true } } },
   // Narrow panel: the widest bar pill ("Iqamah hh:mm:ss") must still fit one cell.

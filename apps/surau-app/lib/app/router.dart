@@ -45,11 +45,16 @@ import '../features/live/live_screen.dart';
 import '../features/screens/screens_list.dart';
 import '../features/screens/tv_editor.dart';
 import '../features/unlink/unlink_screen.dart';
+import '../features/kuliah_import/pick_screen.dart';
+import '../features/kuliah_import/records_screen.dart';
+import '../features/kuliah_import/review_screen.dart';
+import '../features/kuliah_import/wait_screen.dart';
 import '../features/prayer/import_records_screen.dart';
 import '../features/prayer/import_screen.dart';
 import '../features/prayer/location_screen.dart';
 import '../features/prayer/sources_screen.dart';
 import '../features/prayer/zone_screen.dart';
+import '../features/shell/permissions.dart' show canSee;
 import '../features/shell/coming_screen.dart';
 import '../features/shell/dashboard_screen.dart';
 import '../features/sync/conflicts_screen.dart';
@@ -108,6 +113,11 @@ abstract final class AppRoutes {
   static const String settingsFeature = '/settings/:feature';
   static const String content = '/content';
   static const String contentKind = '/content/:kind';
+  // The lecture timetable import (kind `kuliah`): pick, wait or read, review, records.
+  static const String kuliahImport = '/content/kuliah/import';
+  static const String kuliahImportJob = '/content/kuliah/import/:jobId';
+  static const String kuliahImportReview = '/content/kuliah/import/:jobId/review';
+  static const String kuliahImportRecords = '/content/kuliah/imports';
   static const String preview = '/preview';
   static const String islamic = '/islamic';
   static const String prayerData = '/prayer-data';
@@ -218,6 +228,18 @@ final routerProvider = Provider<GoRouter>((ref) {
 
 class _Refresh extends ChangeNotifier {
   void ping() => notifyListeners();
+}
+
+/// The timetable import is for the kind `kuliah` and for a person who holds both `content:write` and `assets:write`
+/// (Media and Pentadbir); anyone else goes back to the list (with the usual notice).
+String? _kuliahImportGuard(Ref ref, GoRouterState state) {
+  final roles = ref.read(rolesProvider);
+  final ok = state.pathParameters['kind'] == 'kuliah' &&
+      canSee(roles, 'content:write') &&
+      canSee(roles, 'assets:write');
+  if (ok) return null;
+  ref.read(noticeProvider.notifier).show(Notice.forbidden);
+  return '${AppRoutes.content}/kuliah';
 }
 
 GoRouter createRouter(
@@ -387,6 +409,29 @@ GoRouter createRouter(
                     path: 'new',
                     builder: (context, state) =>
                         ContentEditScreen(kind: state.pathParameters['kind']!),
+                  ),
+                  // The lecture timetable import: Media and Pentadbir only (content:write and assets:write).
+                  GoRoute(
+                    path: 'import',
+                    redirect: (context, state) => _kuliahImportGuard(ref, state),
+                    builder: (context, state) => const KuliahImportPickScreen(),
+                  ),
+                  GoRoute(
+                    path: 'import/:jobId',
+                    redirect: (context, state) => _kuliahImportGuard(ref, state),
+                    builder: (context, state) =>
+                        KuliahImportWaitScreen(jobId: state.pathParameters['jobId']!),
+                  ),
+                  GoRoute(
+                    path: 'import/:jobId/review',
+                    redirect: (context, state) => _kuliahImportGuard(ref, state),
+                    builder: (context, state) =>
+                        KuliahImportReviewScreen(jobId: state.pathParameters['jobId']!),
+                  ),
+                  GoRoute(
+                    path: 'imports',
+                    redirect: (context, state) => _kuliahImportGuard(ref, state),
+                    builder: (context, state) => const KuliahImportRecordsScreen(),
                   ),
                   GoRoute(
                     path: ':id',

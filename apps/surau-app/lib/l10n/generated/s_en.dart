@@ -4557,28 +4557,28 @@ class SEn extends S {
   String get hadisTvCredit => 'Source: HadeethEnc.com';
 
   @override
-  String get hadisTvCountdown => 'Asar in';
+  String get hadisTvCountdown => 'Asr in';
 
   @override
   String get hadisTvPrayerImsak => 'Imsak';
 
   @override
-  String get hadisTvPrayerSubuh => 'Subuh';
+  String get hadisTvPrayerSubuh => 'Fajr';
 
   @override
-  String get hadisTvPrayerSyuruk => 'Syuruk';
+  String get hadisTvPrayerSyuruk => 'Sunrise';
 
   @override
-  String get hadisTvPrayerZohor => 'Zohor';
+  String get hadisTvPrayerZohor => 'Dhuhr';
 
   @override
-  String get hadisTvPrayerAsar => 'Asar';
+  String get hadisTvPrayerAsar => 'Asr';
 
   @override
   String get hadisTvPrayerMaghrib => 'Maghrib';
 
   @override
-  String get hadisTvPrayerIsyak => 'Isyak';
+  String get hadisTvPrayerIsyak => 'Isha';
 
   @override
   String get locTitle => 'Surau location';
@@ -4943,7 +4943,7 @@ class SEn extends S {
   String get srcAdjustClear => 'Clear adjustments';
 
   @override
-  String get srcImsakMinutes => 'Imsak, minutes before Subuh';
+  String get srcImsakMinutes => 'Imsak, minutes before Fajr';
 
   @override
   String srcMinutes(int n) {
@@ -5091,7 +5091,7 @@ class SEn extends S {
 
   @override
   String get pdImsakDerived =>
-      'Imsak derived from Subuh because the file has none.';
+      'Imsak derived from Fajr because the file has none.';
 
   @override
   String get pdOverrideKhutbah => 'Friday khutbah';
@@ -6704,11 +6704,15 @@ class SEn extends S {
 
   @override
   String get liveExtMicLostHint =>
-      'The microphone reconnects automatically and is aligned before it is mixed in again. Keep the iPad screen on.';
+      'The microphone reconnects automatically and the broadcast goes back to its sound. Keep the iPad screen on.';
 
   @override
   String get liveExtMicRefused =>
       'The iPad microphone could not be opened. The broadcast continues with the camera audio.';
+
+  @override
+  String get liveExtMicRefusedSilent =>
+      'The iPad microphone could not be opened and the camera has no audio. The broadcast continues without sound.';
 
   @override
   String get liveExtChipRealign => 'Aligned again when back';
@@ -6730,7 +6734,7 @@ class SEn extends S {
 
   @override
   String liveExtAlignFailedCamera(String source) {
-    return 'Automatic alignment has not worked yet, so $source is not mixed in, to keep voices from sounding doubled. Make sure there is sound in the surau and the camera can hear it.';
+    return 'Automatic alignment has not worked yet, so the sound of $source may not match the picture. Make sure there is sound in the surau and the camera can hear it.';
   }
 
   @override
@@ -7204,6 +7208,37 @@ class SEn extends S {
 
   @override
   String get errcThemeBuiltIn => 'A built-in MAXCOM theme cannot be deleted';
+
+  @override
+  String get errcImportLimitDay =>
+      'Today\'s file limit for timetable import has been reached. Try again tomorrow.';
+
+  @override
+  String get errcImportLimitMonth =>
+      'This month\'s file limit for timetable import has been reached. Try again next month.';
+
+  @override
+  String get errcImportNotComplete =>
+      'The timetable was not read completely. Tap Try again, or choose a clearer picture that shows the whole timetable.';
+
+  @override
+  String get errcImportReaderFailed =>
+      'Reading the timetable failed. Try again in a moment. If it keeps failing, choose another picture.';
+
+  @override
+  String get errcImportReaderStopped =>
+      'Reading the timetable was stopped before it finished. Try again.';
+
+  @override
+  String get errcImportReaderUnavailable =>
+      'The timetable reading service is not available yet. Try again later, or add the lectures one by one.';
+
+  @override
+  String get errcImportReaderWaiting =>
+      'Reading the timetable stalled because this file could not be read clearly. Choose a clearer picture and try again.';
+
+  @override
+  String get errcServerBusy => 'The server is busy. Try again in a moment.';
 
   @override
   String errcContentInUse(int count) {
@@ -8460,7 +8495,7 @@ class SEn extends S {
   String get videoAfterPrayerNone => 'No';
 
   @override
-  String get videoAfterPrayerZohor => 'Zohor (Jumaat on Friday)';
+  String get videoAfterPrayerZohor => 'Dhuhr (Jumu\'ah on Friday)';
 
   @override
   String get videoAfterPrayerHint =>
@@ -9522,7 +9557,7 @@ class SEn extends S {
   String get tvEdTilawah => 'Recitation';
 
   @override
-  String get tvEdTilawahSub => 'Before Subuh and on Friday';
+  String get tvEdTilawahSub => 'Before Fajr and on Friday';
 
   @override
   String get tvEdOn => 'On';
@@ -10594,8 +10629,7 @@ class SEn extends S {
       'The picture is not shown on this device. Watch it on the TV or on YouTube.';
 
   @override
-  String get liveCtlCloseApp =>
-      'Close the camera app (OBSBOT) during the broadcast.';
+  String get liveCtlCloseApp => 'Close the camera app during the broadcast.';
 
   @override
   String get liveCtlCloseAppWhy =>
@@ -10732,11 +10766,11 @@ class SEn extends S {
 
   @override
   String get liveAudioBoxMicMainHint =>
-      'Mic-in on MAXCOM. The speaker\'s voice, always in the mix.';
+      'Mic-in on MAXCOM. When on, it is the only sound of the broadcast.';
 
   @override
   String get liveAudioCamBoxHint =>
-      'Raise only if you want the sound of the hall';
+      'Choosing the camera sound replaces the microphone';
 
   @override
   String get liveAudioCamNotOnAir => 'Not on air';
@@ -10929,7 +10963,7 @@ class SEn extends S {
       'Use a USB sound card that has a microphone input.';
 
   @override
-  String get liveMicSilentTip3 => 'Or turn up the external camera sound.';
+  String get liveMicSilentTip3 => 'Or choose the external camera sound.';
 
   @override
   String get liveMicSilentUseCamera => 'Use the camera sound';
@@ -11033,5 +11067,691 @@ class SEn extends S {
   @override
   String liveRelayReconnects(int count) {
     return 'The connection to YouTube was resumed $count times';
+  }
+
+  @override
+  String get kimpEntryButton => 'Import timetable';
+
+  @override
+  String get kimpEntryButtonHint =>
+      'A picture or PDF of the monthly timetable, read automatically';
+
+  @override
+  String get kimpRecordsLink => 'Import records';
+
+  @override
+  String get kimpStripReadingTitle => 'Timetable is being read';
+
+  @override
+  String kimpStripReadingBody(String file, String time) {
+    return '$file, sent $time. You can keep using the app. The review list appears here when it is ready.';
+  }
+
+  @override
+  String get kimpStripReadyTitle => 'Timetable has been read';
+
+  @override
+  String kimpStripReadyBody(String file, int count, String time) {
+    return '$file: $count rows waiting for review. Kept until $time.';
+  }
+
+  @override
+  String get kimpStripReadyAction => 'Review now';
+
+  @override
+  String get kimpTitle => 'Import lecture timetable';
+
+  @override
+  String get kimpTargetLabel => 'IMPORT TARGET';
+
+  @override
+  String get kimpTargetWhere => 'Content, Lectures';
+
+  @override
+  String get kimpStepPick => 'Choose file';
+
+  @override
+  String get kimpStepRead => 'Reading';
+
+  @override
+  String get kimpStepReview => 'Review';
+
+  @override
+  String get kimpStepConfirm => 'Confirm';
+
+  @override
+  String get kimpIntroTitle => 'Read the timetable automatically';
+
+  @override
+  String get kimpIntroBody =>
+      'Upload a picture or PDF of the monthly lecture timetable. MAXCOM reads the dates, lecturers and topics, then you check the list before anything is saved.';
+
+  @override
+  String get kimpPickCamera => 'Take a picture';
+
+  @override
+  String get kimpPickCameraHint => 'Use the phone camera';
+
+  @override
+  String get kimpPickGallery => 'Choose from gallery';
+
+  @override
+  String get kimpPickGalleryHint => 'Pictures already on the device';
+
+  @override
+  String get kimpPickPdf => 'Choose a PDF file';
+
+  @override
+  String get kimpPickPdfHint => 'For example: a timetable sent on WhatsApp';
+
+  @override
+  String get kimpLimitsTitle => 'File limits';
+
+  @override
+  String get kimpLimitsImage => 'JPEG, PNG or WebP pictures, up to 8 MB.';
+
+  @override
+  String get kimpLimitsPdf => 'PDF up to 10 MB and 6 pages.';
+
+  @override
+  String get kimpLimitsNote =>
+      'One timetable for this surau. Handwriting cannot be read yet.';
+
+  @override
+  String get kimpQuotaTitle => 'Remaining for this surau';
+
+  @override
+  String kimpQuotaMonth(int left, int max) {
+    return '$left of $max files this month';
+  }
+
+  @override
+  String kimpQuotaDay(int left, int max) {
+    return '$left of $max files today';
+  }
+
+  @override
+  String get kimpPrivacy =>
+      'The file is sent to the MAXCOM cloud to be read automatically. It is deleted as soon as you confirm, or after 24 hours.';
+
+  @override
+  String get kimpChosenOther => 'Choose another file';
+
+  @override
+  String get kimpChosenSend => 'Upload and read';
+
+  @override
+  String kimpRefusedPages(int pages) {
+    return 'This PDF has $pages pages. The limit is 6 pages. Save only the timetable page as a new PDF, or take a picture of the timetable.';
+  }
+
+  @override
+  String get kimpRefusedBig => 'This file is over 8 MB.';
+
+  @override
+  String get kimpRefusedBigPdf => 'This PDF file is over 10 MB.';
+
+  @override
+  String get kimpRefusedType =>
+      'This file is not a picture or PDF that can be read.';
+
+  @override
+  String get kimpRefusedNotCounted =>
+      'This file does not count against the balance for this month.';
+
+  @override
+  String get kimpNoCloudTitle =>
+      'This surau is not linked to the MAXCOM cloud yet';
+
+  @override
+  String get kimpNoCloudBody =>
+      'The timetable is read automatically in the MAXCOM cloud. The surau must be linked to the cloud first. Lectures can still be added one by one.';
+
+  @override
+  String get kimpNoCloudHowTitle => 'How to link';
+
+  @override
+  String get kimpNoCloudHow1 => 'Open Settings, Cloud.';
+
+  @override
+  String get kimpNoCloudHow2 => 'Turn on Cloud sync and follow its steps.';
+
+  @override
+  String get kimpNoCloudHow3 => 'Come back here and choose Import timetable.';
+
+  @override
+  String get kimpNoCloudOpenSettings => 'Open cloud settings';
+
+  @override
+  String get kimpNoCloudMedia =>
+      'Only the surau Administrator can link the surau to the cloud. Ask the Administrator to open Settings, Cloud.';
+
+  @override
+  String get kimpOfflineTitle => 'The MAXCOM cloud cannot be reached';
+
+  @override
+  String get kimpOfflineBody =>
+      'The timetable is read in the MAXCOM cloud, so this device needs internet. Check the internet connection and try again.';
+
+  @override
+  String get kimpAddOneByOne => 'Add lectures one by one';
+
+  @override
+  String get kimpTryAgain => 'Try again';
+
+  @override
+  String get kimpBackToKuliah => 'Back to Lectures';
+
+  @override
+  String get kimpWaitUploadTitle => 'Uploading the timetable';
+
+  @override
+  String kimpWaitUploadSize(String sent, String total) {
+    return '$sent of $total';
+  }
+
+  @override
+  String get kimpWaitCloudTitle => 'Preparing the MAXCOM cloud';
+
+  @override
+  String get kimpWaitCloudBody =>
+      'The cloud is starting. The first time today it can take up to a minute.';
+
+  @override
+  String get kimpWaitReadTitle => 'Reading the timetable';
+
+  @override
+  String get kimpWaitReadBody => 'Usually less than two minutes.';
+
+  @override
+  String get kimpWaitStep1 => 'File received';
+
+  @override
+  String get kimpWaitStep2 => 'Pages prepared';
+
+  @override
+  String get kimpWaitStep3 => 'Reading dates, lecturers and topics';
+
+  @override
+  String get kimpWaitStep4 => 'Matching existing lecturers';
+
+  @override
+  String get kimpWaitMayClose =>
+      'You can close the app or this screen. Reading carries on in the cloud, and the review list waits in Content, Lectures.';
+
+  @override
+  String get kimpWaitClose => 'Close, I will review later';
+
+  @override
+  String get kimpWaitCancel => 'Cancel reading';
+
+  @override
+  String get kimpFailNoneTitle => 'No lecture timetable found';
+
+  @override
+  String get kimpFailNoneBody =>
+      'This file has no dates and lecturer names that can be read.';
+
+  @override
+  String get kimpFailNoneWhy => 'Common reasons';
+
+  @override
+  String get kimpFailNoneWhy1 =>
+      'The picture is cut off: the whole timetable is not visible.';
+
+  @override
+  String get kimpFailNoneWhy2 =>
+      'The picture is blurred, dark or taken at a slant.';
+
+  @override
+  String get kimpFailNoneWhy3 =>
+      'The file is not a lecture timetable, for example a programme poster.';
+
+  @override
+  String get kimpFailNoneWhy4 => 'The timetable is handwritten.';
+
+  @override
+  String get kimpFailRetryTitle => 'Reading did not finish';
+
+  @override
+  String kimpFailRetryBody(String time) {
+    return 'The MAXCOM cloud could not finish reading this timetable right now. Your file is kept until $time.';
+  }
+
+  @override
+  String get kimpFailRetryNote => 'Trying again does not count as a new file.';
+
+  @override
+  String get kimpFailMonthTitle => 'This surau has reached its monthly limit';
+
+  @override
+  String kimpFailMonthBody(int max, String when) {
+    return 'This surau has already sent $max files this month. Timetable import can be used again on $when.';
+  }
+
+  @override
+  String get kimpFailDayTitle => 'Daily limit reached';
+
+  @override
+  String kimpFailDayBody(int max, String when) {
+    return 'This surau has already sent $max files today. Try again $when.';
+  }
+
+  @override
+  String get kimpFailBusyTitle => 'Another timetable is being read';
+
+  @override
+  String kimpFailBusyBody(String name, String file, String time) {
+    return '$name sent $file at $time. One timetable is read at a time for each surau.';
+  }
+
+  @override
+  String get kimpFailBusyOpen => 'View that reading';
+
+  @override
+  String get kimpFailOffTitle => 'Timetable import is switched off for now';
+
+  @override
+  String get kimpFailOffBody =>
+      'MAXCOM is carrying out maintenance on timetable reading. Lectures can still be added one by one.';
+
+  @override
+  String kimpSummaryFound(int found, int lectures, int other) {
+    return 'Rows found: $found. Lectures: $lectures. Not lectures: $other.';
+  }
+
+  @override
+  String kimpSummaryRest(int newLecturers, int duplicates, int attention) {
+    return 'New lecturers: $newLecturers. Already there: $duplicates. Need attention: $attention. Nothing is saved yet.';
+  }
+
+  @override
+  String get kimpFilterAll => 'All rows';
+
+  @override
+  String get kimpFilterAttention => 'Needs attention';
+
+  @override
+  String get kimpFilterNotLecture => 'Not a lecture';
+
+  @override
+  String get kimpPosterTapRow => 'Tap a row to correct it';
+
+  @override
+  String get kimpPosterZoom => 'Enlarge';
+
+  @override
+  String get kimpChipDup => 'Already there';
+
+  @override
+  String get kimpChipNew => 'New';
+
+  @override
+  String get kimpChipComputed => 'computed';
+
+  @override
+  String get kimpChipSet => 'set';
+
+  @override
+  String get kimpChipLow => 'Low confidence';
+
+  @override
+  String get kimpWhyDup => 'Already in the timetable. Not imported.';
+
+  @override
+  String get kimpWhyNewFace =>
+      'New lecturer. The picture from the poster is waiting to be accepted.';
+
+  @override
+  String get kimpWhyNewNoFace =>
+      'New lecturer. No picture was found on the poster.';
+
+  @override
+  String get kimpNameShort =>
+      'The lecturer name must be at least 3 characters.';
+
+  @override
+  String get kimpDupOtherTime =>
+      'Already there at another time? Change the time to save it as a new lecture.';
+
+  @override
+  String get kimpWhyNear => 'Choose the lecturer meant.';
+
+  @override
+  String get kimpWhyOutside =>
+      'This date may not belong to this timetable\'s month. Check the date before ticking.';
+
+  @override
+  String get kimpWhyNoTime => 'No prayer time for this date. Enter a time.';
+
+  @override
+  String get kimpWhyBadDate => 'Invalid date. Correct the date.';
+
+  @override
+  String get kimpWhyNoLecturer => 'No lecturer name. Choose a lecturer.';
+
+  @override
+  String get kimpWhyNotLecture => 'Not a lecture. Not saved.';
+
+  @override
+  String get kimpWhyChooseSlot =>
+      'The timetable does not say when this lecture is. Choose Fajr, Maghrib or another time.';
+
+  @override
+  String get kimpContinue => 'Continue';
+
+  @override
+  String kimpContinueBlocked(int count) {
+    return 'Red rows to correct or untick first: $count';
+  }
+
+  @override
+  String get kimpEditTitle => 'Correct row';
+
+  @override
+  String get kimpEditDate => 'Date';
+
+  @override
+  String get kimpEditLabel => 'Lecture name';
+
+  @override
+  String get kimpEditTime => 'Time';
+
+  @override
+  String get kimpEditTopic => 'Topic';
+
+  @override
+  String get kimpEditLecturer => 'Lecturer';
+
+  @override
+  String kimpEditTimeComputed(String prayer, String time, int gap, int round) {
+    return 'Computed: $prayer time $time plus $gap minutes, rounded to $round minutes. Change it to set your own.';
+  }
+
+  @override
+  String get kimpEditTimeHow => 'How the time is computed';
+
+  @override
+  String get kimpNearTitle => 'Did you mean';
+
+  @override
+  String get kimpNearExisting => 'Existing lecturer';
+
+  @override
+  String kimpNearNew(String name) {
+    return 'New lecturer: $name';
+  }
+
+  @override
+  String get kimpNearPickOther => 'Choose another lecturer';
+
+  @override
+  String get kimpNewNote => 'A new lecturer record is created when you save';
+
+  @override
+  String get kimpFaceTitle => 'Lecturer picture from the poster';
+
+  @override
+  String get kimpFaceOnTv => 'As it looks on the TV';
+
+  @override
+  String kimpFaceFrom(String date) {
+    return 'Cropped from the cell of $date. The picture can be changed later in Lecturers.';
+  }
+
+  @override
+  String get kimpFaceAccept => 'Accept picture';
+
+  @override
+  String get kimpFaceReject => 'Reject picture';
+
+  @override
+  String get kimpHowTitle => 'How the lecture time is computed';
+
+  @override
+  String get kimpHowBody =>
+      'This timetable does not print a time. The time is taken from the prayer time of this surau on that date, including corrections, then the gap is added.';
+
+  @override
+  String kimpHowPrayer(String prayer, String date) {
+    return '$prayer time, $date';
+  }
+
+  @override
+  String get kimpHowGap => 'Add gap';
+
+  @override
+  String get kimpHowTotal => 'Total';
+
+  @override
+  String kimpHowRounded(int round) {
+    return 'Rounded up to $round minutes';
+  }
+
+  @override
+  String get kimpHowLegendComputed => 'Computed from the prayer time';
+
+  @override
+  String get kimpHowLegendPoster => 'Printed on the poster, always used';
+
+  @override
+  String get kimpHowLegendSet => 'Changed by you';
+
+  @override
+  String get kimpHowLegendMissing => 'No prayer time for that date';
+
+  @override
+  String kimpNoPrayerBody(String date, String last) {
+    return 'No prayer times for $date. The prayer time data of this surau ends on $last, so the time cannot be computed.';
+  }
+
+  @override
+  String kimpNoPrayerAction(String year) {
+    return 'Import the $year prayer times first';
+  }
+
+  @override
+  String kimpNoPrayerActionHint(String time) {
+    return 'After that the time is computed automatically. This review list is kept until $time.';
+  }
+
+  @override
+  String get kimpConfirmTitle => 'Save these lectures?';
+
+  @override
+  String get kimpConfirmNew => 'New lectures';
+
+  @override
+  String kimpConfirmRange(String from, String to) {
+    return '$from to $to';
+  }
+
+  @override
+  String get kimpConfirmLecturers => 'New lecturers';
+
+  @override
+  String get kimpConfirmSkipDup => 'Skipped: already there';
+
+  @override
+  String get kimpConfirmSkipOther => 'Skipped: not a lecture';
+
+  @override
+  String get kimpConfirmNote =>
+      'One import record is created and can be undone later in Import records.';
+
+  @override
+  String get kimpConfirmSave => 'Save';
+
+  @override
+  String get kimpSaving => 'Saving';
+
+  @override
+  String kimpDoneTitle(int count) {
+    return '$count lectures saved';
+  }
+
+  @override
+  String get kimpDoneTv =>
+      'These lectures will appear on the TV in about two minutes.';
+
+  @override
+  String get kimpDoneSee => 'View the lecture timetable';
+
+  @override
+  String get kimpDoneRecords => 'View Import records';
+
+  @override
+  String get kimpRecIntro =>
+      'Every lecture timetable import for this surau only. Lectures added one by one are not listed here.';
+
+  @override
+  String get kimpRecActive => 'Active';
+
+  @override
+  String kimpRecUndone(String date) {
+    return 'Undone $date';
+  }
+
+  @override
+  String get kimpRecLectures => 'Lectures';
+
+  @override
+  String get kimpRecNewLecturers => 'New lecturers';
+
+  @override
+  String get kimpRecRange => 'Range';
+
+  @override
+  String get kimpRecBy => 'By';
+
+  @override
+  String get kimpRecWhen => 'When';
+
+  @override
+  String get kimpRecUndo => 'Undo import';
+
+  @override
+  String get kimpUndoTitle => 'Undo the import?';
+
+  @override
+  String kimpUndoBody(int count, String file) {
+    return '$count lectures from $file are removed from the timetable and the TV.';
+  }
+
+  @override
+  String get kimpUndoBody2 =>
+      'New lecturers from this import are also removed if no other lecture uses them. Lectures that existed before this import are not touched.';
+
+  @override
+  String get kimpUndoBlockedTitle => 'Cannot be undone any more';
+
+  @override
+  String kimpUndoBlockedBody(String date, String name, String when) {
+    return 'This import cannot be undone because the lecture of $date was corrected by $name on $when, after the import.';
+  }
+
+  @override
+  String get kimpUndoBlockedBody2 =>
+      'The other lectures from this import stay. If needed, delete or correct lectures one by one in Lectures.';
+
+  @override
+  String kimpUndoBlockedOpen(String date) {
+    return 'Open the lecture of $date';
+  }
+
+  @override
+  String get kimpUnderstood => 'Understood';
+
+  @override
+  String kimpUndoDone(int lectures, int lecturers) {
+    return 'Import undone. $lectures lectures and $lecturers lecturers removed.';
+  }
+
+  @override
+  String get kimpPinTitle => 'Enter PIN';
+
+  @override
+  String get kimpPinBody =>
+      'To send the timetable to the MAXCOM cloud, enter the app PIN once more.';
+
+  @override
+  String get kimpAddHint => 'One lecture at a time';
+
+  @override
+  String get kimpChosenInfo =>
+      'Make sure the whole timetable is visible and the writing is readable. Nothing is saved until you check and confirm.';
+
+  @override
+  String get kimpFailRetryBodyPlain =>
+      'The MAXCOM cloud could not finish reading this timetable right now. Please try again.';
+
+  @override
+  String get kimpKindImage => 'Picture';
+
+  @override
+  String get kimpKindPdf => 'PDF';
+
+  @override
+  String kimpPageCount(int count) {
+    return '$count pages';
+  }
+
+  @override
+  String kimpWeekHead(int n, String from, String to) {
+    return 'Week $n: $from to $to';
+  }
+
+  @override
+  String kimpTickedCount(int count) {
+    return 'Lectures ticked: $count';
+  }
+
+  @override
+  String get kimpReviewTitle => 'Review timetable';
+
+  @override
+  String get kimpHowChangeGap => 'Change the gap';
+
+  @override
+  String kimpUseTimeForMissing(int count, String month) {
+    return 'Use this time for $count rows in $month';
+  }
+
+  @override
+  String get kimpEditTimeRequired => 'Time (required)';
+
+  @override
+  String get kimpEditTimeHint => 'Example: 19:20';
+
+  @override
+  String get kimpEditTimeSave => 'Save time';
+
+  @override
+  String get kimpFromPoster => 'From the poster';
+
+  @override
+  String kimpPosterName(String name) {
+    return 'Name on the poster: $name';
+  }
+
+  @override
+  String get kimpConfirmFailed =>
+      'Could not save right now. Check the internet connection and try again. Tapping Try again does not save twice.';
+
+  @override
+  String get kimpUndoFailedTitle => 'Import not undone';
+
+  @override
+  String get kimpUndoFailed =>
+      'Could not undo the import right now. Check the internet connection and try again.';
+
+  @override
+  String kimpConfirmLecturerFace(String name) {
+    return '$name with a picture';
+  }
+
+  @override
+  String kimpConfirmLecturerNoFace(String name) {
+    return '$name without a picture';
   }
 }

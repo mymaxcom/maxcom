@@ -6644,11 +6644,15 @@ class SAr extends S {
 
   @override
   String get liveExtMicLostHint =>
-      'يعاد توصيل الميكروفون تلقائيًا ويُضبط توقيته قبل دمجه من جديد. أبقِ شاشة iPad مفتوحة.';
+      'يعاد توصيل الميكروفون تلقائيًا ويعود البث إلى صوته. أبقِ شاشة iPad مفتوحة.';
 
   @override
   String get liveExtMicRefused =>
       'تعذّر فتح ميكروفون iPad. يستمر البث بصوت الكاميرا.';
+
+  @override
+  String get liveExtMicRefusedSilent =>
+      'تعذّر فتح ميكروفون iPad وليس في الكاميرا صوت. يستمر البث بدون صوت.';
 
   @override
   String get liveExtChipRealign => 'يُضبط التوقيت عند العودة';
@@ -6670,7 +6674,7 @@ class SAr extends S {
 
   @override
   String liveExtAlignFailedCamera(String source) {
-    return 'لم ينجح الضبط التلقائي بعد، لذلك لم يُدمج $source حتى لا يُسمع الصوت مزدوجًا. تأكد من وجود صوت داخل المصلى وأن الكاميرا تسمعه.';
+    return 'لم ينجح الضبط التلقائي بعد، لذلك قد لا يتوافق صوت $source مع الصورة. تأكد من وجود صوت داخل المصلى وأن الكاميرا تسمعه.';
   }
 
   @override
@@ -7122,6 +7126,37 @@ class SAr extends S {
 
   @override
   String get errcThemeBuiltIn => 'لا يمكن حذف سمة MAXCOM المضمّنة';
+
+  @override
+  String get errcImportLimitDay =>
+      'تم بلوغ حد الملفات اليومي لاستيراد الجدول. حاول مجددًا غدًا.';
+
+  @override
+  String get errcImportLimitMonth =>
+      'تم بلوغ حد الملفات الشهري لاستيراد الجدول. حاول مجددًا الشهر القادم.';
+
+  @override
+  String get errcImportNotComplete =>
+      'لم تكتمل قراءة الجدول. اضغط «حاول مجددًا» أو اختر صورة أوضح تظهر الجدول كاملًا.';
+
+  @override
+  String get errcImportReaderFailed =>
+      'فشلت قراءة الجدول. حاول مجددًا بعد قليل. إذا استمر الفشل فاختر صورة أخرى.';
+
+  @override
+  String get errcImportReaderStopped =>
+      'توقفت قراءة الجدول قبل اكتمالها. حاول مجددًا.';
+
+  @override
+  String get errcImportReaderUnavailable =>
+      'خدمة قراءة الجدول غير متاحة بعد. حاول لاحقًا أو أضف الدروس واحدًا واحدًا.';
+
+  @override
+  String get errcImportReaderWaiting =>
+      'توقفت قراءة الجدول لأن هذا الملف لم يُقرأ بوضوح. اختر صورة أوضح وحاول مجددًا.';
+
+  @override
+  String get errcServerBusy => 'الخادم مشغول. حاول مجددًا بعد قليل.';
 
   @override
   String errcContentInUse(int count) {
@@ -10488,7 +10523,7 @@ class SAr extends S {
       'لا يُعرض الفيديو على هذا الجهاز. شاهده على التلفاز أو على YouTube.';
 
   @override
-  String get liveCtlCloseApp => 'أغلق تطبيق الكاميرا (OBSBOT) أثناء البث.';
+  String get liveCtlCloseApp => 'أغلق تطبيق الكاميرا أثناء البث.';
 
   @override
   String get liveCtlCloseAppWhy =>
@@ -10623,10 +10658,10 @@ class SAr extends S {
 
   @override
   String get liveAudioBoxMicMainHint =>
-      'مدخل الميكروفون في MAXCOM. صوت المحاضر، دائمًا ضمن المزيج.';
+      'مدخل الميكروفون في MAXCOM. عند تشغيله يكون الصوت الوحيد للبث.';
 
   @override
-  String get liveAudioCamBoxHint => 'ارفعه فقط إذا أردت صوت القاعة';
+  String get liveAudioCamBoxHint => 'اختيار صوت الكاميرا يستبدل الميكروفون';
 
   @override
   String get liveAudioCamNotOnAir => 'ليس على الهواء';
@@ -10813,7 +10848,7 @@ class SAr extends S {
   String get liveMicSilentTip2 => 'استخدم بطاقة صوت USB لها مدخل ميكروفون.';
 
   @override
-  String get liveMicSilentTip3 => 'أو ارفع صوت الكاميرا الخارجية.';
+  String get liveMicSilentTip3 => 'أو اختر صوت الكاميرا الخارجية.';
 
   @override
   String get liveMicSilentUseCamera => 'استخدام صوت الكاميرا';
@@ -10916,5 +10951,682 @@ class SAr extends S {
   @override
   String liveRelayReconnects(int count) {
     return 'أُعيد الاتصال بـ YouTube $count مرات';
+  }
+
+  @override
+  String get kimpEntryButton => 'استيراد الجدول';
+
+  @override
+  String get kimpEntryButtonHint =>
+      'صورة أو ملف PDF للجدول الشهري، يُقرأ تلقائيًا';
+
+  @override
+  String get kimpRecordsLink => 'سجلات الاستيراد';
+
+  @override
+  String get kimpStripReadingTitle => 'جارٍ قراءة الجدول';
+
+  @override
+  String kimpStripReadingBody(String file, String time) {
+    return '$file، أُرسل $time. يمكنك متابعة استخدام التطبيق. تظهر قائمة المراجعة هنا عند الانتهاء.';
+  }
+
+  @override
+  String get kimpStripReadyTitle => 'تمت قراءة الجدول';
+
+  @override
+  String kimpStripReadyBody(String file, int count, String time) {
+    return '$file: $count صفوف بانتظار المراجعة. محفوظة حتى $time.';
+  }
+
+  @override
+  String get kimpStripReadyAction => 'راجع الآن';
+
+  @override
+  String get kimpTitle => 'استيراد جدول الدروس';
+
+  @override
+  String get kimpTargetLabel => 'وجهة الاستيراد';
+
+  @override
+  String get kimpTargetWhere => 'المحتوى، الدروس';
+
+  @override
+  String get kimpStepPick => 'اختيار الملف';
+
+  @override
+  String get kimpStepRead => 'القراءة';
+
+  @override
+  String get kimpStepReview => 'المراجعة';
+
+  @override
+  String get kimpStepConfirm => 'التأكيد';
+
+  @override
+  String get kimpIntroTitle => 'قراءة الجدول تلقائيًا';
+
+  @override
+  String get kimpIntroBody =>
+      'ارفع صورة أو ملف PDF لجدول الدروس الشهري. يقرأ MAXCOM التواريخ والمحاضرين والعناوين، ثم تراجع القائمة قبل حفظ أي شيء.';
+
+  @override
+  String get kimpPickCamera => 'التقاط صورة';
+
+  @override
+  String get kimpPickCameraHint => 'استخدام كاميرا الهاتف';
+
+  @override
+  String get kimpPickGallery => 'اختيار من المعرض';
+
+  @override
+  String get kimpPickGalleryHint => 'صور موجودة على الجهاز';
+
+  @override
+  String get kimpPickPdf => 'اختيار ملف PDF';
+
+  @override
+  String get kimpPickPdfHint => 'مثال: جدول أُرسل عبر واتساب';
+
+  @override
+  String get kimpLimitsTitle => 'حدود الملف';
+
+  @override
+  String get kimpLimitsImage => 'صور JPEG أو PNG أو WebP حتى 8 ميغابايت.';
+
+  @override
+  String get kimpLimitsPdf => 'ملف PDF حتى 10 ميغابايت و6 صفحات.';
+
+  @override
+  String get kimpLimitsNote =>
+      'جدول واحد لهذا المصلى. الخط اليدوي لا يمكن قراءته بعد.';
+
+  @override
+  String get kimpQuotaTitle => 'المتبقي لهذا المصلى';
+
+  @override
+  String kimpQuotaMonth(int left, int max) {
+    return '$left من $max ملفات هذا الشهر';
+  }
+
+  @override
+  String kimpQuotaDay(int left, int max) {
+    return '$left من $max ملفات اليوم';
+  }
+
+  @override
+  String get kimpPrivacy =>
+      'يُرسل الملف إلى سحابة MAXCOM ليُقرأ تلقائيًا. يُحذف فور تأكيدك، أو بعد 24 ساعة.';
+
+  @override
+  String get kimpChosenOther => 'اختيار ملف آخر';
+
+  @override
+  String get kimpChosenSend => 'رفع وقراءة';
+
+  @override
+  String kimpRefusedPages(int pages) {
+    return 'يحتوي هذا الملف على $pages صفحات. الحد هو 6 صفحات. احفظ صفحة الجدول فقط كملف PDF جديد، أو التقط صورة للجدول.';
+  }
+
+  @override
+  String get kimpRefusedBig => 'هذا الملف يتجاوز 8 ميغابايت.';
+
+  @override
+  String get kimpRefusedBigPdf => 'ملف PDF هذا يتجاوز 10 ميغابايت.';
+
+  @override
+  String get kimpRefusedType => 'هذا الملف ليس صورة أو ملف PDF يمكن قراءته.';
+
+  @override
+  String get kimpRefusedNotCounted => 'لا يُحتسب هذا الملف من رصيد هذا الشهر.';
+
+  @override
+  String get kimpNoCloudTitle => 'هذا المصلى غير مرتبط بسحابة MAXCOM بعد';
+
+  @override
+  String get kimpNoCloudBody =>
+      'يُقرأ الجدول تلقائيًا في سحابة MAXCOM. يجب ربط المصلى بالسحابة أولًا. لا يزال بإمكانك إضافة الدروس واحدًا واحدًا.';
+
+  @override
+  String get kimpNoCloudHowTitle => 'طريقة الربط';
+
+  @override
+  String get kimpNoCloudHow1 => 'افتح الإعدادات، ثم السحابة.';
+
+  @override
+  String get kimpNoCloudHow2 => 'فعّل مزامنة السحابة واتبع خطواتها.';
+
+  @override
+  String get kimpNoCloudHow3 => 'عد إلى هنا واختر استيراد الجدول.';
+
+  @override
+  String get kimpNoCloudOpenSettings => 'افتح إعدادات السحابة';
+
+  @override
+  String get kimpNoCloudMedia =>
+      'مدير المصلى وحده يستطيع ربط المصلى بالسحابة. اطلب من المدير فتح الإعدادات ثم السحابة.';
+
+  @override
+  String get kimpOfflineTitle => 'تعذر الوصول إلى سحابة MAXCOM';
+
+  @override
+  String get kimpOfflineBody =>
+      'يُقرأ الجدول في سحابة MAXCOM، لذا يحتاج هذا الجهاز إلى الإنترنت. تحقق من اتصال الإنترنت وحاول مرة أخرى.';
+
+  @override
+  String get kimpAddOneByOne => 'إضافة الدروس واحدًا واحدًا';
+
+  @override
+  String get kimpTryAgain => 'حاول مرة أخرى';
+
+  @override
+  String get kimpBackToKuliah => 'العودة إلى الدروس';
+
+  @override
+  String get kimpWaitUploadTitle => 'جارٍ رفع الجدول';
+
+  @override
+  String kimpWaitUploadSize(String sent, String total) {
+    return '$sent من $total';
+  }
+
+  @override
+  String get kimpWaitCloudTitle => 'جارٍ تجهيز سحابة MAXCOM';
+
+  @override
+  String get kimpWaitCloudBody =>
+      'السحابة قيد التشغيل. في أول مرة اليوم قد يستغرق الأمر حتى دقيقة.';
+
+  @override
+  String get kimpWaitReadTitle => 'جارٍ قراءة الجدول';
+
+  @override
+  String get kimpWaitReadBody => 'عادةً أقل من دقيقتين.';
+
+  @override
+  String get kimpWaitStep1 => 'استُلم الملف';
+
+  @override
+  String get kimpWaitStep2 => 'جُهزت الصفحات';
+
+  @override
+  String get kimpWaitStep3 => 'قراءة التواريخ والمحاضرين والعناوين';
+
+  @override
+  String get kimpWaitStep4 => 'مطابقة المحاضرين الحاليين';
+
+  @override
+  String get kimpWaitMayClose =>
+      'يمكنك إغلاق التطبيق أو هذه الشاشة. تستمر القراءة في السحابة، وتنتظر قائمة المراجعة في المحتوى، الدروس.';
+
+  @override
+  String get kimpWaitClose => 'إغلاق، سأراجع لاحقًا';
+
+  @override
+  String get kimpWaitCancel => 'إلغاء القراءة';
+
+  @override
+  String get kimpFailNoneTitle => 'لم يُعثر على جدول دروس';
+
+  @override
+  String get kimpFailNoneBody =>
+      'لا يحتوي هذا الملف على تواريخ وأسماء محاضرين يمكن قراءتها.';
+
+  @override
+  String get kimpFailNoneWhy => 'أسباب شائعة';
+
+  @override
+  String get kimpFailNoneWhy1 => 'الصورة مقطوعة: الجدول كله غير ظاهر.';
+
+  @override
+  String get kimpFailNoneWhy2 =>
+      'الصورة غير واضحة أو مظلمة أو ملتقطة بزاوية مائلة.';
+
+  @override
+  String get kimpFailNoneWhy3 => 'الملف ليس جدول دروس، مثل ملصق برنامج.';
+
+  @override
+  String get kimpFailNoneWhy4 => 'الجدول مكتوب بخط اليد.';
+
+  @override
+  String get kimpFailRetryTitle => 'لم تكتمل القراءة';
+
+  @override
+  String kimpFailRetryBody(String time) {
+    return 'تعذر على سحابة MAXCOM إكمال قراءة هذا الجدول الآن. ملفك محفوظ حتى $time.';
+  }
+
+  @override
+  String get kimpFailRetryNote => 'إعادة المحاولة لا تُحتسب كملف جديد.';
+
+  @override
+  String get kimpFailMonthTitle => 'بلغ هذا المصلى حده الشهري';
+
+  @override
+  String kimpFailMonthBody(int max, String when) {
+    return 'أرسل هذا المصلى $max ملفات هذا الشهر. يمكن استخدام استيراد الجدول مجددًا في $when.';
+  }
+
+  @override
+  String get kimpFailDayTitle => 'تم بلوغ الحد اليومي';
+
+  @override
+  String kimpFailDayBody(int max, String when) {
+    return 'أرسل هذا المصلى $max ملفات اليوم. حاول مجددًا $when.';
+  }
+
+  @override
+  String get kimpFailBusyTitle => 'جدول آخر قيد القراءة';
+
+  @override
+  String kimpFailBusyBody(String name, String file, String time) {
+    return 'أرسل $name الملف $file في $time. يُقرأ جدول واحد في كل مرة لكل مصلى.';
+  }
+
+  @override
+  String get kimpFailBusyOpen => 'عرض تلك القراءة';
+
+  @override
+  String get kimpFailOffTitle => 'استيراد الجدول متوقف مؤقتًا';
+
+  @override
+  String get kimpFailOffBody =>
+      'تجري MAXCOM صيانة لقراءة الجداول. لا يزال بإمكانك إضافة الدروس واحدًا واحدًا.';
+
+  @override
+  String kimpSummaryFound(int found, int lectures, int other) {
+    return 'عدد الصفوف: $found. الدروس: $lectures. غير الدروس: $other.';
+  }
+
+  @override
+  String kimpSummaryRest(int newLecturers, int duplicates, int attention) {
+    return 'محاضرون جدد: $newLecturers. موجودة مسبقًا: $duplicates. تحتاج إلى انتباه: $attention. لم يُحفظ شيء بعد.';
+  }
+
+  @override
+  String get kimpFilterAll => 'كل الصفوف';
+
+  @override
+  String get kimpFilterAttention => 'تحتاج إلى انتباه';
+
+  @override
+  String get kimpFilterNotLecture => 'ليست درسًا';
+
+  @override
+  String get kimpPosterTapRow => 'اضغط على صف لتصحيحه';
+
+  @override
+  String get kimpPosterZoom => 'تكبير';
+
+  @override
+  String get kimpChipDup => 'موجود مسبقًا';
+
+  @override
+  String get kimpChipNew => 'جديد';
+
+  @override
+  String get kimpChipComputed => 'محسوب';
+
+  @override
+  String get kimpChipSet => 'محدد';
+
+  @override
+  String get kimpChipLow => 'ثقة منخفضة';
+
+  @override
+  String get kimpWhyDup => 'موجود مسبقًا في الجدول. لن يُستورد.';
+
+  @override
+  String get kimpWhyNewFace => 'محاضر جديد. صورته من الملصق بانتظار القبول.';
+
+  @override
+  String get kimpWhyNewNoFace => 'محاضر جديد. لم توجد صورة على الملصق.';
+
+  @override
+  String get kimpNameShort => 'يجب أن يتكون اسم المحاضر من 3 أحرف على الأقل.';
+
+  @override
+  String get kimpDupOtherTime =>
+      'موجود مسبقًا في وقت آخر؟ غيّر الوقت لحفظه كمحاضرة جديدة.';
+
+  @override
+  String get kimpWhyNear => 'اختر المحاضر المقصود.';
+
+  @override
+  String get kimpWhyOutside =>
+      'قد لا يعود هذا التاريخ إلى شهر هذا الجدول. تحقق من التاريخ قبل التحديد.';
+
+  @override
+  String get kimpWhyNoTime => 'لا توجد أوقات صلاة لهذا التاريخ. أدخل الوقت.';
+
+  @override
+  String get kimpWhyBadDate => 'تاريخ غير صالح. صحح التاريخ.';
+
+  @override
+  String get kimpWhyNoLecturer => 'لا يوجد اسم محاضر. اختر محاضرًا.';
+
+  @override
+  String get kimpWhyNotLecture => 'ليس درسًا. لن يُحفظ.';
+
+  @override
+  String get kimpWhyChooseSlot =>
+      'لا يحدد الجدول وقت هذا الدرس. اختر الفجر أو المغرب أو وقتًا آخر.';
+
+  @override
+  String get kimpContinue => 'متابعة';
+
+  @override
+  String kimpContinueBlocked(int count) {
+    return 'صفوف حمراء يجب تصحيحها أو إلغاء تحديدها أولًا: $count';
+  }
+
+  @override
+  String get kimpEditTitle => 'تصحيح الصف';
+
+  @override
+  String get kimpEditDate => 'التاريخ';
+
+  @override
+  String get kimpEditLabel => 'اسم الدرس';
+
+  @override
+  String get kimpEditTime => 'الوقت';
+
+  @override
+  String get kimpEditTopic => 'العنوان';
+
+  @override
+  String get kimpEditLecturer => 'المحاضر';
+
+  @override
+  String kimpEditTimeComputed(String prayer, String time, int gap, int round) {
+    return 'محسوب: وقت $prayer $time زائد $gap دقيقة، مقرّبًا إلى $round دقيقة. غيّره لتحدد وقتك بنفسك.';
+  }
+
+  @override
+  String get kimpEditTimeHow => 'كيف يُحسب الوقت';
+
+  @override
+  String get kimpNearTitle => 'هل تقصد';
+
+  @override
+  String get kimpNearExisting => 'محاضر موجود';
+
+  @override
+  String kimpNearNew(String name) {
+    return 'محاضر جديد: $name';
+  }
+
+  @override
+  String get kimpNearPickOther => 'اختيار محاضر آخر';
+
+  @override
+  String get kimpNewNote => 'يُنشأ سجل المحاضر الجديد عند الحفظ';
+
+  @override
+  String get kimpFaceTitle => 'صورة المحاضر من الملصق';
+
+  @override
+  String get kimpFaceOnTv => 'هكذا تظهر على التلفاز';
+
+  @override
+  String kimpFaceFrom(String date) {
+    return 'مقتطعة من خلية $date. يمكن تغيير الصورة لاحقًا في المحاضرين.';
+  }
+
+  @override
+  String get kimpFaceAccept => 'قبول الصورة';
+
+  @override
+  String get kimpFaceReject => 'رفض الصورة';
+
+  @override
+  String get kimpHowTitle => 'كيف يُحسب وقت الدرس';
+
+  @override
+  String get kimpHowBody =>
+      'لا يطبع هذا الجدول وقتًا. يؤخذ الوقت من أوقات صلاة هذا المصلى في ذلك التاريخ، مع التصحيحات، ثم تُضاف المدة الفاصلة.';
+
+  @override
+  String kimpHowPrayer(String prayer, String date) {
+    return 'وقت $prayer، $date';
+  }
+
+  @override
+  String get kimpHowGap => 'إضافة المدة الفاصلة';
+
+  @override
+  String get kimpHowTotal => 'المجموع';
+
+  @override
+  String kimpHowRounded(int round) {
+    return 'مقرّب إلى الأعلى إلى $round دقيقة';
+  }
+
+  @override
+  String get kimpHowLegendComputed => 'محسوب من وقت الصلاة';
+
+  @override
+  String get kimpHowLegendPoster => 'مكتوب على الملصق ويُستخدم دائمًا';
+
+  @override
+  String get kimpHowLegendSet => 'غيّرته أنت';
+
+  @override
+  String get kimpHowLegendMissing => 'لا يوجد وقت صلاة لذلك التاريخ';
+
+  @override
+  String kimpNoPrayerBody(String date, String last) {
+    return 'لا توجد أوقات صلاة ليوم $date. تنتهي بيانات أوقات الصلاة لهذا المصلى في $last، لذا لا يمكن حساب الوقت.';
+  }
+
+  @override
+  String kimpNoPrayerAction(String year) {
+    return 'استورد أوقات الصلاة لعام $year أولًا';
+  }
+
+  @override
+  String kimpNoPrayerActionHint(String time) {
+    return 'بعد ذلك يُحسب الوقت تلقائيًا. تُحفظ قائمة المراجعة هذه حتى $time.';
+  }
+
+  @override
+  String get kimpConfirmTitle => 'حفظ هذه الدروس؟';
+
+  @override
+  String get kimpConfirmNew => 'دروس جديدة';
+
+  @override
+  String kimpConfirmRange(String from, String to) {
+    return '$from إلى $to';
+  }
+
+  @override
+  String get kimpConfirmLecturers => 'محاضرون جدد';
+
+  @override
+  String get kimpConfirmSkipDup => 'تم التخطي: موجودة مسبقًا';
+
+  @override
+  String get kimpConfirmSkipOther => 'تم التخطي: ليست دروسًا';
+
+  @override
+  String get kimpConfirmNote =>
+      'يُنشأ سجل استيراد واحد ويمكن التراجع عنه لاحقًا في سجلات الاستيراد.';
+
+  @override
+  String get kimpConfirmSave => 'حفظ';
+
+  @override
+  String get kimpSaving => 'جارٍ الحفظ';
+
+  @override
+  String kimpDoneTitle(int count) {
+    return 'تم حفظ $count درسًا';
+  }
+
+  @override
+  String get kimpDoneTv => 'ستظهر هذه الدروس على التلفاز خلال دقيقتين تقريبًا.';
+
+  @override
+  String get kimpDoneSee => 'عرض جدول الدروس';
+
+  @override
+  String get kimpDoneRecords => 'عرض سجلات الاستيراد';
+
+  @override
+  String get kimpRecIntro =>
+      'كل استيراد لجدول الدروس لهذا المصلى فقط. الدروس المضافة واحدًا واحدًا لا تُعرض هنا.';
+
+  @override
+  String get kimpRecActive => 'نشط';
+
+  @override
+  String kimpRecUndone(String date) {
+    return 'أُلغي في $date';
+  }
+
+  @override
+  String get kimpRecLectures => 'الدروس';
+
+  @override
+  String get kimpRecNewLecturers => 'محاضرون جدد';
+
+  @override
+  String get kimpRecRange => 'المدى';
+
+  @override
+  String get kimpRecBy => 'بواسطة';
+
+  @override
+  String get kimpRecWhen => 'متى';
+
+  @override
+  String get kimpRecUndo => 'إلغاء الاستيراد';
+
+  @override
+  String get kimpUndoTitle => 'إلغاء الاستيراد؟';
+
+  @override
+  String kimpUndoBody(int count, String file) {
+    return 'تُحذف $count دروس من $file من الجدول ومن التلفاز.';
+  }
+
+  @override
+  String get kimpUndoBody2 =>
+      'يُحذف المحاضرون الجدد من هذا الاستيراد أيضًا إذا لم يستخدمهم درس آخر. الدروس الموجودة قبل هذا الاستيراد لا تُمس.';
+
+  @override
+  String get kimpUndoBlockedTitle => 'لا يمكن الإلغاء بعد الآن';
+
+  @override
+  String kimpUndoBlockedBody(String date, String name, String when) {
+    return 'لا يمكن إلغاء هذا الاستيراد لأن درس $date صححه $name في $when، بعد الاستيراد.';
+  }
+
+  @override
+  String get kimpUndoBlockedBody2 =>
+      'تبقى الدروس الأخرى من هذا الاستيراد. إذا لزم الأمر، احذف الدروس أو صححها واحدًا واحدًا في الدروس.';
+
+  @override
+  String kimpUndoBlockedOpen(String date) {
+    return 'فتح درس $date';
+  }
+
+  @override
+  String get kimpUnderstood => 'فهمت';
+
+  @override
+  String kimpUndoDone(int lectures, int lecturers) {
+    return 'أُلغي الاستيراد. حُذف $lectures درسًا و$lecturers محاضرًا.';
+  }
+
+  @override
+  String get kimpPinTitle => 'أدخل رمز PIN';
+
+  @override
+  String get kimpPinBody =>
+      'لإرسال الجدول إلى سحابة MAXCOM، أدخل رمز PIN للتطبيق مرة أخرى.';
+
+  @override
+  String get kimpAddHint => 'درس واحد في كل مرة';
+
+  @override
+  String get kimpChosenInfo =>
+      'تأكد من ظهور الجدول كاملًا ومن إمكانية قراءة الكتابة. لا يُحفظ شيء قبل أن تراجعه وتؤكده.';
+
+  @override
+  String get kimpFailRetryBodyPlain =>
+      'تعذر على سحابة MAXCOM إكمال قراءة هذا الجدول الآن. يرجى المحاولة مرة أخرى.';
+
+  @override
+  String get kimpKindImage => 'صورة';
+
+  @override
+  String get kimpKindPdf => 'PDF';
+
+  @override
+  String kimpPageCount(int count) {
+    return '$count صفحات';
+  }
+
+  @override
+  String kimpWeekHead(int n, String from, String to) {
+    return 'الأسبوع $n: $from إلى $to';
+  }
+
+  @override
+  String kimpTickedCount(int count) {
+    return 'الدروس المحددة: $count';
+  }
+
+  @override
+  String get kimpReviewTitle => 'مراجعة جدول الدروس';
+
+  @override
+  String get kimpHowChangeGap => 'تغيير الفاصل';
+
+  @override
+  String kimpUseTimeForMissing(int count, String month) {
+    return 'استخدام هذا الوقت لـ $count صفوف في $month';
+  }
+
+  @override
+  String get kimpEditTimeRequired => 'الوقت (مطلوب)';
+
+  @override
+  String get kimpEditTimeHint => 'مثال: 19:20';
+
+  @override
+  String get kimpEditTimeSave => 'حفظ الوقت';
+
+  @override
+  String get kimpFromPoster => 'من الملصق';
+
+  @override
+  String kimpPosterName(String name) {
+    return 'الاسم على الملصق: $name';
+  }
+
+  @override
+  String get kimpConfirmFailed =>
+      'تعذر الحفظ الآن. تحقق من اتصال الإنترنت وحاول مرة أخرى. لن يؤدي الضغط على حاول مرة أخرى إلى الحفظ مرتين.';
+
+  @override
+  String get kimpUndoFailedTitle => 'لم يُلغَ الاستيراد';
+
+  @override
+  String get kimpUndoFailed =>
+      'تعذر إلغاء الاستيراد الآن. تحقق من اتصال الإنترنت وحاول مرة أخرى.';
+
+  @override
+  String kimpConfirmLecturerFace(String name) {
+    return '$name مع صورة';
+  }
+
+  @override
+  String kimpConfirmLecturerNoFace(String name) {
+    return '$name بدون صورة';
   }
 }

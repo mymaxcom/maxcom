@@ -189,6 +189,8 @@ const Map<String, String> settingLabelsAr = {
   'joinSegments': 'دمج ملفات التسجيل قبل الرفع',
   'replaceGappyLive': 'البث المباشر المنقطع',
   'keepDays': 'الاحتفاظ بعد تأكيد YouTube',
+  'importGapMinutes': 'الفاصل بعد وقت الصلاة',
+  'importRoundMinutes': 'تقريب الوقت',
   // system (Lanjutan)
   'noVideoSeconds': 'تنبيه غياب الفيديو (ثوانٍ)',
   'cloudWakeSeconds': 'انتظار استيقاظ السحابة (ثوانٍ)',
@@ -218,6 +220,8 @@ const Map<String, Map<String, String>> choiceLabelsAr = {
     'oldschool': 'Old School',
     'minimal': 'Minimal',
     'arabic': 'Arabic Art',
+    'bar': 'Bar',
+    'flipboard': 'Flipboard',
   },
   'rotate': {
     'daily': 'كل يوم',
@@ -309,6 +313,7 @@ const Map<String, Map<String, String>> choiceLabelsAr = {
     '7': '7 أيام',
     '30': '30 يومًا',
   },
+  'importRoundMinutes': {'0': 'لا', '5': '5 دقائق', '10': '10 دقائق'},
   'replaceGappyLive': {
     'ask': 'السؤال أولًا',
     'never': 'عدم الاستبدال',
@@ -348,6 +353,11 @@ const Map<String, String> settingHelpAr = {
       'بدونها.',
   'syncHistoryDays':
       'الجهاز الذي لم يتزامن لمدة أطول من هذه يجب أن يعيد تحميل كل شيء.',
+  'importGapMinutes':
+      'للدروس المستوردة من جدول لا يذكر الوقت. بين 5 و45 دقيقة. يُستخدم دائمًا الوقت المكتوب '
+      'في الملصق.',
+  'importRoundMinutes':
+      'يُقرَّب الوقت إلى الأعلى حتى لا يقل الفاصل عن الإعداد.',
   'dirtyCheckSeconds':
       'كلما كان الفحص أكثر تكرارًا وصلت التغييرات من المنزل أسرع، لكن تُوقَظ '
       'السحابة أكثر.',

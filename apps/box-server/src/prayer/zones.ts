@@ -10,6 +10,9 @@ const MAX_PAGE_BYTES = 2 * 1024 * 1024;
 const MIN_ZONES = 40;
 /** A zone is "stored on this box" for a year when it holds at least this many days of it. */
 const MIN_DAYS_FOR_YEAR = 300;
+/** A zone already set whose centre is this close to the place is plausible: no other zone is suggested. */
+const SET_ZONE_FITS_KM = 60;
+
 /** Farthest a location may be from a zone centre for the zone to be suggested. */
 export const SUGGEST_MAX_KM = 150;
 export const USER_AGENT = 'MAXCOM/1.0 (+https://mymaxcom.my)';
@@ -165,11 +168,22 @@ function haversineKm(aLat: number, aLon: number, bLat: number, bLon: number): nu
   return 2 * 6371 * Math.asin(Math.sqrt(h));
 }
 
-/** The zone whose centre is nearest to a place; null when none is within 150 km. Never applied by itself. */
-export function suggestZone(db: DatabaseSync, lat: number, lon: number, surauId: string): { code: string; distanceKm: number } | null {
+/**
+ * The zone whose centre is nearest to a place; null when none is within 150 km. Never applied by itself.
+ * When `currentZone` is set and its centre is within 60 km of the place, nothing is suggested: the nearest centre
+ * is a poor guide near a border, and a zone that fits the place is not second-guessed.
+ */
+export function suggestZone(
+  db: DatabaseSync, lat: number, lon: number, surauId: string, currentZone?: string | null,
+): { code: string; distanceKm: number } | null {
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+  const zones = listZones(db, surauId);
+  if (typeof currentZone === 'string' && currentZone !== '') {
+    const cur = zones.find((z) => z.code === currentZone && !z.removed && z.lat !== null && z.lon !== null);
+    if (cur && haversineKm(lat, lon, cur.lat as number, cur.lon as number) <= SET_ZONE_FITS_KM) return null;
+  }
   let best: { code: string; distanceKm: number } | null = null;
-  for (const z of listZones(db, surauId)) {
+  for (const z of zones) {
     if (z.removed || z.lat === null || z.lon === null) continue;
     const d = haversineKm(lat, lon, z.lat, z.lon);
     if (best === null || d < best.distanceKm) best = { code: z.code, distanceKm: d };

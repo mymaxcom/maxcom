@@ -124,6 +124,7 @@ const List<String> requiredExtraScreens = [
   'prayer_zone',
   // Themes B: the Templat paparan gallery and the Ubah suai editor.
   'theme_gallery',
+  'theme_gallery_eight',
   'theme_editor',
   'theme_editor_arab',
   // Themes plan C: Muat naik tema.
@@ -140,9 +141,64 @@ const List<String> requiredPhoneOnly = [
   'hadis_update_dialog',
 ];
 
+/// Timetable import, lane A2 (mockup screens 1 to 5): phone and iPad mini landscape only.
+const List<String> requiredPhoneLandscape = [
+  'kimp_entry_list',
+  'kimp_entry_ready',
+  'kimp_entry_reading',
+  'kimp_pick',
+  'kimp_pick_bottom',
+  'kimp_pick_chosen',
+  'kimp_pick_toobig',
+  'kimp_nocloud_admin',
+  'kimp_nocloud_media',
+  'kimp_offline',
+  'kimp_wait_upload',
+  'kimp_wait_cold',
+  'kimp_wait_reading',
+  'kimp_fail_none',
+  'kimp_fail_retry',
+  'kimp_fail_limit_month',
+  'kimp_fail_limit_day',
+  'kimp_fail_busy',
+  'kimp_fail_off',
+  // Lane A3 (mockup screens 6 to 10): review, row time rule, confirm, records.
+  'kimp_review',
+  'kimp_review_rows',
+  'kimp_review_attention',
+  'kimp_time_how',
+  'kimp_confirm',
+  'kimp_records',
+  // English and Arabic of the review (lang_goldens_test.dart).
+  'kimp_review_en',
+  'kimp_review_ar',
+];
+
+/// Timetable import, lane A3: goldens captured at the phone size only.
+const List<String> requiredKimpPhoneOnly = [
+  'kimp_edit_near',
+  'kimp_edit_newface',
+  'kimp_edit_noprayer',
+  'kimp_done',
+  'kimp_undo_blocked',
+  // English and Arabic of the other main screens (lang_goldens_test.dart).
+  'kimp_pick_en',
+  'kimp_pick_ar',
+  'kimp_wait_en',
+  'kimp_wait_ar',
+  'kimp_edit_en',
+  'kimp_edit_ar',
+  'kimp_confirm_en',
+  'kimp_confirm_ar',
+  'kimp_records_en',
+  'kimp_records_ar',
+];
+
 /// Every PNG name (without `.png`) the suite must produce.
 List<String> requiredGoldenFiles() => [
   for (final name in [...requiredScreens, ...requiredExtraScreens])
     for (final size in GoldenSize.values) '${name}_${size.name}',
-  for (final name in requiredPhoneOnly) '${name}_${GoldenSize.phone.name}',
+  for (final name in [...requiredPhoneOnly, ...requiredKimpPhoneOnly]) '${name}_${GoldenSize.phone.name}',
+  for (final name in requiredPhoneLandscape)
+    for (final size in [GoldenSize.phone, GoldenSize.ipadMiniLandscape]) '${name}_${size.name}',
 ];

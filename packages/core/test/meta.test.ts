@@ -124,7 +124,7 @@ describe('field metadata', () => {
   it('offers the theme picker widget; every built-in theme name is valid', () => {
     const m = fieldMeta('kioskTemplate', 'templateId')!;
     expect(m.ui).toBe('theme');
-    for (const c of ['default', 'colourful', 'creative', 'oldschool', 'minimal']) expect(validateFeatureSettings('kioskTemplate', { templateId: c }).ok, c).toBe(true);
+    for (const c of ['default', 'colourful', 'creative', 'oldschool', 'minimal', 'arabic', 'bar', 'flipboard']) expect(validateFeatureSettings('kioskTemplate', { templateId: c }).ok, c).toBe(true);
     expect(isSystemField('kioskTemplate', 'templateId')).toBe(false);
     expect(FEATURE_DESC.kioskTemplate.ms).toContain('Setiap skrin boleh diubah suai');
     expect(HIDDEN_FEATURES).toEqual(['themeStyle', 'tvProfiles', 'orientation', 'quranReader', 'calendarFeed', 'jemaahPage']);

@@ -212,7 +212,7 @@ void main() {
       expect(find.text('Tukar kata laluan'), findsOneWidget);
       expect(find.text('Disimpan bersulit di MAXCOM sahaja, tidak di awan. Tidak dipaparkan semula.'), findsOneWidget);
       expect(find.text('Ada, AAC'), findsOneWidget);
-      expect(find.text('Audio kamera digunakan bersama gambarnya. Sumber lain boleh ditambah dan dicampur sebelum setiap siaran.'), findsOneWidget);
+      expect(find.text('Audio kamera digunakan bersama gambarnya. Sumber lain boleh dipilih sebagai bunyi siaran sebelum setiap siaran.'), findsOneWidget);
       expect(find.text('Uji sambungan'), findsOneWidget);
       expect(find.text('Pengangkutan: Automatik'), findsOneWidget);
       expect(find.text('Automatik cuba TCP dahulu, kemudian UDP jika gambar tidak sampai. Pilih TCP atau UDP hanya jika Automatik tidak berjaya.'), findsNothing, reason: 'folded');

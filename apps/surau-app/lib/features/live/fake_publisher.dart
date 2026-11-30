@@ -10,9 +10,10 @@ import 'package:flutter/material.dart';
 
 import '../../app/theme.dart';
 import '../shell/live_camera_gateway.dart' show LiveAudioMix;
+import 'lost_card.dart';
 import 'publisher.dart';
 
-class FakePublisher implements LivePublisher, LiveSourceControl, LiveBrightnessControl, LiveScreenKeep {
+class FakePublisher implements LivePublisher, LiveSourceControl, LiveBrightnessControl, LiveLostCardControl, LiveScreenKeep {
   FakePublisher({PublisherState initial = PublisherState.initial})
     : _state = initial;
 
@@ -25,6 +26,7 @@ class FakePublisher implements LivePublisher, LiveSourceControl, LiveBrightnessC
 
   /// Every level the controller set, in order.
   final List<String> brightnessLevels = [];
+  final List<LostCardInfo> lostCards = [];
   /// Every keep-screen-on call of the controller (F1), in order.
   final List<bool> screenKeeps = [];
   int stops = 0;
@@ -147,6 +149,9 @@ class FakePublisher implements LivePublisher, LiveSourceControl, LiveBrightnessC
 
   @override
   Future<void> setBrightness(String level) async => brightnessLevels.add(level);
+
+  @override
+  Future<void> setLostCard(LostCardInfo info) async => lostCards.add(info);
 
   @override
   Future<void> keepScreenOn(bool on) async => screenKeeps.add(on);

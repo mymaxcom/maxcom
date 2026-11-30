@@ -124,6 +124,34 @@ export const ROUTE_PERMISSIONS: readonly RouteRule[] = [
   { method: 'DELETE', pattern: /^\/api\/content\/.+$/, permission: 'content:write', sample: '/api/content/announcements/x', tenant: 'required' },
   // "Main sekarang": the TV plays this video item at once (a box only)
   { method: 'POST', pattern: /^\/api\/content\/video\/[^/]+\/play-now$/, permission: 'content:write', sample: '/api/content/video/x/play-now', tenant: 'required' },
+  // 2026.11.16: the lecture timetable import. The cloud does the work; a box (b2) checks the person the same way and carries
+  // the call to the cloud over its signed relay (kuliahImport/boxRelay.ts). The handler also needs assets:write and a
+  // signed-in person; a job, page, face or record of another surau is answered 404.
+  { method: 'GET', pattern: /^\/api\/kuliah\/import\/state$/, permission: 'content:write', sample: '/api/kuliah/import/state', tenant: 'required' },
+  { method: 'POST', pattern: /^\/api\/kuliah\/import\/warm$/, permission: 'content:write', sample: '/api/kuliah/import/warm', tenant: 'required' },
+  { method: 'POST', pattern: /^\/api\/kuliah\/import\/jobs$/, permission: 'content:write', sample: '/api/kuliah/import/jobs', tenant: 'required' },
+  { method: 'GET', pattern: /^\/api\/kuliah\/import\/jobs\/[^/]+$/, permission: 'content:write', sample: '/api/kuliah/import/jobs/abcdefghij0123456789', tenant: 'required' },
+  { method: 'GET', pattern: /^\/api\/kuliah\/import\/jobs\/[^/]+\/pages\/[^/]+$/, permission: 'content:write', sample: '/api/kuliah/import/jobs/abcdefghij0123456789/pages/1', tenant: 'required' },
+  { method: 'GET', pattern: /^\/api\/kuliah\/import\/jobs\/[^/]+\/faces\/[^/]+$/, permission: 'content:write', sample: '/api/kuliah/import/jobs/abcdefghij0123456789/faces/0', tenant: 'required' },
+  { method: 'POST', pattern: /^\/api\/kuliah\/import\/jobs\/[^/]+\/(retry|cancel|confirm)$/, permission: 'content:write', sample: '/api/kuliah/import/jobs/abcdefghij0123456789/confirm', tenant: 'required' },
+  { method: 'GET', pattern: /^\/api\/kuliah\/imports$/, permission: 'content:write', sample: '/api/kuliah/imports', tenant: 'required' },
+  { method: 'GET', pattern: /^\/api\/kuliah\/imports\/[^/]+$/, permission: 'content:write', sample: '/api/kuliah/imports/abcdefghij0123456789', tenant: 'required' },
+  { method: 'POST', pattern: /^\/api\/kuliah\/imports\/[^/]+\/undo$/, permission: 'content:write', sample: '/api/kuliah/imports/abcdefghij0123456789/undo', tenant: 'required' },
+  // 2026.11.16 b2: the same routes relayed by a linked box (cloud only). A site identity only: the handler refuses anything
+  // else with 404, then checks the box's ES256 signature over method, path, query, box, person, time, nonce and body, and the
+  // person's own roles in that surau (kuliahImport/relaySign.ts). A person's session never reaches these.
+  { method: 'GET', pattern: /^\/api\/sync\/kuliah-relay\/import\/state$/, permission: 'session_or_site', sample: '/api/sync/kuliah-relay/import/state', tenant: 'required' },
+  { method: 'POST', pattern: /^\/api\/sync\/kuliah-relay\/import\/warm$/, permission: 'session_or_site', sample: '/api/sync/kuliah-relay/import/warm', tenant: 'required' },
+  { method: 'POST', pattern: /^\/api\/sync\/kuliah-relay\/import\/jobs$/, permission: 'session_or_site', sample: '/api/sync/kuliah-relay/import/jobs', tenant: 'required' },
+  { method: 'GET', pattern: /^\/api\/sync\/kuliah-relay\/import\/jobs\/[^/]+$/, permission: 'session_or_site', sample: '/api/sync/kuliah-relay/import/jobs/abcdefghij0123456789', tenant: 'required' },
+  { method: 'GET', pattern: /^\/api\/sync\/kuliah-relay\/import\/jobs\/[^/]+\/pages\/[^/]+$/, permission: 'session_or_site', sample: '/api/sync/kuliah-relay/import/jobs/abcdefghij0123456789/pages/1', tenant: 'required' },
+  { method: 'GET', pattern: /^\/api\/sync\/kuliah-relay\/import\/jobs\/[^/]+\/faces\/[^/]+$/, permission: 'session_or_site', sample: '/api/sync/kuliah-relay/import/jobs/abcdefghij0123456789/faces/0', tenant: 'required' },
+  { method: 'POST', pattern: /^\/api\/sync\/kuliah-relay\/import\/jobs\/[^/]+\/(retry|cancel|confirm)$/, permission: 'session_or_site', sample: '/api/sync/kuliah-relay/import/jobs/abcdefghij0123456789/confirm', tenant: 'required' },
+  { method: 'GET', pattern: /^\/api\/sync\/kuliah-relay\/imports$/, permission: 'session_or_site', sample: '/api/sync/kuliah-relay/imports', tenant: 'required' },
+  { method: 'GET', pattern: /^\/api\/sync\/kuliah-relay\/imports\/[^/]+$/, permission: 'session_or_site', sample: '/api/sync/kuliah-relay/imports/abcdefghij0123456789', tenant: 'required' },
+  { method: 'POST', pattern: /^\/api\/sync\/kuliah-relay\/imports\/[^/]+\/undo$/, permission: 'session_or_site', sample: '/api/sync/kuliah-relay/imports/abcdefghij0123456789/undo', tenant: 'required' },
+  // the timetable reader's webhook: public; a delivery is acted on only when its signature, time and id are good (kuliahImport/routes.ts)
+  { method: 'POST', pattern: /^\/api\/hooks\/reader$/, permission: 'public', sample: '/api/hooks/reader', tenant: 'none' },
   { method: 'POST', pattern: /^\/api\/assets$/, permission: 'assets:write', sample: '/api/assets', tenant: 'required' },
   { method: 'POST', pattern: /^\/api\/assets\/video$/, permission: 'assets:write', sample: '/api/assets/video', tenant: 'required' },
   { method: 'GET', pattern: /^\/api\/assets\/video\/storage$/, permission: 'assets:write', sample: '/api/assets/video/storage', tenant: 'required' },
@@ -297,6 +325,8 @@ export const ROUTE_PERMISSIONS: readonly RouteRule[] = [
   { method: 'POST', pattern: /^\/api\/sync\/youtube\/handover\/ack$/, permission: 'session_or_site', sample: '/api/sync/youtube/handover/ack', tenant: 'required' },
   { method: 'PUT', pattern: /^\/api\/sync\/youtube\/flag$/, permission: 'session_or_site', sample: '/api/sync/youtube/flag', tenant: 'required' },
   { method: 'GET', pattern: /^\/api\/sync\/youtube\/client$/, permission: 'session_or_site', sample: '/api/sync/youtube/client', tenant: 'required' },
+  // 2026.11.16: the box pushes the public notice of its running live (cloud route; 404 on a box)
+  { method: 'PUT', pattern: /^\/api\/sync\/live-notice$/, permission: 'session_or_site', sample: '/api/sync/live-notice', tenant: 'required' },
   { method: 'POST', pattern: /^\/api\/youtube\/upload\/begin$/, permission: 'live:control', sample: '/api/youtube/upload/begin', tenant: 'required' },
   { method: 'POST', pattern: /^\/api\/youtube\/upload\/done$/, permission: 'live:control', sample: '/api/youtube/upload/done', tenant: 'required' },
   { method: 'POST', pattern: /^\/api\/youtube\/upload\/progress$/, permission: 'live:control', sample: '/api/youtube/upload/progress', tenant: 'required' },
@@ -553,6 +583,10 @@ export interface Limiters {
   financePhoto: RateLimiter;
   /** 20 / 10 min per session on the finance PDF (CPU work on the box). */
   financePdf: RateLimiter;
+  /** 30 / 10 min per surau on starting a timetable read (a refused file is not counted in the day, so this bounds the work it can cost). */
+  kuliahImport: RateLimiter;
+  /** 6 / 10 min per surau on a PDF timetable (it is opened on the reader machine and holds the intake up for seconds). */
+  kuliahImportPdf: RateLimiter;
   /** 6 / min per session on the camera test (it drives MediaMTX and the camera). */
   cameraTest: RateLimiter;
   /** 30 / min per session on reading the full camera address. */
@@ -583,6 +617,8 @@ export function createLimiters(now?: () => number): Limiters {
     zoneRefresh: createRateLimiter({ windowMs: 10 * min, max: 6, ...c }),
     financePhoto: createRateLimiter({ windowMs: 10 * min, max: 30, ...c }),
     financePdf: createRateLimiter({ windowMs: 10 * min, max: 20, ...c }),
+    kuliahImport: createRateLimiter({ windowMs: 10 * min, max: 30, ...c }),
+    kuliahImportPdf: createRateLimiter({ windowMs: 10 * min, max: 6, ...c }),
     cameraTest: createRateLimiter({ windowMs: min, max: 6, ...c }),
     cameraSource: createRateLimiter({ windowMs: min, max: 30, ...c }),
     cameraDiscover: createRateLimiter({ windowMs: min, max: 6, ...c }),

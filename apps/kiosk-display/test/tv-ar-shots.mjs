@@ -24,7 +24,7 @@ const appDir = resolve(here, '..');
 const repo = resolve(appDir, '../..');
 const outRoot = resolve(process.argv[2] ?? resolve(repo, 'ui-preview/tv-ar'));
 const filter = process.argv[3] && process.argv[3] !== '-' ? process.argv[3] : '';
-const ALL = ['default', 'colourful', 'creative', 'oldschool', 'minimal', 'arabic'];
+const ALL = ['default', 'colourful', 'creative', 'oldschool', 'minimal', 'arabic', 'bar', 'flipboard'];
 /** `pack-arabic` (name it in the templates argument) is an uploaded theme built on Arabic Art: it must pass the health check on an Arabic screen. */
 const PACK_NAME = 'pack-arabic';
 const PACK_BASE = 'arabic';

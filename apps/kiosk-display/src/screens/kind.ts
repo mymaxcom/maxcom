@@ -4,7 +4,7 @@ import type { StageScreenId } from './screenId.ts';
 export type StageKind = 'full' | 'hero' | 'content' | 'live';
 
 /**
- * live: 'live'. biasa: 'full'. Every prayer phase screen (and syuruk, isyraq, tarawih, tiada-data): 'hero'.
+ * live: 'live'. biasa: 'full'. Every prayer phase screen (and syuruk, isyraq, dhuha, tarawih, tiada-data): 'hero'.
  * Every other catalog screen, the Arabic-led ones included: 'content'.
  */
 export function kindOf(screen: StageScreenId): StageKind {
@@ -21,6 +21,7 @@ export function kindOf(screen: StageScreenId): StageKind {
     case 'tiada-data':
     case 'syuruk':
     case 'isyraq':
+    case 'dhuha':
     case 'tarawih':
       return 'hero';
     default:

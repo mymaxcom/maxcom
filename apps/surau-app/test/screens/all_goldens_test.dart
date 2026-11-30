@@ -40,7 +40,7 @@ void main() {
   test('the plan lists 22 screens at 3 sizes plus the extras', () {
     expect(requiredScreens.length, 22);
     expect(requiredScreens.toSet().length, 22, reason: 'no duplicate names');
-    expect(required.length, 22 * 3 + requiredExtraScreens.length * 3 + requiredPhoneOnly.length);
+    expect(required.length, 22 * 3 + requiredExtraScreens.length * 3 + requiredPhoneOnly.length + requiredKimpPhoneOnly.length + requiredPhoneLandscape.length * 2);
   });
 
   test('every required golden PNG exists', () {
@@ -69,7 +69,7 @@ void main() {
     final readme = File('$_dir/README.md');
     expect(readme.existsSync(), isTrue, reason: 'the index must exist');
     final text = readme.readAsStringSync();
-    final names = {...requiredScreens, ...requiredExtraScreens, ...requiredPhoneOnly};
+    final names = {...requiredScreens, ...requiredExtraScreens, ...requiredPhoneOnly, ...requiredKimpPhoneOnly, ...requiredPhoneLandscape};
     final unlisted = [
       for (final n in names)
         if (!text.contains('`$n`')) n,

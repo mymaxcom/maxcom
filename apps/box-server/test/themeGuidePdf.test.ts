@@ -12,7 +12,7 @@ function fixtureShots(): string {
   const states = ['biasa', 'azan', 'masuk-waktu', 'iqamah', 'solat', 'jumaat', 'tiada-data', 'poster', 'normal', 'program', 'hadis', 'pengumuman', 'takwim', 'tabung', 'ayat'];
   for (const s of states) writeFileSync(join(dir, `creative-${s}.png`), png);
   writeFileSync(join(dir, 'creative-normal-regions.png'), png);
-  for (const t of ['default', 'colourful', 'creative', 'oldschool', 'minimal', 'arabic']) writeFileSync(join(dir, `${t}-biasa.png`), png);
+  for (const t of ['default', 'colourful', 'creative', 'oldschool', 'minimal', 'arabic', 'bar', 'flipboard']) writeFileSync(join(dir, `${t}-biasa.png`), png);
   return dir;
 }
 
@@ -28,5 +28,19 @@ it('both PDFs are real, A4, between 12 and 60 pages, under 10 MB', async () => {
     expect(pages).toBeLessThanOrEqual(60);
     // A4 is about 595 by 842 points
     expect(b.toString('latin1')).toMatch(/\/MediaBox\s*\[\s*0\s+0\s+59[56](?:\.\d+)?\s+84[23](?:\.\d+)?\s*\]/);
+  }
+}, 120_000);
+
+it('the built pages carry a picture for each of the eight built-in themes', async () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'guide-eight-'));
+  await buildGuide({ shots: fixtureShots(), outDir: tmp });
+  for (const f of ['panduan-tema.html', 'theme-guide.html']) {
+    const html = readFileSync(join(tmp, f), 'utf8');
+    for (const t of ['Default', 'Colourful', 'Creative', 'Old School', 'Minimal', 'Arabic Art', 'Bar', 'Flipboard']) {
+      expect(html, `${f} ${t}`).toMatch(new RegExp(`<img src="data:image/[^"]+" alt="${t}"[^>]*><figcaption><strong>${t}</strong>`));
+    }
+    const grid = html.slice(html.indexOf('<div class="grid">'), html.indexOf('</div>', html.indexOf('<div class="grid">')));
+    expect(grid).not.toMatch(/shot-missing/);
+    expect((grid.match(/<img /g) ?? []).length).toBe(8);
   }
 }, 120_000);

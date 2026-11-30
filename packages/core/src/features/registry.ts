@@ -20,7 +20,7 @@ export const SOLAT_KEYS: readonly SolatKey[] = ['subuh', 'zohor', 'asar', 'maghr
 export type FeatureKey =
   | 'prayerBar' | 'clock' | 'prayerSequenceSafety' | 'zone' | 'azanCountdown' | 'masukWaktu'
   | 'iqamahCountdown' | 'solatScreen' | 'jumaat' | 'tarawih' | 'syurukWarning' | 'imsakBeep'
-  | 'isyraq' | 'firstAzanSubuh' | 'dataSources' | 'location' | 'prayerCalc' | 'prayerSources'
+  | 'isyraq' | 'dhuha' | 'firstAzanSubuh' | 'dataSources' | 'location' | 'prayerCalc' | 'prayerSources'
   | 'surauInfo' | 'hijriDate' | 'backgrounds' | 'autoTone' | 'language' | 'orientation' | 'kioskTemplate' | 'themeStyle' | 'tvProfiles'
   | 'kuliahCard' | 'penceramahPhoto' | 'kitabCover' | 'pengumuman' | 'ticker' | 'posters' | 'videos'
   | 'programKhas' | 'takwim' | 'hadis' | 'worldTimes' | 'tugasan'
@@ -55,11 +55,12 @@ export interface MasukWaktuSettings extends FeatureSettings { screenSeconds: num
 export interface JumaatSettings extends FeatureSettings { khutbahMinutes: number; iqamahMinutes: number; solatMinutes: number }
 export interface TarawihSettings extends FeatureSettings { hijriMonth: number; gapMinutes: number; minutes: number }
 export interface SyurukWarningSettings extends FeatureSettings { minutesBefore: number; beep: boolean }
-export interface IsyraqSettings extends FeatureSettings { minutesAfterSyuruk: number; durationMinutes: number }
+export interface IsyraqSettings extends FeatureSettings { minutesAfterSyuruk: number; durationMinutes: number; beep: boolean }
+export interface DhuhaSettings extends FeatureSettings { minutesAfterSyuruk: number; durationMinutes: number; beep: boolean }
 export interface HijriDateSettings extends FeatureSettings { adjustDays: number; switchAt: 'maghrib' | 'midnight' }
 export interface AutoToneSettings extends FeatureSettings { override: string | null }
 /** The TV presentation templates; 'default' is the original single-colour look (autoTone applies to it only; backgrounds apply to every theme). */
-export const KIOSK_TEMPLATE_IDS = ['default', 'colourful', 'creative', 'oldschool', 'minimal', 'arabic'] as const;
+export const KIOSK_TEMPLATE_IDS = ['default', 'colourful', 'creative', 'oldschool', 'minimal', 'arabic', 'bar', 'flipboard'] as const;
 export type KioskTemplateId = (typeof KIOSK_TEMPLATE_IDS)[number];
 /** `templateId` is a built-in id or the name of an uploaded theme. */
 export interface KioskTemplateSettings extends FeatureSettings { templateId: string }
@@ -78,6 +79,7 @@ export interface TypedSettings {
   tarawih: TarawihSettings;
   syurukWarning: SyurukWarningSettings;
   isyraq: IsyraqSettings;
+  dhuha: DhuhaSettings;
   hijriDate: HijriDateSettings;
   autoTone: AutoToneSettings;
   kioskTemplate: KioskTemplateSettings;
@@ -242,7 +244,8 @@ export const FEATURES: readonly FeatureDef[] = [
   def('tarawih', 'solat', false, true, { hijriMonth: 9, gapMinutes: 10, minutes: 45 }, 'Solat tarawih', 'Tarawih prayer', 'صلاة التراويح'),
   def('syurukWarning', 'solat', false, true, { minutesBefore: 5, beep: false }, 'Amaran syuruk', 'Sunrise warning', 'تنبيه الشروق'),
   def('imsakBeep', 'solat', false, false, {}, 'Bunyi imsak', 'Imsak beep', 'صوت الإمساك'),
-  def('isyraq', 'solat', false, true, { minutesAfterSyuruk: 15, durationMinutes: 5 }, 'Waktu isyraq', 'Isyraq time', 'وقت الإشراق'),
+  def('isyraq', 'solat', false, true, { minutesAfterSyuruk: 15, durationMinutes: 5, beep: false }, 'Waktu isyraq', 'Isyraq time', 'وقت الإشراق'),
+  def('dhuha', 'solat', false, false, { durationMinutes: 2, beep: false, minutesAfterSyuruk: 28 }, 'Waktu dhuha', 'Dhuha time', 'وقت الضحى'),
   def('dataSources', 'lanjutan', true, true,
     {
       esolat: { name: 'e-Solat JAKIM', url: 'https://www.e-solat.gov.my/index.php?r=esolatApi/takwimsolat' },
@@ -253,7 +256,7 @@ export const FEATURES: readonly FeatureDef[] = [
       hadeethenc: { name: 'HadeethEnc', url: 'https://hadeethenc.com/api/v1' },
     },
     'Sumber data internet', 'Internet data sources', 'مصادر بيانات الإنترنت'),
-  def('firstAzanSubuh', 'solat', false, false, { minutesBefore: 10, audioFile: null }, 'Azan pertama Subuh', 'First Subuh azan', 'الأذان الأول للفجر'),
+  def('firstAzanSubuh', 'solat', false, false, { minutesBefore: 10, audioFile: null }, 'Azan pertama Subuh', 'First Fajr azan', 'الأذان الأول للفجر'),
 
   // First in Skrin: the first TV setting in the app's Konfigurasi list (operator 2026-11-20).
   def('language', 'skrin', true, true, { lang: 'auto' }, 'Bahasa skrin TV', 'TV screen language', 'لغة شاشة التلفاز'),
@@ -268,7 +271,7 @@ export const FEATURES: readonly FeatureDef[] = [
   def('themeStyle', 'skrin', false, true, { styles: {}, packs: {} }, 'Gaya tema', 'Theme style', 'نمط القالب'),
   def('tvProfiles', 'skrin', true, true, { tvs: {} }, 'Pilihan setiap TV', 'Per-TV choices', 'خيارات كل تلفاز'),
 
-  def('kuliahCard', 'kandungan', false, true, { durationSeconds: 15, order: 1, daysAhead: 7 }, 'Kad kuliah', 'Lecture card', 'بطاقة الدروس'),
+  def('kuliahCard', 'kandungan', false, true, { durationSeconds: 15, order: 1, daysAhead: 7, importGapMinutes: 15, importRoundMinutes: 5 }, 'Kad kuliah', 'Lecture card', 'بطاقة الدروس'),
   def('penceramahPhoto', 'kandungan', false, true, { shape: 'round' }, 'Gambar penceramah', 'Speaker photo', 'صورة المحاضر'),
   def('kitabCover', 'kandungan', false, true, {}, 'Kulit kitab', 'Book cover', 'غلاف الكتاب'),
   def('pengumuman', 'kandungan', false, true, { durationSeconds: 15, order: 2, daysAhead: 7, maxItems: 5 }, 'Pengumuman', 'Announcements', 'الإعلانات'),

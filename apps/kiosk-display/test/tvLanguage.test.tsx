@@ -18,12 +18,17 @@ afterEach(() => cleanup());
 describe('TV language by location', () => {
   it('auto in another country shows English', () => {
     const r = show({ language: { lang: 'auto' }, location: { country: 'JO' } });
-    expect(r.getByText('Asar in')).toBeTruthy();
+    expect(r.getByText('Asr in')).toBeTruthy();
+    const bar = [...r.container.querySelectorAll('.pcell-label, .pcell__label')].map((e) => e.textContent);
+    for (const n of ['Fajr', 'Dhuhr', 'Asr', 'Isha']) expect(bar).toContain(n);
+    for (const n of ['Subuh', 'Zohor', 'Asar', 'Isyak']) expect(bar).not.toContain(n);
   });
 
   it('auto in Malaysia shows BM', () => {
     const r = show({ language: { lang: 'auto' }, location: { country: 'MY' } });
     expect(r.getByText('Asar dalam')).toBeTruthy();
+    const bar = [...r.container.querySelectorAll('.pcell-label, .pcell__label')].map((e) => e.textContent);
+    for (const n of ['Subuh', 'Zohor', 'Asar', 'Isyak']) expect(bar).toContain(n);
   });
 
   it('an explicit BM wins abroad', () => {

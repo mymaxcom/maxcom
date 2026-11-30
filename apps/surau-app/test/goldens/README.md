@@ -180,6 +180,7 @@ from this file.
 | `prayer_sources` | Sumber waktu solat: order of official, local calculation and file | `test/screens/prayer_sources_test.dart` |
 | `prayer_zone` | Zon JAKIM: the list by district and what is stored | `test/screens/prayer_zone_test.dart` |
 | `theme_gallery` | Templat paparan: the active theme with its live preview and Ubah suai, then the grid of the five built-in themes and the Muat naik tema button | `test/screens/theme_gallery_test.dart` |
+| `theme_gallery_eight` | Templat paparan on a surau whose boxes all list eight themes: the grid of eight built-in themes, Bar and Flipboard with the new badge | `test/screens/theme_gallery_test.dart` |
 | `theme_editor` | Ubah suai for Creative on the Kuliah screen: live preview, screen chips with a gold dot, the controls with Diubah badges | `test/screens/theme_editor_test.dart` |
 | `theme_editor_arab` | Ubah suai for Arabic Art on the Ayat Arab screen: the Arab group, Tulisan Arab with the three faces and their sample, size, mark colour (switched off with its note under Uthmani Hafs), line spacing, translation place | `test/screens/theme_editor_arab_test.dart` |
 | `theme_upload_ok` | Muat naik tema, step 2: the theme file is valid, preview of the staged pack, its details, Batal and Pasang | `test/screens/theme_upload_test.dart` |
@@ -195,3 +196,60 @@ The top bar of every shell page now ends with the MAXCOM cloud and box icons, an
 | `dashboard_en`, `dashboard_ar` | The new dashboard in English and Arabic with Perlu perhatian (phone only) | `test/features/shell/dashboard_test.dart` |
 | `dashboard_system_open` | Butiran sistem unfolded: the old status board (phone only) | `test/features/shell/dashboard_test.dart` |
 | `language_switch_ms`, `language_switch_en`, `language_switch_ar` | The dashboard after each tap on the BM, EN, Arabic switch (phone only) | `test/features/common/language_switch_test.dart` |
+
+## Timetable import, from the lecture list to a failure (release 2026.11.16)
+
+Captured at the phone and iPad mini landscape sizes only. Wording and layout follow mockup screens 1 to 5 of `maxcom-work/mockups/import-jadual-kuliah`.
+
+| Golden | Screen and state | Rendered by |
+|---|---|---|
+| `kimp_entry_list` | Kuliah list with Import jadual, Tambah kuliah and Rekod import (screen 1) | `test/features/kuliah_import/flow_goldens_test.dart` |
+| `kimp_entry_ready` | Kuliah list with the gold strip Jadual sudah dibaca (screen 1) | `test/features/kuliah_import/flow_goldens_test.dart` |
+| `kimp_entry_reading` | Kuliah list with the strip Jadual sedang dibaca (screen 1) | `test/features/kuliah_import/flow_goldens_test.dart` |
+| `kimp_pick` | Import jadual: target, steps and the three sources (screen 2) | `test/features/kuliah_import/flow_goldens_test.dart` |
+| `kimp_pick_bottom` | Import jadual scrolled to the limits, balance and privacy line (screen 2) | `test/features/kuliah_import/flow_goldens_test.dart` |
+| `kimp_pick_chosen` | A chosen picture with Muat naik dan baca (screen 2) | `test/features/kuliah_import/flow_goldens_test.dart` |
+| `kimp_pick_toobig` | A file over its limit, not counted (screen 2) | `test/features/kuliah_import/flow_goldens_test.dart` |
+| `kimp_nocloud_admin` | Surau not linked to the cloud, Pentadbir view with steps (screen 3) | `test/features/kuliah_import/flow_goldens_test.dart` |
+| `kimp_nocloud_media` | Surau not linked to the cloud, Media view (screen 3) | `test/features/kuliah_import/flow_goldens_test.dart` |
+| `kimp_offline` | The cloud cannot be reached (screen 3) | `test/features/kuliah_import/flow_goldens_test.dart` |
+| `kimp_wait_upload` | The file going up with progress (screen 4) | `test/features/kuliah_import/flow_goldens_test.dart` |
+| `kimp_wait_cold` | The cloud being woken with its clock (screen 4) | `test/features/kuliah_import/flow_goldens_test.dart` |
+| `kimp_wait_reading` | Reading with the four steps (screen 4) | `test/features/kuliah_import/flow_goldens_test.dart` |
+| `kimp_fail_none` | No timetable found (screen 5) | `test/features/kuliah_import/flow_goldens_test.dart` |
+| `kimp_fail_retry` | Reading not finished, Cuba lagi (screen 5) | `test/features/kuliah_import/flow_goldens_test.dart` |
+| `kimp_fail_limit_month` | Monthly limit reached (screen 5) | `test/features/kuliah_import/flow_goldens_test.dart` |
+| `kimp_fail_limit_day` | Daily limit reached (screen 5) | `test/features/kuliah_import/flow_goldens_test.dart` |
+| `kimp_fail_busy` | Another timetable is being read (screen 5) | `test/features/kuliah_import/flow_goldens_test.dart` |
+| `kimp_fail_off` | Import switched off for now (screen 5) | `test/features/kuliah_import/flow_goldens_test.dart` |
+
+## Timetable import, from the review to the records (release 2026.11.16)
+
+Wording and layout follow mockup screens 6 to 10. The first six are captured at the phone and iPad mini landscape sizes, the last five at the phone size only.
+
+| Golden | Screen and state | Rendered by |
+|---|---|---|
+| `kimp_review` | Review list, top, with the summary and the filters (screen 6) | `test/features/kuliah_import/review_goldens_test.dart` |
+| `kimp_review_rows` | Review list scrolled to a red row (screen 6) | `test/features/kuliah_import/review_goldens_test.dart` |
+| `kimp_review_attention` | Review list filtered to the rows that need a look (screen 6) | `test/features/kuliah_import/review_goldens_test.dart` |
+| `kimp_time_how` | The time rule sheet with the gap and the rounding (screen 7) | `test/features/kuliah_import/review_goldens_test.dart` |
+| `kimp_confirm` | The confirm summary before saving (screen 9) | `test/features/kuliah_import/review_goldens_test.dart` |
+| `kimp_records` | Import records with Batalkan import (screen 10) | `test/features/kuliah_import/review_goldens_test.dart` |
+| `kimp_edit_near` | Row editor with a near match lecturer (screen 7) | `test/features/kuliah_import/review_goldens_test.dart` |
+| `kimp_edit_newface` | Row editor with a new lecturer and the picture taken from the poster (screen 7) | `test/features/kuliah_import/review_goldens_test.dart` |
+| `kimp_edit_noprayer` | Row editor for a date with no prayer times (screen 7) | `test/features/kuliah_import/review_goldens_test.dart` |
+| `kimp_done` | The import saved (screen 9) | `test/features/kuliah_import/review_goldens_test.dart` |
+| `kimp_undo_blocked` | Undo refused because a lecture was edited since (screen 10) | `test/features/kuliah_import/review_goldens_test.dart` |
+
+### Timetable import in English and Arabic
+
+The main screens again in English (`_en`) and Arabic (`_ar`), to check the right to left order and the isolation of dates, times and names. `kimp_review_en` and `kimp_review_ar` are captured at the phone and iPad mini landscape sizes, the others at the phone size.
+
+| Golden | Screen and state | Rendered by |
+|---|---|---|
+| `kimp_pick_en`, `kimp_pick_ar` | Import jadual: target, steps, sources, limits | `test/features/kuliah_import/lang_goldens_test.dart` |
+| `kimp_wait_en`, `kimp_wait_ar` | Reading with the four steps | `test/features/kuliah_import/lang_goldens_test.dart` |
+| `kimp_review_en`, `kimp_review_ar` | Review list with the poster | `test/features/kuliah_import/lang_goldens_test.dart` |
+| `kimp_edit_en`, `kimp_edit_ar` | Row editor for a date with no prayer times | `test/features/kuliah_import/lang_goldens_test.dart` |
+| `kimp_confirm_en`, `kimp_confirm_ar` | The confirm summary | `test/features/kuliah_import/lang_goldens_test.dart` |
+| `kimp_records_en`, `kimp_records_ar` | Import records | `test/features/kuliah_import/lang_goldens_test.dart` |

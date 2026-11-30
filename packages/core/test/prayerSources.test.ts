@@ -31,8 +31,12 @@ describe('Plan 13 features', () => {
   });
   it('prayerCalc rules', () => {
     expect(ok('prayerCalc', { adjustMinutes: { subuh: -3 } })).toBe(true);
+    expect(ok('prayerCalc', { adjustMinutes: { subuh: -30 } })).toBe(true);
+    expect(ok('prayerCalc', { adjustMinutes: { isyak: 30 } })).toBe(true);
     expect(ok('prayerCalc', { adjustMinutes: { subuh: 31 } })).toBe(false);
     expect(ok('prayerCalc', { adjustMinutes: { subuh: -31 } })).toBe(false);
+    expect(ok('prayerCalc', { adjustMinutes: { isyak: 60 } })).toBe(false);
+    expect(ok('prayerCalc', { adjustMinutes: { imsak: 1.5 } })).toBe(false);
     expect(ok('prayerCalc', { imsakMinutes: 4 })).toBe(false);
     expect(ok('prayerCalc', { imsakMinutes: 21 })).toBe(false);
     expect(ok('prayerCalc', { imsakMinutes: 15 })).toBe(true);

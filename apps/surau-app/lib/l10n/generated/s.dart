@@ -11682,7 +11682,7 @@ abstract class S {
   /// No description provided for @liveExtMicLostHint.
   ///
   /// In ms, this message translates to:
-  /// **'Mikrofon disambung semula secara automatik dan diselaraskan sebelum dicampur semula. Kekalkan skrin iPad terbuka.'**
+  /// **'Mikrofon disambung semula secara automatik dan siaran kembali kepada bunyinya. Kekalkan skrin iPad terbuka.'**
   String get liveExtMicLostHint;
 
   /// No description provided for @liveExtMicRefused.
@@ -11690,6 +11690,12 @@ abstract class S {
   /// In ms, this message translates to:
   /// **'Mikrofon iPad tidak dapat dibuka. Siaran diteruskan dengan audio kamera.'**
   String get liveExtMicRefused;
+
+  /// No description provided for @liveExtMicRefusedSilent.
+  ///
+  /// In ms, this message translates to:
+  /// **'Mikrofon iPad tidak dapat dibuka dan kamera tiada audio. Siaran diteruskan tanpa bunyi.'**
+  String get liveExtMicRefusedSilent;
 
   /// No description provided for @liveExtChipRealign.
   ///
@@ -11730,7 +11736,7 @@ abstract class S {
   /// No description provided for @liveExtAlignFailedCamera.
   ///
   /// In ms, this message translates to:
-  /// **'Penyelarasan automatik belum berjaya, jadi {source} belum dicampur supaya suara tidak kedengaran berganda. Pastikan ada suara di dalam surau dan kamera boleh mendengarnya.'**
+  /// **'Penyelarasan automatik belum berjaya, jadi bunyi {source} mungkin tidak selari dengan gambar. Pastikan ada suara di dalam surau dan kamera boleh mendengarnya.'**
   String liveExtAlignFailedCamera(String source);
 
   /// No description provided for @liveExtAlignFailedSilent.
@@ -12584,6 +12590,54 @@ abstract class S {
   /// In ms, this message translates to:
   /// **'Tema bawaan MAXCOM tidak boleh dipadam'**
   String get errcThemeBuiltIn;
+
+  /// No description provided for @errcImportLimitDay.
+  ///
+  /// In ms, this message translates to:
+  /// **'Had fail harian untuk import jadual sudah dicapai. Cuba semula esok.'**
+  String get errcImportLimitDay;
+
+  /// No description provided for @errcImportLimitMonth.
+  ///
+  /// In ms, this message translates to:
+  /// **'Had fail bulanan untuk import jadual sudah dicapai. Cuba semula bulan depan.'**
+  String get errcImportLimitMonth;
+
+  /// No description provided for @errcImportNotComplete.
+  ///
+  /// In ms, this message translates to:
+  /// **'Bacaan jadual tidak selesai. Tekan Cuba lagi, atau pilih gambar yang lebih jelas dan menunjukkan seluruh jadual.'**
+  String get errcImportNotComplete;
+
+  /// No description provided for @errcImportReaderFailed.
+  ///
+  /// In ms, this message translates to:
+  /// **'Bacaan jadual gagal. Cuba lagi sebentar lagi. Jika masih gagal, pilih gambar lain.'**
+  String get errcImportReaderFailed;
+
+  /// No description provided for @errcImportReaderStopped.
+  ///
+  /// In ms, this message translates to:
+  /// **'Bacaan jadual dihentikan sebelum siap. Cuba lagi.'**
+  String get errcImportReaderStopped;
+
+  /// No description provided for @errcImportReaderUnavailable.
+  ///
+  /// In ms, this message translates to:
+  /// **'Perkhidmatan membaca jadual belum tersedia. Cuba lagi nanti atau tambah kuliah satu per satu.'**
+  String get errcImportReaderUnavailable;
+
+  /// No description provided for @errcImportReaderWaiting.
+  ///
+  /// In ms, this message translates to:
+  /// **'Bacaan jadual terhenti kerana fail ini tidak dapat dibaca dengan jelas. Pilih gambar yang lebih jelas dan cuba lagi.'**
+  String get errcImportReaderWaiting;
+
+  /// No description provided for @errcServerBusy.
+  ///
+  /// In ms, this message translates to:
+  /// **'Pelayan sedang sibuk. Cuba lagi sebentar lagi.'**
+  String get errcServerBusy;
 
   /// No description provided for @errcContentInUse.
   ///
@@ -18133,7 +18187,7 @@ abstract class S {
   /// No description provided for @liveCtlCloseApp.
   ///
   /// In ms, this message translates to:
-  /// **'Tutup aplikasi kamera (OBSBOT) semasa siaran.'**
+  /// **'Tutup aplikasi kamera semasa siaran.'**
   String get liveCtlCloseApp;
 
   /// No description provided for @liveCtlCloseAppWhy.
@@ -18349,13 +18403,13 @@ abstract class S {
   /// No description provided for @liveAudioBoxMicMainHint.
   ///
   /// In ms, this message translates to:
-  /// **'Mic-in pada MAXCOM. Suara penceramah, sentiasa dalam campuran.'**
+  /// **'Mic-in pada MAXCOM. Apabila dihidupkan, ini satu-satunya bunyi siaran.'**
   String get liveAudioBoxMicMainHint;
 
   /// No description provided for @liveAudioCamBoxHint.
   ///
   /// In ms, this message translates to:
-  /// **'Naikkan hanya jika mahu bunyi dewan'**
+  /// **'Memilih bunyi kamera menggantikan mikrofon'**
   String get liveAudioCamBoxHint;
 
   /// No description provided for @liveAudioCamNotOnAir.
@@ -18679,7 +18733,7 @@ abstract class S {
   /// No description provided for @liveMicSilentTip3.
   ///
   /// In ms, this message translates to:
-  /// **'Atau naikkan bunyi kamera luaran.'**
+  /// **'Atau pilih bunyi kamera luaran.'**
   String get liveMicSilentTip3;
 
   /// No description provided for @liveMicSilentUseCamera.
@@ -18855,6 +18909,1170 @@ abstract class S {
   /// In ms, this message translates to:
   /// **'Sambungan ke YouTube disambung semula {count} kali'**
   String liveRelayReconnects(int count);
+
+  /// No description provided for @kimpEntryButton.
+  ///
+  /// In ms, this message translates to:
+  /// **'Import jadual'**
+  String get kimpEntryButton;
+
+  /// No description provided for @kimpEntryButtonHint.
+  ///
+  /// In ms, this message translates to:
+  /// **'Gambar atau PDF jadual bulanan, dibaca secara automatik'**
+  String get kimpEntryButtonHint;
+
+  /// No description provided for @kimpRecordsLink.
+  ///
+  /// In ms, this message translates to:
+  /// **'Rekod import'**
+  String get kimpRecordsLink;
+
+  /// No description provided for @kimpStripReadingTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Jadual sedang dibaca'**
+  String get kimpStripReadingTitle;
+
+  /// No description provided for @kimpStripReadingBody.
+  ///
+  /// In ms, this message translates to:
+  /// **'{file}, dihantar {time}. Anda boleh terus guna aplikasi. Senarai semakan muncul di sini bila siap.'**
+  String kimpStripReadingBody(String file, String time);
+
+  /// No description provided for @kimpStripReadyTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Jadual sudah dibaca'**
+  String get kimpStripReadyTitle;
+
+  /// No description provided for @kimpStripReadyBody.
+  ///
+  /// In ms, this message translates to:
+  /// **'{file}: {count} baris menunggu semakan. Disimpan hingga {time}.'**
+  String kimpStripReadyBody(String file, int count, String time);
+
+  /// No description provided for @kimpStripReadyAction.
+  ///
+  /// In ms, this message translates to:
+  /// **'Semak sekarang'**
+  String get kimpStripReadyAction;
+
+  /// No description provided for @kimpTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Import jadual kuliah'**
+  String get kimpTitle;
+
+  /// No description provided for @kimpTargetLabel.
+  ///
+  /// In ms, this message translates to:
+  /// **'SASARAN IMPORT'**
+  String get kimpTargetLabel;
+
+  /// No description provided for @kimpTargetWhere.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kandungan, Kuliah'**
+  String get kimpTargetWhere;
+
+  /// No description provided for @kimpStepPick.
+  ///
+  /// In ms, this message translates to:
+  /// **'Pilih fail'**
+  String get kimpStepPick;
+
+  /// No description provided for @kimpStepRead.
+  ///
+  /// In ms, this message translates to:
+  /// **'Dibaca'**
+  String get kimpStepRead;
+
+  /// No description provided for @kimpStepReview.
+  ///
+  /// In ms, this message translates to:
+  /// **'Semakan'**
+  String get kimpStepReview;
+
+  /// No description provided for @kimpStepConfirm.
+  ///
+  /// In ms, this message translates to:
+  /// **'Sahkan'**
+  String get kimpStepConfirm;
+
+  /// No description provided for @kimpIntroTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Baca jadual secara automatik'**
+  String get kimpIntroTitle;
+
+  /// No description provided for @kimpIntroBody.
+  ///
+  /// In ms, this message translates to:
+  /// **'Muat naik gambar atau PDF jadual kuliah bulanan. MAXCOM membaca tarikh, penceramah dan tajuk, kemudian anda semak senarainya sebelum apa-apa disimpan.'**
+  String get kimpIntroBody;
+
+  /// No description provided for @kimpPickCamera.
+  ///
+  /// In ms, this message translates to:
+  /// **'Ambil gambar'**
+  String get kimpPickCamera;
+
+  /// No description provided for @kimpPickCameraHint.
+  ///
+  /// In ms, this message translates to:
+  /// **'Guna kamera telefon'**
+  String get kimpPickCameraHint;
+
+  /// No description provided for @kimpPickGallery.
+  ///
+  /// In ms, this message translates to:
+  /// **'Pilih dari galeri'**
+  String get kimpPickGallery;
+
+  /// No description provided for @kimpPickGalleryHint.
+  ///
+  /// In ms, this message translates to:
+  /// **'Gambar yang sudah ada di peranti'**
+  String get kimpPickGalleryHint;
+
+  /// No description provided for @kimpPickPdf.
+  ///
+  /// In ms, this message translates to:
+  /// **'Pilih fail PDF'**
+  String get kimpPickPdf;
+
+  /// No description provided for @kimpPickPdfHint.
+  ///
+  /// In ms, this message translates to:
+  /// **'Contoh: jadual yang dihantar dalam WhatsApp'**
+  String get kimpPickPdfHint;
+
+  /// No description provided for @kimpLimitsTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Had fail'**
+  String get kimpLimitsTitle;
+
+  /// No description provided for @kimpLimitsImage.
+  ///
+  /// In ms, this message translates to:
+  /// **'Gambar JPEG, PNG atau WebP, hingga 8 MB.'**
+  String get kimpLimitsImage;
+
+  /// No description provided for @kimpLimitsPdf.
+  ///
+  /// In ms, this message translates to:
+  /// **'PDF hingga 10 MB dan 6 halaman.'**
+  String get kimpLimitsPdf;
+
+  /// No description provided for @kimpLimitsNote.
+  ///
+  /// In ms, this message translates to:
+  /// **'Satu jadual untuk surau ini. Tulisan tangan belum boleh dibaca.'**
+  String get kimpLimitsNote;
+
+  /// No description provided for @kimpQuotaTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Baki untuk surau ini'**
+  String get kimpQuotaTitle;
+
+  /// No description provided for @kimpQuotaMonth.
+  ///
+  /// In ms, this message translates to:
+  /// **'{left} daripada {max} fail bulan ini'**
+  String kimpQuotaMonth(int left, int max);
+
+  /// No description provided for @kimpQuotaDay.
+  ///
+  /// In ms, this message translates to:
+  /// **'{left} daripada {max} fail hari ini'**
+  String kimpQuotaDay(int left, int max);
+
+  /// No description provided for @kimpPrivacy.
+  ///
+  /// In ms, this message translates to:
+  /// **'Fail dihantar ke awan MAXCOM untuk dibaca secara automatik. Ia dipadam sebaik anda sahkan, atau selepas 24 jam.'**
+  String get kimpPrivacy;
+
+  /// No description provided for @kimpChosenOther.
+  ///
+  /// In ms, this message translates to:
+  /// **'Pilih fail lain'**
+  String get kimpChosenOther;
+
+  /// No description provided for @kimpChosenSend.
+  ///
+  /// In ms, this message translates to:
+  /// **'Muat naik dan baca'**
+  String get kimpChosenSend;
+
+  /// No description provided for @kimpRefusedPages.
+  ///
+  /// In ms, this message translates to:
+  /// **'PDF ini ada {pages} halaman. Had 6 halaman. Simpan halaman jadual sahaja sebagai PDF baharu, atau ambil gambar jadual.'**
+  String kimpRefusedPages(int pages);
+
+  /// No description provided for @kimpRefusedBig.
+  ///
+  /// In ms, this message translates to:
+  /// **'Fail ini melebihi 8 MB.'**
+  String get kimpRefusedBig;
+
+  /// No description provided for @kimpRefusedBigPdf.
+  ///
+  /// In ms, this message translates to:
+  /// **'Fail PDF ini melebihi 10 MB.'**
+  String get kimpRefusedBigPdf;
+
+  /// No description provided for @kimpRefusedType.
+  ///
+  /// In ms, this message translates to:
+  /// **'Fail ini bukan gambar atau PDF yang boleh dibaca.'**
+  String get kimpRefusedType;
+
+  /// No description provided for @kimpRefusedNotCounted.
+  ///
+  /// In ms, this message translates to:
+  /// **'Fail ini tidak dikira dalam baki bulan ini.'**
+  String get kimpRefusedNotCounted;
+
+  /// No description provided for @kimpNoCloudTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Surau ini belum dipautkan ke awan MAXCOM'**
+  String get kimpNoCloudTitle;
+
+  /// No description provided for @kimpNoCloudBody.
+  ///
+  /// In ms, this message translates to:
+  /// **'Jadual dibaca secara automatik di awan MAXCOM. Surau perlu dipautkan ke awan dahulu. Kuliah masih boleh ditambah satu per satu.'**
+  String get kimpNoCloudBody;
+
+  /// No description provided for @kimpNoCloudHowTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Cara memautkan'**
+  String get kimpNoCloudHowTitle;
+
+  /// No description provided for @kimpNoCloudHow1.
+  ///
+  /// In ms, this message translates to:
+  /// **'Buka Tetapan, Awan.'**
+  String get kimpNoCloudHow1;
+
+  /// No description provided for @kimpNoCloudHow2.
+  ///
+  /// In ms, this message translates to:
+  /// **'Hidupkan Penyelarasan awan dan ikut langkahnya.'**
+  String get kimpNoCloudHow2;
+
+  /// No description provided for @kimpNoCloudHow3.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kembali ke sini dan pilih Import jadual.'**
+  String get kimpNoCloudHow3;
+
+  /// No description provided for @kimpNoCloudOpenSettings.
+  ///
+  /// In ms, this message translates to:
+  /// **'Buka Tetapan awan'**
+  String get kimpNoCloudOpenSettings;
+
+  /// No description provided for @kimpNoCloudMedia.
+  ///
+  /// In ms, this message translates to:
+  /// **'Hanya Pentadbir surau boleh memautkan surau ke awan. Minta Pentadbir buka Tetapan, Awan.'**
+  String get kimpNoCloudMedia;
+
+  /// No description provided for @kimpOfflineTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Awan MAXCOM tidak dapat dihubungi'**
+  String get kimpOfflineTitle;
+
+  /// No description provided for @kimpOfflineBody.
+  ///
+  /// In ms, this message translates to:
+  /// **'Jadual dibaca di awan MAXCOM, jadi peranti ini perlukan internet. Semak sambungan internet dan cuba lagi.'**
+  String get kimpOfflineBody;
+
+  /// No description provided for @kimpAddOneByOne.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tambah kuliah satu per satu'**
+  String get kimpAddOneByOne;
+
+  /// No description provided for @kimpTryAgain.
+  ///
+  /// In ms, this message translates to:
+  /// **'Cuba lagi'**
+  String get kimpTryAgain;
+
+  /// No description provided for @kimpBackToKuliah.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kembali ke Kuliah'**
+  String get kimpBackToKuliah;
+
+  /// No description provided for @kimpWaitUploadTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Memuat naik jadual'**
+  String get kimpWaitUploadTitle;
+
+  /// No description provided for @kimpWaitUploadSize.
+  ///
+  /// In ms, this message translates to:
+  /// **'{sent} daripada {total}'**
+  String kimpWaitUploadSize(String sent, String total);
+
+  /// No description provided for @kimpWaitCloudTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Menyediakan awan MAXCOM'**
+  String get kimpWaitCloudTitle;
+
+  /// No description provided for @kimpWaitCloudBody.
+  ///
+  /// In ms, this message translates to:
+  /// **'Awan sedang dihidupkan. Kali pertama hari ini boleh mengambil masa hingga seminit.'**
+  String get kimpWaitCloudBody;
+
+  /// No description provided for @kimpWaitReadTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Membaca jadual'**
+  String get kimpWaitReadTitle;
+
+  /// No description provided for @kimpWaitReadBody.
+  ///
+  /// In ms, this message translates to:
+  /// **'Biasanya kurang daripada dua minit.'**
+  String get kimpWaitReadBody;
+
+  /// No description provided for @kimpWaitStep1.
+  ///
+  /// In ms, this message translates to:
+  /// **'Fail diterima'**
+  String get kimpWaitStep1;
+
+  /// No description provided for @kimpWaitStep2.
+  ///
+  /// In ms, this message translates to:
+  /// **'Halaman disediakan'**
+  String get kimpWaitStep2;
+
+  /// No description provided for @kimpWaitStep3.
+  ///
+  /// In ms, this message translates to:
+  /// **'Membaca tarikh, penceramah dan tajuk'**
+  String get kimpWaitStep3;
+
+  /// No description provided for @kimpWaitStep4.
+  ///
+  /// In ms, this message translates to:
+  /// **'Memadankan penceramah sedia ada'**
+  String get kimpWaitStep4;
+
+  /// No description provided for @kimpWaitMayClose.
+  ///
+  /// In ms, this message translates to:
+  /// **'Anda boleh tutup aplikasi atau skrin ini. Bacaan diteruskan di awan, dan senarai semakan menunggu di Kandungan, Kuliah.'**
+  String get kimpWaitMayClose;
+
+  /// No description provided for @kimpWaitClose.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tutup, saya semak nanti'**
+  String get kimpWaitClose;
+
+  /// No description provided for @kimpWaitCancel.
+  ///
+  /// In ms, this message translates to:
+  /// **'Batalkan bacaan'**
+  String get kimpWaitCancel;
+
+  /// No description provided for @kimpFailNoneTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tiada jadual kuliah dijumpai'**
+  String get kimpFailNoneTitle;
+
+  /// No description provided for @kimpFailNoneBody.
+  ///
+  /// In ms, this message translates to:
+  /// **'Fail ini tidak mempunyai tarikh dan nama penceramah yang boleh dibaca.'**
+  String get kimpFailNoneBody;
+
+  /// No description provided for @kimpFailNoneWhy.
+  ///
+  /// In ms, this message translates to:
+  /// **'Sebab biasa'**
+  String get kimpFailNoneWhy;
+
+  /// No description provided for @kimpFailNoneWhy1.
+  ///
+  /// In ms, this message translates to:
+  /// **'Gambar terpotong: seluruh jadual tidak kelihatan.'**
+  String get kimpFailNoneWhy1;
+
+  /// No description provided for @kimpFailNoneWhy2.
+  ///
+  /// In ms, this message translates to:
+  /// **'Gambar kabur, gelap atau diambil dari sudut senget.'**
+  String get kimpFailNoneWhy2;
+
+  /// No description provided for @kimpFailNoneWhy3.
+  ///
+  /// In ms, this message translates to:
+  /// **'Fail bukan jadual kuliah, contohnya poster program.'**
+  String get kimpFailNoneWhy3;
+
+  /// No description provided for @kimpFailNoneWhy4.
+  ///
+  /// In ms, this message translates to:
+  /// **'Jadual ditulis tangan.'**
+  String get kimpFailNoneWhy4;
+
+  /// No description provided for @kimpFailRetryTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Bacaan tidak selesai'**
+  String get kimpFailRetryTitle;
+
+  /// No description provided for @kimpFailRetryBody.
+  ///
+  /// In ms, this message translates to:
+  /// **'Awan MAXCOM tidak dapat menyiapkan bacaan jadual ini sekarang. Fail anda masih disimpan hingga {time}.'**
+  String kimpFailRetryBody(String time);
+
+  /// No description provided for @kimpFailRetryNote.
+  ///
+  /// In ms, this message translates to:
+  /// **'Cuba lagi tidak dikira sebagai fail baharu.'**
+  String get kimpFailRetryNote;
+
+  /// No description provided for @kimpFailMonthTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Had bulanan surau ini sudah dicapai'**
+  String get kimpFailMonthTitle;
+
+  /// No description provided for @kimpFailMonthBody.
+  ///
+  /// In ms, this message translates to:
+  /// **'Surau ini sudah menghantar {max} fail bulan ini. Import jadual boleh digunakan semula pada {when}.'**
+  String kimpFailMonthBody(int max, String when);
+
+  /// No description provided for @kimpFailDayTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Had harian sudah dicapai'**
+  String get kimpFailDayTitle;
+
+  /// No description provided for @kimpFailDayBody.
+  ///
+  /// In ms, this message translates to:
+  /// **'Surau ini sudah menghantar {max} fail hari ini. Cuba semula {when}.'**
+  String kimpFailDayBody(int max, String when);
+
+  /// No description provided for @kimpFailBusyTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Satu jadual lain sedang dibaca'**
+  String get kimpFailBusyTitle;
+
+  /// No description provided for @kimpFailBusyBody.
+  ///
+  /// In ms, this message translates to:
+  /// **'{name} menghantar {file} pada {time}. Satu jadual dibaca pada satu masa untuk setiap surau.'**
+  String kimpFailBusyBody(String name, String file, String time);
+
+  /// No description provided for @kimpFailBusyOpen.
+  ///
+  /// In ms, this message translates to:
+  /// **'Lihat bacaan itu'**
+  String get kimpFailBusyOpen;
+
+  /// No description provided for @kimpFailOffTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Import jadual dimatikan sementara'**
+  String get kimpFailOffTitle;
+
+  /// No description provided for @kimpFailOffBody.
+  ///
+  /// In ms, this message translates to:
+  /// **'MAXCOM sedang menyelenggara bacaan jadual. Kuliah masih boleh ditambah satu per satu.'**
+  String get kimpFailOffBody;
+
+  /// No description provided for @kimpSummaryFound.
+  ///
+  /// In ms, this message translates to:
+  /// **'{found} baris dijumpai: {lectures} kuliah dan {other} bukan kuliah.'**
+  String kimpSummaryFound(int found, int lectures, int other);
+
+  /// No description provided for @kimpSummaryRest.
+  ///
+  /// In ms, this message translates to:
+  /// **'{newLecturers} penceramah baharu, {duplicates} sudah ada, {attention} perlu perhatian. Belum disimpan.'**
+  String kimpSummaryRest(int newLecturers, int duplicates, int attention);
+
+  /// No description provided for @kimpFilterAll.
+  ///
+  /// In ms, this message translates to:
+  /// **'Semua baris'**
+  String get kimpFilterAll;
+
+  /// No description provided for @kimpFilterAttention.
+  ///
+  /// In ms, this message translates to:
+  /// **'Perlu perhatian'**
+  String get kimpFilterAttention;
+
+  /// No description provided for @kimpFilterNotLecture.
+  ///
+  /// In ms, this message translates to:
+  /// **'Bukan kuliah'**
+  String get kimpFilterNotLecture;
+
+  /// No description provided for @kimpPosterTapRow.
+  ///
+  /// In ms, this message translates to:
+  /// **'Ketik baris untuk betulkan'**
+  String get kimpPosterTapRow;
+
+  /// No description provided for @kimpPosterZoom.
+  ///
+  /// In ms, this message translates to:
+  /// **'Besarkan'**
+  String get kimpPosterZoom;
+
+  /// No description provided for @kimpChipDup.
+  ///
+  /// In ms, this message translates to:
+  /// **'Sudah ada'**
+  String get kimpChipDup;
+
+  /// No description provided for @kimpChipNew.
+  ///
+  /// In ms, this message translates to:
+  /// **'Baharu'**
+  String get kimpChipNew;
+
+  /// No description provided for @kimpChipComputed.
+  ///
+  /// In ms, this message translates to:
+  /// **'dikira'**
+  String get kimpChipComputed;
+
+  /// No description provided for @kimpChipSet.
+  ///
+  /// In ms, this message translates to:
+  /// **'ditetapkan'**
+  String get kimpChipSet;
+
+  /// No description provided for @kimpChipLow.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kurang pasti'**
+  String get kimpChipLow;
+
+  /// No description provided for @kimpWhyDup.
+  ///
+  /// In ms, this message translates to:
+  /// **'Sudah ada dalam jadual. Tidak diimport.'**
+  String get kimpWhyDup;
+
+  /// No description provided for @kimpWhyNewFace.
+  ///
+  /// In ms, this message translates to:
+  /// **'Penceramah baharu. Gambar dari poster menunggu diterima.'**
+  String get kimpWhyNewFace;
+
+  /// No description provided for @kimpWhyNewNoFace.
+  ///
+  /// In ms, this message translates to:
+  /// **'Penceramah baharu. Tiada gambar dijumpai di poster.'**
+  String get kimpWhyNewNoFace;
+
+  /// No description provided for @kimpNameShort.
+  ///
+  /// In ms, this message translates to:
+  /// **'Nama penceramah mesti sekurang-kurangnya 3 huruf.'**
+  String get kimpNameShort;
+
+  /// No description provided for @kimpDupOtherTime.
+  ///
+  /// In ms, this message translates to:
+  /// **'Sudah ada pada masa lain? Tukar masa untuk menyimpannya sebagai kuliah baharu.'**
+  String get kimpDupOtherTime;
+
+  /// No description provided for @kimpWhyNear.
+  ///
+  /// In ms, this message translates to:
+  /// **'Pilih penceramah yang dimaksudkan.'**
+  String get kimpWhyNear;
+
+  /// No description provided for @kimpWhyOutside.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tarikh ini mungkin bukan dalam bulan jadual ini. Semak tarikh sebelum menanda.'**
+  String get kimpWhyOutside;
+
+  /// No description provided for @kimpWhyNoTime.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tiada waktu solat untuk tarikh ini. Masukkan masa.'**
+  String get kimpWhyNoTime;
+
+  /// No description provided for @kimpWhyBadDate.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tarikh tidak sah. Betulkan tarikh.'**
+  String get kimpWhyBadDate;
+
+  /// No description provided for @kimpWhyNoLecturer.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tiada nama penceramah. Pilih penceramah.'**
+  String get kimpWhyNoLecturer;
+
+  /// No description provided for @kimpWhyNotLecture.
+  ///
+  /// In ms, this message translates to:
+  /// **'Bukan kuliah. Tidak disimpan.'**
+  String get kimpWhyNotLecture;
+
+  /// No description provided for @kimpWhyChooseSlot.
+  ///
+  /// In ms, this message translates to:
+  /// **'Jadual tidak menyatakan waktu kuliah ini. Pilih Subuh, Maghrib atau waktu lain.'**
+  String get kimpWhyChooseSlot;
+
+  /// No description provided for @kimpContinue.
+  ///
+  /// In ms, this message translates to:
+  /// **'Teruskan'**
+  String get kimpContinue;
+
+  /// No description provided for @kimpContinueBlocked.
+  ///
+  /// In ms, this message translates to:
+  /// **'Betulkan atau nyahtanda {count} baris merah dahulu'**
+  String kimpContinueBlocked(int count);
+
+  /// No description provided for @kimpEditTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Betulkan baris'**
+  String get kimpEditTitle;
+
+  /// No description provided for @kimpEditDate.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tarikh'**
+  String get kimpEditDate;
+
+  /// No description provided for @kimpEditLabel.
+  ///
+  /// In ms, this message translates to:
+  /// **'Nama kuliah'**
+  String get kimpEditLabel;
+
+  /// No description provided for @kimpEditTime.
+  ///
+  /// In ms, this message translates to:
+  /// **'Masa'**
+  String get kimpEditTime;
+
+  /// No description provided for @kimpEditTopic.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tajuk'**
+  String get kimpEditTopic;
+
+  /// No description provided for @kimpEditLecturer.
+  ///
+  /// In ms, this message translates to:
+  /// **'Penceramah'**
+  String get kimpEditLecturer;
+
+  /// No description provided for @kimpEditTimeComputed.
+  ///
+  /// In ms, this message translates to:
+  /// **'Dikira: waktu {prayer} {time} tambah {gap} minit, dibundarkan ke {round} minit. Tukar untuk tetapkan sendiri.'**
+  String kimpEditTimeComputed(String prayer, String time, int gap, int round);
+
+  /// No description provided for @kimpEditTimeHow.
+  ///
+  /// In ms, this message translates to:
+  /// **'Cara masa dikira'**
+  String get kimpEditTimeHow;
+
+  /// No description provided for @kimpNearTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Adakah maksud anda'**
+  String get kimpNearTitle;
+
+  /// No description provided for @kimpNearExisting.
+  ///
+  /// In ms, this message translates to:
+  /// **'Penceramah sedia ada'**
+  String get kimpNearExisting;
+
+  /// No description provided for @kimpNearNew.
+  ///
+  /// In ms, this message translates to:
+  /// **'Penceramah baharu: {name}'**
+  String kimpNearNew(String name);
+
+  /// No description provided for @kimpNearPickOther.
+  ///
+  /// In ms, this message translates to:
+  /// **'Pilih penceramah lain'**
+  String get kimpNearPickOther;
+
+  /// No description provided for @kimpNewNote.
+  ///
+  /// In ms, this message translates to:
+  /// **'Rekod penceramah baharu dicipta semasa simpan'**
+  String get kimpNewNote;
+
+  /// No description provided for @kimpFaceTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Gambar penceramah dari poster'**
+  String get kimpFaceTitle;
+
+  /// No description provided for @kimpFaceOnTv.
+  ///
+  /// In ms, this message translates to:
+  /// **'Begini di TV'**
+  String get kimpFaceOnTv;
+
+  /// No description provided for @kimpFaceFrom.
+  ///
+  /// In ms, this message translates to:
+  /// **'Dipotong dari sel {date}. Gambar boleh ditukar kemudian di Penceramah.'**
+  String kimpFaceFrom(String date);
+
+  /// No description provided for @kimpFaceAccept.
+  ///
+  /// In ms, this message translates to:
+  /// **'Terima gambar'**
+  String get kimpFaceAccept;
+
+  /// No description provided for @kimpFaceReject.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tolak gambar'**
+  String get kimpFaceReject;
+
+  /// No description provided for @kimpHowTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Cara masa kuliah dikira'**
+  String get kimpHowTitle;
+
+  /// No description provided for @kimpHowBody.
+  ///
+  /// In ms, this message translates to:
+  /// **'Jadual ini tidak menulis masa. Masa diambil daripada waktu solat surau ini pada tarikh itu, termasuk pembetulan, kemudian ditambah jarak.'**
+  String get kimpHowBody;
+
+  /// No description provided for @kimpHowPrayer.
+  ///
+  /// In ms, this message translates to:
+  /// **'Waktu {prayer}, {date}'**
+  String kimpHowPrayer(String prayer, String date);
+
+  /// No description provided for @kimpHowGap.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tambah jarak'**
+  String get kimpHowGap;
+
+  /// No description provided for @kimpHowTotal.
+  ///
+  /// In ms, this message translates to:
+  /// **'Jumlah'**
+  String get kimpHowTotal;
+
+  /// No description provided for @kimpHowRounded.
+  ///
+  /// In ms, this message translates to:
+  /// **'Dibundarkan ke atas ke {round} minit'**
+  String kimpHowRounded(int round);
+
+  /// No description provided for @kimpHowLegendComputed.
+  ///
+  /// In ms, this message translates to:
+  /// **'Dikira daripada waktu solat'**
+  String get kimpHowLegendComputed;
+
+  /// No description provided for @kimpHowLegendPoster.
+  ///
+  /// In ms, this message translates to:
+  /// **'Ditulis di poster, sentiasa diguna'**
+  String get kimpHowLegendPoster;
+
+  /// No description provided for @kimpHowLegendSet.
+  ///
+  /// In ms, this message translates to:
+  /// **'Ditukar oleh anda'**
+  String get kimpHowLegendSet;
+
+  /// No description provided for @kimpHowLegendMissing.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tiada waktu solat untuk tarikh itu'**
+  String get kimpHowLegendMissing;
+
+  /// No description provided for @kimpNoPrayerBody.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tiada waktu solat untuk {date}. Data waktu solat surau ini sampai {last}, jadi masa tidak dapat dikira.'**
+  String kimpNoPrayerBody(String date, String last);
+
+  /// No description provided for @kimpNoPrayerAction.
+  ///
+  /// In ms, this message translates to:
+  /// **'Import waktu solat {year} dahulu'**
+  String kimpNoPrayerAction(String year);
+
+  /// No description provided for @kimpNoPrayerActionHint.
+  ///
+  /// In ms, this message translates to:
+  /// **'Selepas itu masa dikira sendiri. Senarai semakan ini disimpan hingga {time}.'**
+  String kimpNoPrayerActionHint(String time);
+
+  /// No description provided for @kimpConfirmTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Simpan kuliah ini?'**
+  String get kimpConfirmTitle;
+
+  /// No description provided for @kimpConfirmNew.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kuliah baharu'**
+  String get kimpConfirmNew;
+
+  /// No description provided for @kimpConfirmRange.
+  ///
+  /// In ms, this message translates to:
+  /// **'{from} hingga {to}'**
+  String kimpConfirmRange(String from, String to);
+
+  /// No description provided for @kimpConfirmLecturers.
+  ///
+  /// In ms, this message translates to:
+  /// **'Penceramah baharu'**
+  String get kimpConfirmLecturers;
+
+  /// No description provided for @kimpConfirmSkipDup.
+  ///
+  /// In ms, this message translates to:
+  /// **'Dilangkau: sudah ada'**
+  String get kimpConfirmSkipDup;
+
+  /// No description provided for @kimpConfirmSkipOther.
+  ///
+  /// In ms, this message translates to:
+  /// **'Dilangkau: bukan kuliah'**
+  String get kimpConfirmSkipOther;
+
+  /// No description provided for @kimpConfirmNote.
+  ///
+  /// In ms, this message translates to:
+  /// **'Satu rekod import dicipta dan boleh dibatalkan kemudian di Rekod import.'**
+  String get kimpConfirmNote;
+
+  /// No description provided for @kimpConfirmSave.
+  ///
+  /// In ms, this message translates to:
+  /// **'Simpan'**
+  String get kimpConfirmSave;
+
+  /// No description provided for @kimpSaving.
+  ///
+  /// In ms, this message translates to:
+  /// **'Menyimpan'**
+  String get kimpSaving;
+
+  /// No description provided for @kimpDoneTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'{count} kuliah disimpan'**
+  String kimpDoneTitle(int count);
+
+  /// No description provided for @kimpDoneTv.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kuliah ini akan dipaparkan di TV dalam masa kira-kira dua minit.'**
+  String get kimpDoneTv;
+
+  /// No description provided for @kimpDoneSee.
+  ///
+  /// In ms, this message translates to:
+  /// **'Lihat jadual kuliah'**
+  String get kimpDoneSee;
+
+  /// No description provided for @kimpDoneRecords.
+  ///
+  /// In ms, this message translates to:
+  /// **'Lihat Rekod import'**
+  String get kimpDoneRecords;
+
+  /// No description provided for @kimpRecIntro.
+  ///
+  /// In ms, this message translates to:
+  /// **'Setiap import jadual kuliah untuk surau ini sahaja. Kuliah yang ditambah satu per satu tidak disenaraikan di sini.'**
+  String get kimpRecIntro;
+
+  /// No description provided for @kimpRecActive.
+  ///
+  /// In ms, this message translates to:
+  /// **'Aktif'**
+  String get kimpRecActive;
+
+  /// No description provided for @kimpRecUndone.
+  ///
+  /// In ms, this message translates to:
+  /// **'Dibatalkan {date}'**
+  String kimpRecUndone(String date);
+
+  /// No description provided for @kimpRecLectures.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kuliah'**
+  String get kimpRecLectures;
+
+  /// No description provided for @kimpRecNewLecturers.
+  ///
+  /// In ms, this message translates to:
+  /// **'Penceramah baharu'**
+  String get kimpRecNewLecturers;
+
+  /// No description provided for @kimpRecRange.
+  ///
+  /// In ms, this message translates to:
+  /// **'Julat'**
+  String get kimpRecRange;
+
+  /// No description provided for @kimpRecBy.
+  ///
+  /// In ms, this message translates to:
+  /// **'Oleh'**
+  String get kimpRecBy;
+
+  /// No description provided for @kimpRecWhen.
+  ///
+  /// In ms, this message translates to:
+  /// **'Bila'**
+  String get kimpRecWhen;
+
+  /// No description provided for @kimpRecUndo.
+  ///
+  /// In ms, this message translates to:
+  /// **'Batalkan import'**
+  String get kimpRecUndo;
+
+  /// No description provided for @kimpUndoTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Batalkan import?'**
+  String get kimpUndoTitle;
+
+  /// No description provided for @kimpUndoBody.
+  ///
+  /// In ms, this message translates to:
+  /// **'{count} kuliah dari {file} dibuang dari jadual dan TV.'**
+  String kimpUndoBody(int count, String file);
+
+  /// No description provided for @kimpUndoBody2.
+  ///
+  /// In ms, this message translates to:
+  /// **'Penceramah baharu dari import ini juga dibuang jika tiada kuliah lain menggunakannya. Kuliah yang ada sebelum import ini tidak disentuh.'**
+  String get kimpUndoBody2;
+
+  /// No description provided for @kimpUndoBlockedTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tidak boleh dibatalkan lagi'**
+  String get kimpUndoBlockedTitle;
+
+  /// No description provided for @kimpUndoBlockedBody.
+  ///
+  /// In ms, this message translates to:
+  /// **'Import ini tidak boleh dibatalkan kerana kuliah {date} telah dibetulkan oleh {name} pada {when}, selepas import.'**
+  String kimpUndoBlockedBody(String date, String name, String when);
+
+  /// No description provided for @kimpUndoBlockedBody2.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kuliah lain dari import ini kekal. Jika perlu, padam atau betulkan kuliah satu per satu di Kuliah.'**
+  String get kimpUndoBlockedBody2;
+
+  /// No description provided for @kimpUndoBlockedOpen.
+  ///
+  /// In ms, this message translates to:
+  /// **'Buka kuliah {date}'**
+  String kimpUndoBlockedOpen(String date);
+
+  /// No description provided for @kimpUnderstood.
+  ///
+  /// In ms, this message translates to:
+  /// **'Faham'**
+  String get kimpUnderstood;
+
+  /// No description provided for @kimpUndoDone.
+  ///
+  /// In ms, this message translates to:
+  /// **'Import dibatalkan. {lectures} kuliah dan {lecturers} penceramah dibuang.'**
+  String kimpUndoDone(int lectures, int lecturers);
+
+  /// No description provided for @kimpPinTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Masukkan PIN'**
+  String get kimpPinTitle;
+
+  /// No description provided for @kimpPinBody.
+  ///
+  /// In ms, this message translates to:
+  /// **'Untuk menghantar jadual ke awan MAXCOM, masukkan PIN aplikasi sekali lagi.'**
+  String get kimpPinBody;
+
+  /// No description provided for @kimpAddHint.
+  ///
+  /// In ms, this message translates to:
+  /// **'Satu kuliah pada satu masa'**
+  String get kimpAddHint;
+
+  /// No description provided for @kimpChosenInfo.
+  ///
+  /// In ms, this message translates to:
+  /// **'Pastikan seluruh jadual kelihatan dan tulisan boleh dibaca. Tiada apa-apa disimpan sebelum anda semak dan sahkan.'**
+  String get kimpChosenInfo;
+
+  /// No description provided for @kimpFailRetryBodyPlain.
+  ///
+  /// In ms, this message translates to:
+  /// **'Awan MAXCOM tidak dapat menyiapkan bacaan jadual ini sekarang. Sila cuba lagi.'**
+  String get kimpFailRetryBodyPlain;
+
+  /// No description provided for @kimpKindImage.
+  ///
+  /// In ms, this message translates to:
+  /// **'Gambar'**
+  String get kimpKindImage;
+
+  /// No description provided for @kimpKindPdf.
+  ///
+  /// In ms, this message translates to:
+  /// **'PDF'**
+  String get kimpKindPdf;
+
+  /// No description provided for @kimpPageCount.
+  ///
+  /// In ms, this message translates to:
+  /// **'{count} halaman'**
+  String kimpPageCount(int count);
+
+  /// No description provided for @kimpWeekHead.
+  ///
+  /// In ms, this message translates to:
+  /// **'Minggu {n}: {from} hingga {to}'**
+  String kimpWeekHead(int n, String from, String to);
+
+  /// No description provided for @kimpTickedCount.
+  ///
+  /// In ms, this message translates to:
+  /// **'{count} kuliah ditanda'**
+  String kimpTickedCount(int count);
+
+  /// No description provided for @kimpReviewTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Semak jadual kuliah'**
+  String get kimpReviewTitle;
+
+  /// No description provided for @kimpHowChangeGap.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tukar jarak'**
+  String get kimpHowChangeGap;
+
+  /// No description provided for @kimpUseTimeForMissing.
+  ///
+  /// In ms, this message translates to:
+  /// **'Guna masa ini untuk {count} baris {month}'**
+  String kimpUseTimeForMissing(int count, String month);
+
+  /// No description provided for @kimpEditTimeRequired.
+  ///
+  /// In ms, this message translates to:
+  /// **'Masa (wajib)'**
+  String get kimpEditTimeRequired;
+
+  /// No description provided for @kimpEditTimeHint.
+  ///
+  /// In ms, this message translates to:
+  /// **'Contoh: 19:20'**
+  String get kimpEditTimeHint;
+
+  /// No description provided for @kimpEditTimeSave.
+  ///
+  /// In ms, this message translates to:
+  /// **'Simpan masa'**
+  String get kimpEditTimeSave;
+
+  /// No description provided for @kimpFromPoster.
+  ///
+  /// In ms, this message translates to:
+  /// **'Dari poster'**
+  String get kimpFromPoster;
+
+  /// No description provided for @kimpPosterName.
+  ///
+  /// In ms, this message translates to:
+  /// **'Nama di poster: {name}'**
+  String kimpPosterName(String name);
+
+  /// No description provided for @kimpConfirmFailed.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tidak dapat menyimpan sekarang. Semak sambungan internet dan cuba lagi. Mengetik Cuba lagi tidak menyimpan dua kali.'**
+  String get kimpConfirmFailed;
+
+  /// No description provided for @kimpUndoFailedTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Import belum dibatalkan'**
+  String get kimpUndoFailedTitle;
+
+  /// No description provided for @kimpUndoFailed.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tidak dapat membatalkan import sekarang. Semak sambungan internet dan cuba lagi.'**
+  String get kimpUndoFailed;
+
+  /// No description provided for @kimpConfirmLecturerFace.
+  ///
+  /// In ms, this message translates to:
+  /// **'{name} dengan gambar'**
+  String kimpConfirmLecturerFace(String name);
+
+  /// No description provided for @kimpConfirmLecturerNoFace.
+  ///
+  /// In ms, this message translates to:
+  /// **'{name} tanpa gambar'**
+  String kimpConfirmLecturerNoFace(String name);
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

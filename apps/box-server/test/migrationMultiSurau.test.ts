@@ -86,7 +86,7 @@ function tmp(): string {
 
 const NAME_019 = '019-multi-surau';
 /** Migrations numbered after 019 (themes 2026.11.9, renumbered from 019): they run in the same call. */
-const AFTER_019 = ['020-site-theme-support', '021-camera-secret', '022-people-relook', '023-youtube-box', '024-outbox-camera-mark', '025-poster-stretch-keep', '026-parked-settings', '027-deleted-people-phone', '028-box-name-follows-surau', '029-linked-boxes', '030-link-people', '031-live-sessions', '032-upload-session-key', '033-surau-sleep', '034-live-session-outputs'];
+const AFTER_019 = ['020-site-theme-support', '021-camera-secret', '022-people-relook', '023-youtube-box', '024-outbox-camera-mark', '025-poster-stretch-keep', '026-parked-settings', '027-deleted-people-phone', '028-box-name-follows-surau', '029-linked-boxes', '030-link-people', '031-live-sessions', '032-upload-session-key', '033-surau-sleep', '034-live-session-outputs', '035-live-notice', '036-kuliah-import'];
 
 /** The four tables db.ts created BEFORE migration 019 (old keys). */
 const LEGACY_TABLES = `
@@ -194,6 +194,10 @@ function counts(db: DatabaseSync): Record<string, number> {
     if (t === 'link_people' || t === 'live_sessions') continue;
     // 033 makes surau_resets and sync_nonces (both empty)
     if (t === 'surau_resets' || t === 'sync_nonces') continue;
+    // 035 makes live_notice (empty)
+    if (t === 'live_notice') continue;
+    // 036 makes the five timetable import tables (empty)
+    if (t.startsWith('kuliah_import')) continue;
     // 022 sets two one-time flags in sync_state; they are not data
     const where = t === 'sync_state' ? " WHERE key NOT IN ('people_resync', 'ids_push', 'poster_stretch_keep')" : '';
     out[t] = Number(one(db, `SELECT COUNT(*) AS n FROM "${t}"${where}`).n);

@@ -116,7 +116,7 @@
   background: var(--chip-cd-bg, var(--ink));
   color: var(--chip-cd-ink, var(--accent));
 }
-.stage:is([data-kind='content'], [data-kind='live']) .chip-cd b { font-size: 2.292rem; font-weight: 800; line-height: 1; }
+.stage:is([data-kind='content'], [data-kind='live']) .chip-cd > b { font-size: 2.292rem; font-weight: 800; line-height: 1; }
 .stage:is([data-kind='content'], [data-kind='live']) .chip-hg { flex: none; width: 1.042rem; height: 1.354rem; opacity: 0.85; }
 .stage:is([data-kind='content'], [data-kind='live']) .chip-cd--now { padding: 0 1.25rem; font-size: 1.458rem; font-weight: 800; }
 
@@ -565,4 +565,101 @@
     var(--gw) calc(var(--gw) * -1) 0 var(--outline-gold),
     calc(var(--gw) * -1) calc(var(--gw) * -1) 0 var(--outline-gold),
     var(--glow, 0 0 0 transparent);
+}
+
+/* ---- Flap cells (theme trait `digits: 'cells'`, and `flip`): structure only, no colour. A theme with cell digits sets
+   --flap-bg, --flap-fg, --flap-gap, --flap-gap-h and --flap-r, and the cell's own width, height, font-size and
+   line-height. At rest a cell is one static tile (`.fd`, the digit in `.fd__v`, a hinge line). For the 450 ms of a flip
+   the cell also holds three leaves (added and removed by the display, never here): the upper half with the old digit
+   folds away, the lower half with the old digit stays, the lower half with the new digit unfolds. Only transform moves,
+   once per changed digit; nothing runs between changes. */
+[data-flaps] {
+  display: inline-flex;
+  direction: ltr;
+}
+.fd {
+  position: relative;
+  display: inline-block;
+  text-align: center;
+}
+.fd__v {
+  display: block;
+}
+.fd-sep {
+  display: inline-block;
+  text-align: center;
+}
+.fd__hinge {
+  position: absolute;
+  inset-inline-start: 0;
+  inset-inline-end: 0;
+  top: 50%;
+  z-index: 4;
+  height: var(--flap-gap-h, 0.2rem);
+  margin-top: calc(var(--flap-gap-h, 0.2rem) / -2);
+  background: var(--flap-gap, transparent);
+  pointer-events: none;
+}
+.fd__leaf {
+  position: absolute;
+  inset-inline-start: 0;
+  inset-inline-end: 0;
+  height: 50%;
+  overflow: hidden;
+  background: var(--flap-bg, transparent);
+  color: var(--flap-fg, inherit);
+  pointer-events: none;
+}
+.fd__leaf > b {
+  position: absolute;
+  inset-inline-start: 0;
+  inset-inline-end: 0;
+  display: block;
+  height: 200%;
+  font: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+  text-align: center;
+}
+.fd__leaf--top {
+  top: 0;
+  z-index: 3;
+  border-radius: var(--flap-r, 0) var(--flap-r, 0) 0 0;
+  transform-origin: 50% 100%;
+  animation: fd-top 220ms ease-in both;
+}
+.fd__leaf--top > b {
+  top: 0;
+}
+.fd__leaf--keep,
+.fd__leaf--bot {
+  bottom: 0;
+  border-radius: 0 0 var(--flap-r, 0) var(--flap-r, 0);
+}
+.fd__leaf--keep > b,
+.fd__leaf--bot > b {
+  top: -100%;
+}
+.fd__leaf--keep {
+  z-index: 1;
+}
+.fd__leaf--bot {
+  z-index: 2;
+  transform: scaleY(0);
+  transform-origin: 50% 0;
+  animation: fd-bot 220ms ease-out 220ms both;
+}
+@keyframes fd-top {
+  from { transform: scaleY(1); }
+  to { transform: scaleY(0); }
+}
+@keyframes fd-bot {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fd__leaf {
+    display: none;
+    animation: none;
+  }
 }

@@ -1,7 +1,9 @@
 // The dashboard's "Siaran sedang berlangsung. Kongsi pautan" banner: shown to
 // every holder of `live:control` while the box has a live notice (a YouTube
-// live runs), whichever device started it. Read when the app opens or
-// resumes; there is no push in this release.
+// live runs), whichever device started it, on the surau Wi-Fi or through the cloud.
+// Read when the app opens or resumes, and while it is shown every few seconds
+// (`liveNoticePollIntervalProvider`) so it goes soon after the live ends; there
+// is no push.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

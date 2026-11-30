@@ -187,6 +187,16 @@ final Map<String, ErrorCodeText> kErrorCodeTexts = <String, ErrorCodeText>{
       '${s.impRow(_int(d, 'row'))}: ${importRowReason(s, '${d['field'] ?? 'row'}', '${d['reason'] ?? ''}') ?? s.ra2RowInvalid(rowFieldName(s, '${d['field'] ?? 'row'}'))}',
   'undo_blocked': (s, d) =>
       s.errcUndoBlocked('${d['date'] ?? ''}', '${d['by'] ?? ''}'),
+  // Timetable import (kuliahImport): the app's own sentences for the codes the box and cloud send; the import screens
+  // word the same refusals with a button of their own (lib/features/kuliah_import/fail_view.dart).
+  'limit_day': (s, d) => s.errcImportLimitDay,
+  'limit_month': (s, d) => s.errcImportLimitMonth,
+  'not_complete': (s, d) => s.errcImportNotComplete,
+  'reader_failed': (s, d) => s.errcImportReaderFailed,
+  'reader_stopped': (s, d) => s.errcImportReaderStopped,
+  'reader_unavailable': (s, d) => s.errcImportReaderUnavailable,
+  'reader_waiting': (s, d) => s.errcImportReaderWaiting,
+  'server_busy': (s, d) => s.errcServerBusy,
   // Themes.
   'gone': (s, d) => s.errcThemeGone,
   'in_use': (s, d) => s.errcThemeInUse,

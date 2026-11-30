@@ -969,6 +969,10 @@ void main() {
       expect(rig.whipPosts, isEmpty);
       expect(rig.audioCalls.single.deviceMic.enabled, isFalse);
       expect(rig.publisher.externalMix.deviceMic.enabled, isFalse);
+      // one sound: the microphone off means the camera sound is on, not silence
+      expect(rig.audioCalls.single.camera.enabled, isTrue);
+      expect(rig.audioCalls.single.camera.volume, greaterThan(0));
+      expect(rig.publisher.externalMix.camera.enabled, isTrue);
       expect(rig.publisher.externalState.notice, externalMicRefusedMessage());
       expect(rig.publisher.current.phase, PublisherPhase.live);
       await rig.publisher.stop();
@@ -1010,8 +1014,21 @@ void main() {
       await rig.publisher.stop();
     });
 
-    testWidgets('microphone lost with the camera at volume 0: no sound '
-        'message', (t) async {
+    testWidgets('microphone permission refused, camera without sound: the '
+        'live is silent and says so', (t) async {
+      final rig = Rig()..failMedia = true;
+      await rig.publisher.prepareExternal(const PublisherConfig(),
+          mix: mixOf(mic: true), cameraHasAudio: false);
+      await rig.publisher.start(Rig.targets);
+      await t.pump();
+      expect(rig.publisher.externalMix.camera.enabled, isFalse);
+      expect(rig.publisher.externalState.notice,
+          externalMicRefusedMessage(cameraHasAudio: false));
+      await rig.publisher.stop();
+    });
+
+    testWidgets('microphone lost with the camera at volume 0: the box still '
+        'falls back to the camera sound', (t) async {
       final rig = Rig();
       await rig.goLiveExternal(mix: mixOf(camera: 0, mic: true));
       rig.page.isVisible = false;
@@ -1019,7 +1036,7 @@ void main() {
       await t.pump();
       expect(
         rig.publisher.externalState.notice,
-        'Mikrofon iPad terputus. Siaran diteruskan tanpa bunyi.',
+        'Mikrofon iPad terputus. Siaran diteruskan dengan audio kamera.',
       );
       await rig.publisher.stop();
     });

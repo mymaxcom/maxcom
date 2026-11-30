@@ -60,6 +60,15 @@ class _Pub extends FakePublisher implements LiveMicControl {
   int failFirst = 0;
   int attempts = 0;
 
+  /// The engine cannot take a new mix (the box is not reached, say): the mix change is refused.
+  bool failMix = false;
+
+  @override
+  Future<void> setAudioMix(LiveAudioMix mix) async {
+    if (failMix) throw StateError('engine refused the mix');
+    await super.setAudioMix(mix);
+  }
+
   @override
   Future<bool> setMicrophone(String? deviceId) async {
     attempts++;
@@ -165,6 +174,31 @@ void main() {
     expect(toast.undo, isTrue);
     expect(MicAutoNotifier.toastText(toast, AppLang.ms), 'Mikrofon baharu: Rode Lavalier. Digunakan untuk siaran.');
     expect(t.seen.keys, ['built-in', 'usb-1']);
+    t.close();
+  });
+
+  test('a new mic whose mix change fails: put back, no "added" toast, no Batal', () async {
+    final t = _T();
+    (t.pub as _Pub).emit(t.pub.current.copyWith(phase: PublisherPhase.live));
+    (t.pub as _Pub).failMix = true;
+    await t.boot();
+    await t.change([_builtIn, _rode]);
+    expect(t.micMix.enabled, isFalse, reason: 'the mix is back as it was');
+    expect(t.st.toast, isNull);
+    expect(t.c.read(liveSourceProvider).error, isNull, reason: 'a change nobody asked for shows no banner');
+    await t.n.undo();
+    expect(t.micMix.enabled, isFalse);
+    t.close();
+  });
+
+  test('a new mic whose mix change fails leaves an unrelated banner on screen as it was', () async {
+    final t = _T();
+    (t.pub as _Pub).emit(t.pub.current.copyWith(phase: PublisherPhase.live));
+    (t.pub as _Pub).failMix = true;
+    await t.boot();
+    t.c.read(liveSourceProvider.notifier).state = t.c.read(liveSourceProvider).copyWith(error: 'banner from before');
+    await t.change([_builtIn, _rode]);
+    expect(t.c.read(liveSourceProvider).error, 'banner from before');
     t.close();
   });
 

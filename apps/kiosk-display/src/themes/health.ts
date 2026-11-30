@@ -3,7 +3,7 @@
 import { PROTECTED } from '@surau/core';
 import type { KioskTemplateId, ProtectedEl, ScreenId } from '@surau/core';
 import type { StageScreenId } from '../screens/screenId.ts';
-import minSizes from './minSizes.json';
+import minSizes from './minSizes.json' with { type: 'json' };
 
 export interface ElMetrics {
   displayed: boolean;
@@ -143,6 +143,24 @@ function gradientStops(value: string): RGBA[] {
 
 const MAX_CANDIDATES = 32;
 
+/** A layer drawn at less than this opacity (its own times its ancestors', down to the stage) is not a backdrop: nothing of it is seen. */
+export const LAYER_MIN_OPACITY = 0.02;
+/** The alpha of a layer's colour as it shows: the alpha of the paint times the opacity of the layer, held to 0..1. */
+export function layerAlpha(alpha: number, opacity: number): number {
+  const a = alpha * opacity;
+  return Number.isFinite(a) ? Math.min(1, Math.max(0, a)) : 0;
+}
+/** The product of the computed opacity of an element and its ancestors, down to the stage. */
+function layerOpacity(node: Element): number {
+  let o = 1;
+  for (let n: Element | null = node; n !== null; n = n.parentElement) {
+    const v = parseFloat(getComputedStyle(n).opacity);
+    o *= Number.isFinite(v) ? v : 1;
+    if (n.classList.contains('stage')) break;
+  }
+  return o;
+}
+
 /** A picture that comes from a pack (a url under /themes/ or a blob in the preview); the base theme's own pictures are its business. */
 const PACK_PICTURE = /url\([^)]*(?:\/themes\/|blob:)/i;
 const PICTURE_TAGS = new Set(['IMG', 'VIDEO', 'CANVAS', 'SVG', 'PICTURE']);
@@ -186,7 +204,11 @@ export function backdropOf(el: Element): { candidates: RGBA[] | null; picture: b
     const node = below[i]!;
     if (PICTURE_TAGS.has(node.tagName.toUpperCase())) { candidates = null; picture = false; continue; }
     const cs = getComputedStyle(node);
-    const c = parseColor(cs.backgroundColor);
+    // a layer that is not drawn (no opacity down to the stage, or not visible) is no backdrop; any other counts by its opacity
+    const op = layerOpacity(node);
+    if (!(op >= LAYER_MIN_OPACITY) || cs.visibility !== 'visible') continue;
+    const bg = parseColor(cs.backgroundColor);
+    const c: RGBA | null = bg === null ? null : [bg[0], bg[1], bg[2], layerAlpha(bg[3], op)];
     const img = cs.backgroundImage;
     const hasImg = img !== 'none' && img !== '';
     if (c !== null && c[3] > 0) {
@@ -199,7 +221,8 @@ export function backdropOf(el: Element): { candidates: RGBA[] | null; picture: b
       const stops = /url\(/i.test(img) ? [] : gradientStops(img);
       if (stops.length === 0) { candidates = null; continue; } // a picture of the base theme: its own business
       const next: RGBA[] = [];
-      for (const st of stops) {
+      for (const stop of stops) {
+        const st: RGBA = [stop[0], stop[1], stop[2], layerAlpha(stop[3], op)];
         if (candidates !== null) for (const u of candidates) next.push(over(st, u));
         else if (st[3] >= 0.99) next.push(st);
         else { next.length = 0; candidates = null; break; }
@@ -443,6 +466,14 @@ export function applyPlates(stage: Element): void {
   }
 }
 
+/** True when `e` or an ancestor below `root` carries aria-hidden="true" (the measured element's own attribute is not looked at). */
+function hiddenWithin(e: Element, root: Element): boolean {
+  for (let cur: Element | null = e; cur !== null && cur !== root; cur = cur.parentElement) {
+    if (cur.getAttribute('aria-hidden') === 'true') return true;
+  }
+  return false;
+}
+
 export const realMeasure: Measure = (el) => {
   const root = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
   const cs = getComputedStyle(el);
@@ -454,7 +485,8 @@ export const realMeasure: Measure = (el) => {
   // The element itself and every element inside it that carries text: at a size and in a colour that show, over a background that reads.
   let textHidden = false;
   // (what is not rendered at all, such as the Arabic extras a theme keeps at display: none, is not visible text)
-  const textEls = [el, ...el.querySelectorAll('*')].filter((e) => ownText(e) !== '' && e.getClientRects().length > 0 && getComputedStyle(e).visibility === 'visible');
+  // (nor is text under aria-hidden inside the element: the flip leaves, which are decoration mid-flip and never read)
+  const textEls = [el, ...el.querySelectorAll('*')].filter((e) => !hiddenWithin(e, el) && ownText(e) !== '' && e.getClientRects().length > 0 && getComputedStyle(e).visibility === 'visible');
   const shown: Element[] = [];
   const opNow = new Map<Element, number>();
   for (const t of textEls) {

@@ -169,4 +169,26 @@ describe('cloud theme store (store level)', () => {
     expect(y).toEqual(x);
     expect(n).toBe(1);
   });
+
+  it('R1: a cloud store start retires a pack named like a built-in in one surau and leaves every other pack served', async () => {
+    const { app, dir } = mk();
+    const z = pack();
+    syncPack(app, dir, 'sdm-b', z);
+    syncPack(app, dir, 'sdm-c', pack('other'));
+    // sdm-c also holds an upload from before this release, named like a built-in theme now (written as the old cloud wrote it)
+    const row = app.surau.db.prepare("SELECT json FROM settings WHERE surau_id = 'sdm-c' AND feature = 'themeStyle'").get();
+    const stored = JSON.parse(String(row?.json)) as { packs: Record<string, unknown> };
+    stored.packs.flipboard = { ...(stored.packs['hijau-siti'] as object), title: 'Flipboard lama' };
+    app.surau.db.prepare("UPDATE settings SET json = ? WHERE surau_id = 'sdm-c' AND feature = 'themeStyle'").run(JSON.stringify(stored));
+    expect(Object.keys(getSettings(app.surau.db, 'sdm-c').themeStyle.packs)).toEqual(['hijau-siti']);
+    const store = createThemeStore({ db: app.surau.db, dataDir: dir, now: () => new Date(), role: 'cloud' });
+    const after = JSON.parse(String(app.surau.db.prepare("SELECT json FROM settings WHERE surau_id = 'sdm-c' AND feature = 'themeStyle'").get()?.json)) as { packs: Record<string, unknown> };
+    expect(after.packs.flipboard).toEqual({ removed: true });
+    expect(Object.keys(getSettings(app.surau.db, 'sdm-c').themeStyle.packs)).toEqual(['hijau-siti']);
+    expect(await store.ensureExtracted('hijau-siti', 'sdm-c')).not.toBeNull();
+    const r = await app.inject({ method: 'GET', url: `/themes/hijau-siti/${hashOfZip(z)}/bundle.css` });
+    expect(r.statusCode, r.body).toBe(200);
+    // the other surau's record was never touched
+    expect(Object.keys(getSettings(app.surau.db, 'sdm-b').themeStyle.packs)).toEqual(['hijau-siti']);
+  });
 });

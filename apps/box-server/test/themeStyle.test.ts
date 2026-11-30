@@ -140,7 +140,7 @@ describe('themeStyle on the box', () => {
 
   it('health reports theme support to everyone', async () => {
     const { app } = makeApp();
-    const want = { contract: 1, builtIn: ['default', 'colourful', 'creative', 'oldschool', 'minimal', 'arabic'] };
+    const want = { contract: 1, builtIn: ['default', 'colourful', 'creative', 'oldschool', 'minimal', 'arabic', 'bar', 'flipboard'] };
     const anon = await app.inject({ method: 'GET', url: '/api/health', headers: { authorization: 'Bearer nope' } });
     expect(anon.json().themes).toEqual(want);
     const full = await app.inject({ method: 'GET', url: '/api/health' });

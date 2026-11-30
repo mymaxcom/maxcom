@@ -2,6 +2,7 @@ import type { KioskState, PrayerName, Settings } from '@surau/core';
 import { fmtPrayerTime, prayerLabel } from '../format.ts';
 import { PRAYER_AR, t } from '../i18n.ts';
 import type { Lang } from '../i18n.ts';
+import { useThemeTraits } from '../themes/traits.ts';
 import { cellOf, visibleNextOf, visiblePrayers } from './visibleNext.ts';
 
 const MINOR = new Set<PrayerName>(['imsak', 'syuruk']);
@@ -25,13 +26,16 @@ export interface PrayerBarProps {
  * Bottom frosted bar: seven cells (five or six when Tetapan hides Imsak or Syuruk). Outside a prayer the next prayer
  * is filled with the accent; while a prayer is in progress (azan, iqamah, solat, khutbah, tarawih) that prayer keeps
  * the highlight. No countdown inside the cell (theme round 2, rule 7): the big countdown and the chip say how long.
+ * A theme with a bar tag adds one short line to the highlighted cell: "next" or, while a prayer is in progress, "now".
  */
 export function PrayerBar({ state, settings, lang, now, dimmed = false, compact = false, tz = 'Asia/Kuala_Lumpur' }: PrayerBarProps) {
+  const barTag = useThemeTraits().barTag;
   const day = state.today;
   if (!day) return null;
   const pb = settings.prayerBar;
   const timeFormat = pb.timeFormat === '24h' ? '24h' : '12h';
   const inProgress = IN_PROGRESS.has(state.phase) && !!state.prayer;
+  const tagText = inProgress ? t('barNow', lang) : t('barNext', lang);
   const currentCell: PrayerName | null = inProgress ? cellOf(state.prayer) : cellOf(state.next?.name);
 
   const cells = visiblePrayers(settings);
@@ -64,6 +68,7 @@ export function PrayerBar({ state, settings, lang, now, dimmed = false, compact 
               <span class="pcell-ar arab">{PRAYER_AR[label]}</span>
               <span class="pcell-label">{prayerLabel(label, lang)}</span>
               <span class="pcell-time num" data-must="">{fmtPrayerTime(day.times[p], timeFormat)}</span>
+              {barTag && isCurrent ? <span class="pcell-tag">{tagText}</span> : null}
             </div>
           );
         })}
@@ -88,6 +93,7 @@ export function PrayerBar({ state, settings, lang, now, dimmed = false, compact 
             <span class="pcell-ar arab">{PRAYER_AR[label]}</span>
             <span class="pcell__label" data-must="">{prayerLabel(label, lang)}</span>
             <span class="pcell__time num" data-must="">{fmtPrayerTime(day.times[p], timeFormat)}</span>
+            {barTag && isCurrent ? <span class="pcell-tag">{tagText}</span> : null}
           </div>
         );
       })}

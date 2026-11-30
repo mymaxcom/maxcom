@@ -103,8 +103,12 @@ android {
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName(if (isOpsBuild) "ops" else "release")
-            isMinifyEnabled = false
-            isShrinkResources = false
+            // R8 code shrinking, renaming and resource shrinking (2026.11.16). Play flagged the earlier builds for 0% obfuscation.
+            // What reflection, JNI or the manifest reaches by name is kept in proguard-rules.pro. The mapping file for the
+            // Play upload is written to build/app/outputs/mapping/release/mapping.txt (the AAB also carries it inside).
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
 }

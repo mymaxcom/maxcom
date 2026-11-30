@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { connect as netConnect } from 'node:net';
 import type { FastifyInstance } from 'fastify';
-import { THEME_BUNDLE_FORMAT } from '@surau/core';
+import { THEME_BUNDLE_FORMAT, themeOfferable } from '@surau/core';
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.ts';
 import { CSP } from '../src/securityHeaders.ts';
@@ -300,5 +300,37 @@ Connection: close
     const b = await app.inject({ method: 'GET', url: '/api/kiosk/bundle' });
     expect(b.statusCode).toBe(200);
     expect(JSON.stringify(b.json())).toContain('hijau-siti');
+  });
+});
+
+describe('the newer built-in themes and older boxes', () => {
+  const SIX = ['default', 'colourful', 'creative', 'oldschool', 'minimal', 'arabic'];
+  const setSupport = (db: { prepare(sql: string): { run(...a: unknown[]): unknown } }, boxes: unknown): void => {
+    const put = db.prepare('INSERT INTO sync_state (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value');
+    put.run('linked', '1');
+    put.run('theme_support_json', JSON.stringify(boxes));
+    put.run('theme_support_at', new Date().toISOString());
+  };
+
+  it('an older box that lists six themes makes bar and flipboard not offerable', async () => {
+    const { app, admin } = await setup();
+    setSupport(app.surau.db, [{ boxId: 'o'.repeat(16), name: 'Peti lama', contract: 1, builtIn: SIX }]);
+    const s = (await app.inject({ method: 'GET', url: '/api/themes/support', headers: admin })).json();
+    expect(s.complete).toBe(true);
+    expect(s.builtIn).toEqual([...SIX, 'bar', 'flipboard']);
+    expect(s.boxes).toHaveLength(2);
+    expect(themeOfferable(s, { contract: 1, builtIn: 'bar' })).toBe(false);
+    expect(themeOfferable(s, { contract: 1, builtIn: 'flipboard' })).toBe(false);
+    // the six it does list stay offerable, and so does an uploaded pack (contract 1)
+    expect(themeOfferable(s, { contract: 1, builtIn: 'arabic' })).toBe(true);
+    expect(themeOfferable(s, { contract: 1 })).toBe(true);
+  });
+
+  it('when every box lists eight, bar and flipboard are offerable', async () => {
+    const { app, admin } = await setup();
+    setSupport(app.surau.db, [{ boxId: 'n'.repeat(16), name: 'Box baru', contract: 1, builtIn: [...SIX, 'bar', 'flipboard'] }]);
+    const s = (await app.inject({ method: 'GET', url: '/api/themes/support', headers: admin })).json();
+    expect(themeOfferable(s, { contract: 1, builtIn: 'bar' })).toBe(true);
+    expect(themeOfferable(s, { contract: 1, builtIn: 'flipboard' })).toBe(true);
   });
 });

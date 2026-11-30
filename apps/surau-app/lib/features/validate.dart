@@ -102,13 +102,28 @@ const Set<String> _sourceKeys = {
 String _leafRuleName(String top, String k) =>
     _sourceKeys.contains(top) ? 'ds.$k' : top;
 
-/// Core's `ruleFor(name)`; null when the name has no extra constraint.
-SettingRule? ruleFor(String name) {
+/// Ranges that belong to one feature's leaf, keyed 'feature.name' (core's `FEATURE_LEAF_RULES`): they beat the
+/// name rule, so the isyraq leaves of the same names keep 0..120.
+const Map<String, SettingRule> _featureLeafRules = {
+  'dhuha.durationMinutes': SettingRule.int(1, 30),
+  'dhuha.minutesAfterSyuruk': SettingRule.int(15, 60),
+};
+
+/// Core's `ruleFor(name, feature)`; null when the name has no extra constraint.
+SettingRule? ruleFor(String name, [String? feature]) {
+  if (feature != null) {
+    final own = _featureLeafRules['$feature.$name'];
+    if (own != null) return own;
+  }
   if (name == 'segmentMinutes') return const SettingRule.int(5, 60);
   // Explicit cases first: both names also match the generic minutes rule below.
   if (name == 'adjustMinutes') return const SettingRule.int(-30, 30);
   if (name == 'imsakMinutes') return const SettingRule.int(5, 20);
   if (name == 'startAfterMinutes') return const SettingRule.int(0, 30);
+  if (name == 'importGapMinutes') return const SettingRule.int(5, 45);
+  if (name == 'importRoundMinutes') {
+    return const SettingRule.intOf(['0', '5', '10']);
+  }
   if (name == 'minutes' ||
       name.startsWith('minutes') ||
       name.endsWith('Minutes')) {
@@ -583,12 +598,12 @@ String? imageRefError(Object? v, {bool allowSquare = false, S? s}) {
   return null;
 }
 
-String? _leafError(String path, String name, Object? v, Object? d, S s) {
+String? _leafError(String path, String name, Object? v, Object? d, S s, [String? feature]) {
   // The logo holds an image: empty (none), a plain asset id or an adjusted image.
   if (name == 'logo') {
     return v == '' ? null : imageRefError(v, allowSquare: true, s: s);
   }
-  final rule = ruleFor(name);
+  final rule = ruleFor(name, feature);
   if (d is bool) return v is bool ? null : s.valBool;
   if (d is num) {
     if (rule != null && rule.type == SettingRuleType.intOf) {
@@ -791,7 +806,7 @@ ValidationResult validateFeatureSettings(
     if (_isPlain(dv)) {
       _checkObject(k, k, patch[k], dv as Map<Object?, Object?>, errors, l);
     } else {
-      final e = _leafError(k, k, patch[k], dv, l);
+      final e = _leafError(k, k, patch[k], dv, l, key);
       if (e != null) errors.add(SettingError(k, e));
     }
   }

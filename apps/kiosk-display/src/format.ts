@@ -90,8 +90,21 @@ const LABELS: Record<string, string> = {
   isyak: 'Isyak',
 };
 
-/** Prayer names stay Malay in Malay and English; Arabic uses the Arabic names. */
+/** English display names: the international forms. Keys stay the Malay ids. */
+const LABELS_EN: Record<string, string> = {
+  imsak: 'Imsak',
+  subuh: 'Fajr',
+  syuruk: 'Sunrise',
+  zohor: 'Dhuhr',
+  jumaat: "Jumu'ah",
+  asar: 'Asr',
+  maghrib: 'Maghrib',
+  isyak: 'Isha',
+};
+
+/** Prayer names: Malay in Malay, the international forms in English, the Arabic names in Arabic. */
 export function prayerLabel(name: string, lang: Lang): string {
+  if (lang === 'en') return LABELS_EN[name] ?? LABELS[name] ?? name;
   if (lang === 'ar') return (PRAYER_AR as Record<string, string>)[name] ?? LABELS[name] ?? name;
   return LABELS[name] ?? name;
 }

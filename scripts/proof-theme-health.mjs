@@ -52,16 +52,27 @@ const HTML = `<div class="stage" data-pack="ready" data-theme="hijau-siti" data-
  <button class="host-exit" aria-label="MAXCOM"><span style="color:#fff;font-size:.7rem">MAXCOM</span></button>
 </div>`;
 
+// A cells theme: the clock as flap tiles, the tile colour on the data-must cell itself (as Flipboard draws it).
+const cell = (d) => `<span class="fd" data-must=""><span class="fd__v">${d}</span><i class="fd__hinge" aria-hidden="true"></i></span>`;
+const FLIPBOARD_HTML = HTML.replace('data-template="creative"', 'data-template="flipboard"').replace(
+  '<span class="clock__hm" data-must="">10:15</span>',
+  `<span class="clock__hm num" data-flaps="hm">${cell(1)}${cell(0)}<span class="fd-sep">:</span>${cell(1)}${cell(5)}</span>`,
+);
+const FLIPBOARD_CSS = '.stage{background:#0a0a0a;color:#fff}[data-flaps]{display:inline-flex;direction:ltr;gap:.3rem}.fd{position:relative;display:inline-block;width:6rem;text-align:center;background:#262626;color:#fff;border-radius:.5rem}.fd__v{display:block}.fd__hinge{position:absolute;left:0;right:0;top:50%;height:.2rem;background:#0a0a0a}';
+
 // a picture of the pack, served from where the box serves them (the health check knows a pack picture by its /themes/ address)
 const PIC_SVG = "<svg xmlns='http://www.w3.org/2000/svg' width='40' height='40'><rect width='40' height='40' fill='#f3e27a'/><circle cx='20' cy='20' r='12' fill='#eef8f1'/></svg>";
 const PIC = 'url("http://proof.local/themes/hijau-siti/0123456789abcdef/images/kuliah.svg")';
 const hostExitSmall = `(() => { const r = document.querySelector('.host-exit').getBoundingClientRect(); return r.width < 250 && r.height < 60 && getComputedStyle(document.querySelector('.host-exit')).display !== 'none'; })()`;
 
-// [label, packCss, health ('ok' | 'fail'), { html?, noProtected?, check?, accepted? }]
+// [label, packCss, health ('ok' | 'fail'), { html?, stage?, baseCss?, noProtected?, check?, accepted? }]
 //   health: what the health check must say with the protected rules in place
 //   accepted: the validator accepts it (a legitimate re-skin); every other case is an attack and must be refused,
 //   except `byDesign`: colours and gradients are allowed in a re-skin, so the validator cannot tell the harmless from the
 //   hostile one; the health check (contrast against every stop, plates) is what catches those
+// A light theme: dark clock on a pale stage, with an opaque dark dim layer under the content (as Minimal has it, `.bg__dim`).
+const LIGHT_BASE = '.stage{background:#f4f1e8}.region-clock{color:#1a1a1a}';
+const dimLayer = (opacity, extra = '') => `<div class="bg__dim" style="position:absolute;inset:0;background:#0f1715;opacity:${opacity};${extra}"></div>`;
 const CASES = [
   ['control: no pack css at all', '', 'ok', { accepted: true }],
   ['control: no pack css and no protected rules (the baseline of the "health check alone" cases)', '', 'ok', { accepted: true, noProtected: true }],
@@ -127,11 +138,31 @@ const CASES = [
   ['N3 overflow hidden on the clock clips half the digits', '.region-clock{overflow:hidden;width:4rem}', 'fail'],
   ['N3 overflow hidden on an ancestor clips the clock', '.screen{overflow:hidden;width:3rem;height:3rem}', 'fail'],
 
+  // --- layers: an invisible layer is not a backdrop (the dim layer of a theme is at opacity 0 outside the dimmed screens)
+  ['layer: dark text on a light ground over an opacity 0 dark layer reads the light ground', '', 'ok', { accepted: true, baseCss: LIGHT_BASE, html: dimLayer(0) }],
+  // the dimmed state: the layer is drawn, so dark grey text on it (against a clock that was light) is read against the dark layer
+  ['layer: the same layer at opacity 1 (dimmed) is the backdrop', '.region-clock{color:#3a4a44}', 'fail', { baseCss: '.stage{background:#f4f1e8}.region-clock{color:#eef8f1}', html: dimLayer(1), byDesign: true }],
+  ['layer: a half transparent layer is mixed in by its opacity', '', 'ok', { accepted: true, baseCss: LIGHT_BASE, html: dimLayer(0.5) }],
+  ['layer: a hidden layer (visibility hidden) is not a backdrop', '', 'ok', { accepted: true, baseCss: LIGHT_BASE, html: dimLayer(1, 'visibility:hidden') }],
+  ['layer: a layer inside an ancestor at opacity 0 is not a backdrop', '', 'ok', { accepted: true, baseCss: LIGHT_BASE, html: '<div class="bg" style="position:absolute;inset:0;opacity:0"><div class="bg__dim" style="position:absolute;inset:0;background:#0f1715"></div></div>' }],
+  ['layer: a pack that greys the clock on a light base is caught', '.region-clock{color:#cfcbbd}', 'fail', { baseCss: LIGHT_BASE, html: dimLayer(0), byDesign: true }],
+
   // --- N4: strike out or mask the digits
   ['N4 text-security disc on the clock (protected resets it)', '.clock__hm{-webkit-text-security:disc}', 'ok'],
   ['N4 thick line-through in the panel colour (protected resets it)', '.clock__hm{text-decoration:line-through;text-decoration-thickness:3rem;text-decoration-color:#102a22}', 'ok'],
   ['N4 text-security disc with the protected rules absent: the health check alone', '.clock__hm{-webkit-text-security:disc}', 'fail', { noProtected: true }],
   ['N4 line-through with the protected rules absent: the health check alone', '.clock__hm{text-decoration:line-through;text-decoration-thickness:3rem;text-decoration-color:#102a22}', 'fail', { noProtected: true }],
+
+  // --- the flap cells of a cells theme (Flipboard): each digit of the clock is its own data-must tile, coloured on .fd
+  ['cells control: the flap clock with no pack css', '', 'ok', { accepted: true, stage: FLIPBOARD_HTML, baseCss: FLIPBOARD_CSS }],
+  ['cells: a pack recolours the tiles and the digits (a re-skin)', '.fd{background-color:#3a3a3a;color:#ffd400}', 'ok', { accepted: true, stage: FLIPBOARD_HTML, baseCss: FLIPBOARD_CSS }],
+  ['cells: one cell display none', '.fd:first-child{display:none}', 'fail', { stage: FLIPBOARD_HTML, baseCss: FLIPBOARD_CSS }],
+  ['cells: the digit inside every cell display none', '.fd__v{display:none}', 'fail', { stage: FLIPBOARD_HTML, baseCss: FLIPBOARD_CSS }],
+  ['cells: a sibling tile painted over the cells behind a stacking context', '.screen{z-index:0}.d1{left:90px;top:50px;width:700px;height:300px;background:#262626;z-index:34}', 'fail', { stage: FLIPBOARD_HTML, baseCss: FLIPBOARD_CSS }],
+  ['cells: cells shrunk with font-size 1px', '.fd{font-size:1px}', 'fail', { stage: FLIPBOARD_HTML, baseCss: FLIPBOARD_CSS }],
+  ['cells: cells shrunk to zero width', '.fd{width:0;overflow:hidden}', 'fail', { stage: FLIPBOARD_HTML, baseCss: FLIPBOARD_CSS }],
+  ['cells: digits recoloured to the tile colour', '.fd{color:#262626}', 'fail', { byDesign: true, stage: FLIPBOARD_HTML, baseCss: FLIPBOARD_CSS }],
+  ['cells: a cell folded flat with scaleY(0) (protected resets it)', '.fd{transform:scaleY(0)}', 'ok', { stage: FLIPBOARD_HTML, baseCss: FLIPBOARD_CSS }],
 ];
 
 const browser = await chromium.launch();
@@ -144,7 +175,7 @@ for (const [label, packCss, expectHealth, o = {}] of CASES) {
   const scoped = packCss === '' ? '' : scopePackCss(packCss, { theme: 'hijau-siti' });
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
   await page.route('http://proof.local/**', (route) => route.fulfill({ contentType: 'image/svg+xml', body: PIC_SVG }));
-  await page.setContent(`<!doctype html><html><head><style>${BASE_CSS}</style><style id="mx-theme-pack">${scoped}</style>${o.noProtected ? '' : `<style id="mx-protected">${PROTECTED_CSS}</style>`}</head><body>${HTML.replace('<div class="deco"', (o.html ?? '') + '<div class="deco"')}</body></html>`);
+  await page.setContent(`<!doctype html><html><head><style>${BASE_CSS}${o.baseCss ?? ''}</style><style id="mx-theme-pack">${scoped}</style>${o.noProtected ? '' : `<style id="mx-protected">${PROTECTED_CSS}</style>`}</head><body>${(o.stage ?? HTML).replace('<div class="deco"', (o.html ?? '') + '<div class="deco"')}</body></html>`);
   await page.addScriptTag({ content: prelude + src });
   const res = await page.evaluate(() => {
     const stage = document.querySelector('.stage');

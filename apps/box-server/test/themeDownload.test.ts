@@ -29,7 +29,7 @@ async function setup(): Promise<{ app: FastifyInstance; dir: string; admin: Logi
   const dir = mkdtempSync(join(tmpdir(), 'surau-themedl-'));
   dirs.push(dir);
   const staticDir = join(dir, 'kiosk-dist');
-  for (const id of ['default', 'colourful', 'creative', 'oldschool', 'minimal']) {
+  for (const id of ['default', 'colourful', 'creative', 'oldschool', 'minimal', 'arabic', 'bar', 'flipboard']) {
     mkdirSync(join(staticDir, 'builtin-themes', id), { recursive: true });
     cpSync(join(KIOSK_THEMES, id, 'theme.json'), join(staticDir, 'builtin-themes', id, 'theme.json'));
     cpSync(join(KIOSK_THEMES, id, 'theme.css'), join(staticDir, 'builtin-themes', id, 'theme.css'));
@@ -177,5 +177,51 @@ describe('theme download', () => {
     const login = await loginAs(app, 'admin');
     const r = await get(app, login.headers, '/api/themes/creative/pack?as=x-y');
     expect(r.statusCode).toBe(500);
+  });
+});
+
+describe('starting packs on the newer built-in themes', () => {
+  it('a starting pack on bar downloads and validates', async () => {
+    const { app, admin } = await setup();
+    putFeature(app.surau.db, 'surauInfo', { name: 'Surau Contoh' }, 'test', undefined, LOCAL_SURAU_ID);
+    const r = await get(app, admin, '/api/themes/bar/pack?bake=0&as=bar-surau');
+    expect(r.statusCode, r.body).toBe(200);
+    expect(r.headers['content-disposition']).toBe('attachment; filename="bar-surau.maxtheme"');
+    const p = readPack(r.rawPayload);
+    expect(p.manifest).toMatchObject({ name: 'bar-surau', title: 'Bar (Surau Contoh)', version: 1, contract: 1, base: 'bar', defaults: { semua: { shade: 35 } } });
+    expect(validatePack(r.rawPayload, ctx).report.ok).toBe(true);
+  });
+
+  it("a starting pack on flipboard with the surau's menu values baked in validates", async () => {
+    const { app, dir, admin } = await setup();
+    const pic = putAsset(app.surau.db, dir, jpeg(100, 60, 5), 'image/jpeg', 'u');
+    putFeature(app.surau.db, 'themeStyle', { styles: { flipboard: { semua: { accent: '#e0b800', scale: 'L' }, skrin: { kuliah: { shade: 55, bgImage: pic.id } } } } }, 'u', undefined, LOCAL_SURAU_ID);
+    const r = await get(app, admin, '/api/themes/flipboard/pack?as=flipboard-saya');
+    expect(r.statusCode, r.body).toBe(200);
+    const p = readPack(r.rawPayload);
+    expect(p.manifest).toMatchObject({ name: 'flipboard-saya', base: 'flipboard', title: expect.stringContaining('Flipboard') });
+    expect(p.manifest.defaults).toEqual({ semua: { shade: 35, accent: '#e0b800', scale: 'L' }, skrin: { kuliah: { shade: 55 } } });
+    expect(p.images.get('kuliah')).toMatchObject({ ext: 'jpg' });
+    expect(validatePack(r.rawPayload, ctx).report.ok).toBe(true);
+  });
+
+  it('a pack on base flipboard installs', async () => {
+    const { app, admin } = await setup();
+    const z = zip({ 'theme.json': json({ name: 'flipboard-hijau', title: 'Flipboard Hijau', base: 'flipboard' }), 'theme.css': '.stage{--accent:#0a0}' });
+    await installPack(app, admin, z);
+    expect(getSettings(app.surau.db, LOCAL_SURAU_ID).themeStyle.packs['flipboard-hijau']).toMatchObject({ base: 'flipboard', title: 'Flipboard Hijau' });
+    const j = zip({ 'theme.json': json({ name: 'bar-biru', title: 'Bar Biru', base: 'bar' }), 'theme.css': '' });
+    await installPack(app, admin, j);
+    expect(getSettings(app.surau.db, LOCAL_SURAU_ID).themeStyle.packs['bar-biru']).toMatchObject({ base: 'bar' });
+  });
+
+  it('the names bar and flipboard are reserved', async () => {
+    const { app, admin } = await setup();
+    for (const as of ['bar', 'flipboard']) {
+      expect((await get(app, admin, `/api/themes/creative/pack?as=${as}`)).statusCode, as).toBe(400);
+      const c = await app.inject({ method: 'POST', url: '/api/themes/check', headers: { ...admin, 'content-type': PACK_MIME }, payload: zip({ 'theme.json': json({ name: as, base: 'bar' }), 'theme.css': '' }) });
+      expect(c.json().stagedId, as).toBeNull();
+      expect(c.json().errors?.[0]?.code ?? c.json().report?.errors?.[0]?.code, as).toBe('reserved_name');
+    }
   });
 });

@@ -1,8 +1,10 @@
 import type { KioskState } from '@surau/core';
 import type { KioskView } from '../data/kiosk.ts';
-import { fmtClock, prayerLabel } from '../format.ts';
+import { fmtClock, fmtCountdown, prayerLabel } from '../format.ts';
 import { PRAYER_AR, t } from '../i18n.ts';
 import type { Lang } from '../i18n.ts';
+import { useThemeTraits } from '../themes/traits.ts';
+import { FlapText } from './FlapText.tsx';
 import { justInOf, visibleNextOf } from './visibleNext.ts';
 
 export interface NextChipProps {
@@ -45,9 +47,11 @@ function Hourglass() {
  * The next-prayer chip of the content and live screens: the Arabic name (shown by themes that turn it on), the name and
  * the time of the next prayer the strip highlights (a hidden Imsak or Syuruk is skipped), then an hourglass and the time
  * left (`chipLeft`). For three minutes after a prayer time it names that prayer and says "Masuk waktu" instead
- * (`.is-now`, rule 6), then moves on to the next prayer.
+ * (`.is-now`, rule 6), then moves on to the next prayer. A theme with a persistent side counts hours, minutes and
+ * seconds (`fmtCountdown`) in place of `chipLeft`, and one with cell digits draws that count as flap cells.
  */
 export function NextChip({ view, lang, testId }: NextChipProps) {
+  const traits = useThemeTraits();
   const { state, settings, now, tz } = view;
   const timeFormat = settings.prayerBar.timeFormat === '24h' ? '24h' : '12h';
   const showSeconds = settings.clock.showSeconds === true;
@@ -56,6 +60,8 @@ export function NextChip({ view, lang, testId }: NextChipProps) {
   if (!next) return null;
   const c = fmtClock(next.at, timeFormat, false, lang, tz);
   const ar = (PRAYER_AR as Record<string, string>)[next.name] ?? '';
+  const ms = next.at.getTime() - now.getTime();
+  const left = traits.side === 'persistent' ? fmtCountdown(ms) : chipLeft(ms, showSeconds);
   return (
     <div class={`region-next next--chip${justIn ? ' is-now' : ''}`} data-role="next" data-testid={testId}>
       {ar !== '' ? <span class="next-ar arab">{ar}</span> : null}
@@ -69,7 +75,9 @@ export function NextChip({ view, lang, testId }: NextChipProps) {
       ) : (
         <span class="chip-cd" role="timer">
           <Hourglass />
-          <b class="num">{chipLeft(next.at.getTime() - now.getTime(), showSeconds)}</b>
+          <b class="num" data-flaps={traits.digits === 'cells' ? 'cd' : undefined}>
+            {traits.digits === 'cells' ? <FlapText text={left} kind="cd" /> : left}
+          </b>
         </span>
       )}
     </div>

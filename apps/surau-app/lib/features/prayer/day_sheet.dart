@@ -5,9 +5,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/providers.dart' show settingsProvider;
 import '../../app/theme.dart';
 import '../../l10n/generated/s.dart';
 import '../../screens/widgets/pieces.dart';
+import 'dhuha_time.dart';
 import 'location_screen.dart';
 import 'prayer_repository.dart';
 import 'prayer_names.dart';
@@ -146,6 +148,8 @@ class _DaySheetState extends ConsumerState<DaySheet> {
     final text = Theme.of(context).textTheme;
     final d = widget.day;
     final date = DateTime.parse(d.date);
+    final minutes = dhuhaMinutesFromSettings(ref.watch(settingsProvider).value?.value);
+    final dhuha = dhuhaTimeOfDay(d.times, d.dhuha, minutesAfterSyuruk: minutes);
     final head = text.labelSmall!.copyWith(color: SurauColors.muted, fontWeight: FontWeight.w700);
     final num = text.bodyMedium!.copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
     Widget row(Widget a, Widget b, Widget c) => Padding(
@@ -192,7 +196,15 @@ class _DaySheetState extends ConsumerState<DaySheet> {
               ),
               Text(_calc?.times[p] ?? '-', style: num.copyWith(color: SurauColors.muted)),
             ),
-          if (d.dhuha != null) row(Text(prayerName(s, 'dhuha'), style: num.copyWith(fontWeight: FontWeight.w600)), Text(d.dhuha!, style: num), const SizedBox.shrink()),
+          if (dhuha != null)
+            row(
+              Text(prayerName(s, 'dhuha'), style: num.copyWith(fontWeight: FontWeight.w600)),
+              Text(dhuha.time, key: const ValueKey('pd-dhuha-time'), style: num),
+              // A time worked out from syuruk is marked with the same word as the calculation column.
+              dhuha.computed
+                  ? Text(s.srcCalcShort, key: const ValueKey('pd-dhuha-computed'), style: num.copyWith(color: SurauColors.muted))
+                  : const SizedBox.shrink(),
+            ),
           if (d.imsakDerived) Text(s.pdImsakDerived, style: text.bodySmall),
           for (final e in (d.overrides ?? const <String, String>{}).entries)
             Text('${_overrideLabel(s, e.key)}: ${e.value}', style: text.bodySmall),

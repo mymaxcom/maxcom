@@ -78,7 +78,7 @@ export function styleVars(style: ScreenStyle, assetUrl: (id: string) => string |
 
 /**
  * The style of the screen on stage: theme defaults, then the surau's values. Screens with no catalog entry of
- * their own (syuruk, isyraq, tarawih) use the all-screens layers only. `override` replaces the stored map of this
+ * their own (syuruk, isyraq, dhuha, tarawih) use the all-screens layers only. `override` replaces the stored map of this
  * theme (the preview page's unsaved values).
  */
 export function stageStyleFor(

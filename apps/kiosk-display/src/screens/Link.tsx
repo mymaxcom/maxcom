@@ -248,16 +248,12 @@ export function FollowerMarks({
   tz?: string;
   nowMs?: number;
 }) {
-  if (!info.away && !info.needsUpdate && lostSince === null) return null;
+  if (!info.needsUpdate && lostSince === null) return null;
   return (
     <div class="fmarks" data-testid="follower-marks" lang={lang} dir={dirOf(lang)}>
       {lostSince !== null ? (
         <span class="fmark fmark--lost" data-mark="lost" role="status">
           {tl('linkMasterLost', lang, { time: fmtLostSince(lostSince, nowMs, timeFormat, tz, lang) })}
-        </span>
-      ) : info.away ? (
-        <span class="fmark fmark--away" data-mark="away" role="status">
-          {tl('linkMasterAway', lang)}
         </span>
       ) : null}
       {info.needsUpdate ? (

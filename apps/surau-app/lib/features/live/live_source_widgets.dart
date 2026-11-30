@@ -1141,10 +1141,11 @@ class OffsetBlockStepper extends StatelessWidget {
   }
 }
 
-/// "Campuran" over the preview: the mixed level.
+/// Over the preview: the name of the one sound on air and its level.
 class MixedLevelChip extends StatelessWidget {
-  const MixedLevelChip({super.key, required this.level, required this.silent});
+  const MixedLevelChip({super.key, required this.level, required this.silent, required this.name});
 
+  final String name;
   final double level;
   final bool silent;
 
@@ -1163,7 +1164,7 @@ class MixedLevelChip extends StatelessWidget {
         children: [
           Icon(silent ? Icons.volume_off_rounded : Icons.volume_up_rounded, color: Colors.white, size: 16),
           const SizedBox(width: 6),
-          Text(silent ? liveNoSound(lang) : liveMixedLevel(lang), style: text.labelMedium!.copyWith(color: Colors.white)),
+          Text(silent ? liveNoSound(lang) : name, style: text.labelMedium!.copyWith(color: Colors.white)),
           if (!silent) ...[const SizedBox(width: 8), LevelMeter(level)],
         ],
       ),

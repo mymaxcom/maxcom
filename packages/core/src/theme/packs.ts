@@ -83,8 +83,9 @@ export function packsError(raw: unknown): string | null {
   const names = Object.keys(raw);
   if (names.length > MAX_PACKS) return `packs may hold at most ${MAX_PACKS} themes`;
   for (const name of names) {
-    if (!isThemeName(name) || isBuiltInTheme(name)) return `packs.${name} is not an uploaded theme name`;
+    if (!isThemeName(name)) return `packs.${name} is not an uploaded theme name`;
     if (isPackTombstone(raw[name])) continue;
+    if (isBuiltInTheme(name)) return `packs.${name} is not an uploaded theme name`;
     const e = packError(`packs.${name}`, raw[name]);
     if (e) return e;
   }
