@@ -177,7 +177,7 @@ describe.runIf(win)('build-setup.ps1 (run)', () => {
     const out = join(f.root, 'dry-out');
     const r = build(['-Version', VERSION, '-ReleaseDir', f.releaseDir, '-CacheDir', join(f.root, 'dry-cache'), '-OutDir', out, '-PinsFile', blankedPins(f.root), '-DryRun']);
     expect(r.status).toBe(0);
-    for (const s of ['Pasang MAXCOM.cmd', 'PANDUAN PASANG.txt', 'setup/setup.ps1', 'setup/MaxcomSetup.psm1', 'setup/launcher.mjs', 'setup/start.cmd', 'setup/release-pins.json', 'setup/maxcom.ico', `payload/maxcom-box-${VERSION}${TAG}-windows.tar.gz`, 'payload/node-v24.22.1-win-x64.zip', 'licences/ffmpeg-LICENSE.txt', 'manifest.json']) {
+    for (const s of ['Pasang MAXCOM.cmd', 'PANDUAN PASANG.txt', 'setup/setup.ps1', 'setup/MaxcomSetup.psm1', 'setup/launcher.mjs', 'setup/start.cmd', 'setup/release-pins.json', 'setup/maxcom.ico', 'setup/lang-ar.json', `payload/maxcom-box-${VERSION}${TAG}-windows.tar.gz`, 'payload/node-v24.22.1-win-x64.zip', 'licences/ffmpeg-LICENSE.txt', 'manifest.json']) {
       expect(r.out, s).toContain(s);
     }
     expect(r.out).toContain('sha256 belum diisi untuk ffmpeg');
@@ -261,7 +261,7 @@ describe.runIf(win)('build-setup.ps1 (run)', () => {
     for (const p of [
       'Pasang MAXCOM.cmd', 'PANDUAN PASANG.txt', 'setup/setup.ps1', 'setup/MaxcomSetup.psm1', 'setup/doctor.ps1', 'setup/uninstall.ps1',
       'setup/switch-release.ps1', 'setup/migrate-data.ps1', 'setup/box-ca.ps1', 'setup/install-live-tools.ps1', 'setup/ensure-box-firewall.ps1',
-      'setup/launcher.mjs', 'setup/start.cmd', 'setup/cli.mjs', 'setup/maxcom.cmd', 'setup/release-pins.json', 'setup/maxcom.ico', 'Semak MAXCOM.cmd'.replace(/^/, 'setup/'),
+      'setup/launcher.mjs', 'setup/start.cmd', 'setup/cli.mjs', 'setup/maxcom.cmd', 'setup/release-pins.json', 'setup/maxcom.ico', 'setup/lang-ar.json', 'Semak MAXCOM.cmd'.replace(/^/, 'setup/'),
       `payload/maxcom-box-${VERSION}${TAG}-windows.tar.gz`, 'payload/node-v1.0.0-win-x64.zip', 'payload/mediamtx_v1.0.0_windows_amd64.zip', 'payload/ffmpeg-n1.0-win64-gpl-1.0.zip',
       'licences/node-LICENSE.txt', 'licences/mediamtx-LICENSE.txt', 'licences/ffmpeg-LICENSE.txt', 'licences/ffmpeg-SOURCE.txt',
     ]) {

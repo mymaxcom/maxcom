@@ -332,11 +332,11 @@ describe.runIf(win)('start-kiosk.ps1 exit helper (loopback listener)', () => {
     expect(s).toContain('#mxhost=$hport.$token');
     expect(s).not.toMatch(/New-Item[^\r\n]*kiosk-stop/);
     const setup = readFileSync(join(setupDir, 'setup.ps1'), 'utf8');
-    const line = setup.split(/\r?\n/).find((l) => l.includes("'Skrin MAXCOM.lnk'"));
+    const line = setup.split(/\r?\n/).find((l) => l.includes("($names.Display + '.lnk')"));
     expect(line).toBeDefined();
     // Created unconditionally (khas and kongsi): the line is not inside the khas-only branch.
     expect(setup).toMatch(/-File ' \+ \(ConvertTo-QuotedArg \$kioskPs1\) \+ ' -NoRestart'/);
-    expect(setup.slice(setup.indexOf('$kioskPs1 = Join-Path'), setup.indexOf("'Skrin MAXCOM.lnk'"))).not.toContain("-eq 'khas'");
+    expect(setup.slice(setup.indexOf('$kioskPs1 = Join-Path'), setup.indexOf("($names.Display + '.lnk')"))).not.toContain("-eq 'khas'");
   });
 });
 

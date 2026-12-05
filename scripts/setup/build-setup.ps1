@@ -10,6 +10,7 @@
       Pasang MAXCOM.cmd, PANDUAN PASANG.txt
       setup\     every script setup.ps1 copies to <root>\bin, launcher.mjs, start.cmd, cli.mjs, maxcom.cmd,
                  maxcom.ico (the MAX Kiosk Server icon),
+                 lang-ar.json (the Arabic text of Semak MAXCOM and Buang MAXCOM),
                  release-pins.json (the pins file this build verified against)
       payload\   the release archive, node-v<ver>-win-x64.zip, mediamtx_<ver>_windows_amd64.zip, the ffmpeg zip
       licences\  Node LICENSE, MediaMTX LICENSE, the ffmpeg build licence text, ffmpeg-SOURCE.txt
@@ -242,6 +243,7 @@ foreach ($n in 'box-ca.ps1', 'box-cert-renew.ps1', 'install-cert-renew-task.ps1'
 foreach ($n in 'launcher.mjs', 'start.cmd', 'cli.mjs', 'maxcom.cmd') { Add-Plan "setup/$n" (Join-Path $updateSrc $n) }
 Add-Plan 'setup/release-pins.json' $PinsFile
 Add-Plan 'setup/maxcom.ico' (Join-Path $repo 'branding\maxcom\maxcom.ico')
+Add-Plan 'setup/lang-ar.json' (Join-Path $setupSrc 'lang-ar.json')
 Add-Plan "payload/$archiveName" (Join-Path $ReleaseDir $archiveName)
 foreach ($n in 'node', 'mediamtx', 'ffmpeg') { Add-Plan "payload/$($zipNames[$n])" (Join-Path $CacheDir $zipNames[$n]) }
 foreach ($l in 'node-LICENSE.txt', 'mediamtx-LICENSE.txt', 'ffmpeg-LICENSE.txt', 'ffmpeg-SOURCE.txt') { Add-Plan "licences/$l" '(dibuat semasa binaan)' }

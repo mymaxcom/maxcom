@@ -108,7 +108,7 @@ html[dir=rtl] ol, html[dir=rtl] ul { padding-left: 0; padding-right: 1.6rem; }
 <p class="kicker">MAXCOM R2, Windows install guide</p>
 <h1>Install MAX Kiosk Server on a Windows PC</h1>
 <p class="lead">This guide is for musalla volunteers. MAX Kiosk Server is the same MAXCOM box software on Windows and on Android; on Windows the folder and the Start menu entry are still named MAXCOM. Time needed: about 20 minutes.</p>
-<p class="note">The installer and its console speak Malay. Its messages and answers are given below exactly as they appear, with the English meaning in brackets the first time.</p>
+<p class="note">The installer speaks English, Bahasa Melayu or Arabic; you choose at the start. The zip way still runs in a console window in Malay; its messages and answers are given below exactly as they appear, with the English meaning in brackets the first time.</p>
 </header>
 
 <section id="requirements">
@@ -123,9 +123,9 @@ html[dir=rtl] ol, html[dir=rtl] ul { padding-left: 0; padding-right: 1.6rem; }
 
 <section id="download">
 <h2>2. Download</h2>
-<p>The usual way is the <code>.exe</code> file. The <code>.zip</code> file is another way (see the end of section 3).</p>
+<p>The <code>.exe</code> file is the recommended way. The <code>.zip</code> file is for when the <code>.exe</code> is blocked (see the end of section 3).</p>
 <ol class="steps">
-<li>Download <code>MAX-Kiosk-Server-Setup-&lt;version&gt;-windows.exe</code> from the MAXCOM site (mymaxcom.my). A <code>.sha256</code> file with the same name sits beside it.</li>
+<li>Download <code>MAX-Kiosk-Server-Setup-&lt;version&gt;-windows.exe</code> from the MAXCOM site (mymaxcom.my). A <code>.sha256</code> file with the same name sits beside it. For this release (version <code>2026.11.16</code>, build 5), <code>&lt;version&gt;</code> is <code>2026.11.16-b5</code>.</li>
 <li>Check that the file is not damaged or changed. Open PowerShell in the Downloads folder and run:
 <pre><code>Get-FileHash .\MAX-Kiosk-Server-Setup-&lt;version&gt;-windows.exe -Algorithm SHA256</code></pre>
 Compare the <code>Hash</code> code it prints with the code in the <code>.sha256</code> file or the one published on the site. The two must be the same. If they differ, do not run the file; download it again.</li>
@@ -134,28 +134,48 @@ Compare the <code>Hash</code> code it prints with the code in the <code>.sha256<
 
 <section id="install">
 <h2>3. Install</h2>
+<p>The <code>.exe</code> file is the recommended way. The installer is in English, Bahasa Melayu or Arabic; you choose the language at the start. There is no console window and nothing to type.</p>
 <ol class="steps">
 <li>Double-click the <code>.exe</code> file.</li>
 <li>Windows asks <code>Do you want to allow this app to make changes to your device?</code> (UAC). Press <code>Yes</code>. The installer needs administrator rights.</li>
 <li>The installer is not signed yet, so Windows SmartScreen may show <code>Windows protected your PC</code>. Press <code>Maklumat lanjut</code> (<code>More info</code>), then <code>Jalankan juga</code> (<code>Run anyway</code>). This step is needed only because the installer is not signed yet; go on only if the SHA-256 code from section 2 matched.</li>
-<li>Follow the installer windows (all in Malay). If an older MAXCOM box is on this PC, pick its data folder on the first page; if not, leave it empty and press <code>Seterusnya</code> (Next), then <code>Pasang</code> (Install).</li>
-<li>A console window opens. Answer the three questions in it:
+<li>On the page <code>Choose a language</code>, pick <code>English</code>, <code>Bahasa Melayu</code> or <code>Arabic</code> (the Windows display language is chosen first), then press <code>OK</code>. Every installer page, the Start menu names, and the MAXCOM health check and removal tools use that language.</li>
+<li>The first page is <code>Set up MAX Kiosk Server on this computer</code>. It says the install takes about 3 to 5 minutes, needs no internet and has nothing to type, and shows the version <code>2026.11.16 (build 5)</code>. Press <code>Next</code>.</li>
+<li>Answer one question, <code>How is this computer used?</code>, then press <code>Install</code>:
 <ul>
-<li><code>Nama pendek surau</code> (short musalla name): the name of your musalla.</li>
-<li>The address of this PC on the musalla network: if there is more than one address, pick its number. Pick the address of the musalla Wi-Fi or cable network.</li>
-<li><code>Jenis skrin</code> (screen type): <code>khas</code> (a dedicated PC for the TV, the screen starts by itself), <code>kongsi</code> (a shared PC, the screen is opened from the Start menu only) or <code>tiada</code> (no screen).</li>
+<li><code>Dedicated to MAXCOM</code> (recommended): the MAXCOM display starts by itself every time the computer is switched on, and the computer will not go to sleep. Choose this for a PC that is only for the musalla TV.</li>
+<li><code>Shared computer</code>: the computer is also used for other work. Open the MAXCOM display from the Start menu when you want it.</li>
 </ul></li>
-<li>Wait. Each step prints one line that starts with <code>OK</code>. If there is a line <code>GAGAL:</code> (failed), read the reason, fix it, then run the <code>.exe</code> file again. The musalla data is not removed. Do not close the console window until it is done.</li>
-<li>The install is complete when you see <code>Pemasangan MAX Kiosk Server selesai.</code> (MAX Kiosk Server installation complete) followed by <code>Alamat kotak:</code> (box address) and the location of the root certificate file. The installer copies its temporary files to a special folder under <code>C:\ProgramData</code> that only administrators can open, and removes them when it finishes.</li>
+<li>Wait. Progress is shown in the same installer window (<code>Installing MAX Kiosk Server</code>) and takes about 3 to 5 minutes. Do not switch off the computer. The stages are: copying files, preparing the secure connection, opening the network door for phones, setting up automatic start, and starting and checking MAXCOM. <code>Show details</code> shows the technical lines (in Malay).</li>
+<li>The install is complete when the page <code>MAX Kiosk Server is ready</code> appears. It says MAXCOM is running now, starts by itself every time the computer is switched on, and needs no restart. The page also lists four steps for the phone (see section 4). The box <code>Open the MAXCOM display now</code> is already ticked; press <code>Finish</code> to open the display and close the installer.</li>
+<li>If the last page is titled <code>Installed. One thing needs attention.</code>, MAXCOM is running but Windows does not let MAXCOM use the microphone, so the microphone would be silent in a live broadcast. Press <code>Open microphone settings</code>, turn on microphone access for this computer, then open <code>MAXCOM health check</code> from the Start menu to check again.</li>
+<li>If the last page is titled <code>Setup did not finish</code>, it names the stage where it stopped and the reason. Press <code>Show the log</code> to see the log inside the installer window. The musalla data is not removed. Fix the problem if you can, then run the <code>.exe</code> file again; it continues from where it stopped. If it still fails, send the log to the person who helps you, or see mymaxcom.my.</li>
 </ol>
+<p>The installer copies its temporary files to a special folder under <code>C:\ProgramData</code> that only administrators can open, and removes them when it finishes.</p>
+<h3>Updating an older version</h3>
+<p>If MAX Kiosk Server is already on this computer, the first page is titled <code>Update MAX Kiosk Server</code>. The musalla data, settings and linked phones stay as they are. The display and any live broadcast stop for about 5 minutes, so do not update during a live broadcast. Your earlier choice of how the computer is used is kept and the question is not asked, unless you tick <code>Change how this computer is used</code>. Press <code>Update</code>. At the end the page <code>MAX Kiosk Server is updated</code> appears.</p>
 <h3>Another way: the zip file</h3>
-<p>If the <code>.exe</code> cannot be used on your PC, download <code>MAX-Kiosk-Server-Setup-&lt;version&gt;-windows.zip</code> and check its SHA-256 code the same way. Right-click the zip file, choose <code>Properties</code>, tick <code>Unblock</code>, press <code>OK</code>. Right-click again and choose <code>Extract All</code>. Open the new folder, right-click <code>Pasang MAXCOM</code> (Install MAXCOM), choose <code>Run as administrator</code> and press <code>Yes</code>. The questions and steps after that are the same as numbers 5 to 7 above.</p>
+<p>Use the zip file if the <code>.exe</code> is blocked or cannot be used on your PC. Download <code>MAX-Kiosk-Server-Setup-&lt;version&gt;-windows.zip</code> and check its SHA-256 code the same way. Right-click the zip file, choose <code>Properties</code>, tick <code>Unblock</code>, press <code>OK</code>. Right-click again and choose <code>Extract All</code>. Open the new folder, right-click <code>Pasang MAXCOM</code> (Install MAXCOM), choose <code>Run as administrator</code> and press <code>Yes</code>.</p>
+<p>This way runs in a console window and in Malay. It asks:</p>
+<ul>
+<li>The language of the Start menu items and of the check and removal tools: type <code>1</code> (Bahasa Melayu), <code>2</code> (English) or <code>3</code> (Arabic).</li>
+<li><code>Jenis skrin</code> (screen type): <code>khas</code> (a dedicated PC for the TV, the screen starts by itself), <code>kongsi</code> (a shared PC, the screen is opened from the Start menu only) or <code>tiada</code> (no screen).</li>
+<li>The address of this PC on the musalla network: only if there is more than one address, pick its number. Pick the address of the musalla Wi-Fi or cable network.</li>
+</ul>
+<p>The musalla name is not asked. Each step prints one line that starts with <code>OK</code>. If there is a line <code>GAGAL:</code> (failed), read the reason, fix it, then run <code>Pasang MAXCOM</code> again; the musalla data is not removed. Do not close the console window until it is done. The install is complete when you see <code>Pemasangan MAX Kiosk Server selesai.</code> (MAX Kiosk Server installation complete) followed by <code>Alamat kotak:</code> (box address) and the location of the root certificate file.</p>
 <p>Installing again with the same answers is safe: steps that are already done print as <code>OK ... sudah siap</code> (already done).</p>
 </section>
 
 <section id="first-phone">
 <h2>4. Enrol the first phone</h2>
-<p>Scan the QR code on the screen with the MAXCOM app. On a phone or iPad that does not trust the box yet, first install the root certificate file named on the line <code>Fail sijil akar</code> (root certificate file).</p>
+<p>The last installer page lists the steps:</p>
+<ol class="steps">
+<li>On your phone, install MAX Admin Client from Google Play.</li>
+<li>Keep the phone on the same Wi-Fi as this computer (not the guest Wi-Fi).</li>
+<li>Open the app, choose <code>Scan QR code</code> and scan the code on the MAXCOM display.</li>
+<li>Follow the steps in the app. You become the first Administrator.</li>
+</ol>
+<p>On a phone or iPad that does not trust the box yet, first install the root certificate file named on the line <code>Fail sijil akar</code> (root certificate file). That line is printed at the end of the install; in the <code>.exe</code> installer, look under <code>Show details</code>.</p>
 </section>
 
 <section id="once">
@@ -164,28 +184,28 @@ Compare the <code>Hash</code> code it prints with the code in the <code>.sha256<
 <ol class="steps">
 <li>Fixed IP address: on the musalla router, always give this PC the same address (DHCP reservation). If the address changes, phones cannot connect and the box certificate has to be made again.</li>
 <li>BIOS: set the PC to power on again when the electricity comes back (an option such as <code>AC Power Recovery</code> or <code>Restore on AC Power Loss</code>).</li>
-<li>Automatic sign-in for a dedicated PC: use an ordinary Windows account without administrator rights, just for the screen. Open <code>netplwiz</code> or use the Microsoft Autologon tool. Anyone who switches the PC on lands in that account, so that account must not have administrator rights. The MAXCOM box itself starts before anyone signs in.</li>
+<li>Automatic sign-in for a dedicated PC: use an ordinary Windows account without administrator rights, just for the screen. Open <code>netplwiz</code> or use the Microsoft Autologon tool. Anyone who switches the PC on lands in that account, so that account must not have administrator rights. The MAXCOM box itself starts before anyone signs in, but the screen appears only after Windows has signed in. The installer does not set automatic sign-in; its last page reminds you to do it for a computer dedicated to MAXCOM.</li>
 <li>Windows Update active hours: set them outside prayer times so that the PC does not restart during the azan.</li>
 </ol>
 </section>
 
 <section id="check">
-<h2>6. Semak MAXCOM (Check MAXCOM)</h2>
-<p>Open the Start menu, the MAXCOM folder, and choose <code>Semak MAXCOM</code>. It only reads; it changes nothing. Use it after installing, after the PC restarts, or when there is a problem.</p>
+<h2>6. MAXCOM health check (Semak MAXCOM)</h2>
+<p>Open the Start menu, the MAXCOM folder, and choose <code>MAXCOM health check</code>. Its name follows the language you chose when installing (in Malay it is <code>Semak MAXCOM</code>). The tool speaks that language too; for Arabic, the result is shown in a window. It only reads; it changes nothing. Use it after installing, after the PC restarts, or when there is a problem.</p>
 <ul>
 <li>An <code>OK</code> line means that check passed.</li>
 <li>A <code>GAGAL:</code> line means something is wrong; the text after it says what.</li>
-<li>A <code>LANGKAU</code> (skipped) line means that check was not run (for example the screen is not in <code>khas</code> mode).</li>
-<li>The last line <code>Semak MAXCOM: semua semakan yang dijalankan lulus.</code> (all checks that ran passed) means everything is fine.</li>
+<li>A <code>LANGKAU</code> (skipped) line means that check was not run (for example the computer is shared, not dedicated to MAXCOM).</li>
+<li>The last line <code>Semak MAXCOM: semua semakan yang dijalankan lulus.</code> (all checks that ran passed) means everything is fine; in English the line reads <code>MAXCOM health check: every check that ran passed.</code> The words <code>OK</code>, <code>GAGAL</code> and <code>LANGKAU</code> and the check names are the same in every language.</li>
 </ul>
 </section>
 
 <section id="problems">
 <h2>7. If there is a problem</h2>
 <ul>
-<li>Blank screen: run <code>Semak MAXCOM</code>. From the Start menu, open <code>Skrin MAXCOM</code> (MAXCOM screen). In <code>khas</code> mode, sign out and sign in again.</li>
-<li>Phones cannot connect: the PC address has probably changed. Run <code>Semak MAXCOM</code> and look at the <code>health_https</code> line; set a fixed IP address (section 5, number 1), then run <code>Pasang MAXCOM</code> again and pick the right address.</li>
-<li>The live broadcast does not reach the TV: look at the <code>fw_webrtc</code>, <code>fw_srt</code> and <code>tools</code> lines in <code>Semak MAXCOM</code>.</li>
+<li>Blank screen: run <code>MAXCOM health check</code>. From the Start menu, open <code>MAXCOM display</code> (in Malay, <code>Skrin MAXCOM</code>). If the computer is dedicated to MAXCOM, sign out and sign in again.</li>
+<li>Phones cannot connect: the PC address has probably changed. Run <code>MAXCOM health check</code> and look at the <code>health_https</code> line; set a fixed IP address (section 5, number 1), then run the installer again. The <code>.exe</code> picks the address by itself; the zip way asks only if there is more than one address.</li>
+<li>The live broadcast does not reach the TV: look at the <code>fw_webrtc</code>, <code>fw_srt</code> and <code>tools</code> lines in <code>MAXCOM health check</code>.</li>
 <li>If it still fails, write to admin@mymaxcom.my and include the <code>GAGAL:</code> lines you see.</li>
 </ul>
 </section>
@@ -197,7 +217,7 @@ Compare the <code>Hash</code> code it prints with the code in the <code>.sha256<
 
 <section id="remove">
 <h2>9. Remove MAXCOM</h2>
-<p>Start menu, MAXCOM folder, <code>Buang MAXCOM</code> (Remove MAXCOM). The software, its tasks and its firewall rules are removed. The musalla data is kept: the line <code>KEKAL: data surau di ...</code> (kept: musalla data in ...) shows where it is (usually <code>C:\ProgramData\MAXCOM\data</code>), together with the backup copies in <code>C:\ProgramData\MAXCOM\backups</code>. The MAXCOM root certificate is also kept, so phones do not need to enrol again. The data is removed only if you run it with <code>-RemoveData</code> and type <code>BUANG DATA</code> when asked.</p>
+<p>Start menu, MAXCOM folder, <code>Remove MAXCOM</code> (in Malay, <code>Buang MAXCOM</code>; the name follows the language you chose when installing). The tool speaks that language too; for Arabic, its questions and result are shown in a window. The software, its tasks and its firewall rules are removed. The musalla data is kept: the line <code>KEPT: the surau data stays in ...</code> (in Malay, <code>KEKAL: data surau di ...</code>) shows where it is (usually <code>C:\ProgramData\MAXCOM\data</code>), together with the backup copies in <code>C:\ProgramData\MAXCOM\backups</code>. The MAXCOM root certificate is also kept, so phones do not need to enrol again. The data is removed only if you run it with <code>-RemoveData</code> and type <code>BUANG DATA</code> when asked.</p>
 </section>
 
 <section id="box-name">

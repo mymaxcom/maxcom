@@ -57,9 +57,13 @@ describe('doctor.ps1 static checks', () => {
   });
 
   it('reports an invalid theme in the same health answer, with the exact BM sentences', () => {
-    expect(src).toContain("Add-Check 'theme' 'fail' 'Tema tidak sah: TV memakai tema asas. Buka apl MAXCOM, Tetapan, Templat paparan.'");
-    expect(src).toContain("Add-Check 'theme' 'ok' 'tema paparan sah'");
-    expect(src).toContain("Add-Check 'theme' 'ok' 'tema paparan: tiada laporan'");
+    // the Malay text is the first entry of its message in the table; the check names the key
+    expect(src).toContain("'theme_bad'      = @('Tema tidak sah: TV memakai tema asas. Buka apl MAXCOM, Tetapan, Templat paparan.',");
+    expect(src).toContain("'theme_ok'       = @('tema paparan sah',");
+    expect(src).toContain("'theme_none'     = @('tema paparan: tiada laporan',");
+    expect(src).toContain("Add-Check 'theme' 'fail' (Get-Msg 'theme_bad')");
+    expect(src).toContain("Add-Check 'theme' 'ok' (Get-Msg 'theme_ok')");
+    expect(src).toContain("Add-Check 'theme' 'ok' (Get-Msg 'theme_none')");
     expect(src).toContain('themeOk');
     expect(src.indexOf("Test-Run 'theme'")).toBeGreaterThan(src.indexOf("Test-Run 'health_http'"));
     expect(src.indexOf("Test-Run 'theme'")).toBeLessThan(src.indexOf("Test-Run 'release'"));
@@ -85,7 +89,7 @@ describe('doctor.ps1 static checks', () => {
   it('Semak MAXCOM.cmd runs doctor.ps1 on the folder above bin and pauses', () => {
     expect(cmd).toContain('@echo off');
     expect(cmd).toContain('powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0doctor.ps1" -InstallRoot "%~dp0.." %*');
-    expect(cmd).toMatch(/ & pause\r\n$/);
+    expect(cmd).toMatch(/ & if not errorlevel 100 pause\r\n$/); // 100 and up: the Arabic window already ran, no pause
   });
 });
 
@@ -477,3 +481,171 @@ describe.runIf(process.platform === 'win32')('doctor.ps1 tools check on an insta
     expect(bad.text).toContain('ffmpeg tidak sama dengan versi pin');
   }, 180_000);
 });
+
+describe.runIf(process.platform === 'win32')('doctor.ps1 languages (ms, en, ar)', () => {
+  const setupDir = dirname(doctorPath);
+  const WIN = { MAXCOM_UI_FORCE: '1', MAXCOM_UI_AUTOCLOSE_MS: '1500' };
+
+  function setLang(e: Env, lang: string | null) {
+    const p = join(e.root, 'state', 'install.json');
+    const j = JSON.parse(readFileSync(p, 'utf8')) as Record<string, unknown>;
+    if (lang === null) delete j.lang;
+    else j.lang = lang;
+    writeFileSync(p, JSON.stringify(j));
+  }
+  const ascii = (t: string) => {
+    for (const ch of t) expect(ch.charCodeAt(0)).toBeLessThan(128);
+  };
+
+  it('-Lang en: English lines, the same leading tokens and ids, exit 0 on the success path', async () => {
+    const e = await makeEnv();
+    await startFakeBox(e, '2026.11.1', { themeOk: true });
+    const r = runDoctor(['-InstallRoot', e.root, '-SkipSystemChecks', '-Lang', 'en']);
+    expect(r.status, r.out + r.err).toBe(0);
+    expect(r.out).toMatch(/^OK health_http MAXCOM answers at http:\/\/127\.0\.0\.1:\d+\/ \(version 2026\.11\.1\)\.\r?$/m);
+    expect(r.out).toMatch(/^OK theme The display theme is valid\.\r?$/m);
+    expect(r.out).toMatch(/^OK release The release 2026\.11\.1 is installed and complete\.\r?$/m);
+    expect(r.out).toMatch(/^LANGKAU health_https: skipped \(-SkipSystemChecks\)\r?$/m);
+    expect(r.out).toContain('MAXCOM health check: every check that ran passed.');
+    ascii(r.out);
+    expect(r.out).not.toMatch(/\b(box|kotak)\b/i);
+  }, 120_000);
+
+  it('-Lang en: a failed check prints GAGAL: <id>: <English text>, the summary and exit 1; -Json carries the English text', async () => {
+    const e = await makeEnv();
+    await startFakeBox(e, '2026.11.1', { themeOk: false });
+    const r = runDoctor(['-InstallRoot', e.root, '-SkipSystemChecks', '-Lang', 'en']);
+    expect(r.status).toBe(1);
+    expect(r.out).toContain('GAGAL: theme: The theme is not valid, so the TV uses the basic theme. Open the MAX Admin Client app, then Settings, then Display templates.');
+    expect(r.out).toContain('MAXCOM health check: failed checks: 1. Read the lines that start with GAGAL (failed) above.');
+    const j = parse(runDoctor(['-InstallRoot', e.root, '-SkipSystemChecks', '-Json', '-Lang', 'en']).out);
+    expect(byId(j, 'theme').state).toBe('fail');
+    expect(byId(j, 'theme').text).toMatch(/^The theme is not valid/);
+  }, 120_000);
+
+  it('-Lang ar -Plain prints the same English lines (pure ASCII) and opens no window, even when a window is forced', async () => {
+    const e = await makeEnv();
+    await startFakeBox(e, '2026.11.1', { themeOk: true });
+    const en = runDoctor(['-InstallRoot', e.root, '-SkipSystemChecks', '-Lang', 'en']);
+    const ar = runDoctor(['-InstallRoot', e.root, '-SkipSystemChecks', '-Lang', 'ar', '-Plain'], 120_000, WIN);
+    expect(ar.status, ar.out + ar.err).toBe(0);
+    expect(ar.out).toBe(en.out);
+    ascii(ar.out);
+    // a captured run without -Plain is also plain: no window, English, the usual exit code
+    const cap = runDoctor(['-InstallRoot', e.root, '-SkipSystemChecks', '-Lang', 'ar']);
+    expect(cap.status).toBe(0);
+    expect(cap.out).toBe(en.out);
+    const js = runDoctor(['-InstallRoot', e.root, '-SkipSystemChecks', '-Lang', 'ar', '-Json'], 120_000, WIN);
+    expect(js.status).toBe(0);
+    expect(parse(js.out).ok).toBe(true);
+  }, 120_000);
+
+  it('without -Lang the saved language is used; -Lang wins; a bad saved value means ms; a bad -Lang is refused', async () => {
+    const e = await makeEnv();
+    await startFakeBox(e, '2026.11.1', { themeOk: true });
+    const a = ['-InstallRoot', e.root, '-SkipSystemChecks'];
+    expect(runDoctor(a).out).toContain('Semak MAXCOM: semua semakan yang dijalankan lulus.');
+    setLang(e, 'en');
+    expect(runDoctor(a).out).toContain('MAXCOM health check: every check that ran passed.');
+    expect(runDoctor([...a, '-Lang', 'ms']).out).toContain('Semak MAXCOM: semua semakan yang dijalankan lulus.');
+    setLang(e, 'ar');
+    const ar = runDoctor(a);
+    expect(ar.out).toContain('MAXCOM health check: every check that ran passed.');
+    ascii(ar.out);
+    setLang(e, 'zz');
+    expect(runDoctor(a).out).toContain('Semak MAXCOM: semua semakan yang dijalankan lulus.');
+    const bad = runDoctor([...a, '-Lang', 'fr']);
+    expect(bad.status).not.toBe(0);
+  }, 180_000);
+
+  it('Arabic window run (a person at a console): prints nothing, exits 100 when well and 101 when a check failed', async () => {
+    const e = await makeEnv();
+    await startFakeBox(e, '2026.11.1', { themeOk: true });
+    const ok = runDoctor(['-InstallRoot', e.root, '-SkipSystemChecks', '-Lang', 'ar'], 120_000, WIN);
+    expect(ok.status, ok.out + ok.err).toBe(100);
+    expect(ok.out).toBe('');
+    const bad = await makeEnv();
+    await startFakeBox(bad, '2026.11.1', { themeOk: false });
+    setLang(bad, 'ar');
+    const r = runDoctor(['-InstallRoot', bad.root, '-SkipSystemChecks'], 120_000, WIN);
+    expect(r.status, r.out + r.err).toBe(101);
+    expect(r.out).toBe('');
+  }, 180_000);
+
+  it('-PreviewWindow shows sample lines and runs no check (no box needed); a missing or broken lang-ar.json falls back to English', async () => {
+    const e = await makeEnv();
+    const pv = runDoctor(['-InstallRoot', e.root, '-PreviewWindow'], 120_000, { MAXCOM_UI_AUTOCLOSE_MS: '800' });
+    expect(pv.status, pv.out + pv.err).toBe(0);
+    expect(pv.out).toBe('');
+    const copy = tmp();
+    for (const f of ['doctor.ps1', 'MaxcomSetup.psm1']) copyFileSync(join(setupDir, f), join(copy, f));
+    for (const body of [null, '{ not json', '']) {
+      if (body !== null) writeFileSync(join(copy, 'lang-ar.json'), body);
+      const r = spawnSync(
+        'powershell.exe',
+        ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', join(copy, 'doctor.ps1'), '-InstallRoot', e.root, '-PreviewWindow'],
+        { encoding: 'utf8', timeout: 120_000, env: { ...process.env, MAXCOM_UI_AUTOCLOSE_MS: '600' } },
+      );
+      expect(r.status, `${body}: ${r.stdout}${r.stderr}`).toBe(0);
+    }
+  }, 180_000);
+});
+
+describe('doctor.ps1 and Buang/Semak: the Arabic data file and the setup that carries it (static)', () => {
+  const dataPath = join(dirname(doctorPath), 'lang-ar.json');
+  const raw = readFileSync(dataPath, 'utf8');
+  const data = JSON.parse(raw) as Record<string, string>;
+  const uninstallSrc = readFileSync(join(dirname(doctorPath), 'uninstall.ps1'), 'utf8');
+  const keysOf = (t: string) => [...t.matchAll(/^ {2}'([a-z_0-9]+)'\s+= @\(/gm)].map((m) => m[1]);
+  const consoleOnly = new Set(['waiting', 'sum_ok', 'sum_fail', 'pause', 'q_quote', 'elev_note', 'q_data', 'q_keep', 'cancelled']);
+
+  it('lang-ar.json is pure ASCII (JSON escapes), a flat object of non-empty strings that really holds Arabic', () => {
+    for (let i = 0; i < raw.length; i++) expect(raw.charCodeAt(i)).toBeLessThan(128);
+    expect(Object.keys(data).length).toBeGreaterThan(100);
+    for (const [k, v] of Object.entries(data)) {
+      expect(typeof v, k).toBe('string');
+      expect(v.trim().length, k).toBeGreaterThan(0);
+    }
+    expect(data.d_ok).toMatch(/[؀-ۿ]/);
+    for (const v of Object.values(data)) expect(v).not.toMatch(/[‒-―←-⇿]/); // no dash, no arrow
+  });
+
+  it('has an Arabic text for every message a window can show, with the same placeholders as the English text', () => {
+    for (const src of [src_(), uninstallSrc]) {
+      for (const m of src.matchAll(/^ {2}'([a-z_0-9]+)'\s+= @\((?:\$null|'(?:[^']|'')*'), '((?:[^']|'')*)'\)/gm)) {
+        const key = m[1];
+        if (consoleOnly.has(key)) continue;
+        expect(data[key], key).toBeDefined();
+        const ph = (t: string) => [...t.matchAll(/\{(\d+)[:}]/g)].map((x) => x[1]).sort().join(',');
+        expect(ph(data[key] as string), key).toBe(ph(m[2] as string));
+      }
+    }
+    for (const k of ['sc_check', 'sc_remove', 'sc_display', 'sc_stop']) expect(data[k], k).toBeDefined();
+    expect(keysOf(src_()).length).toBeGreaterThan(80);
+  });
+
+  it('the message tables carry no Arabic and use the product words: this computer and MAXCOM, no box or kotak in English, no dashes or arrows', () => {
+    for (const t of [src_(), uninstallSrc]) {
+      for (const m of t.matchAll(/^ {2}'[a-z_0-9]+'\s+= @\((?:\$null|'(?:[^']|'')*'), '((?:[^']|'')*)'\)/gm)) {
+        const en = m[1] as string;
+        expect(en.replace(/\S*[\\.]\S*/g, ''), 'file names such as box-leaf.cer may keep the word').not.toMatch(/\b(box|kotak)\b/i);
+        expect(en).not.toMatch(/[‒-―←-⇿]|->|=>/);
+      }
+    }
+  });
+
+  it('travels: copied to <root>\\bin by setup, carried by the bundle build, and shipped with the scripts', () => {
+    const setup = readFileSync(join(dirname(doctorPath), 'setup.ps1'), 'utf8');
+    expect(setup).toContain("'Semak MAXCOM.cmd', 'Buang MAXCOM.cmd', 'maxcom.ico', 'lang-ar.json'");
+    expect(setup).toContain("'-Wait', '90', '-Lang', $S.Lang, '-Plain'");
+    const build = readFileSync(join(dirname(doctorPath), 'build-setup.ps1'), 'utf8');
+    expect(build).toContain("Add-Plan 'setup/lang-ar.json' (Join-Path $setupSrc 'lang-ar.json')");
+    expect(existsSync(dataPath)).toBe(true);
+    // Semak MAXCOM and Buang MAXCOM stay thin: one line, and they skip the pause after an Arabic window run
+    expect(cmd).toMatch(/%\*/);
+  });
+});
+
+function src_(): string {
+  return src;
+}

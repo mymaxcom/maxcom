@@ -110,7 +110,7 @@ html[dir=rtl] ol, html[dir=rtl] ul { padding-left: 0; padding-right: 1.6rem; }
 <p class="kicker"><bdi dir="ltr">MAXCOM R2</bdi>، دليل التثبيت على <bdi dir="ltr">Windows</bdi></p>
 <h1>تثبيت <bdi dir="ltr">MAX Kiosk Server</bdi> على حاسوب <bdi dir="ltr">Windows</bdi></h1>
 <p class="lead">هذا الدليل موجّه إلى المتطوعين في المصلّى. <bdi dir="ltr">MAX Kiosk Server</bdi> هو برنامج صندوق <bdi dir="ltr">MAXCOM</bdi> نفسه على <bdi dir="ltr">Windows</bdi> وعلى <bdi dir="ltr">Android</bdi>؛ وفي <bdi dir="ltr">Windows</bdi> يبقى اسم المجلد واسم العنصر في قائمة <bdi dir="ltr">Start</bdi> هو <bdi dir="ltr">MAXCOM</bdi>. الوقت اللازم: نحو 20 دقيقة.</p>
-<p class="note">برنامج التثبيت ونافذة الأوامر الخاصة به باللغة الملايوية. تُذكر رسائله وإجاباته أدناه كما تظهر تمامًا، مع معناها بالعربية بين قوسين عند أول ذكر لها.</p>
+<p class="note">يعمل برنامج التثبيت بالإنجليزية أو الملايوية أو العربية، وتختارون اللغة في البداية. أما طريقة ملف <bdi dir="ltr">zip</bdi> فما زالت تعمل في نافذة أوامر باللغة الملايوية؛ وتُذكر رسائلها وإجاباتها أدناه كما تظهر تمامًا، مع معناها بالعربية بين قوسين عند أول ذكر لها.</p>
 </header>
 
 <section id="requirements">
@@ -125,9 +125,9 @@ html[dir=rtl] ol, html[dir=rtl] ul { padding-left: 0; padding-right: 1.6rem; }
 
 <section id="download">
 <h2>2. التنزيل</h2>
-<p>الطريقة المعتادة هي ملف <code>.exe</code>. وملف <code>.zip</code> طريقة أخرى (انظروا آخر القسم 3).</p>
+<p>ملف <code>.exe</code> هو الطريقة الموصى بها. أما ملف <code>.zip</code> فللحالة التي يكون فيها ملف <code>.exe</code> محظورًا (انظروا آخر القسم 3).</p>
 <ol class="steps">
-<li>نزّلوا الملف <code>MAX-Kiosk-Server-Setup-&lt;version&gt;-windows.exe</code> من موقع <bdi dir="ltr">MAXCOM</bdi> (<bdi dir="ltr">mymaxcom.my</bdi>). وبجانبه ملف <code>.sha256</code> يحمل الاسم نفسه.</li>
+<li>نزّلوا الملف <code>MAX-Kiosk-Server-Setup-&lt;version&gt;-windows.exe</code> من موقع <bdi dir="ltr">MAXCOM</bdi> (<bdi dir="ltr">mymaxcom.my</bdi>). وبجانبه ملف <code>.sha256</code> يحمل الاسم نفسه. في هذا الإصدار (<bdi dir="ltr">2026.11.16</bdi>، <bdi dir="ltr">build 5</bdi>) تكون <code>&lt;version&gt;</code> هي <code>2026.11.16-b5</code>.</li>
 <li>تحققوا من أن الملف غير تالف وغير معدَّل. افتحوا <bdi dir="ltr">PowerShell</bdi> في مجلد <bdi dir="ltr">Downloads</bdi> وشغّلوا:
 <pre><code>Get-FileHash .\MAX-Kiosk-Server-Setup-&lt;version&gt;-windows.exe -Algorithm SHA256</code></pre>
 قارنوا رمز <code>Hash</code> الذي يظهر بالرمز الموجود في ملف <code>.sha256</code> أو بالرمز المنشور في الموقع. يجب أن يكون الرمزان متطابقين. وإذا اختلفا، فلا تشغّلوا الملف وأعيدوا تنزيله.</li>
@@ -136,28 +136,48 @@ html[dir=rtl] ol, html[dir=rtl] ul { padding-left: 0; padding-right: 1.6rem; }
 
 <section id="install">
 <h2>3. التثبيت</h2>
+<p>ملف <code>.exe</code> هو الطريقة الموصى بها. يعمل برنامج التثبيت بالإنجليزية أو الملايوية أو العربية، وتختارون اللغة في البداية. لا توجد نافذة أوامر ولا شيء يُكتب.</p>
 <ol class="steps">
 <li>انقروا نقرًا مزدوجًا على ملف <code>.exe</code>.</li>
 <li>يسأل <bdi dir="ltr">Windows</bdi>: <code>Do you want to allow this app to make changes to your device?</code> (<bdi dir="ltr">UAC</bdi>). اضغطوا <code>Yes</code>. يحتاج برنامج التثبيت إلى صلاحيات المسؤول.</li>
 <li>برنامج التثبيت غير موقَّع رقميًا بعد، لذلك قد يعرض <bdi dir="ltr">Windows SmartScreen</bdi> الرسالة <code>Windows protected your PC</code>. اضغطوا <code>Maklumat lanjut</code> (<code>More info</code>، أي: مزيد من المعلومات)، ثم <code>Jalankan juga</code> (<code>Run anyway</code>، أي: تشغيل على أي حال). هذه الخطوة لازمة فقط لأن برنامج التثبيت غير موقَّع بعد؛ فلا تتابعوا إلا إذا تطابق رمز <bdi dir="ltr">SHA-256</bdi> في القسم 2.</li>
-<li>اتبعوا نوافذ برنامج التثبيت (وكلها باللغة الملايوية). إذا كان على هذا الحاسوب صندوق <bdi dir="ltr">MAXCOM</bdi> قديم، فاختاروا مجلد بياناته في الصفحة الأولى؛ وإلا فاتركوا الحقل فارغًا واضغطوا <code>Seterusnya</code> (التالي)، ثم <code>Pasang</code> (تثبيت).</li>
-<li>تُفتح نافذة أوامر (<bdi dir="ltr">console</bdi>). أجيبوا فيها عن ثلاثة أسئلة:
+<li>في صفحة <code>Choose a language</code> (اختر اللغة)، اختاروا <code>English</code> أو <code>Bahasa Melayu</code> أو <code>Arabic</code> (تُختار أولًا لغة العرض في <bdi dir="ltr">Windows</bdi>)، ثم اضغطوا <strong>موافق</strong>. تستخدم هذه اللغة جميع صفحات برنامج التثبيت، وأسماء العناصر في قائمة <bdi dir="ltr">Start</bdi>، وأداتا فحص <bdi dir="ltr">MAXCOM</bdi> وإزالته.</li>
+<li>الصفحة الأولى بعنوان <strong>تثبيت <bdi dir="ltr">MAX Kiosk Server</bdi> على هذا الحاسوب</strong>. تذكر أن التثبيت يستغرق نحو 3 إلى 5 دقائق، ولا يحتاج إلى الإنترنت، ولا شيء فيه يُكتب، وتعرض الإصدار <bdi dir="ltr">2026.11.16 (build 5)</bdi>. اضغطوا <strong>التالي</strong>.</li>
+<li>أجيبوا عن سؤال واحد، <strong>كيف يُستخدم هذا الحاسوب؟</strong>، ثم اضغطوا <strong>تثبيت</strong>:
 <ul>
-<li><code>Nama pendek surau</code> (الاسم المختصر للمصلّى): اسم مصلّاكم.</li>
-<li>عنوان هذا الحاسوب على شبكة المصلّى: إذا كان هناك أكثر من عنوان، فاختاروا رقمه. اختاروا عنوان شبكة الـ <bdi dir="ltr">Wi-Fi</bdi> أو الشبكة السلكية في المصلّى.</li>
-<li><code>Jenis skrin</code> (نوع الشاشة): <code>khas</code> (حاسوب مخصص للتلفاز، تبدأ الشاشة تلقائيًا)، أو <code>kongsi</code> (حاسوب مشترك، تُفتح الشاشة من قائمة <bdi dir="ltr">Start</bdi> فقط)، أو <code>tiada</code> (بلا شاشة).</li>
+<li><strong>مخصص لـ <bdi dir="ltr">MAXCOM</bdi></strong> (موصى به): تبدأ شاشة <bdi dir="ltr">MAXCOM</bdi> تلقائيًا كلما شُغّل الحاسوب، ولا يدخل الحاسوب في وضع السكون. اختاروا هذا لحاسوب مخصص لتلفاز المصلّى فقط.</li>
+<li><strong>حاسوب مشترك</strong>: يُستخدم الحاسوب لأعمال أخرى أيضًا. افتحوا شاشة <bdi dir="ltr">MAXCOM</bdi> من قائمة <bdi dir="ltr">Start</bdi> عند الحاجة.</li>
 </ul></li>
-<li>انتظروا. تطبع كل خطوة سطرًا يبدأ بـ <code>OK</code>. وإذا ظهر سطر <code>GAGAL:</code> (فشل)، فاقرؤوا السبب وأصلحوه، ثم شغّلوا ملف <code>.exe</code> مرة أخرى. لا تُحذف بيانات المصلّى. ولا تغلقوا نافذة الأوامر حتى ينتهي التثبيت.</li>
-<li>يكتمل التثبيت عندما ترون <code>Pemasangan MAX Kiosk Server selesai.</code> (اكتمل تثبيت <bdi dir="ltr">MAX Kiosk Server</bdi>) ثم <code>Alamat kotak:</code> (عنوان الصندوق) وموقع ملف الشهادة الجذرية. ينسخ برنامج التثبيت ملفاته المؤقتة إلى مجلد خاص تحت <code>C:\ProgramData</code> لا يفتحه إلا المسؤولون، ويحذفها بعد الانتهاء.</li>
+<li>انتظروا. يظهر التقدم في نافذة برنامج التثبيت نفسها (<strong>جارٍ تثبيت <bdi dir="ltr">MAX Kiosk Server</bdi></strong>) ويستغرق نحو 3 إلى 5 دقائق. لا تُطفئوا الحاسوب. المراحل هي: نسخ الملفات، وتجهيز الاتصال الآمن، وفتح منفذ الشبكة للهواتف، وإعداد التشغيل التلقائي، وتشغيل <bdi dir="ltr">MAXCOM</bdi> وفحصه. يعرض <strong>إظهار التفاصيل</strong> الأسطر التقنية (باللغة الملايوية).</li>
+<li>يكتمل التثبيت عندما تظهر صفحة <strong><bdi dir="ltr">MAX Kiosk Server</bdi> جاهز</strong>. تذكر أن <bdi dir="ltr">MAXCOM</bdi> يعمل الآن، ويبدأ تلقائيًا كلما شُغّل الحاسوب، ولا حاجة إلى إعادة التشغيل. وتعرض الصفحة أيضًا أربع خطوات للهاتف (انظروا القسم 4). خانة <strong>افتح شاشة <bdi dir="ltr">MAXCOM</bdi> الآن</strong> مُعلَّمة مسبقًا؛ اضغطوا <strong>إنهاء</strong> لفتح الشاشة وإغلاق برنامج التثبيت.</li>
+<li>إذا كان عنوان الصفحة الأخيرة <strong>اكتمل التثبيت. أمر واحد يحتاج إلى انتباهك.</strong>، فإن <bdi dir="ltr">MAXCOM</bdi> يعمل لكن <bdi dir="ltr">Windows</bdi> لا يسمح له باستخدام الميكروفون، فسيكون الميكروفون صامتًا أثناء البث المباشر. اضغطوا <strong>فتح إعدادات الميكروفون</strong>، وشغّلوا الوصول إلى الميكروفون لهذا الحاسوب، ثم افتحوا <strong>فحص <bdi dir="ltr">MAXCOM</bdi></strong> من قائمة <bdi dir="ltr">Start</bdi> للفحص مرة أخرى.</li>
+<li>إذا كان عنوان الصفحة الأخيرة <strong>لم يكتمل الإعداد</strong>، فإنها تذكر المرحلة التي توقف عندها والسبب. اضغطوا <strong>عرض السجل</strong> لرؤية السجل داخل نافذة برنامج التثبيت. لا تُحذف بيانات المصلّى. أصلحوا المشكلة إن أمكن، ثم شغّلوا ملف <code>.exe</code> مرة أخرى؛ فهو يتابع من حيث توقف. وإذا استمر الفشل، فأرسلوا السجل إلى الشخص الذي يساعدكم، أو راجعوا <bdi dir="ltr">mymaxcom.my</bdi>.</li>
 </ol>
+<p>ينسخ برنامج التثبيت ملفاته المؤقتة إلى مجلد خاص تحت <code>C:\ProgramData</code> لا يفتحه إلا المسؤولون، ويحذفها بعد الانتهاء.</p>
+<h3>تحديث إصدار أقدم</h3>
+<p>إذا كان <bdi dir="ltr">MAX Kiosk Server</bdi> مثبتًا على هذا الحاسوب، فعنوان الصفحة الأولى <strong>تحديث <bdi dir="ltr">MAX Kiosk Server</bdi></strong>. تبقى بيانات المصلّى والإعدادات والهواتف المرتبطة كما هي. تتوقف الشاشة وأي بث مباشر نحو 5 دقائق، فلا تجروا التحديث أثناء بث مباشر. يبقى اختياركم السابق لطريقة استخدام الحاسوب ولا يُطرح السؤال، إلا إذا علّمتم <strong>تغيير طريقة استخدام هذا الحاسوب</strong>. اضغطوا <strong>تحديث</strong>. وفي النهاية تظهر صفحة <strong>تم تحديث <bdi dir="ltr">MAX Kiosk Server</bdi></strong>.</p>
 <h3>طريقة أخرى: ملف <bdi dir="ltr">zip</bdi></h3>
-<p>إذا تعذّر استخدام ملف <code>.exe</code> على حاسوبكم، فنزّلوا <code>MAX-Kiosk-Server-Setup-&lt;version&gt;-windows.zip</code> وتحققوا من رمز <bdi dir="ltr">SHA-256</bdi> بالطريقة نفسها. انقروا بزر الفأرة الأيمن على ملف <bdi dir="ltr">zip</bdi>، واختاروا <code>Properties</code>، وضعوا علامة على <code>Unblock</code>، ثم اضغطوا <code>OK</code>. انقروا بالزر الأيمن مرة أخرى واختاروا <code>Extract All</code>. افتحوا المجلد الناتج، وانقروا بالزر الأيمن على <code>Pasang MAXCOM</code> (تثبيت <bdi dir="ltr">MAXCOM</bdi>)، واختاروا <code>Run as administrator</code> واضغطوا <code>Yes</code>. والأسئلة والخطوات بعد ذلك هي نفسها في الخطوات من 5 إلى 7 أعلاه.</p>
+<p>استخدموا ملف <bdi dir="ltr">zip</bdi> إذا كان ملف <code>.exe</code> محظورًا أو تعذّر استخدامه على حاسوبكم. نزّلوا <code>MAX-Kiosk-Server-Setup-&lt;version&gt;-windows.zip</code> وتحققوا من رمز <bdi dir="ltr">SHA-256</bdi> بالطريقة نفسها. انقروا بزر الفأرة الأيمن على ملف <bdi dir="ltr">zip</bdi>، واختاروا <code>Properties</code>، وضعوا علامة على <code>Unblock</code>، ثم اضغطوا <code>OK</code>. انقروا بالزر الأيمن مرة أخرى واختاروا <code>Extract All</code>. افتحوا المجلد الناتج، وانقروا بالزر الأيمن على <code>Pasang MAXCOM</code> (تثبيت <bdi dir="ltr">MAXCOM</bdi>)، واختاروا <code>Run as administrator</code> واضغطوا <code>Yes</code>.</p>
+<p>تعمل هذه الطريقة في نافذة أوامر (<bdi dir="ltr">console</bdi>) وباللغة الملايوية. وهي تسأل:</p>
+<ul>
+<li>لغة عناصر قائمة <bdi dir="ltr">Start</bdi> وأداتي الفحص والإزالة: اكتبوا <code>1</code> (<bdi dir="ltr">Bahasa Melayu</bdi>) أو <code>2</code> (<bdi dir="ltr">English</bdi>) أو <code>3</code> (<bdi dir="ltr">Arabic</bdi>).</li>
+<li><code>Jenis skrin</code> (نوع الشاشة): <code>khas</code> (حاسوب مخصص للتلفاز، تبدأ الشاشة تلقائيًا)، أو <code>kongsi</code> (حاسوب مشترك، تُفتح الشاشة من قائمة <bdi dir="ltr">Start</bdi> فقط)، أو <code>tiada</code> (بلا شاشة).</li>
+<li>عنوان هذا الحاسوب على شبكة المصلّى: فقط إذا كان هناك أكثر من عنوان، فاختاروا رقمه. اختاروا عنوان شبكة الـ <bdi dir="ltr">Wi-Fi</bdi> أو الشبكة السلكية في المصلّى.</li>
+</ul>
+<p>لا يُسأل عن اسم المصلّى. تطبع كل خطوة سطرًا يبدأ بـ <code>OK</code>. وإذا ظهر سطر <code>GAGAL:</code> (فشل)، فاقرؤوا السبب وأصلحوه، ثم شغّلوا <code>Pasang MAXCOM</code> مرة أخرى؛ ولا تُحذف بيانات المصلّى. ولا تغلقوا نافذة الأوامر حتى ينتهي التثبيت. يكتمل التثبيت عندما ترون <code>Pemasangan MAX Kiosk Server selesai.</code> (اكتمل تثبيت <bdi dir="ltr">MAX Kiosk Server</bdi>) ثم <code>Alamat kotak:</code> (عنوان الصندوق) وموقع ملف الشهادة الجذرية.</p>
 <p>إعادة التثبيت بالإجابات نفسها آمنة: الخطوات المنجزة سابقًا تُطبع بالصيغة <code>OK ... sudah siap</code> (منجزة سابقًا).</p>
 </section>
 
 <section id="first-phone">
 <h2>4. تسجيل الهاتف الأول</h2>
-<p>امسحوا رمز <bdi dir="ltr">QR</bdi> الظاهر على الشاشة بتطبيق <bdi dir="ltr">MAXCOM</bdi>. وعلى الهاتف أو الـ <bdi dir="ltr">iPad</bdi> الذي لا يثق بالصندوق بعد، ثبّتوا أولًا ملف الشهادة الجذرية المذكور في السطر <code>Fail sijil akar</code> (ملف الشهادة الجذرية).</p>
+<p>تعرض الصفحة الأخيرة من برنامج التثبيت الخطوات:</p>
+<ol class="steps">
+<li>على هاتفكم، ثبّتوا تطبيق <bdi dir="ltr">MAX Admin Client</bdi> من <bdi dir="ltr">Google Play</bdi>.</li>
+<li>أبقوا الهاتف على شبكة <bdi dir="ltr">Wi-Fi</bdi> نفسها التي يتصل بها هذا الحاسوب (لا شبكة الضيوف).</li>
+<li>افتحوا التطبيق واختاروا مسح رمز <bdi dir="ltr">QR</bdi>، ثم امسحوا الرمز الظاهر على شاشة <bdi dir="ltr">MAXCOM</bdi>.</li>
+<li>اتبعوا الخطوات في التطبيق، وستصبحون المسؤول الأول.</li>
+</ol>
+<p>وعلى الهاتف أو الـ <bdi dir="ltr">iPad</bdi> الذي لا يثق بالصندوق بعد، ثبّتوا أولًا ملف الشهادة الجذرية المذكور في السطر <code>Fail sijil akar</code> (ملف الشهادة الجذرية). يُطبع هذا السطر في نهاية التثبيت؛ وفي برنامج التثبيت <code>.exe</code> ابحثوا عنه تحت <strong>إظهار التفاصيل</strong>.</p>
 </section>
 
 <section id="once">
@@ -166,28 +186,28 @@ html[dir=rtl] ol, html[dir=rtl] ul { padding-left: 0; padding-right: 1.6rem; }
 <ol class="steps">
 <li>عنوان <bdi dir="ltr">IP</bdi> ثابت: في موجّه المصلّى، خصّصوا لهذا الحاسوب العنوان نفسه دائمًا (<bdi dir="ltr">DHCP reservation</bdi>). وإذا تغيّر العنوان، فلن تتمكن الهواتف من الاتصال، وستلزم إعادة إنشاء شهادة الصندوق.</li>
 <li><bdi dir="ltr">BIOS</bdi>: اضبطوا الحاسوب ليعمل من جديد عند عودة التيار الكهربائي (خيار مثل <code>AC Power Recovery</code> أو <code>Restore on AC Power Loss</code>).</li>
-<li>تسجيل الدخول التلقائي للحاسوب المخصص: استخدموا حساب <bdi dir="ltr">Windows</bdi> عاديًا بلا صلاحيات مسؤول، مخصصًا للشاشة. افتحوا <code>netplwiz</code> أو استخدموا أداة <bdi dir="ltr">Autologon</bdi> من <bdi dir="ltr">Microsoft</bdi>. كل من يشغّل الحاسوب سيدخل إلى ذلك الحساب، لذا يجب ألا يملك صلاحيات المسؤول. أما صندوق <bdi dir="ltr">MAXCOM</bdi> نفسه فيبدأ العمل قبل أن يسجّل أي أحد دخوله.</li>
+<li>تسجيل الدخول التلقائي للحاسوب المخصص: استخدموا حساب <bdi dir="ltr">Windows</bdi> عاديًا بلا صلاحيات مسؤول، مخصصًا للشاشة. افتحوا <code>netplwiz</code> أو استخدموا أداة <bdi dir="ltr">Autologon</bdi> من <bdi dir="ltr">Microsoft</bdi>. كل من يشغّل الحاسوب سيدخل إلى ذلك الحساب، لذا يجب ألا يملك صلاحيات المسؤول. أما صندوق <bdi dir="ltr">MAXCOM</bdi> نفسه فيبدأ العمل قبل أن يسجّل أي أحد دخوله، لكن الشاشة لا تظهر إلا بعد أن يسجّل <bdi dir="ltr">Windows</bdi> الدخول. ولا يضبط برنامج التثبيت تسجيل الدخول التلقائي؛ وتذكّركم صفحته الأخيرة بضبطه للحاسوب المخصص لـ <bdi dir="ltr">MAXCOM</bdi>.</li>
 <li>ساعات النشاط في <bdi dir="ltr">Windows Update</bdi>: اجعلوها خارج أوقات الصلاة حتى لا يُعاد تشغيل الحاسوب أثناء الأذان.</li>
 </ol>
 </section>
 
 <section id="check">
-<h2>6. <bdi dir="ltr">Semak MAXCOM</bdi> (فحص <bdi dir="ltr">MAXCOM</bdi>)</h2>
-<p>افتحوا قائمة <bdi dir="ltr">Start</bdi>، ثم مجلد <bdi dir="ltr">MAXCOM</bdi>، واختاروا <code>Semak MAXCOM</code>. هذه الأداة تقرأ فقط ولا تغيّر شيئًا. استخدموها بعد التثبيت، وبعد إعادة تشغيل الحاسوب، أو عند حدوث مشكلة.</p>
+<h2>6. فحص <bdi dir="ltr">MAXCOM</bdi></h2>
+<p>افتحوا قائمة <bdi dir="ltr">Start</bdi>، ثم مجلد <bdi dir="ltr">MAXCOM</bdi>، واختاروا <strong>فحص <bdi dir="ltr">MAXCOM</bdi></strong> (يتبع اسمه اللغة التي اخترتموها عند التثبيت؛ وبالملايوية هو <code>Semak MAXCOM</code>). وتعرض الأداة نتيجتها بالعربية في نافذة. هذه الأداة تقرأ فقط ولا تغيّر شيئًا. استخدموها بعد التثبيت، وبعد إعادة تشغيل الحاسوب، أو عند حدوث مشكلة.</p>
 <ul>
 <li>سطر <code>OK</code> يعني أن ذلك الفحص نجح.</li>
 <li>سطر <code>GAGAL:</code> يعني أن هناك خللًا؛ والنص الذي بعده يبيّن ما هو.</li>
-<li>سطر <code>LANGKAU</code> (تم التخطي) يعني أن ذلك الفحص لم يُشغَّل (مثلًا لأن الشاشة ليست في وضع <code>khas</code>).</li>
-<li>السطر الأخير <code>Semak MAXCOM: semua semakan yang dijalankan lulus.</code> (نجحت جميع الفحوص التي شُغِّلت) يعني أن كل شيء على ما يرام.</li>
+<li>سطر <code>LANGKAU</code> (تم التخطي) يعني أن ذلك الفحص لم يُشغَّل (مثلًا لأن الحاسوب مشترك وليس مخصصًا لـ <bdi dir="ltr">MAXCOM</bdi>).</li>
+<li>السطر الأخير <code>Semak MAXCOM: semua semakan yang dijalankan lulus.</code> (نجحت جميع الفحوص التي شُغِّلت) يعني أن كل شيء على ما يرام. الكلمات <code>OK</code> و<code>GAGAL</code> و<code>LANGKAU</code> وأسماء الفحوص هي نفسها في كل اللغات.</li>
 </ul>
 </section>
 
 <section id="problems">
 <h2>7. عند حدوث مشكلة</h2>
 <ul>
-<li>شاشة فارغة: شغّلوا <code>Semak MAXCOM</code>. ومن قائمة <bdi dir="ltr">Start</bdi> افتحوا <code>Skrin MAXCOM</code> (شاشة <bdi dir="ltr">MAXCOM</bdi>). وفي وضع <code>khas</code>، سجّلوا الخروج ثم سجّلوا الدخول من جديد.</li>
-<li>الهواتف لا تستطيع الاتصال: على الأرجح تغيّر عنوان الحاسوب. شغّلوا <code>Semak MAXCOM</code> وانظروا إلى السطر <code>health_https</code>؛ ثم اضبطوا عنوان <bdi dir="ltr">IP</bdi> ثابتًا (القسم 5، البند 1)، وبعدها شغّلوا <code>Pasang MAXCOM</code> مرة أخرى واختاروا العنوان الصحيح.</li>
-<li>البث المباشر لا يصل إلى التلفاز: انظروا إلى الأسطر <code>fw_webrtc</code> و<code>fw_srt</code> و<code>tools</code> في <code>Semak MAXCOM</code>.</li>
+<li>شاشة فارغة: شغّلوا <strong>فحص <bdi dir="ltr">MAXCOM</bdi></strong>. ومن قائمة <bdi dir="ltr">Start</bdi> افتحوا <strong>شاشة <bdi dir="ltr">MAXCOM</bdi></strong> (وبالملايوية <code>Skrin MAXCOM</code>). وإذا كان الحاسوب مخصصًا لـ <bdi dir="ltr">MAXCOM</bdi>، فسجّلوا الخروج ثم سجّلوا الدخول من جديد.</li>
+<li>الهواتف لا تستطيع الاتصال: على الأرجح تغيّر عنوان الحاسوب. شغّلوا <strong>فحص <bdi dir="ltr">MAXCOM</bdi></strong> وانظروا إلى السطر <code>health_https</code>؛ ثم اضبطوا عنوان <bdi dir="ltr">IP</bdi> ثابتًا (القسم 5، البند 1)، وبعدها شغّلوا برنامج التثبيت مرة أخرى. يختار ملف <code>.exe</code> العنوان بنفسه؛ أما طريقة ملف <bdi dir="ltr">zip</bdi> فتسأل فقط إذا كان هناك أكثر من عنوان.</li>
+<li>البث المباشر لا يصل إلى التلفاز: انظروا إلى الأسطر <code>fw_webrtc</code> و<code>fw_srt</code> و<code>tools</code> في <strong>فحص <bdi dir="ltr">MAXCOM</bdi></strong>.</li>
 <li>إذا استمر الفشل، فراسلوا <bdi dir="ltr">admin@mymaxcom.my</bdi> وأرفقوا أسطر <code>GAGAL:</code> التي ترونها.</li>
 </ul>
 </section>
@@ -199,7 +219,7 @@ html[dir=rtl] ol, html[dir=rtl] ul { padding-left: 0; padding-right: 1.6rem; }
 
 <section id="remove">
 <h2>9. إزالة <bdi dir="ltr">MAXCOM</bdi></h2>
-<p>من قائمة <bdi dir="ltr">Start</bdi>، مجلد <bdi dir="ltr">MAXCOM</bdi>، اختاروا <code>Buang MAXCOM</code> (إزالة <bdi dir="ltr">MAXCOM</bdi>). تُزال البرامج ومهامها وقواعد جدار الحماية الخاصة بها. أما بيانات المصلّى فتبقى: يبيّن السطر <code>KEKAL: data surau di ...</code> (محفوظة: بيانات المصلّى في ...) موقعها (عادةً <code>C:\ProgramData\MAXCOM\data</code>)، مع النسخ الاحتياطية في <code>C:\ProgramData\MAXCOM\backups</code>. وتبقى أيضًا الشهادة الجذرية لـ <bdi dir="ltr">MAXCOM</bdi>، فلا تحتاج الهواتف إلى التسجيل من جديد. ولا تُحذف البيانات إلا إذا شغّلتم الأداة مع <code>-RemoveData</code> وكتبتم <code>BUANG DATA</code> (حذف البيانات) عندما يُطلب منكم ذلك.</p>
+<p>من قائمة <bdi dir="ltr">Start</bdi>، مجلد <bdi dir="ltr">MAXCOM</bdi>، اختاروا <strong>إزالة <bdi dir="ltr">MAXCOM</bdi></strong> (يتبع اسمها اللغة التي اخترتموها عند التثبيت؛ وبالملايوية <code>Buang MAXCOM</code>). وتعرض الأداة أسئلتها ونتيجتها بالعربية في نوافذ. تُزال البرامج ومهامها وقواعد جدار الحماية الخاصة بها. أما بيانات المصلّى فتبقى: تبيّن النتيجة موقعها (وبالملايوية يظهر السطر <code>KEKAL: data surau di ...</code>) (عادةً <code>C:\ProgramData\MAXCOM\data</code>)، مع النسخ الاحتياطية في <code>C:\ProgramData\MAXCOM\backups</code>. وتبقى أيضًا الشهادة الجذرية لـ <bdi dir="ltr">MAXCOM</bdi>، فلا تحتاج الهواتف إلى التسجيل من جديد. ولا تُحذف البيانات إلا إذا شغّلتم الأداة مع <code>-RemoveData</code> وكتبتم <code>BUANG DATA</code> (حذف البيانات) عندما يُطلب منكم ذلك.</p>
 </section>
 
 <section id="box-name">

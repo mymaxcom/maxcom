@@ -38,6 +38,9 @@
 .PARAMETER PinsFile     release-pins.json (default: next to the setup scripts).
 .PARAMETER NewRoot      Allow a new root certificate when the data came from another PC.
 .PARAMETER Yes          Do not ask; use the given answers, the saved ones or the defaults.
+.PARAMETER Lang         ms, en or ar: the language of the Start menu names (saved; default the saved one, else ms).
+.PARAMETER Wizard       Called by the graphical installer: never asks anything (same answers as -Yes), no pause at the end,
+                       and prints marker lines "@@MAXCOM begin|step|done|warn|info|fail|reason|end ..." for the wizard.
 #>
 [CmdletBinding()]
 param(
@@ -59,6 +62,8 @@ param(
   [switch]$DryRun,
   [switch]$LayoutOnly,
   [switch]$Yes,
+  [string]$Lang = '',
+  [switch]$Wizard,
   [switch]$PauseAtEnd
 )
 
@@ -77,6 +82,12 @@ $script:NodeInfo = $null
 $script:SidSystem = 'S-1-5-18'
 $script:SidAdmins = 'S-1-5-32-544'
 $script:SidService = 'S-1-5-19'
+$script:CurStep = 0
+$script:EndDone = $false
+$script:MicFailed = $false
+$script:FailReason = ''
+$script:FailMsg = ''
+$script:PreflightFirst = ''
 $script:StepNames = @(
   '1 salin-persediaan', '2 henti-kotak', '3 runtime-alat', '4 keluaran', '5 konfigurasi', '6 folder-data',
   '7 sijil', '8 tembok-api', '9 tugas', '10 kuasa', '11 mula-semak'
@@ -142,10 +153,112 @@ function Write-TextIfDifferent([string]$Path, [string]$Text) {
   return $true
 }
 
+function Write-Marker([string]$Text) {
+  # Wizard marker lines (ASCII, one line each); printed only with -Wizard.
+  if ($Wizard) { Write-Host "@@MAXCOM $Text" }
+}
+
+function ConvertTo-OneLine([string]$Text) {
+  $t = ($Text -replace '[\r\n]+', ' ')
+  $t = ($t -replace '[^\x20-\x7E]', '?').Trim()
+  if ($t.Length -gt 400) { $t = $t.Substring(0, 400) }
+  return $t
+}
+
+function Write-End([string]$Kind) {
+  if ($script:EndDone) { return }
+  $script:EndDone = $true
+  Write-Marker "end $Kind"
+}
+
+function Complete-Wizard([int]$Code) {
+  # The last marker, exactly once, on every path.
+  if ($script:EndDone) { return }
+  if ($Code -ne 0) {
+    $why = $script:FailReason
+    if ($why -eq '') { $why = $script:PreflightFirst }
+    if ($why -eq '') { $why = $script:FailMsg }
+    if ($why -eq '') { $why = 'GAGAL: pemasangan tidak selesai' }
+    Write-Marker "fail $($script:CurStep)"
+    Write-Marker ('reason ' + (ConvertTo-OneLine $why))
+    Write-End 'fail'
+  } elseif ($script:MicFailed) { Write-End 'warn' }
+  else { Write-End 'ok' }
+}
+
+function Invoke-MarkedStep([int]$Index, [string]$Describe, [scriptblock]$Action, [scriptblock]$After = $null) {
+  $name = $script:StepNames[$Index - 1]
+  $script:CurStep = $Index
+  Write-Marker ("step {0} {1}" -f $Index, ($name -replace '^[0-9]+ ', ''))
+  try {
+    [void](Invoke-Step -Name $name -DryRun:$script:S.Dry -Describe $Describe -Action $Action)
+    if ($null -ne $After) { & $After }
+  } catch {
+    $script:FailReason = Get-LastStepFailure
+    throw
+  }
+  Write-Marker "done $Index"
+  $script:CurStep = 0
+}
+
+function Skip-MarkedStep([int]$Index, [string]$Why) {
+  $name = $script:StepNames[$Index - 1]
+  $script:CurStep = $Index
+  Write-Marker ("step {0} {1}" -f $Index, ($name -replace '^[0-9]+ ', ''))
+  Write-Step 'LANGKAU' $name $Why
+  Write-Marker "done $Index"
+  $script:CurStep = 0
+}
+
+function Get-ConsoleUser {
+  # The user signed in at the console (not the account that runs setup), when it fits the account pattern; else ''.
+  try {
+    $u = [string](Get-CimInstance -ClassName Win32_ComputerSystem -ErrorAction Stop).UserName
+    if ($u -match '^[A-Za-z0-9 ._$-]{1,64}(\\[A-Za-z0-9 ._$-]{1,64})?$') { return $u }
+  } catch { }
+  return ''
+}
+
+function Get-ReliableBoxName {
+  # boxN-surau.local only when the box recorded the claim (data\box-name.json) AND the leaf certificate it serves carries
+  # the same name; anything else is "not known" (empty), never a guess.
+  $P = $script:S.P
+  try {
+    $cf = Join-Path $P.DataDir 'box-name.json'
+    $item = Get-Item -LiteralPath $cf -Force -ErrorAction Stop
+    if ($item.PSIsContainer -or (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) -or $item.Length -gt 1024) { return '' }
+    $m = [regex]::Match([System.IO.File]::ReadAllText($cf), '"n"\s*:\s*([1-9][0-9]?)\s*[,}]')
+    if (-not $m.Success) { return '' }
+    $name = ('box{0}-surau.local' -f [int]$m.Groups[1].Value)
+    $leafFile = Join-Path $P.Pki 'box-leaf.cer'
+    if (-not (Test-Path -LiteralPath $leafFile -PathType Leaf)) { return '' }
+    $cert = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($leafFile)
+    $ext = $cert.Extensions | Where-Object { $_.Oid.Value -eq '2.5.29.17' } | Select-Object -First 1
+    if ($null -eq $ext) { return '' }
+    $found = @([regex]::Matches($ext.Format($false), '(?i)\bbox([1-9][0-9]?)-surau\.local\b') | ForEach-Object { $_.Value.ToLowerInvariant() })
+    if ($found.Count -eq 1 -and $found[0] -ceq $name -and $name -cmatch '^box([1-9][0-9]?)-surau\.local$') { return $name }
+  } catch { }
+  return ''
+}
+
 function Read-Line([string]$Prompt, [string]$Default = '') {
+  if ($Wizard) { return $Default }
   if ($Default -ne '') { $t = Read-Host "$Prompt [$Default]" } else { $t = Read-Host $Prompt }
   if ([string]::IsNullOrWhiteSpace($t)) { return $Default }
   return $t.Trim()
+}
+
+function Read-LanguageChoice {
+  # One question, ASCII: 1 = ms, 2 = en, 3 = ar. Enter keeps 1; any other answer asks again, at most twice, then 1.
+  for ($i = 0; $i -lt 3; $i++) {
+    $a = Read-Line 'Bahasa / Language: 1 = Bahasa Melayu, 2 = English, 3 = Arabic' '1'
+    switch ($a) {
+      '1' { return 'ms' }
+      '2' { return 'en' }
+      '3' { return 'ar' }
+    }
+  }
+  return 'ms'
 }
 
 function Get-EdgePath {
@@ -463,7 +576,7 @@ function Resolve-Inputs {
   $S = $script:S
   $S.Dry = $DryRun.IsPresent
   $S.LayoutOnly = $LayoutOnly.IsPresent
-  $S.Yes = $Yes.IsPresent
+  $S.Yes = ($Yes.IsPresent -or $Wizard.IsPresent)
   $rootIn = $InstallRoot
   if ($rootIn -eq '') { $rootIn = Join-Path $env:ProgramFiles 'MAXCOM' }
   $root = ConvertTo-FullPath $rootIn
@@ -485,10 +598,19 @@ function Resolve-Inputs {
   if ($script:Bound.ContainsKey('Port')) { $S.Port = $Port } elseif ($null -ne $cfgEnv -and $cfgEnv['SURAU_PORT']) { $S.Port = [int]$cfgEnv['SURAU_PORT'] } else { $S.Port = 8787 }
   if ($script:Bound.ContainsKey('HttpsPort')) { $S.HttpsPort = $HttpsPort } elseif ($null -ne $cfgEnv -and $cfgEnv['SURAU_HTTPS_PORT']) { $S.HttpsPort = [int]$cfgEnv['SURAU_HTTPS_PORT'] } else { $S.HttpsPort = 8443 }
 
-  # surau name
+  # language of the Start menu names: parameter, then the saved one, else ms
+  $v = $Lang
+  if ($v -ne '' -and -not (Test-MaxcomLang $v)) { throw "GAGAL: -Lang mesti ms, en atau ar: $v" }
+  if ($v -eq '' -and $null -ne $st -and $st.lang -and (Test-MaxcomLang ([string]$st.lang))) { $v = [string]$st.lang }
+  # console mode (no -Yes, no -Wizard) at a real console, nothing given and nothing saved: the one language question
+  if ($v -eq '' -and $S.Ask -and -not $Wizard -and (Test-MaxcomInteractive)) { $v = Read-LanguageChoice }
+  if ($v -eq '') { $v = 'ms' }
+  $S.Lang = $v
+
+  # surau name: never asked (the default is the label Surau)
   $v = $Surau
   if ($v -eq '' -and $null -ne $st -and $st.surau) { $v = [string]$st.surau }
-  if ($v -eq '') { if ($S.Ask) { $v = Read-Line 'Nama pendek surau (huruf, nombor, ruang, titik, sempang)' 'Surau' } else { $v = 'Surau' } }
+  if ($v -eq '') { $v = 'Surau' }
   if ($v -notmatch '^[A-Za-z0-9 .-]{1,40}$') { throw "GAGAL: nama surau tidak sah (huruf, nombor, ruang, titik, sempang; paling banyak 40): $v" }
   $S.Surau = $v
 
@@ -529,7 +651,8 @@ function Resolve-Inputs {
     $u = $KioskUser
     if ($u -eq '' -and $null -ne $st -and $st.kioskUser) { $u = [string]$st.kioskUser }
     if ($u -eq '') {
-      $def = "$env:USERDOMAIN\$env:USERNAME"
+      $def = Get-ConsoleUser
+      if ($def -eq '') { $def = "$env:USERDOMAIN\$env:USERNAME" }
       if ($S.Ask) { $u = Read-Line 'Akaun Windows yang menunjukkan skrin (bukan pentadbir)' $def } else { $u = $def }
     }
     if ($u -notmatch '^[A-Za-z0-9 ._$-]{1,64}(\\[A-Za-z0-9 ._$-]{1,64})?$') { throw "GAGAL: akaun skrin tidak sah: $u" }
@@ -538,6 +661,10 @@ function Resolve-Inputs {
 
   # power
   $v = $Power
+  if ($v -eq '' -and $script:Bound.ContainsKey('Kiosk') -and ($null -eq $st -or -not $st.kiosk -or [string]$st.kiosk -ne $S.Kiosk)) {
+    # the usage was changed on this run (or there is no saved one): sleep behaviour follows it. The same mode again keeps the saved value.
+    if ($S.Kiosk -eq 'khas') { $v = 'kotak' } else { $v = 'kekal' }
+  }
   if ($v -eq '' -and $null -ne $st -and $st.power) { $v = [string]$st.power }
   if ($v -eq '') { if ($S.Kiosk -eq 'khas') { $v = 'kotak' } else { $v = 'kekal' } }
   $S.Power = $v
@@ -680,6 +807,7 @@ function Invoke-Preflight {
   }
   foreach ($w in $warns) { Write-Host "AMARAN pra-semak: $w" }
   if ($probs.Count -gt 0) {
+    $script:PreflightFirst = "pra-semak: $($probs[0])"
     foreach ($m in $probs) { Write-Host "GAGAL: pra-semak: $m" }
     return $false
   }
@@ -717,7 +845,7 @@ function Get-BinFiles {
   )
   $optional = @(
     'doctor.ps1', 'uninstall.ps1', 'switch-release.ps1', 'migrate-data.ps1', 'install-kiosk-task.ps1', 'leave-surau.ps1',
-    'start-kiosk.ps1', 'set-box-power.ps1', 'Semak MAXCOM.cmd', 'Buang MAXCOM.cmd', 'maxcom.ico'
+    'start-kiosk.ps1', 'set-box-power.ps1', 'Semak MAXCOM.cmd', 'Buang MAXCOM.cmd', 'maxcom.ico', 'lang-ar.json'
   )
   return @{ Required = $required; Optional = $optional }
 }
@@ -747,7 +875,7 @@ function Step-CopySetup {
   }
   $patch = @{
     installRoot = $P.InstallRoot; dataDir = $P.DataDir; ip = $S.Ip; surau = $S.Surau; kiosk = $S.Kiosk
-    kioskUser = $S.KioskUser; power = $S.Power; port = $S.Port; httpsPort = $S.HttpsPort
+    lang = $S.Lang; kioskUser = $S.KioskUser; power = $S.Power; port = $S.Port; httpsPort = $S.HttpsPort
   }
   if (Update-State $patch) { $ch = $true }
   if ($ch) { $script:Dirty = $true }
@@ -1108,26 +1236,32 @@ function Step-Tasks {
   $icoBin = Join-Path $P.Bin 'maxcom.ico'
   $icoUse = ''
   if (Test-Path -LiteralPath $icoBin -PathType Leaf) { $icoUse = $icoBin }
+  $names = Get-MaxcomStartNames $S.Lang
+  $arSc = $null
+  if ($S.Lang -eq 'ar') { $arSc = Import-MaxcomArData @($P.Bin, $PSScriptRoot) }
   if (Test-Path -LiteralPath $semak -PathType Leaf) {
-    if (Set-Shortcut (Join-Path $P.StartMenu 'Semak MAXCOM.lnk') $semak '' $P.Bin 'Semak kesihatan MAX Kiosk Server' $icoUse) { $ch = $true }
+    if (Set-Shortcut (Join-Path $P.StartMenu ($names.Check + '.lnk')) $semak '' $P.Bin (Get-MaxcomShortcutText $S.Lang 'check' $arSc) $icoUse) { $ch = $true }
   } else { Write-Host 'AMARAN: Semak MAXCOM.cmd tiada, pintasan tidak dibuat' }
   if (Test-Path -LiteralPath $buang -PathType Leaf) {
-    if (Set-Shortcut (Join-Path $P.StartMenu 'Buang MAXCOM.lnk') $buang '' $P.Bin 'Buang perisian MAX Kiosk Server (data surau dikekalkan)' $icoUse) { $ch = $true }
+    if (Set-Shortcut (Join-Path $P.StartMenu ($names.Remove + '.lnk')) $buang '' $P.Bin (Get-MaxcomShortcutText $S.Lang 'remove' $arSc) $icoUse) { $ch = $true }
   } else { Write-Host 'AMARAN: Buang MAXCOM.cmd tiada, pintasan tidak dibuat' }
   $kioskPs1 = Join-Path $P.Bin 'start-kiosk.ps1'
   if (Test-Path -LiteralPath $kioskPs1 -PathType Leaf) {
     $a = '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File ' + (ConvertTo-QuotedArg $kioskPs1) + ' -NoRestart'
-    if (Set-Shortcut (Join-Path $P.StartMenu 'Skrin MAXCOM.lnk') $ps $a $P.Bin 'Buka skrin MAXCOM' $icoUse) { $ch = $true }
+    if (Set-Shortcut (Join-Path $P.StartMenu ($names.Display + '.lnk')) $ps $a $P.Bin (Get-MaxcomShortcutText $S.Lang 'display' $arSc) $icoUse) { $ch = $true }
   } else { Write-Host 'AMARAN: start-kiosk.ps1 tiada, pintasan Skrin MAXCOM tidak dibuat' }
-  $stopLnk = Join-Path $P.StartMenu 'Henti skrin MAXCOM.lnk'
+  $stopLnk = Join-Path $P.StartMenu ($names.Stop + '.lnk')
   if ($S.Kiosk -eq 'khas') {
     $cmd = 'New-Item -ItemType Directory -Force (Join-Path $env:LOCALAPPDATA ''MAXCOM'') | Out-Null; New-Item -ItemType File -Force (Join-Path $env:LOCALAPPDATA ''MAXCOM\kiosk-stop'') | Out-Null'
     $a = '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -Command "' + $cmd + '"'
-    if (Set-Shortcut $stopLnk $ps $a $P.Bin 'Henti skrin MAXCOM sehingga log masuk seterusnya' $icoUse) { $ch = $true }
+    if (Set-Shortcut $stopLnk $ps $a $P.Bin (Get-MaxcomShortcutText $S.Lang 'stop' $arSc) $icoUse) { $ch = $true }
   } elseif (Test-Path -LiteralPath $stopLnk -PathType Leaf) {
     [System.IO.File]::Delete($stopLnk)
     $ch = $true
   }
+
+  # a language change leaves no duplicates: the names of the other two languages are removed
+  if (@(Remove-MaxcomOtherLangShortcuts $P.StartMenu $S.Lang).Count -gt 0) { $ch = $true }
 
   # Apps list entry
   $uk = $P.UninstallKey
@@ -1201,10 +1335,21 @@ function Step-StartCheck {
     $t = Get-ScheduledTask -TaskName 'MAXCOM Box'
   }
   if ($t.State -ne 'Running') { Start-ScheduledTask -TaskName 'MAXCOM Box'; $ch = $true }
-  $da = @('-InstallRoot', $P.InstallRoot, '-Wait', '90')
+  # the check speaks the install language; -Plain keeps its lines on the console (captured here, never a window)
+  $da = @('-InstallRoot', $P.InstallRoot, '-Wait', '90', '-Lang', $S.Lang, '-Plain')
   if ($S.BoxId) { $da += @('-ExpectBoxId', $S.BoxId) }
   $out = @()
-  try { $out = Invoke-SetupScript 'doctor.ps1' $da -Show } catch { throw 'GAGAL: Semak MAXCOM tidak lulus; lihat baris di atas' }
+  try { $out = Invoke-SetupScript 'doctor.ps1' $da -Show }
+  catch {
+    # the reason is the first failing check line of this run ("GAGAL: <id>: <text>"); without one, the generic text
+    $first = ''
+    foreach ($l in @($script:LastScriptOutput)) {
+      $t = ([string]$l).Trim()
+      if ($t -match '^GAGAL: ') { $first = $t; break }
+    }
+    if ($first -ne '') { throw $first }
+    throw 'GAGAL: Semak MAXCOM tidak lulus; lihat baris di atas'
+  }
   return $ch
 }
 
@@ -1213,45 +1358,52 @@ function Step-StartCheck {
 # ---------------------------------------------------------------------------------------------
 
 function Invoke-Main {
-  if (-not $DryRun -and -not $LayoutOnly -and -not (Test-MaxcomElevated)) { return (Start-Elevated) }
+  Write-Marker 'begin 11'
+  if (-not $DryRun -and -not $LayoutOnly -and -not (Test-MaxcomElevated)) {
+    if ($Wizard) { throw 'GAGAL: perlukan hak pentadbir; jalankan pemasang sebagai pentadbir' }
+    return (Start-Elevated)
+  }
   Resolve-Inputs
   $S = $script:S
   $P = $S.P
   if (-not (Invoke-Preflight)) { return 1 }
-  $n = $script:StepNames
+  Write-Marker "info kiosk=$($S.Kiosk)"
   $d = $S.Dry
   $lay = $S.LayoutOnly
   if ($d) { Write-Host "DRYRUN kunci folder $($P.MaxcomHome) sebelum folder data dibuat: $(Get-HomeAclPlan)" }
 
-  [void](Invoke-Step -Name $n[0] -DryRun:$d -Describe "salin skrip persediaan ke $($P.Bin) dan tetapkan kebenaran folder" -Action { Step-CopySetup })
+  Invoke-MarkedStep 1 "salin skrip persediaan ke $($P.Bin) dan tetapkan kebenaran folder" { Step-CopySetup }
   if (-not $d -and -not $lay) { Import-Module -Name (Join-Path $P.Bin 'MaxcomSetup.psm1') -Global -Force -DisableNameChecking }
-  if ($lay) { Write-Step 'LANGKAU' $n[1] 'mod LayoutOnly' }
-  else { [void](Invoke-Step -Name $n[1] -DryRun:$d -Describe 'henti MAX Kiosk Server sahaja jika fail perlu diubah' -Action { Step-StopBox }) }
-  [void](Invoke-Step -Name $n[2] -DryRun:$d -Describe 'pasang node.exe dan alat siaran langsung dari bundle (sha256 disemak)' -Action { Step-RuntimeTools })
-  [void](Invoke-Step -Name $n[3] -DryRun:$d -Describe "ekstrak keluaran $($S.Version), sambung current, salin pangkalan data sebelum tukar" -Action { Step-Release })
-  [void](Invoke-Step -Name $n[4] -DryRun:$d -Describe 'tulis launcher.mjs, start.cmd dan box-config.json' -Action { Step-Config })
+  if ($lay) { Skip-MarkedStep 2 'mod LayoutOnly' }
+  else { Invoke-MarkedStep 2 'henti MAX Kiosk Server sahaja jika fail perlu diubah' { Step-StopBox } }
+  Invoke-MarkedStep 3 'pasang node.exe dan alat siaran langsung dari bundle (sha256 disemak)' { Step-RuntimeTools }
+  Invoke-MarkedStep 4 "ekstrak keluaran $($S.Version), sambung current, salin pangkalan data sebelum tukar" { Step-Release }
+  Invoke-MarkedStep 5 'tulis launcher.mjs, start.cmd dan box-config.json' { Step-Config }
   $dd = 'sedia folder data dan kebenarannya'
   if ($S.MigrateFrom -ne '') { $dd = "$dd, pindah data dari $($S.MigrateFrom) dengan semakan" }
-  [void](Invoke-Step -Name $n[5] -DryRun:$d -Describe $dd -Action { Step-DataFolder })
+  Invoke-MarkedStep 6 $dd { Step-DataFolder }
   if ($lay) {
-    foreach ($i in 6..10) { Write-Step 'LANGKAU' $n[$i] 'mod LayoutOnly' }
+    foreach ($i in 7..11) { Skip-MarkedStep $i 'mod LayoutOnly' }
   } else {
-    [void](Invoke-Step -Name $n[6] -DryRun:$d -Describe "buat atau semak sijil kotak untuk $($S.Ip)" -Action { Step-Certificates })
-    [void](Invoke-Step -Name $n[7] -DryRun:$d -Describe "peraturan tembok api TCP $($S.HttpsPort)" -Action { Step-Firewall })
-    [void](Invoke-Step -Name $n[8] -DryRun:$d -Describe "daftar tugas, menu Start dan senarai Apps (skrin: $($S.Kiosk))" -Action { Step-Tasks })
+    Invoke-MarkedStep 7 "buat atau semak sijil kotak untuk $($S.Ip)" { Step-Certificates }
+    Invoke-MarkedStep 8 "peraturan tembok api TCP $($S.HttpsPort)" { Step-Firewall }
+    Invoke-MarkedStep 9 "daftar tugas, menu Start dan senarai Apps (skrin: $($S.Kiosk))" { Step-Tasks }
     if ($d) {
-      [void](Invoke-Step -Name $n[9] -DryRun:$d -Describe "tetapan kuasa ($($S.Power)) dan akses mikrofon Windows untuk Mic-in kotak" -Action { Step-Power })
+      Invoke-MarkedStep 10 "tetapan kuasa ($($S.Power)) dan akses mikrofon Windows untuk Mic-in kotak" { Step-Power }
     } else {
-      [void](Invoke-Step -Name $n[9] -Describe 'tetapan kuasa' -Action { Step-Power })
       # a microphone problem is reported (GAGAL line) but does not stop the box from starting
-      try { [void](Invoke-Step -Name ($n[9] + ' (mikrofon)') -Describe 'akses mikrofon Windows untuk Mic-in kotak' -Action { Step-MicAccess }) }
-      catch { $script:MicFailed = $true }
+      Invoke-MarkedStep 10 'tetapan kuasa' { Step-Power } {
+        try { [void](Invoke-Step -Name ($script:StepNames[9] + ' (mikrofon)') -Describe 'akses mikrofon Windows untuk Mic-in kotak' -Action { Step-MicAccess }) }
+        catch { $script:MicFailed = $true; Write-Marker 'warn mic' }
+      }
     }
-    [void](Invoke-Step -Name $n[10] -DryRun:$d -Describe 'mulakan kotak dan jalankan Semak MAXCOM' -Action { Step-StartCheck })
+    Invoke-MarkedStep 11 'mulakan kotak dan jalankan Semak MAXCOM' { Step-StartCheck }
   }
 
   if ($d) { Write-Host 'DRYRUN selesai. Tiada apa diubah.'; return 0 }
   if ($lay) { Write-Host 'Susunan fail MAX Kiosk Server selesai (LayoutOnly: tiada tugas, tembok api atau sijil).'; return 0 }
+  $boxName = Get-ReliableBoxName
+  if ($boxName -ne '') { Write-Marker "info boxname=$boxName" }
   Write-Host 'Pemasangan MAX Kiosk Server selesai.'
   if ($script:MicFailed) { Write-Host 'AMARAN: akses mikrofon untuk Mic-in kotak tidak dapat ditetapkan (lihat baris GAGAL di atas). Betulkan dan jalankan Pasang MAXCOM sekali lagi, kemudian Semak MAXCOM.' }
   Write-Host ("Alamat kotak: https://{0}:{1}/" -f $S.Ip, $S.HttpsPort)
@@ -1260,6 +1412,8 @@ function Invoke-Main {
     Write-Host 'Telefon yang sudah didaftar terus boleh digunakan.'
     Write-Host 'Jangan hidupkan kotak lama lagi selagi kotak yang dipasang ini berjalan.'
     Write-Host 'Pembolehubah persekitaran kotak lama tidak dibawa: beri -CloudUrl atau ubah box-config.json jika perlu.'
+  } elseif ($S.Kiosk -eq 'tiada') {
+    Write-Host 'Buka skrin MAXCOM dari menu Start sekali untuk melihat kod QR, kemudian imbas dengan aplikasi MAX Admin Client.'
   } else {
     Write-Host 'Imbas kod QR pada skrin dengan aplikasi MAX Admin Client.'
   }
@@ -1271,6 +1425,7 @@ try {
   $code = Invoke-Main
 } catch {
   $msg = $_.Exception.Message
+  $script:FailMsg = $msg
   if ($msg -notmatch '^GAGAL: [0-9]+ ') { Write-Host $msg }
   if (-not $DryRun) { Write-Host 'Jalankan Pasang MAXCOM sekali lagi untuk menyambung. Data surau tidak dibuang.' }
   $code = 1
@@ -1278,5 +1433,6 @@ try {
 } finally {
   Restore-AfterFailure
 }
-if ($PauseAtEnd) { Read-Host 'Tekan Enter untuk tutup' | Out-Null }
+if ($Wizard) { Complete-Wizard $code }
+if ($PauseAtEnd -and -not $Wizard) { Read-Host 'Tekan Enter untuk tutup' | Out-Null }
 exit $code

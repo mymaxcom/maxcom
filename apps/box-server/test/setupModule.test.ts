@@ -96,6 +96,62 @@ describe.runIf(win)('MaxcomSetup.psm1 (runs)', () => {
     for (const n of want) expect(r.json).toContain(n);
   });
 
+  it('Get-MaxcomStartNames: the table of Start menu names per language, Arabic built from code points', () => {
+    const r = ps(`$o = [ordered]@{}
+foreach ($l in 'ms', 'en', 'ar') {
+  $n = Get-MaxcomStartNames $l
+  $o[$l] = [ordered]@{ display = @([int[]][char[]]$n.Display); check = @([int[]][char[]]$n.Check); remove = @([int[]][char[]]$n.Remove); stop = @([int[]][char[]]$n.Stop) }
+}
+$o['bad'] = (TryIt { Get-MaxcomStartNames 'fr' })
+$o['valid'] = @((Test-MaxcomLang 'ar'), (Test-MaxcomLang 'AR'), (Test-MaxcomLang ''), (Test-MaxcomLang 'fr'))
+J $o`);
+    const str = (a: number[]): string => String.fromCodePoint(...a);
+    const names = (l: string) => ({ display: str(r.json[l].display), check: str(r.json[l].check), remove: str(r.json[l].remove), stop: str(r.json[l].stop) });
+    expect(names('ms')).toEqual({ display: 'Skrin MAXCOM', check: 'Semak MAXCOM', remove: 'Buang MAXCOM', stop: 'Henti skrin MAXCOM' });
+    expect(names('en')).toEqual({ display: 'MAXCOM display', check: 'MAXCOM health check', remove: 'Remove MAXCOM', stop: 'Stop MAXCOM display' });
+    expect(names('ar')).toEqual({
+      display: 'شاشة MAXCOM',
+      check: 'فحص MAXCOM',
+      remove: 'إزالة MAXCOM',
+      stop: 'إيقاف شاشة MAXCOM',
+    });
+    expect(r.json.bad).toMatch(/^GAGAL: /);
+    expect(r.json.valid).toEqual([true, false, false, false]);
+  });
+
+  it('Remove-MaxcomOtherLangShortcuts keeps the active language, removes the known names of the other two, touches nothing else', () => {
+    const d = sub('startmenu');
+    const folder = join(d, 'MAXCOM');
+    const notMaxcom = join(d, 'Other');
+    mkdirSync(folder, { recursive: true });
+    mkdirSync(notMaxcom, { recursive: true });
+    const r = ps(`$f = ${q(folder)}; $o = ${q(notMaxcom)}
+$all = @()
+foreach ($l in 'ms', 'en', 'ar') { $n = Get-MaxcomStartNames $l; foreach ($k in $n.Keys) { $all += $n[$k] } }
+foreach ($n in $all) { Set-Content -LiteralPath (Join-Path $f ($n + '.lnk')) -Value 'x'; Set-Content -LiteralPath (Join-Path $o ($n + '.lnk')) -Value 'x' }
+Set-Content -LiteralPath (Join-Path $f 'Mine.lnk') -Value 'x'
+$en = Get-MaxcomStartNames 'en'
+$removed = @(Remove-MaxcomOtherLangShortcuts $f 'en')
+$left = @(Get-ChildItem -LiteralPath $f -File | ForEach-Object { $_.Name })
+$leftOther = @(Get-ChildItem -LiteralPath $o -File).Count
+$none = @(Remove-MaxcomOtherLangShortcuts $o 'en').Count
+$again = @(Remove-MaxcomOtherLangShortcuts $f 'en').Count
+J ([ordered]@{ removed = $removed.Count; left = $left; leftOther = $leftOther; none = $none; again = $again; enNames = @($en.Values) })`);
+    expect(r.json.removed).toBe(8);
+    expect([...r.json.left].sort()).toEqual(['MAXCOM display.lnk', 'MAXCOM health check.lnk', 'Mine.lnk', 'Remove MAXCOM.lnk', 'Stop MAXCOM display.lnk']);
+    expect(r.json.leftOther).toBe(12); // a folder not named MAXCOM is never touched
+    expect(r.json.none).toBe(0);
+    expect(r.json.again).toBe(0);
+  });
+
+  it('Write-Step records the last GAGAL text for Get-LastStepFailure', () => {
+    const r = ps(`$before = Get-LastStepFailure
+Write-Step 'GAGAL' '7 sijil' 'sebab satu' | Out-Null
+J ([ordered]@{ before = $before; after = (Get-LastStepFailure) })`);
+    expect(r.json.before).toBe('');
+    expect(r.json.after).toBe('7 sijil: sebab satu');
+  });
+
   it('Get-ArchiveBuild reads the build, and fails closed (GAGAL) on an archive it cannot read: never an assumed build 0', () => {
     const d = sub('archive-build');
     const mk = (name: string, entries: Array<{ name: string; data: string }>): string => {

@@ -205,9 +205,69 @@ function Write-Step {
     'SET' { $line = "SET $Name`: $Text" }
     'DRYRUN' { $line = "DRYRUN $Name`: $Text" }
     'LANGKAU' { $line = "LANGKAU $Name`: $Text" }
-    'GAGAL' { $line = "GAGAL: $Name`: $Text" }
+    'GAGAL' { $line = "GAGAL: $Name`: $Text"; $script:LastFailure = "$Name`: $Text" }
   }
   Write-Host $line
+}
+
+function Get-LastStepFailure {
+  <# The "<step>: <reason>" text of the last GAGAL line Write-Step printed, or '' (the wizard shows it as the reason). #>
+  if ($null -eq $script:LastFailure) { return '' }
+  return [string]$script:LastFailure
+}
+
+function Test-MaxcomLang([string]$Lang) {
+  return ($Lang -cin @('ms', 'en', 'ar'))
+}
+
+function Get-MaxcomStartNames {
+  <#
+    The Start menu shortcut names (without .lnk) for one language: Display, Check, Remove, Stop. The Arabic names are
+    built from code points so this file stays ASCII.
+  #>
+  param([Parameter(Mandatory, Position = 0)][string]$Lang)
+  switch ($Lang) {
+    'ms' { return @{ Display = 'Skrin MAXCOM'; Check = 'Semak MAXCOM'; Remove = 'Buang MAXCOM'; Stop = 'Henti skrin MAXCOM' } }
+    'en' { return @{ Display = 'MAXCOM display'; Check = 'MAXCOM health check'; Remove = 'Remove MAXCOM'; Stop = 'Stop MAXCOM display' } }
+    'ar' {
+      $screen = -join ([char[]](0x634, 0x627, 0x634, 0x629))
+      $check = -join ([char[]](0x641, 0x62D, 0x635))
+      $remove = -join ([char[]](0x625, 0x632, 0x627, 0x644, 0x629))
+      $stopWord = -join ([char[]](0x625, 0x64A, 0x642, 0x627, 0x641))
+      return @{
+        Display = "$screen MAXCOM"; Check = "$check MAXCOM"; Remove = "$remove MAXCOM"; Stop = "$stopWord $screen MAXCOM"
+      }
+    }
+    default { throw "GAGAL: bahasa tidak sah: $Lang (ms, en atau ar)" }
+  }
+}
+
+function Remove-MaxcomOtherLangShortcuts {
+  <#
+    Deletes the .lnk files that carry the known names of the OTHER two languages, only inside the folder named MAXCOM.
+    Returns the file names removed. Never touches a name that is not in the table.
+  #>
+  param([Parameter(Mandatory, Position = 0)][string]$Folder, [Parameter(Mandatory, Position = 1)][string]$Lang)
+  $removed = @()
+  if ((Split-Path -Leaf $Folder) -cne 'MAXCOM') { return $removed }
+  if (-not (Test-Path -LiteralPath $Folder -PathType Container)) { return $removed }
+  $keep = @{}
+  $mine = Get-MaxcomStartNames $Lang
+  foreach ($k in $mine.Keys) { $keep[[string]$mine[$k]] = $true }
+  foreach ($other in @('ms', 'en', 'ar')) {
+    if ($other -ceq $Lang) { continue }
+    $names = Get-MaxcomStartNames $other
+    foreach ($k in $names.Keys) {
+      $n = [string]$names[$k]
+      if ($keep.ContainsKey($n)) { continue }
+      $f = Join-Path $Folder ($n + '.lnk')
+      if (Test-Path -LiteralPath $f -PathType Leaf) {
+        [System.IO.File]::Delete($f)
+        $removed += ($n + '.lnk')
+      }
+    }
+  }
+  return $removed
 }
 
 function Invoke-Step {
@@ -1217,8 +1277,349 @@ function Set-MaxcomMicAccess {
   return $changes.ToArray()
 }
 
+# ---------------------------------------------------------------------------------------------
+# Language and window helpers for the two tools a person starts from the Start menu
+# (doctor.ps1 = Semak MAXCOM, uninstall.ps1 = Buang MAXCOM). ASCII only: the Arabic text lives in lang-ar.json.
+# ---------------------------------------------------------------------------------------------
+
+function Resolve-MaxcomToolLang {
+  <#
+    The language of a tool: the requested one (ms, en or ar), else the "lang" saved in <root>\state\install.json,
+    else ms. A requested value outside the fixed list is an error; a bad saved value is ignored.
+  #>
+  param([string]$Requested = '', [string]$InstallRoot = '')
+  if ($Requested -ne '') {
+    if (-not (Test-MaxcomLang $Requested)) { throw "GAGAL: bahasa tidak sah: $Requested (ms, en atau ar)" }
+    return $Requested
+  }
+  if ($InstallRoot -ne '') {
+    try {
+      $st = Read-InstallState $InstallRoot
+      if ($null -ne $st -and $null -ne $st.lang -and (Test-MaxcomLang ([string]$st.lang))) { return [string]$st.lang }
+    } catch { }
+  }
+  return 'ms'
+}
+
+function Test-MaxcomInteractive {
+  <#
+    True only when a person runs the tool at a console: output and input are not redirected. A captured run (setup.ps1,
+    a test, a pipe) is never interactive. MAXCOM_UI_FORCE=1 is for tests only.
+  #>
+  if ($env:MAXCOM_UI_FORCE -eq '1') { return $true }
+  try { return ([Environment]::UserInteractive -and -not [Console]::IsOutputRedirected -and -not [Console]::IsInputRedirected) }
+  catch { return $false }
+}
+
+function Import-MaxcomArData {
+  <#
+    Reads lang-ar.json (UTF-8, ASCII-escaped) from the first folder that has it. Returns the object, or $null when the
+    file is missing, empty or not valid JSON: the caller then shows English (never a failure).
+  #>
+  param([string[]]$Dir)
+  foreach ($d in $Dir) {
+    if ([string]::IsNullOrEmpty($d)) { continue }
+    $f = Join-Path $d 'lang-ar.json'
+    if (-not (Test-Path -LiteralPath $f -PathType Leaf)) { continue }
+    try {
+      $txt = [System.IO.File]::ReadAllText($f, (New-Object System.Text.UTF8Encoding($false)))
+      $o = $txt | ConvertFrom-Json
+      if ($null -ne $o -and @($o.PSObject.Properties).Count -gt 0) { return $o }
+    } catch { }
+    return $null
+  }
+  return $null
+}
+
+function Get-MaxcomMessage {
+  <#
+    One message. Table: key -> @(ms, en) (a $null ms means "same as English"). Ar: the object from Import-MaxcomArData
+    or $null. Lang ms and en use the table; ar uses the data file and falls back to English for a missing key, a missing
+    file or a format that does not fit the values. Values fill {0}, {1} ... (string values are kept left-to-right
+    inside Arabic text).
+  #>
+  param([Parameter(Mandatory)][hashtable]$Table, $Ar, [string]$Lang, [Parameter(Mandatory)][string]$Key, [object[]]$Values = @())
+  if (-not $Table.ContainsKey($Key)) { return $Key }
+  $e = $Table[$Key]
+  $en = [string]$e[1]
+  $fmt = $null
+  $isAr = $false
+  if ($Lang -ceq 'ar' -and $null -ne $Ar) {
+    $p = $Ar.PSObject.Properties[$Key]
+    if ($null -ne $p -and [string]$p.Value -ne '') { $fmt = [string]$p.Value; $isAr = $true }
+  } elseif ($Lang -ceq 'ms' -and $null -ne $e[0]) { $fmt = [string]$e[0] }
+  if ($null -eq $fmt) { $fmt = $en }
+  if ($Values.Count -eq 0) { return $fmt }
+  $vals = @($Values)
+  if ($isAr) {
+    # a left-to-right mark (U+200E) on both sides keeps an address, a path or a number in one piece inside Arabic text
+    $lrm = [string][char]0x200E
+    $vals = @($Values | ForEach-Object { if ($_ -is [string] -and $_ -ne '') { $lrm + $_ + $lrm } else { $_ } })
+  }
+  try { return ($fmt -f $vals) }
+  catch {
+    try { return ($en -f @($Values)) } catch { return $en }
+  }
+}
+
+function Get-MaxcomShortcutText {
+  <# The Start menu shortcut description (check, remove, display or stop) in one language; Arabic comes from the data file Ar. #>
+  param([Parameter(Mandatory, Position = 0)][string]$Lang, [Parameter(Mandatory, Position = 1)][string]$Key, [Parameter(Position = 2)]$Ar = $null)
+  $t = @{
+    'sc_check'   = @('Semak kesihatan MAX Kiosk Server', 'Check that MAX Kiosk Server is working well')
+    'sc_remove'  = @('Buang perisian MAX Kiosk Server (data surau dikekalkan)', 'Remove the MAX Kiosk Server software (the surau data is kept)')
+    'sc_display' = @('Buka skrin MAXCOM', 'Open the MAXCOM display')
+    'sc_stop'    = @('Henti skrin MAXCOM sehingga log masuk seterusnya', 'Stop the MAXCOM display until the next sign in')
+  }
+  return (Get-MaxcomMessage -Table $t -Ar $Ar -Lang $Lang -Key ('sc_' + $Key))
+}
+
+function Show-MaxcomArWindow {
+  <#
+    A simple right-to-left Windows Forms window (built-in assemblies only) for the Arabic tools; the classic console
+    cannot draw Arabic. Mode Close: heading, lines, one Close button (returns $true). Mode YesNo: a question with Yes and
+    No, No is the default (Enter, Escape and closing the window all mean No); returns $true only for Yes. Mode Word: the
+    question plus a box in which the exact Word must be typed; returns $true only for an exact, case-sensitive match;
+    Cancel is the way out. Lines: objects with Text and optional Label and Kind (ok, fail, warn, info).
+    Tests only: MAXCOM_UI_AUTOCLOSE_MS closes the window after that many milliseconds (as No/Cancel).
+    OnShown: a script block run once the window is on screen (used by the proof script to take a picture).
+  #>
+  param(
+    [string]$Title = 'MAXCOM',
+    [string]$Heading = '',
+    [ValidateSet('ok', 'fail', 'warn', 'info')][string]$Kind = 'info',
+    [string]$Intro = '',
+    [object[]]$Lines = @(),
+    [ValidateSet('Close', 'YesNo', 'Word')][string]$Mode = 'Close',
+    [string]$CloseText = 'Close',
+    [string]$YesText = 'Yes',
+    [string]$NoText = 'No',
+    [string]$OkText = 'OK',
+    [string]$Word = '',
+    [string]$IconPath = '',
+    [scriptblock]$OnShown = $null
+  )
+  Add-Type -AssemblyName System.Windows.Forms
+  Add-Type -AssemblyName System.Drawing
+  [System.Windows.Forms.Application]::EnableVisualStyles()
+  $green = [System.Drawing.Color]::FromArgb(22, 120, 70)
+  $red = [System.Drawing.Color]::FromArgb(176, 32, 32)
+  $amber = [System.Drawing.Color]::FromArgb(176, 112, 0)
+  $blue = [System.Drawing.Color]::FromArgb(30, 70, 140)
+  $grey = [System.Drawing.Color]::FromArgb(90, 90, 90)
+  $kindColor = @{ ok = $green; fail = $red; warn = $amber; info = $blue; skip = $grey }
+
+  $f = New-Object System.Windows.Forms.Form
+  $f.Text = $Title
+  $f.RightToLeft = [System.Windows.Forms.RightToLeft]::Yes
+  $f.RightToLeftLayout = $true
+  $f.StartPosition = [System.Windows.Forms.FormStartPosition]::CenterScreen
+  # a question is a small window; a result with many lines is a big one
+  $f.ClientSize = $(if ($Mode -eq 'Close' -and @($Lines).Count -gt 0) { New-Object System.Drawing.Size(860, 640) } else { New-Object System.Drawing.Size(740, 360) })
+  $f.MinimumSize = New-Object System.Drawing.Size(560, 420)
+  $f.Font = New-Object System.Drawing.Font('Segoe UI', 12)
+  $f.BackColor = [System.Drawing.Color]::White
+  $f.TopMost = $true
+  $f.MaximizeBox = $false
+  if ($IconPath -ne '' -and (Test-Path -LiteralPath $IconPath -PathType Leaf)) {
+    try { $f.Icon = New-Object System.Drawing.Icon($IconPath) } catch { }
+  }
+
+  $result = [ref]$false
+
+  # bottom: buttons
+  $bar = New-Object System.Windows.Forms.FlowLayoutPanel
+  $bar.Dock = [System.Windows.Forms.DockStyle]::Bottom
+  $bar.Height = 76
+  $bar.Padding = New-Object System.Windows.Forms.Padding(16, 14, 16, 12)
+  $bar.FlowDirection = [System.Windows.Forms.FlowDirection]::LeftToRight
+  $bar.RightToLeft = [System.Windows.Forms.RightToLeft]::No
+  $bar.BackColor = [System.Drawing.Color]::FromArgb(243, 243, 243)
+
+  function New-ArButton([string]$Text, $Dialog) {
+    $b = New-Object System.Windows.Forms.Button
+    $b.Text = $Text
+    $b.AutoSize = $true
+    $b.MinimumSize = New-Object System.Drawing.Size(150, 46)
+    $b.Padding = New-Object System.Windows.Forms.Padding(12, 2, 12, 2)
+    $b.Font = New-Object System.Drawing.Font('Segoe UI', 13)
+    $b.RightToLeft = [System.Windows.Forms.RightToLeft]::Yes
+    $b.DialogResult = $Dialog
+    $b.Margin = New-Object System.Windows.Forms.Padding(8, 0, 8, 0)
+    return $b
+  }
+
+  $box = $null
+  $primary = $null
+  if ($Mode -eq 'Close') {
+    $primary = New-ArButton $CloseText ([System.Windows.Forms.DialogResult]::OK)
+    [void]$bar.Controls.Add($primary)
+    $f.AcceptButton = $primary
+    $f.CancelButton = $primary
+  } elseif ($Mode -eq 'YesNo') {
+    $yes = New-ArButton $YesText ([System.Windows.Forms.DialogResult]::Yes)
+    $no = New-ArButton $NoText ([System.Windows.Forms.DialogResult]::No)
+    [void]$bar.Controls.Add($no)
+    [void]$bar.Controls.Add($yes)
+    $f.AcceptButton = $no
+    $f.CancelButton = $no
+    $primary = $no
+  } else {
+    $ok = New-ArButton $OkText ([System.Windows.Forms.DialogResult]::OK)
+    $cancel = New-ArButton $NoText ([System.Windows.Forms.DialogResult]::Cancel)
+    [void]$bar.Controls.Add($cancel)
+    [void]$bar.Controls.Add($ok)
+    $f.AcceptButton = $ok
+    $f.CancelButton = $cancel
+    $primary = $ok
+  }
+
+  # the typed word (Latin text: left to right)
+  $inputPanel = $null
+  if ($Mode -eq 'Word') {
+    $inputPanel = New-Object System.Windows.Forms.Panel
+    $inputPanel.Dock = [System.Windows.Forms.DockStyle]::Bottom
+    $inputPanel.Height = 74
+    $inputPanel.Padding = New-Object System.Windows.Forms.Padding(20, 14, 20, 10)
+    $box = New-Object System.Windows.Forms.TextBox
+    $box.Dock = [System.Windows.Forms.DockStyle]::Fill
+    $box.Font = New-Object System.Drawing.Font('Consolas', 18)
+    $box.RightToLeft = [System.Windows.Forms.RightToLeft]::No
+    $box.TextAlign = [System.Windows.Forms.HorizontalAlignment]::Center
+    $inputPanel.Controls.Add($box)
+  }
+
+  # top: verdict band
+  $head = New-Object System.Windows.Forms.Label
+  $head.Dock = [System.Windows.Forms.DockStyle]::Top
+  $head.Height = 84
+  $head.BackColor = $kindColor[$Kind]
+  $head.ForeColor = [System.Drawing.Color]::White
+  $head.Font = New-Object System.Drawing.Font('Segoe UI', 19, [System.Drawing.FontStyle]::Bold)
+  $head.TextAlign = [System.Drawing.ContentAlignment]::MiddleCenter
+  $head.RightToLeft = [System.Windows.Forms.RightToLeft]::Yes
+  $head.Padding = New-Object System.Windows.Forms.Padding(14, 0, 14, 0)
+  $head.Text = $Heading
+
+  # middle: the lines. One small label per word and per text (a plain label draws Arabic correctly and wraps cleanly).
+  $pad = New-Object System.Windows.Forms.Panel
+  $pad.Dock = [System.Windows.Forms.DockStyle]::Fill
+  $pad.AutoScroll = $true
+  $pad.Padding = New-Object System.Windows.Forms.Padding(24, 14, 24, 10)
+  $pad.RightToLeft = [System.Windows.Forms.RightToLeft]::Yes
+  $list = New-Object System.Windows.Forms.TableLayoutPanel
+  $list.Dock = [System.Windows.Forms.DockStyle]::Top
+  $list.AutoSize = $true
+  $list.AutoSizeMode = [System.Windows.Forms.AutoSizeMode]::GrowAndShrink
+  $list.ColumnCount = 2
+  $list.RightToLeft = [System.Windows.Forms.RightToLeft]::Yes
+  [void]$list.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle([System.Windows.Forms.SizeType]::AutoSize)))
+  [void]$list.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle([System.Windows.Forms.SizeType]::Percent, 100)))
+  $bold = New-Object System.Drawing.Font('Segoe UI', 13, [System.Drawing.FontStyle]::Bold)
+  $regular = New-Object System.Drawing.Font('Segoe UI', 13)
+  $wrapLabels = New-Object System.Collections.ArrayList
+  $wrapSpan = New-Object System.Collections.ArrayList
+  $row = 0
+  $addRow = {
+    param([string]$Label, $Color, [string]$Text)
+    [void]$list.RowStyles.Add((New-Object System.Windows.Forms.RowStyle([System.Windows.Forms.SizeType]::AutoSize)))
+    $list.RowCount = $row + 1
+    $t = New-Object System.Windows.Forms.Label
+    $t.AutoSize = $true
+    $t.Font = $regular
+    $t.ForeColor = [System.Drawing.Color]::Black
+    $t.RightToLeft = [System.Windows.Forms.RightToLeft]::Yes
+    $t.Margin = New-Object System.Windows.Forms.Padding(6, 9, 6, 9)
+    $t.Text = $Text
+    if ($Label -ne '') {
+      $w = New-Object System.Windows.Forms.Label
+      $w.AutoSize = $true
+      $w.Font = $bold
+      $w.ForeColor = $Color
+      $w.RightToLeft = [System.Windows.Forms.RightToLeft]::Yes
+      $w.Margin = New-Object System.Windows.Forms.Padding(6, 9, 10, 9)
+      $w.Text = $Label
+      $list.Controls.Add($w, 0, $row)
+      $list.Controls.Add($t, 1, $row)
+      [void]$wrapLabels.Add(@($t, $w))
+    } else {
+      $list.Controls.Add($t, 0, $row)
+      $list.SetColumnSpan($t, 2)
+      [void]$wrapLabels.Add(@($t, $null))
+    }
+  }
+  if ($Intro -ne '') { & $addRow '' $null $Intro; $row = $list.RowCount }
+  foreach ($ln in $Lines) {
+    $k = 'info'
+    $label = ''
+    $txt = ''
+    if ($ln -is [string]) { $txt = $ln }
+    else {
+      $txt = [string]$ln.Text
+      if ($null -ne $ln.PSObject.Properties['Kind'] -and $kindColor.ContainsKey([string]$ln.Kind)) { $k = [string]$ln.Kind }
+      if ($null -ne $ln.PSObject.Properties['Label']) { $label = [string]$ln.Label }
+    }
+    & $addRow $label $kindColor[$k] $txt
+    $row = $list.RowCount
+  }
+  $pad.Controls.Add($list)
+  # the text wraps at the width that is left beside its word; recomputed when the window changes size
+  $fit = {
+    $avail = $pad.ClientSize.Width - $pad.Padding.Horizontal - 8
+    foreach ($pair in $wrapLabels) {
+      $used = 24
+      if ($null -ne $pair[1]) { $used = $pair[1].PreferredSize.Width + 40 }
+      $pair[0].MaximumSize = New-Object System.Drawing.Size([Math]::Max(120, $avail - $used), 0)
+    }
+  }
+  $pad.Add_Resize($fit)
+
+  # dock order: the last added is docked first; Fill must be added first
+  $f.Controls.Add($pad)
+  if ($null -ne $inputPanel) { $f.Controls.Add($inputPanel) }
+  $f.Controls.Add($bar)
+  $f.Controls.Add($head)
+
+  $f.ActiveControl = $(if ($Mode -eq 'Word') { $box } else { $primary })
+
+  $timer = $null
+  $ms = 0
+  if ($env:MAXCOM_UI_AUTOCLOSE_MS -match '^[0-9]{1,7}$') { $ms = [int]$env:MAXCOM_UI_AUTOCLOSE_MS }
+  if ($ms -gt 0) {
+    $timer = New-Object System.Windows.Forms.Timer
+    $timer.Interval = $ms
+    $timer.Add_Tick({ $timer.Stop(); $f.Tag = 'auto'; $f.DialogResult = $(if ($Mode -eq 'Close') { [System.Windows.Forms.DialogResult]::OK } else { [System.Windows.Forms.DialogResult]::Cancel }); $f.Close() })
+    $timer.Start()
+  }
+  $f.Add_Shown({
+    # a tool restarted hidden (as administrator) is told "hidden" for its first window: minimize and restore forces a real
+    # show, using Windows Forms members only. Then the window is raised once; it does not stay on top.
+    try {
+      $f.WindowState = [System.Windows.Forms.FormWindowState]::Minimized
+      $f.WindowState = [System.Windows.Forms.FormWindowState]::Normal
+      $f.Activate()
+      $f.BringToFront()
+      $f.TopMost = $false
+    } catch { }
+    & $fit
+    if ($null -ne $OnShown) { & $OnShown $f }
+  })
+
+  $dr = $f.ShowDialog()
+  if ($null -ne $timer) { $timer.Dispose() }
+  $answer = $false
+  if ($f.Tag -ne 'auto') {
+    if ($Mode -eq 'Close') { $answer = $true }
+    elseif ($Mode -eq 'YesNo') { $answer = ($dr -eq [System.Windows.Forms.DialogResult]::Yes) }
+    else { $answer = ($dr -eq [System.Windows.Forms.DialogResult]::OK -and $Word -ne '' -and $box.Text -ceq $Word) }
+  } elseif ($Mode -eq 'Close') { $answer = $true }
+  $f.Dispose()
+  return $answer
+}
+
 Export-ModuleMember -Function @(
   'Get-MaxcomPaths', 'Test-MaxcomElevated', 'Resolve-SetupScript', 'Write-Step', 'Invoke-Step',
+  'Get-LastStepFailure', 'Test-MaxcomLang', 'Get-MaxcomStartNames', 'Remove-MaxcomOtherLangShortcuts',
   'Get-UntrustedWriters', 'Test-SafeInstallRoot', 'Get-InstallRootProblem',
   'Set-MaxcomRootAcl', 'Set-MaxcomDataAcl', 'Get-MaxcomAclContract', 'Get-MaxcomDataAclProblem', 'Test-MaxcomDataAcl',
   'Get-MaxcomHomeProblem', 'Remove-OldBackups', 'Test-PathInside',
@@ -1226,5 +1627,6 @@ Export-ModuleMember -Function @(
   'Expand-Release', 'Get-ReleaseName', 'Get-ReleaseBuild', 'Get-ArchiveBuild', 'New-WorkspaceLinks', 'Switch-Current', 'Remove-JunctionSafe', 'Remove-TreeSafe',
   'Get-PrivateIPv4', 'Get-PortOwner', 'Read-InstallState', 'Write-InstallState',
   'ConvertTo-FullPath', 'Test-IsReparsePoint', 'Get-LinkTarget',
-  'Get-MaxcomRegistryProvider', 'Set-MaxcomMicAccess', 'Invoke-MaxcomReg'
+  'Get-MaxcomRegistryProvider', 'Set-MaxcomMicAccess', 'Invoke-MaxcomReg',
+  'Resolve-MaxcomToolLang', 'Test-MaxcomInteractive', 'Import-MaxcomArData', 'Get-MaxcomMessage', 'Get-MaxcomShortcutText', 'Show-MaxcomArWindow'
 )

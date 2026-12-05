@@ -9,6 +9,14 @@
   Checks that need an administrator window (tasks, the box account, the folder rights, the log lines) say
   "LANGKAU: perlukan Run as administrator" when the window is not elevated.
 
+  Language: -Lang ms, en or ar; when absent the "lang" saved at install time (state\install.json), else ms. The three
+  words OK, GAGAL and LANGKAU and the check ids are the same in every language (other tools read them).
+  Arabic: the classic console cannot draw Arabic, so when a person runs the tool at a console it shows the result in a
+  right-to-left window (text from lang-ar.json beside this script; English when that file is missing or broken) and
+  prints nothing Arabic to the console. That run exits with the usual code plus 100 (100 = well, 101 = failed), which
+  Semak MAXCOM.cmd uses to skip its pause. A captured or redirected run, -Plain or -Json never opens a window: with
+  -Lang ar it prints the English lines.
+
   Check ids: health_http, theme, health_https, release, cert_days, fw_webrtc, fw_srt, fw_https, tools, task_box,
   task_renew, task_firewall, task_kiosk, box_account, acl_data, acl_root, disk, log_warnings, box_id.
 
@@ -18,6 +26,9 @@
 .PARAMETER ExpectBoxId        16 hex: the box id must equal sha256(secret\box.key), first 16 hex (checked after a migration).
 .PARAMETER SkipSystemChecks   Skip everything that needs the complete install (HTTPS, certificate, firewall, tools,
                               tasks, rights, disk, logs). For tests and a layout-only install.
+.PARAMETER Lang               ms, en or ar (see above).
+.PARAMETER Plain              Console lines only, never a window (with ar: English lines).
+.PARAMETER PreviewWindow      Show the Arabic window with sample lines and exit. Runs no check and changes nothing.
 #>
 [CmdletBinding()]
 param(
@@ -25,7 +36,10 @@ param(
   [ValidateRange(0, 3600)][int]$Wait = 0,
   [switch]$Json,
   [ValidatePattern('^[0-9a-f]{16}$')][string]$ExpectBoxId = '',
-  [switch]$SkipSystemChecks
+  [switch]$SkipSystemChecks,
+  [ValidateSet('ms', 'en', 'ar')][string]$Lang = '',
+  [switch]$Plain,
+  [switch]$PreviewWindow
 )
 
 $ErrorActionPreference = 'Stop'
@@ -36,6 +50,112 @@ $script:SidSystem = 'S-1-5-18'
 $script:SidAdmins = 'S-1-5-32-544'
 $script:SidService = 'S-1-5-19'
 
+# ---------------------------------------------------------------------------------------------
+# Messages: key -> @(Malay, English). Malay is the original text. Arabic is in lang-ar.json (same keys).
+# {0}, {1} ... are filled by Get-Msg. A $null Malay entry means "same as English" (window texts, never shown in ms).
+# ---------------------------------------------------------------------------------------------
+
+$script:Msg = @{
+  'run_error'      = @('semakan tidak dapat dijalankan: {0}', 'The check could not run: {0}')
+  'waiting'        = @('Menunggu kotak menjawab (paling lama {0} saat)...', 'Waiting for MAXCOM to answer (up to {0} seconds)...')
+  'sys_skip'       = @('dilangkau (-SkipSystemChecks)', 'skipped (-SkipSystemChecks)')
+  'admin_skip'     = @('perlukan Run as administrator', 'needs Run as administrator')
+  'fw_none'        = @('peraturan {0} tiada', 'The firewall rule {0} is missing.')
+  'fw_count'       = @('peraturan {0} mesti tepat satu (ada {1})', 'There must be exactly one firewall rule {0}, but there are {1}.')
+  'fw_off'         = @('peraturan {0} tidak dihidupkan', 'The firewall rule {0} is turned off.')
+  'fw_dir'         = @('peraturan {0} bukan peraturan masuk', 'The firewall rule {0} is not an inbound rule.')
+  'fw_action'      = @('peraturan {0} bukan Allow', 'The firewall rule {0} does not allow traffic.')
+  'fw_profile'     = @('peraturan {0} tidak meliputi semua profil rangkaian', 'The firewall rule {0} does not cover every network profile.')
+  'fw_portfilter'  = @('peraturan {0} tidak mempunyai tepat satu penapis port', 'The firewall rule {0} must have exactly one port filter.')
+  'fw_proto'       = @('peraturan {0} bukan protokol {1}', 'The firewall rule {0} is not for the protocol {1}.')
+  'fw_port'        = @('peraturan {0} bukan untuk port {1}', 'The firewall rule {0} is not for port {1}.')
+  'fw_subnet'      = @('peraturan {0} tidak terhad kepada LocalSubnet', 'The firewall rule {0} is not limited to the local network (LocalSubnet).')
+  'fw_prog'        = @('peraturan {0} tidak terikat kepada {1}', 'The firewall rule {0} is not tied to {1}.')
+  'fw_open'        = @('tembok api: {0} {1} dibuka untuk subnet setempat', 'Firewall: {0} {1} is open for the local network.')
+  'task_none'      = @('tugas {0} tiada', 'The scheduled task {0} is missing.')
+  'task_off'       = @('tugas {0} dimatikan', 'The scheduled task {0} is turned off.')
+  'task_user'      = @('tugas {0} berjalan sebagai {1}, bukan akaun yang dijangka', 'The scheduled task {0} runs as {1}, not as the expected account.')
+  'task_result'    = @('tugas {0}: keputusan terakhir 0x{1:X}', 'The scheduled task {0} ended with the code 0x{1:X} last time.')
+  'task_ok_as'     = @('tugas {0} ada, sebagai {1}', 'The scheduled task {0} exists and runs as {1}.')
+  'copy_none'      = @('salinan {0} tiada', 'The copy {0} is missing.')
+  'hh_ok'          = @('kotak menjawab di {0} (versi {1})', 'MAXCOM answers at {0} (version {1}).')
+  'port_notok'     = @('kotak menjawab di port {0} tetapi tidak melaporkan ok', 'MAXCOM answers on port {0} but does not say that it is well.')
+  'hh_down'        = @('kotak tidak menjawab di {0} : {1}', 'MAXCOM does not answer at {0} : {1}')
+  'no_answer'      = @('kotak tidak menjawab (lihat health_http)', 'MAXCOM does not answer (see health_http).')
+  'theme_none'     = @('tema paparan: tiada laporan', 'Display theme: no report.')
+  'theme_bad'      = @('Tema tidak sah: TV memakai tema asas. Buka apl MAXCOM, Tetapan, Templat paparan.', 'The theme is not valid, so the TV uses the basic theme. Open the MAX Admin Client app, then Settings, then Display templates.')
+  'theme_ok'       = @('tema paparan sah', 'The display theme is valid.')
+  'mic_fix'        = @('Windows tidak membenarkan MAXCOM menggunakan Mic-in. Jalankan Pasang MAXCOM sekali lagi (ia membenarkan akses mikrofon untuk akaun kotak), atau buka Windows Settings, Privacy, Microphone dan benarkan akses.', 'Windows does not let MAXCOM use the microphone input (Mic-in). Run the MAXCOM installer again, which allows microphone access for the MAXCOM account, or open Windows Settings, Privacy, Microphone and allow access.')
+  'mic_denyall'    = @('Windows menyekat mikrofon untuk seluruh PC ini. Buka Windows Settings, Privacy, Microphone dan hidupkan "Microphone access" dan "Let desktop apps access your microphone".', 'Windows blocks the microphone for this whole computer. Open Windows Settings, Privacy, Microphone and turn on "Microphone access" and "Let desktop apps access your microphone".')
+  'mic_nodata'     = @('kotak ini tidak melaporkan Mic-in', 'This MAXCOM does not report on the microphone input.')
+  'mic_ok'         = @('Mic-in: kotak melihat {0} peranti rakaman dan bunyi sampai (ujian 1 saat)', 'Mic-in: MAXCOM sees {0} recording devices and sound arrives (1 second test).')
+  'mic_untested'   = @('Mic-in: kotak melihat {0} peranti rakaman; ujian bunyi dilangkau (siaran sedang berjalan atau peranti belum dipilih)', 'Mic-in: MAXCOM sees {0} recording devices. The sound test was skipped (a broadcast is running or no device is chosen yet).')
+  'mic_denied'     = @('kotak melihat {0} peranti rakaman tetapi Windows tidak membenarkan akses. {1}', 'MAXCOM sees {0} recording devices but Windows does not allow access. {1}')
+  'mic_busy'       = @('kotak melihat {0} peranti rakaman tetapi tidak dapat membukanya. Semak mikrofon disambung dan tidak sedang digunakan oleh aplikasi lain, kemudian cuba lagi.', 'MAXCOM sees {0} recording devices but cannot open one. Check that the microphone is plugged in and that no other app is using it, then try again.')
+  'mic_silent'     = @('kotak melihat {0} peranti rakaman tetapi tiada bunyi sampai. Semak mikrofon disambung dan tidak dibisukan. {1}', 'MAXCOM sees {0} recording devices but no sound arrives. Check that the microphone is plugged in and not muted. {1}')
+  'mic_notool'     = @('alat siaran (ffmpeg) tiada pada kotak, jadi Mic-in tidak dapat diuji. Jalankan Pasang MAXCOM sekali lagi.', 'The broadcast tool (ffmpeg) is missing, so the microphone input cannot be tested. Run the MAXCOM installer again.')
+  'mic_listfail'   = @('senarai peranti rakaman kotak tidak dapat dibaca. Cuba Semak MAXCOM sekali lagi; jika kekal, mulakan semula kotak.', 'The list of recording devices cannot be read. Run the MAXCOM health check again. If it stays the same, restart this computer.')
+  'mic_hidden'     = @('Windows menyenaraikan {0} peranti rakaman tetapi kotak tidak melihat satu pun. {1}', 'Windows lists {0} recording devices but MAXCOM sees none. {1}')
+  'mic_nodev'      = @('Mic-in: tiada peranti rakaman pada PC ini', 'Mic-in: there is no recording device on this computer.')
+  'no_ip'          = @('alamat kotak tiada dalam state\install.json', 'The address of this computer is not in state\install.json.')
+  'https_ok'       = @('kotak menjawab di {0} dengan sijil yang dipercayai Windows', 'MAXCOM answers at {0} with a certificate that Windows trusts.')
+  'https_fail'     = @('{0} gagal (sijil akar belum dipercayai atau kotak tidak menjawab): {1}', '{0} failed. Windows does not trust the root certificate yet, or MAXCOM does not answer: {1}')
+  'rel_nolink'     = @('folder current bukan pautan atau tiada: {0}', 'The folder "current" is not a link or is missing: {0}')
+  'rel_nojson'     = @('current\release.json tiada', 'current\release.json is missing.')
+  'rel_badver'     = @('versi dalam release.json tidak sah', 'The version in release.json is not valid.')
+  'rel_incomplete' = @('keluaran {0} tidak lengkap (fail .ok tiada)', 'The release {0} is not complete (the .ok file is missing).')
+  'rel_ok'         = @('keluaran {0} terpasang dan lengkap', 'The release {0} is installed and complete.')
+  'cert_none'      = @('pki\box-leaf.cer tiada', 'pki\box-leaf.cer is missing.')
+  'cert_expired'   = @('sijil kotak sudah tamat tempoh', 'The MAXCOM certificate has expired.')
+  'cert_warn'      = @('AMARAN: sijil kotak tinggal {0} hari; tugas MaxcomCertRenew akan memperbaharuinya', 'WARNING: the MAXCOM certificate has {0} days left. The task MaxcomCertRenew will renew it.')
+  'cert_ok'        = @('sijil kotak tinggal {0} hari', 'The MAXCOM certificate has {0} days left.')
+  't_missing'      = @('{0} tiada', '{0} is missing')
+  't_pin'          = @('{0} tidak sama dengan versi pin', '{0} does not match the pinned version')
+  't_pin_skip'     = @('versi pin tidak disemak (release-pins.json tiada)', 'the pinned versions were not checked (release-pins.json is missing)')
+  't_pin_ok'       = @('versi sama dengan pin', 'the versions match the pins')
+  'tools_ok'       = @('node, mediamtx dan ffmpeg ada; {0}', 'node, mediamtx and ffmpeg are present; {0}.')
+  'kiosk_skip'     = @('skrin bukan mod khas', 'This computer is not dedicated to MAXCOM, so no display task is needed.')
+  'kiosk_nouser'   = @('akaun skrin dalam state tidak dapat dikenal pasti', 'The display account in the saved settings cannot be identified.')
+  'kiosk_ok'       = @('tugas MAXCOM Kiosk ada untuk {0}', 'The scheduled task MAXCOM Kiosk exists for {0}.')
+  'acct_nolisten'  = @('tiada proses mendengar di port {0}', 'Nothing is listening on port {0}.')
+  'acct_owner'     = @('PID {0} ({1}) dimiliki oleh ''{2}''', 'The process {0} ({1}) is owned by ''{2}''.')
+  'acct_notnode'   = @('PID {0} bukan node.exe pemasangan ini', 'The process {0} is not the node.exe of this installation.')
+  'acct_ok'        = @('proses kotak berjalan sebagai LOCAL SERVICE', 'MAXCOM runs as LOCAL SERVICE.')
+  'data_none'      = @('folder data tiada: {0}', 'The data folder is missing: {0}')
+  'is_link'        = @('{0} ialah pautan (reparse point)', '{0} is a link (reparse point).')
+  'parent_write'   = @('folder induk {0} boleh ditulis oleh: {1}', 'The parent folder {0} can be written by: {1}')
+  'more'           = @('; dan {0} lagi', '; and {0} more')
+  'acl_data_ok'    = @('folder data hanya untuk SYSTEM, Administrators dan akaun kotak', 'The data folder is open only to SYSTEM, Administrators and the MAXCOM account.')
+  'root_none'      = @('folder pemasangan tiada: {0}', 'The installation folder is missing: {0}')
+  'acl_root_ok'    = @('folder pemasangan hanya boleh ditulis oleh SYSTEM dan Administrators', 'The installation folder can be written only by SYSTEM and Administrators.')
+  'acl_root_bad'   = @('boleh menulis ke folder pemasangan: {0}', 'These can write to the installation folder: {0}')
+  'disk_low'       = @('{0} tinggal {1:N1} GB', '{0} has {1:N1} GB left')
+  'disk_ok'        = @('ruang kosong lebih daripada 2 GB', 'There is more than 2 GB of free space.')
+  'log_none'       = @('logs\box.log belum ada', 'logs\box.log does not exist yet.')
+  'log_clean'      = @('tiada baris WARNING atau failed dalam log kotak', 'The MAXCOM log has no WARNING or failed lines.')
+  'log_warn'       = @('AMARAN: {0} baris terakhir dalam log kotak: {1}', 'WARNING: the last {0} warning lines in the MAXCOM log: {1}')
+  'id_skip'        = @('tiada -ExpectBoxId', 'no -ExpectBoxId was given')
+  'id_nokey'       = @('secret\box.key tiada', 'secret\box.key is missing.')
+  'id_badlen'      = @('secret\box.key bukan 32 bait', 'secret\box.key is not 32 bytes.')
+  'id_ok'          = @('id kotak {0} sama dengan yang dijangka', 'The MAXCOM id {0} is the expected one.')
+  'id_bad'         = @('id kotak {0} tidak sama dengan {1}', 'The MAXCOM id {0} is not the expected {1}.')
+  'sum_ok'         = @('Semak MAXCOM: semua semakan yang dijalankan lulus.', 'MAXCOM health check: every check that ran passed.')
+  'sum_fail'       = @('Semak MAXCOM: {0} semakan gagal. Baca baris GAGAL di atas.', 'MAXCOM health check: failed checks: {0}. Read the lines that start with GAGAL (failed) above.')
+  'd_title'       = @($null, 'MAXCOM health check')
+  'd_ok'          = @($null, 'MAXCOM is working well.')
+  'd_fail'        = @($null, 'Failed checks: {0}. Please read the lines marked as failed.')
+  'ui_state_ok'    = @($null, 'Good')
+  'ui_state_fail'  = @($null, 'Failed')
+  'ui_state_skip'  = @($null, 'Skipped')
+  'ui_close'       = @($null, 'Close')
+}
+
+function Get-Msg {
+  param([Parameter(Mandatory, Position = 0)][string]$Key, [Parameter(ValueFromRemainingArguments = $true)][object[]]$V)
+  if ($null -eq $V) { $V = @() }
+  return (Get-MaxcomMessage -Table $script:Msg -Ar $script:ArData -Lang $script:RenderLang -Key $Key -Values @($V))
+}
+
 function Add-Check([string]$Id, [string]$State, [string]$Text) {
   [void]$script:Checks.Add([pscustomobject]@{ id = $Id; state = $State; text = $Text })
 }
@@ -43,7 +163,7 @@ function Add-Check([string]$Id, [string]$State, [string]$Text) {
 function Test-Run([string]$Id, [scriptblock]$Body) {
   # A check that throws is a failed check, never a crash of the whole run.
   try { & $Body }
-  catch { Add-Check $Id 'fail' ("semakan tidak dapat dijalankan: " + $_.Exception.Message) }
+  catch { Add-Check $Id 'fail' (Get-Msg 'run_error' $_.Exception.Message) }
 }
 
 function ConvertTo-SidText([string]$Name) {
@@ -91,29 +211,29 @@ function Test-FirewallRule {
   # Locale neutral: the NetSecurity cmdlets and their filters, never parsed command output.
   param([string]$Name, [string]$Protocol, [int]$Port, [string]$Program = '')
   $rules = @(Get-NetFirewallRule -DisplayName $Name -ErrorAction SilentlyContinue)
-  if ($rules.Count -eq 0) { return "peraturan $Name tiada" }
-  if ($rules.Count -ne 1) { return "peraturan $Name mesti tepat satu (ada $($rules.Count))" }
+  if ($rules.Count -eq 0) { return (Get-Msg 'fw_none' $Name) }
+  if ($rules.Count -ne 1) { return (Get-Msg 'fw_count' $Name $rules.Count) }
   $r = $rules[0]
-  if ([string]$r.Enabled -ne 'True') { return "peraturan $Name tidak dihidupkan" }
-  if ([string]$r.Direction -ne 'Inbound') { return "peraturan $Name bukan peraturan masuk" }
-  if ([string]$r.Action -ne 'Allow') { return "peraturan $Name bukan Allow" }
+  if ([string]$r.Enabled -ne 'True') { return (Get-Msg 'fw_off' $Name) }
+  if ([string]$r.Direction -ne 'Inbound') { return (Get-Msg 'fw_dir' $Name) }
+  if ([string]$r.Action -ne 'Allow') { return (Get-Msg 'fw_action' $Name) }
   # Any (0) or Domain+Private+Public (7): every profile.
   $prof = [int]$r.Profile
-  if ($prof -ne 0 -and $prof -ne 7) { return "peraturan $Name tidak meliputi semua profil rangkaian" }
+  if ($prof -ne 0 -and $prof -ne 7) { return (Get-Msg 'fw_profile' $Name) }
   $pf = @($r | Get-NetFirewallPortFilter)
-  if ($pf.Count -ne 1) { return "peraturan $Name tidak mempunyai tepat satu penapis port" }
-  if ([string]$pf[0].Protocol -ne $Protocol) { return "peraturan $Name bukan protokol $Protocol" }
+  if ($pf.Count -ne 1) { return (Get-Msg 'fw_portfilter' $Name) }
+  if ([string]$pf[0].Protocol -ne $Protocol) { return (Get-Msg 'fw_proto' $Name $Protocol) }
   $lp = @($pf[0].LocalPort | ForEach-Object { [string]$_ })
-  if ($lp.Count -ne 1 -or $lp[0] -ne [string]$Port) { return "peraturan $Name bukan untuk port $Port" }
+  if ($lp.Count -ne 1 -or $lp[0] -ne [string]$Port) { return (Get-Msg 'fw_port' $Name $Port) }
   $af = @($r | Get-NetFirewallAddressFilter)
   $ra = @()
   foreach ($a in $af) { $ra += @($a.RemoteAddress | ForEach-Object { [string]$_ }) }
-  if ($ra.Count -ne 1 -or $ra[0] -ne 'LocalSubnet') { return "peraturan $Name tidak terhad kepada LocalSubnet" }
+  if ($ra.Count -ne 1 -or $ra[0] -ne 'LocalSubnet') { return (Get-Msg 'fw_subnet' $Name) }
   if ($Program -ne '') {
     $app = @($r | Get-NetFirewallApplicationFilter)
     $prog = ''
     if ($app.Count -eq 1) { $prog = [string]$app[0].Program }
-    if (-not $prog.Equals($Program, [System.StringComparison]::OrdinalIgnoreCase)) { return "peraturan $Name tidak terikat kepada $Program" }
+    if (-not $prog.Equals($Program, [System.StringComparison]::OrdinalIgnoreCase)) { return (Get-Msg 'fw_prog' $Name $Program) }
   }
   return ''
 }
@@ -121,14 +241,14 @@ function Test-FirewallRule {
 function Get-TaskProblem {
   param([string]$Name, [string[]]$AllowedSids, [switch]$IgnoreLastResult)
   $t = Get-ScheduledTask -TaskName $Name -ErrorAction SilentlyContinue
-  if ($null -eq $t) { return "tugas $Name tiada" }
-  if ($t.State -eq 'Disabled') { return "tugas $Name dimatikan" }
+  if ($null -eq $t) { return (Get-Msg 'task_none' $Name) }
+  if ($t.State -eq 'Disabled') { return (Get-Msg 'task_off' $Name) }
   $sid = ConvertTo-SidText ([string]$t.Principal.UserId)
-  if ($AllowedSids -notcontains $sid) { return "tugas $Name berjalan sebagai $($t.Principal.UserId), bukan akaun yang dijangka" }
+  if ($AllowedSids -notcontains $sid) { return (Get-Msg 'task_user' $Name ([string]$t.Principal.UserId)) }
   if (-not $IgnoreLastResult -and $t.State -ne 'Running') {
     $info = Get-ScheduledTaskInfo -TaskName $Name
     $r = [int64]$info.LastTaskResult
-    if (@(0, 267008, 267009, 267011) -notcontains $r) { return ("tugas {0}: keputusan terakhir 0x{1:X}" -f $Name, $r) }
+    if (@(0, 267008, 267009, 267011) -notcontains $r) { return (Get-Msg 'task_result' $Name $r) }
   }
   return ''
 }
@@ -143,6 +263,53 @@ if ($rootIn -eq '') {
   if ((Split-Path -Leaf $PSScriptRoot) -ieq 'bin' -and $parent) { $rootIn = $parent } else { $rootIn = Join-Path $env:ProgramFiles 'MAXCOM' }
 }
 $root = ConvertTo-FullPath $rootIn
+
+# Language: -Lang, else the one saved at install time, else ms. A window only for a person at a console (ar).
+$toolLang = Resolve-MaxcomToolLang $Lang $root
+if ($PreviewWindow -and $Lang -eq '') { $toolLang = 'ar' }
+$windowMode = ($toolLang -eq 'ar' -and -not $Plain -and -not $Json -and (Test-MaxcomInteractive))
+if ($PreviewWindow) { $toolLang = 'ar'; $windowMode = $true }
+$script:RenderLang = $toolLang
+if ($toolLang -eq 'ar' -and -not $windowMode) { $script:RenderLang = 'en' }
+$script:ArData = $null
+if ($script:RenderLang -eq 'ar') { $script:ArData = Import-MaxcomArData @($PSScriptRoot) }
+$iconFile = Join-Path $PSScriptRoot 'maxcom.ico'
+
+function Show-ReportWindow {
+  # The Arabic result window: the verdict on top, then the failed lines, then the others.
+  param([object[]]$Checks)
+  $bad = @($Checks | Where-Object { $_.state -eq 'fail' })
+  $lines = @()
+  foreach ($c in @($bad) + @($Checks | Where-Object { $_.state -eq 'ok' }) + @($Checks | Where-Object { $_.state -ne 'ok' -and $_.state -ne 'fail' })) {
+    $kind = 'info'
+    $label = Get-Msg 'ui_state_skip'
+    $text = [string]$c.text
+    if ($c.state -eq 'ok') { $kind = 'ok'; $label = Get-Msg 'ui_state_ok' }
+    elseif ($c.state -eq 'fail') { $kind = 'fail'; $label = Get-Msg 'ui_state_fail'; $text = $text + '  ' + [string][char]0x200E + $c.id + [string][char]0x200E }
+    $lines += [pscustomobject]@{ Label = $label; Kind = $kind; Text = $text }
+  }
+  $heading = Get-Msg 'd_ok'
+  $hk = 'ok'
+  if ($bad.Count -gt 0) { $heading = Get-Msg 'd_fail' $bad.Count; $hk = 'fail' }
+  [void](Show-MaxcomArWindow -Title (Get-Msg 'd_title') -Heading $heading -Kind $hk -Lines $lines -CloseText (Get-Msg 'ui_close') -IconPath $iconFile)
+}
+
+if ($PreviewWindow) {
+  # Sample lines for looking at the window and proofreading the Arabic text. No check runs, nothing is changed.
+  Add-Check 'health_http' 'ok' (Get-Msg 'hh_ok' 'http://127.0.0.1:8787/' '2026.11.16')
+  Add-Check 'theme' 'ok' (Get-Msg 'theme_ok')
+  Add-Check 'mic_access' 'fail' (Get-Msg 'mic_denied' 2 (Get-Msg 'mic_fix'))
+  Add-Check 'health_https' 'ok' (Get-Msg 'https_ok' 'https://10.168.1.20:8443/')
+  Add-Check 'release' 'ok' (Get-Msg 'rel_ok' '2026.11.16')
+  Add-Check 'cert_days' 'ok' (Get-Msg 'cert_warn' 40)
+  Add-Check 'fw_https' 'fail' (Get-Msg 'fw_none' 'MAXCOM Box HTTPS')
+  Add-Check 'task_box' 'skip' (Get-Msg 'admin_skip')
+  Add-Check 'disk' 'ok' (Get-Msg 'disk_ok')
+  Add-Check 'log_warnings' 'ok' (Get-Msg 'log_clean')
+  Show-ReportWindow @($script:Checks.ToArray())
+  exit 0
+}
+
 $state = $null
 try { $state = Read-InstallState $root } catch { $state = $null }
 $cfg = $null
@@ -169,10 +336,10 @@ $kiosk = ''
 if ($null -ne $state -and $state.kiosk) { $kiosk = [string]$state.kiosk }
 $elevated = Test-MaxcomElevated
 $skipSys = $SkipSystemChecks.IsPresent
-$sysSkipText = 'dilangkau (-SkipSystemChecks)'
-$adminSkipText = 'perlukan Run as administrator'
+$sysSkipText = Get-Msg 'sys_skip'
+$adminSkipText = Get-Msg 'admin_skip'
 
-if (-not $Json -and $Wait -gt 0) { Write-Host "Menunggu kotak menjawab (paling lama $Wait saat)..." }
+if (-not $Json -and -not $windowMode -and $Wait -gt 0) { Write-Host (Get-Msg 'waiting' $Wait) }
 
 # ---------------------------------------------------------------------------------------------
 # Checks
@@ -182,19 +349,19 @@ $script:HealthData = $null
 Test-Run 'health_http' {
   $r = Get-Json "http://127.0.0.1:$port/api/health" $Wait
   if ($r.Ok) { $script:HealthData = $r.Data }
-  if ($r.Ok -and $r.Data.ok -eq $true) { Add-Check 'health_http' 'ok' ("kotak menjawab di http://127.0.0.1:$port/ (versi $($r.Data.version))") }
-  elseif ($r.Ok) { Add-Check 'health_http' 'fail' "kotak menjawab di port $port tetapi tidak melaporkan ok" }
-  else { Add-Check 'health_http' 'fail' ("kotak tidak menjawab di http://127.0.0.1:$port/ : " + $r.Error) }
+  if ($r.Ok -and $r.Data.ok -eq $true) { Add-Check 'health_http' 'ok' (Get-Msg 'hh_ok' "http://127.0.0.1:$port/" $r.Data.version) }
+  elseif ($r.Ok) { Add-Check 'health_http' 'fail' (Get-Msg 'port_notok' $port) }
+  else { Add-Check 'health_http' 'fail' (Get-Msg 'hh_down' "http://127.0.0.1:$port/" $r.Error) }
 }
 
 # The theme the TV wears: an uploaded theme that hides the clock, the prayer times or the logo is replaced by its base
 # theme on the display and reported here ("themeOk" in the same health answer; an older box has no such key).
 Test-Run 'theme' {
   $d = $script:HealthData
-  if ($null -eq $d) { Add-Check 'theme' 'skip' 'kotak tidak menjawab (lihat health_http)'; return }
-  if ($null -eq $d.PSObject.Properties['themeOk']) { Add-Check 'theme' 'ok' 'tema paparan: tiada laporan'; return }
-  if ($d.themeOk -eq $false) { Add-Check 'theme' 'fail' 'Tema tidak sah: TV memakai tema asas. Buka apl MAXCOM, Tetapan, Templat paparan.' }
-  else { Add-Check 'theme' 'ok' 'tema paparan sah' }
+  if ($null -eq $d) { Add-Check 'theme' 'skip' (Get-Msg 'no_answer'); return }
+  if ($null -eq $d.PSObject.Properties['themeOk']) { Add-Check 'theme' 'ok' (Get-Msg 'theme_none'); return }
+  if ($d.themeOk -eq $false) { Add-Check 'theme' 'fail' (Get-Msg 'theme_bad') }
+  else { Add-Check 'theme' 'ok' (Get-Msg 'theme_ok') }
 }
 
 function Get-CaptureEndpointCount {
@@ -218,34 +385,34 @@ function Get-MachineMicValue {
 # Mic-in of the box: the box runs as LOCAL SERVICE, and Windows microphone privacy is per account. The box answers (health
 # ?mic=1, this machine only) how many capture devices it sees and whether a 1-second probe got sound. Each answer has its own advice.
 Test-Run 'mic_access' {
-  if ($null -eq $script:HealthData) { Add-Check 'mic_access' 'skip' 'kotak tidak menjawab (lihat health_http)'; return }
-  $fix = 'Windows tidak membenarkan MAXCOM menggunakan Mic-in. Jalankan Pasang MAXCOM sekali lagi (ia membenarkan akses mikrofon untuk akaun kotak), atau buka Windows Settings, Privacy, Microphone dan benarkan akses.'
-  $machineDeny = 'Windows menyekat mikrofon untuk seluruh PC ini. Buka Windows Settings, Privacy, Microphone dan hidupkan "Microphone access" dan "Let desktop apps access your microphone".'
+  if ($null -eq $script:HealthData) { Add-Check 'mic_access' 'skip' (Get-Msg 'no_answer'); return }
+  $fix = Get-Msg 'mic_fix'
+  $machineDeny = Get-Msg 'mic_denyall'
   $r = Get-Json "http://127.0.0.1:$port/api/health?mic=1" 0
   $m = $null
   if ($r.Ok -and $null -ne $r.Data.PSObject.Properties['mic']) { $m = $r.Data.mic }
-  if ($null -eq $m) { Add-Check 'mic_access' 'skip' 'kotak ini tidak melaporkan Mic-in'; return }
+  if ($null -eq $m) { Add-Check 'mic_access' 'skip' (Get-Msg 'mic_nodata'); return }
   $seen = [int]$m.devices
   $endpoints = Get-CaptureEndpointCount
   $deny = ((Get-MachineMicValue) -eq 'Deny')
   # the privacy advice names the whole-PC block when that is what Windows has set
   $privacy = $(if ($deny) { $machineDeny } else { $fix })
   switch ([string]$m.code) {
-    'ok' { Add-Check 'mic_access' 'ok' "Mic-in: kotak melihat $seen peranti rakaman dan bunyi sampai (ujian 1 saat)"; return }
-    'untested' { Add-Check 'mic_access' 'ok' "Mic-in: kotak melihat $seen peranti rakaman; ujian bunyi dilangkau (siaran sedang berjalan atau peranti belum dipilih)"; return }
-    'access_denied' { Add-Check 'mic_access' 'fail' "kotak melihat $seen peranti rakaman tetapi Windows tidak membenarkan akses. $privacy"; return }
-    'device_unavailable' { Add-Check 'mic_access' 'fail' "kotak melihat $seen peranti rakaman tetapi tidak dapat membukanya. Semak mikrofon disambung dan tidak sedang digunakan oleh aplikasi lain, kemudian cuba lagi."; return }
-    'silent' { Add-Check 'mic_access' 'fail' (("kotak melihat $seen peranti rakaman tetapi tiada bunyi sampai. Semak mikrofon disambung dan tidak dibisukan. " + $(if ($deny) { $machineDeny } else { '' })).TrimEnd()); return }
-    'no_tool' { Add-Check 'mic_access' 'fail' 'alat siaran (ffmpeg) tiada pada kotak, jadi Mic-in tidak dapat diuji. Jalankan Pasang MAXCOM sekali lagi.'; return }
-    'list_failed' { Add-Check 'mic_access' 'fail' 'senarai peranti rakaman kotak tidak dapat dibaca. Cuba Semak MAXCOM sekali lagi; jika kekal, mulakan semula kotak.'; return }
+    'ok' { Add-Check 'mic_access' 'ok' (Get-Msg 'mic_ok' $seen); return }
+    'untested' { Add-Check 'mic_access' 'ok' (Get-Msg 'mic_untested' $seen); return }
+    'access_denied' { Add-Check 'mic_access' 'fail' (Get-Msg 'mic_denied' $seen $privacy); return }
+    'device_unavailable' { Add-Check 'mic_access' 'fail' (Get-Msg 'mic_busy' $seen); return }
+    'silent' { Add-Check 'mic_access' 'fail' ((Get-Msg 'mic_silent' $seen $(if ($deny) { $machineDeny } else { '' })).TrimEnd()); return }
+    'no_tool' { Add-Check 'mic_access' 'fail' (Get-Msg 'mic_notool'); return }
+    'list_failed' { Add-Check 'mic_access' 'fail' (Get-Msg 'mic_listfail'); return }
     'no_device' {
-      if ($endpoints -gt 0) { Add-Check 'mic_access' 'fail' "Windows menyenaraikan $endpoints peranti rakaman tetapi kotak tidak melihat satu pun. $privacy"; return }
-      Add-Check 'mic_access' 'ok' 'Mic-in: tiada peranti rakaman pada PC ini'
+      if ($endpoints -gt 0) { Add-Check 'mic_access' 'fail' (Get-Msg 'mic_hidden' $endpoints $privacy); return }
+      Add-Check 'mic_access' 'ok' (Get-Msg 'mic_nodev')
       return
     }
     default {
-      if ($endpoints -gt 0) { Add-Check 'mic_access' 'fail' "Windows menyenaraikan $endpoints peranti rakaman tetapi kotak tidak melihat satu pun. $privacy"; return }
-      Add-Check 'mic_access' 'ok' 'Mic-in: tiada peranti rakaman pada PC ini'
+      if ($endpoints -gt 0) { Add-Check 'mic_access' 'fail' (Get-Msg 'mic_hidden' $endpoints $privacy); return }
+      Add-Check 'mic_access' 'ok' (Get-Msg 'mic_nodev')
     }
   }
 }
@@ -253,35 +420,35 @@ Test-Run 'mic_access' {
 if ($skipSys) { Add-Check 'health_https' 'skip' $sysSkipText }
 else {
   Test-Run 'health_https' {
-    if ($ip -eq '') { Add-Check 'health_https' 'fail' 'alamat kotak tiada dalam state\install.json'; return }
+    if ($ip -eq '') { Add-Check 'health_https' 'fail' (Get-Msg 'no_ip'); return }
     $r = Get-Json "https://${ip}:$httpsPort/api/health" $Wait
-    if ($r.Ok -and $r.Data.ok -eq $true) { Add-Check 'health_https' 'ok' ("kotak menjawab di https://${ip}:$httpsPort/ dengan sijil yang dipercayai Windows") }
-    elseif ($r.Ok) { Add-Check 'health_https' 'fail' "kotak menjawab di port $httpsPort tetapi tidak melaporkan ok" }
-    else { Add-Check 'health_https' 'fail' ("https://${ip}:$httpsPort/ gagal (sijil akar belum dipercayai atau kotak tidak menjawab): " + $r.Error) }
+    if ($r.Ok -and $r.Data.ok -eq $true) { Add-Check 'health_https' 'ok' (Get-Msg 'https_ok' "https://${ip}:$httpsPort/") }
+    elseif ($r.Ok) { Add-Check 'health_https' 'fail' (Get-Msg 'port_notok' $httpsPort) }
+    else { Add-Check 'health_https' 'fail' (Get-Msg 'https_fail' "https://${ip}:$httpsPort/" $r.Error) }
   }
 }
 
 Test-Run 'release' {
-  if (-not (Test-IsReparsePoint $P.Current)) { Add-Check 'release' 'fail' "folder current bukan pautan atau tiada: $($P.Current)"; return }
+  if (-not (Test-IsReparsePoint $P.Current)) { Add-Check 'release' 'fail' (Get-Msg 'rel_nolink' $P.Current); return }
   $rj = Join-Path $P.Current 'release.json'
-  if (-not (Test-Path -LiteralPath $rj -PathType Leaf)) { Add-Check 'release' 'fail' 'current\release.json tiada'; return }
+  if (-not (Test-Path -LiteralPath $rj -PathType Leaf)) { Add-Check 'release' 'fail' (Get-Msg 'rel_nojson'); return }
   $rel = Get-Content -LiteralPath $rj -Raw -Encoding UTF8 | ConvertFrom-Json
   $ver = [string]$rel.version
-  if ($ver -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') { Add-Check 'release' 'fail' 'versi dalam release.json tidak sah'; return }
-  if (-not (Test-Path -LiteralPath (Join-Path $P.Current '.ok') -PathType Leaf)) { Add-Check 'release' 'fail' "keluaran $ver tidak lengkap (fail .ok tiada)"; return }
-  Add-Check 'release' 'ok' "keluaran $ver terpasang dan lengkap"
+  if ($ver -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') { Add-Check 'release' 'fail' (Get-Msg 'rel_badver'); return }
+  if (-not (Test-Path -LiteralPath (Join-Path $P.Current '.ok') -PathType Leaf)) { Add-Check 'release' 'fail' (Get-Msg 'rel_incomplete' $ver); return }
+  Add-Check 'release' 'ok' (Get-Msg 'rel_ok' $ver)
 }
 
 if ($skipSys) { Add-Check 'cert_days' 'skip' $sysSkipText }
 else {
   Test-Run 'cert_days' {
     $cer = Join-Path $P.Pki 'box-leaf.cer'
-    if (-not (Test-Path -LiteralPath $cer -PathType Leaf)) { Add-Check 'cert_days' 'fail' 'pki\box-leaf.cer tiada'; return }
+    if (-not (Test-Path -LiteralPath $cer -PathType Leaf)) { Add-Check 'cert_days' 'fail' (Get-Msg 'cert_none'); return }
     $c = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($cer)
     $days = [int][math]::Floor(($c.NotAfter.ToUniversalTime() - (Get-Date).ToUniversalTime()).TotalDays)
-    if ($days -le 0) { Add-Check 'cert_days' 'fail' 'sijil kotak sudah tamat tempoh'; return }
-    if ($days -lt 60) { Add-Check 'cert_days' 'ok' "AMARAN: sijil kotak tinggal $days hari; tugas MaxcomCertRenew akan memperbaharuinya" }
-    else { Add-Check 'cert_days' 'ok' "sijil kotak tinggal $days hari" }
+    if ($days -le 0) { Add-Check 'cert_days' 'fail' (Get-Msg 'cert_expired'); return }
+    if ($days -lt 60) { Add-Check 'cert_days' 'ok' (Get-Msg 'cert_warn' $days) }
+    else { Add-Check 'cert_days' 'ok' (Get-Msg 'cert_ok' $days) }
   }
 }
 
@@ -290,25 +457,25 @@ if ($skipSys) {
 } else {
   Test-Run 'fw_webrtc' {
     $m = Test-FirewallRule 'MAXCOM Live WebRTC' 'UDP' 8189
-    if ($m -eq '') { Add-Check 'fw_webrtc' 'ok' 'tembok api: UDP 8189 dibuka untuk subnet setempat' } else { Add-Check 'fw_webrtc' 'fail' $m }
+    if ($m -eq '') { Add-Check 'fw_webrtc' 'ok' (Get-Msg 'fw_open' 'UDP' 8189) } else { Add-Check 'fw_webrtc' 'fail' $m }
   }
   Test-Run 'fw_srt' {
     $m = Test-FirewallRule 'MAXCOM Live SRT' 'UDP' 8890
-    if ($m -eq '') { Add-Check 'fw_srt' 'ok' 'tembok api: UDP 8890 dibuka untuk subnet setempat' } else { Add-Check 'fw_srt' 'fail' $m }
+    if ($m -eq '') { Add-Check 'fw_srt' 'ok' (Get-Msg 'fw_open' 'UDP' 8890) } else { Add-Check 'fw_srt' 'fail' $m }
   }
   Test-Run 'fw_https' {
     $m = Test-FirewallRule 'MAXCOM Box HTTPS' 'TCP' $httpsPort $P.NodeExe
-    if ($m -eq '') { Add-Check 'fw_https' 'ok' "tembok api: TCP $httpsPort dibuka untuk subnet setempat" } else { Add-Check 'fw_https' 'fail' $m }
+    if ($m -eq '') { Add-Check 'fw_https' 'ok' (Get-Msg 'fw_open' 'TCP' $httpsPort) } else { Add-Check 'fw_https' 'fail' $m }
   }
   Test-Run 'tools' {
     $probs = @()
     $vf = Join-Path $P.LiveTools 'VERSIONS.md'
     foreach ($f in @('mediamtx\mediamtx.exe', 'ffmpeg\ffmpeg.exe')) {
-      if (-not (Test-Path -LiteralPath (Join-Path $P.LiveTools $f) -PathType Leaf)) { $probs += "$f tiada" }
+      if (-not (Test-Path -LiteralPath (Join-Path $P.LiveTools $f) -PathType Leaf)) { $probs += (Get-Msg 't_missing' $f) }
     }
-    if (-not (Test-Path -LiteralPath $P.NodeExe -PathType Leaf)) { $probs += 'runtime\node\node.exe tiada' }
-    $pinNote = 'versi pin tidak disemak (release-pins.json tiada)'
-    if (-not (Test-Path -LiteralPath $vf -PathType Leaf)) { $probs += 'tools\live\VERSIONS.md tiada' }
+    if (-not (Test-Path -LiteralPath $P.NodeExe -PathType Leaf)) { $probs += (Get-Msg 't_missing' 'runtime\node\node.exe') }
+    $pinNote = Get-Msg 't_pin_skip'
+    if (-not (Test-Path -LiteralPath $vf -PathType Leaf)) { $probs += (Get-Msg 't_missing' 'tools\live\VERSIONS.md') }
     else {
       $pinsFile = $null
       foreach ($d in @($PSScriptRoot, (Split-Path -Parent $PSScriptRoot))) {
@@ -320,13 +487,13 @@ if ($skipSys) {
         $txt = [System.IO.File]::ReadAllText($vf)
         foreach ($n in @('mediamtx', 'ffmpeg')) {
           $h = ([string]$pins.$n.sha256).ToLowerInvariant()
-          if ($h -notmatch '^[0-9a-f]{64}$' -or -not $txt.Contains($h)) { $probs += "$n tidak sama dengan versi pin" }
+          if ($h -notmatch '^[0-9a-f]{64}$' -or -not $txt.Contains($h)) { $probs += (Get-Msg 't_pin' $n) }
         }
-        $pinNote = 'versi sama dengan pin'
+        $pinNote = Get-Msg 't_pin_ok'
       }
     }
     if ($probs.Count -gt 0) { Add-Check 'tools' 'fail' ($probs -join '; ') }
-    else { Add-Check 'tools' 'ok' "node, mediamtx dan ffmpeg ada; $pinNote" }
+    else { Add-Check 'tools' 'ok' (Get-Msg 'tools_ok' $pinNote) }
   }
 }
 
@@ -338,63 +505,63 @@ if ($skipSys) {
 } else {
   Test-Run 'task_box' {
     $m = Get-TaskProblem 'MAXCOM Box' @($script:SidService)
-    if ($m -eq '') { Add-Check 'task_box' 'ok' 'tugas MAXCOM Box ada, sebagai LOCAL SERVICE' } else { Add-Check 'task_box' 'fail' $m }
+    if ($m -eq '') { Add-Check 'task_box' 'ok' (Get-Msg 'task_ok_as' 'MAXCOM Box' 'LOCAL SERVICE') } else { Add-Check 'task_box' 'fail' $m }
   }
   Test-Run 'task_renew' {
     $m = Get-TaskProblem 'MaxcomCertRenew' @($script:SidSystem)
-    if ($m -eq '') { Add-Check 'task_renew' 'ok' 'tugas MaxcomCertRenew ada, sebagai SYSTEM' } else { Add-Check 'task_renew' 'fail' $m }
+    if ($m -eq '') { Add-Check 'task_renew' 'ok' (Get-Msg 'task_ok_as' 'MaxcomCertRenew' 'SYSTEM') } else { Add-Check 'task_renew' 'fail' $m }
   }
   Test-Run 'task_firewall' {
     $m = Get-TaskProblem 'MAXCOM Live Firewall' @($script:SidSystem)
-    if ($m -eq '' -and -not (Test-Path -LiteralPath $P.FirewallCopy -PathType Leaf)) { $m = "salinan $($P.FirewallCopy) tiada" }
-    if ($m -eq '') { Add-Check 'task_firewall' 'ok' 'tugas MAXCOM Live Firewall ada, sebagai SYSTEM' } else { Add-Check 'task_firewall' 'fail' $m }
+    if ($m -eq '' -and -not (Test-Path -LiteralPath $P.FirewallCopy -PathType Leaf)) { $m = Get-Msg 'copy_none' $P.FirewallCopy }
+    if ($m -eq '') { Add-Check 'task_firewall' 'ok' (Get-Msg 'task_ok_as' 'MAXCOM Live Firewall' 'SYSTEM') } else { Add-Check 'task_firewall' 'fail' $m }
   }
   Test-Run 'task_kiosk' {
-    if ($kiosk -ne 'khas') { Add-Check 'task_kiosk' 'skip' 'skrin bukan mod khas'; return }
+    if ($kiosk -ne 'khas') { Add-Check 'task_kiosk' 'skip' (Get-Msg 'kiosk_skip'); return }
     $want = ConvertTo-SidText ([string]$state.kioskUser)
-    if ($want -eq '') { Add-Check 'task_kiosk' 'fail' 'akaun skrin dalam state tidak dapat dikenal pasti'; return }
+    if ($want -eq '') { Add-Check 'task_kiosk' 'fail' (Get-Msg 'kiosk_nouser'); return }
     $m = Get-TaskProblem 'MAXCOM Kiosk' @($want) -IgnoreLastResult
-    if ($m -eq '') { Add-Check 'task_kiosk' 'ok' "tugas MAXCOM Kiosk ada untuk $($state.kioskUser)" } else { Add-Check 'task_kiosk' 'fail' $m }
+    if ($m -eq '') { Add-Check 'task_kiosk' 'ok' (Get-Msg 'kiosk_ok' $state.kioskUser) } else { Add-Check 'task_kiosk' 'fail' $m }
   }
   Test-Run 'box_account' {
     $o = @(Get-PortOwner $port | Where-Object { $_.Address -eq '127.0.0.1' -or $_.Address -eq '0.0.0.0' -or $_.Address -eq '::' -or $_.Address -eq '::1' })
-    if ($o.Count -eq 0) { Add-Check 'box_account' 'fail' "tiada proses mendengar di port $port"; return }
+    if ($o.Count -eq 0) { Add-Check 'box_account' 'fail' (Get-Msg 'acct_nolisten' $port); return }
     $bad = @()
     foreach ($x in $o) {
       $sid = ConvertTo-SidText ([string]$x.Owner)
-      if ($sid -ne $script:SidService) { $bad += "PID $($x.Pid) ($($x.Name)) dimiliki oleh '$($x.Owner)'" }
+      if ($sid -ne $script:SidService) { $bad += (Get-Msg 'acct_owner' $x.Pid $x.Name $x.Owner) }
       elseif ($x.Name -ne 'node.exe' -or ([string]$x.CommandLine).IndexOf($P.NodeExe, [System.StringComparison]::OrdinalIgnoreCase) -lt 0) {
-        $bad += "PID $($x.Pid) bukan node.exe pemasangan ini"
+        $bad += (Get-Msg 'acct_notnode' $x.Pid)
       }
     }
-    if ($bad.Count -eq 0) { Add-Check 'box_account' 'ok' 'proses kotak berjalan sebagai LOCAL SERVICE' } else { Add-Check 'box_account' 'fail' ($bad -join '; ') }
+    if ($bad.Count -eq 0) { Add-Check 'box_account' 'ok' (Get-Msg 'acct_ok') } else { Add-Check 'box_account' 'fail' ($bad -join '; ') }
   }
   Test-Run 'acl_data' {
-    if (-not (Test-Path -LiteralPath $P.DataDir -PathType Container)) { Add-Check 'acl_data' 'fail' "folder data tiada: $($P.DataDir)"; return }
+    if (-not (Test-Path -LiteralPath $P.DataDir -PathType Container)) { Add-Check 'acl_data' 'fail' (Get-Msg 'data_none' $P.DataDir); return }
     # The parent folder (%ProgramData%\MAXCOM) and backups\ matter too: a link or a user-writable parent lets a standard
     # user swap data\ for a junction.
     $probs = @()
     foreach ($x in @($P.MaxcomHome, $P.DataDir, $P.Backups, $P.HomeLogs)) {
-      if ((Test-Path -LiteralPath $x) -and (Test-IsReparsePoint $x)) { $probs += "$x ialah pautan (reparse point)" }
+      if ((Test-Path -LiteralPath $x) -and (Test-IsReparsePoint $x)) { $probs += (Get-Msg 'is_link' $x) }
     }
     if (Test-Path -LiteralPath $P.MaxcomHome -PathType Container) {
       $hw = @(Get-UntrustedWriters $P.MaxcomHome)
-      if ($hw.Count -gt 0) { $probs += "folder induk $($P.MaxcomHome) boleh ditulis oleh: $($hw -join ', ')" }
+      if ($hw.Count -gt 0) { $probs += (Get-Msg 'parent_write' $P.MaxcomHome ($hw -join ', ')) }
     }
     # data is protected; secret and pki carry exactly the contract; everything below inherits (module).
     $probs += @(Get-MaxcomDataAclProblem $P.DataDir -ServiceSid $script:SidService)
-    if ($probs.Count -eq 0) { Add-Check 'acl_data' 'ok' 'folder data hanya untuk SYSTEM, Administrators dan akaun kotak' }
-    else { Add-Check 'acl_data' 'fail' ((($probs | Select-Object -First 3) -join '; ') + $(if ($probs.Count -gt 3) { "; dan $($probs.Count - 3) lagi" } else { '' })) }
+    if ($probs.Count -eq 0) { Add-Check 'acl_data' 'ok' (Get-Msg 'acl_data_ok') }
+    else { Add-Check 'acl_data' 'fail' ((($probs | Select-Object -First 3) -join '; ') + $(if ($probs.Count -gt 3) { (Get-Msg 'more' ($probs.Count - 3)) } else { '' })) }
   }
   Test-Run 'acl_root' {
-    if (-not (Test-Path -LiteralPath $root -PathType Container)) { Add-Check 'acl_root' 'fail' "folder pemasangan tiada: $root"; return }
+    if (-not (Test-Path -LiteralPath $root -PathType Container)) { Add-Check 'acl_root' 'fail' (Get-Msg 'root_none' $root); return }
     $w = @()
     foreach ($p in @($root, $P.Bin, $P.Releases, $P.Runtime, $P.State, $P.Launcher, $P.StartCmd, $P.BoxConfig)) {
       if (Test-Path -LiteralPath $p) { $w += @(Get-UntrustedWriters $p) }
     }
     $w = @($w | Select-Object -Unique)
-    if ($w.Count -eq 0) { Add-Check 'acl_root' 'ok' 'folder pemasangan hanya boleh ditulis oleh SYSTEM dan Administrators' }
-    else { Add-Check 'acl_root' 'fail' ('boleh menulis ke folder pemasangan: ' + (($w | Select-Object -First 4) -join ', ')) }
+    if ($w.Count -eq 0) { Add-Check 'acl_root' 'ok' (Get-Msg 'acl_root_ok') }
+    else { Add-Check 'acl_root' 'fail' (Get-Msg 'acl_root_bad' (($w | Select-Object -First 4) -join ', ')) }
   }
 }
 
@@ -410,9 +577,9 @@ else {
     $minFree = 2GB
     foreach ($d in $drives) {
       $di = New-Object System.IO.DriveInfo($d)
-      if ($di.AvailableFreeSpace -lt $minFree) { $low += ("{0} tinggal {1:N1} GB" -f $d, ($di.AvailableFreeSpace / 1GB)) }
+      if ($di.AvailableFreeSpace -lt $minFree) { $low += (Get-Msg 'disk_low' $d ($di.AvailableFreeSpace / 1GB)) }
     }
-    if ($low.Count -eq 0) { Add-Check 'disk' 'ok' 'ruang kosong lebih daripada 2 GB' } else { Add-Check 'disk' 'fail' ($low -join '; ') }
+    if ($low.Count -eq 0) { Add-Check 'disk' 'ok' (Get-Msg 'disk_ok') } else { Add-Check 'disk' 'fail' ($low -join '; ') }
   }
 }
 
@@ -420,28 +587,28 @@ if ($skipSys) { Add-Check 'log_warnings' 'skip' $sysSkipText }
 elseif (-not $elevated) { Add-Check 'log_warnings' 'skip' $adminSkipText }
 else {
   Test-Run 'log_warnings' {
-    if (-not (Test-Path -LiteralPath $P.BoxLog -PathType Leaf)) { Add-Check 'log_warnings' 'ok' 'logs\box.log belum ada'; return }
+    if (-not (Test-Path -LiteralPath $P.BoxLog -PathType Leaf)) { Add-Check 'log_warnings' 'ok' (Get-Msg 'log_none'); return }
     $hits = @(Get-Content -LiteralPath $P.BoxLog -Tail 2000 -Encoding UTF8 | Where-Object { $_ -match 'WARNING|failed' } | Select-Object -Last 5)
-    if ($hits.Count -eq 0) { Add-Check 'log_warnings' 'ok' 'tiada baris WARNING atau failed dalam log kotak'; return }
+    if ($hits.Count -eq 0) { Add-Check 'log_warnings' 'ok' (Get-Msg 'log_clean'); return }
     $lines = @($hits | ForEach-Object { Hide-Secrets ([string]$_) })
-    Add-Check 'log_warnings' 'ok' ("AMARAN: $($hits.Count) baris terakhir dalam log kotak: " + ($lines -join ' | '))
+    Add-Check 'log_warnings' 'ok' (Get-Msg 'log_warn' $hits.Count ($lines -join ' | '))
   }
 }
 
-if ($ExpectBoxId -eq '') { Add-Check 'box_id' 'skip' 'tiada -ExpectBoxId' }
+if ($ExpectBoxId -eq '') { Add-Check 'box_id' 'skip' (Get-Msg 'id_skip') }
 else {
   Test-Run 'box_id' {
     $kf = Join-Path $P.Secret 'box.key'
-    if (-not (Test-Path -LiteralPath $kf -PathType Leaf)) { Add-Check 'box_id' 'fail' 'secret\box.key tiada'; return }
+    if (-not (Test-Path -LiteralPath $kf -PathType Leaf)) { Add-Check 'box_id' 'fail' (Get-Msg 'id_nokey'); return }
     $bytes = $null
     try { $bytes = [System.IO.File]::ReadAllBytes($kf) }
     catch [System.UnauthorizedAccessException] { Add-Check 'box_id' 'skip' $adminSkipText; return }
-    if ($bytes.Length -ne 32) { Add-Check 'box_id' 'fail' 'secret\box.key bukan 32 bait'; return }
+    if ($bytes.Length -ne 32) { Add-Check 'box_id' 'fail' (Get-Msg 'id_badlen'); return }
     $sha = [System.Security.Cryptography.SHA256]::Create()
     try { $h = (($sha.ComputeHash($bytes) | ForEach-Object { $_.ToString('x2') }) -join '') } finally { $sha.Dispose() }
     $id = $h.Substring(0, 16)
-    if ($id -eq $ExpectBoxId) { Add-Check 'box_id' 'ok' "id kotak $id sama dengan yang dijangka" }
-    else { Add-Check 'box_id' 'fail' "id kotak $id tidak sama dengan $ExpectBoxId" }
+    if ($id -eq $ExpectBoxId) { Add-Check 'box_id' 'ok' (Get-Msg 'id_ok' $id) }
+    else { Add-Check 'box_id' 'fail' (Get-Msg 'id_bad' $id $ExpectBoxId) }
   }
 }
 
@@ -455,6 +622,9 @@ $allOk = ($failed.Count -eq 0)
 if ($Json) {
   $obj = [ordered]@{ ok = $allOk; checks = @($script:Checks.ToArray()) }
   Write-Output (ConvertTo-Json -InputObject $obj -Depth 4 -Compress)
+} elseif ($windowMode) {
+  Show-ReportWindow @($script:Checks.ToArray())
+  if ($allOk) { exit 100 } else { exit 101 }
 } else {
   foreach ($c in $script:Checks) {
     switch ($c.state) {
@@ -463,7 +633,7 @@ if ($Json) {
       default { Write-Host "LANGKAU $($c.id): $($c.text)" }
     }
   }
-  if ($allOk) { Write-Host 'Semak MAXCOM: semua semakan yang dijalankan lulus.' }
-  else { Write-Host "Semak MAXCOM: $($failed.Count) semakan gagal. Baca baris GAGAL di atas." }
+  if ($allOk) { Write-Host (Get-Msg 'sum_ok') }
+  else { Write-Host (Get-Msg 'sum_fail' $failed.Count) }
 }
 if ($allOk) { exit 0 } else { exit 1 }

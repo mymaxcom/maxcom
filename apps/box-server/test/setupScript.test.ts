@@ -42,6 +42,19 @@ describe('setup.ps1 static checks', () => {
     expect(src).toContain('Telefon yang sudah didaftar terus boleh digunakan');
   });
 
+  it('asks nothing with -Wizard: Read-Host only in Read-Line (which returns the default) and the final pause (skipped), no surau name question', () => {
+    const uses = src.split('\n').filter((l) => l.includes('Read-Host'));
+    expect(uses.length).toBe(2);
+    expect(src).toMatch(/function Read-Line[\s\S]*?if \(\$Wizard\) \{ return \$Default \}[\s\S]*?Read-Host/);
+    expect(src).toContain('if ($PauseAtEnd -and -not $Wizard)');
+    expect(src).not.toContain('Nama pendek surau');
+    expect(src).toContain("$S.Yes = ($Yes.IsPresent -or $Wizard.IsPresent)");
+  });
+
+  it('the closing lines for mode tiada say how to open the display to see the QR code', () => {
+    expect(src).toContain('Buka skrin MAXCOM dari menu Start sekali untuk melihat kod QR');
+  });
+
   it('does not download anything and does not use PowerShell 7 syntax', () => {
     expect(src).not.toMatch(/Invoke-WebRequest|Invoke-RestMethod|DownloadFile|DownloadString/);
     expect(src).not.toContain('&&');
@@ -250,6 +263,138 @@ describe.runIf(isWin)('setup.ps1 runs', { timeout: PS_CASE_TIMEOUT_MS }, () => {
     const after = listFiles(e.root);
     expect(after.length).toBe(before.size);
     for (const p of after) expect(statSync(p).mtimeMs, p).toBe(before.get(p));
+  });
+
+  describe('-Wizard markers, language, usage defaults', () => {
+    const IDS = ['salin-persediaan', 'henti-kotak', 'runtime-alat', 'keluaran', 'konfigurasi', 'folder-data', 'sijil', 'tembok-api', 'tugas', 'kuasa', 'mula-semak'];
+    const markers = (out: string): string[] => out.split(/\r?\n/).filter((l) => l.startsWith('@@MAXCOM ')).map((l) => l.slice('@@MAXCOM '.length));
+    const noYes = (e: Env, extra: string[] = []): string[] => layoutArgs(e).filter((a) => a !== '-Yes').concat(extra);
+    const stateOf = (e: Env) => JSON.parse(readFileSync(join(e.root, 'state', 'install.json'), 'utf8'));
+    const fullSequence = (kiosk: string): string[] => {
+      const seq = ['begin 11', `info kiosk=${kiosk}`];
+      IDS.forEach((id, i) => seq.push(`step ${i + 1} ${id}`, `done ${i + 1}`));
+      seq.push('end ok');
+      return seq;
+    };
+
+    it('-Wizard -LayoutOnly: begin, kiosk info, every step and done in order, one end ok, exit 0, no prompt', () => {
+      const e = makeEnv();
+      const r = runSetup(noYes(e, ['-Wizard']));
+      expect(r.status, r.out).toBe(0);
+      const m = markers(r.out);
+      expect(m).toEqual(fullSequence('tiada'));
+      for (const l of r.out.split(/\r?\n/).filter((x) => x.startsWith('@@MAXCOM '))) expect(l).toMatch(/^[\x20-\x7e]+$/);
+    });
+
+    it('-Wizard -DryRun prints the same marker sequence and creates nothing', () => {
+      const e = makeEnv();
+      const suffix = Math.random().toString(36).slice(2, 8);
+      const root = `C:\\MAXCOM-uji-${suffix}`;
+      const data = `C:\\ProgramData\\MAXCOM-uji-${suffix}\\data`;
+      const r = runSetup([
+        '-DryRun', '-Wizard', '-InstallRoot', root, '-DataDir', data, '-BundleDir', e.bundle.dir, '-PinsFile', e.pins,
+        '-Ip', '127.0.0.1', '-Kiosk', 'tiada',
+      ]);
+      expect(r.status, r.out).toBe(0);
+      expect(markers(r.out)).toEqual(fullSequence('tiada'));
+      expect(existsSync(root)).toBe(false);
+    });
+
+    it('without -Wizard no marker line is printed and the usual lines stay', () => {
+      const e = makeEnv();
+      const r = runSetup(layoutArgs(e));
+      expect(r.status, r.out).toBe(0);
+      expect(r.out).not.toContain('@@MAXCOM');
+      expect(r.out).toContain('Susunan fail MAX Kiosk Server selesai');
+    });
+
+    it('a failure before step 1 (tampered bundle) gives fail 0, one reason line and one end fail', () => {
+      const e = makeEnv();
+      writeFileSync(e.bundle.mediamtxZip, Buffer.from('tampered'));
+      const r = runSetup(noYes(e, ['-Wizard']));
+      expect(r.status).toBe(1);
+      const m = markers(r.out);
+      expect(m[0]).toBe('begin 11');
+      expect(m.slice(-3, -2)).toEqual(['fail 0']);
+      expect(m.at(-2)).toMatch(/^reason [^\r\n]+sha256 tidak sama|^reason [^\r\n]+saiz tidak sama/);
+      expect(m.at(-1)).toBe('end fail');
+      expect(m.filter((x) => x.startsWith('end ')).length).toBe(1);
+      expect(m.filter((x) => x.startsWith('step ')).length).toBe(0);
+    });
+
+    it('a bad -Lang with -Wizard gives fail 0, a reason and one end fail (no prompt, nothing created)', () => {
+      const e = makeEnv();
+      const r = runSetup(noYes(e, ['-Wizard', '-Lang', 'fr']));
+      expect(r.status).toBe(1);
+      const m = markers(r.out);
+      expect(m).toEqual(['begin 11', 'fail 0', expect.stringMatching(/^reason GAGAL: -Lang mesti ms, en atau ar: fr$/), 'end fail']);
+      expect(existsSync(e.root)).toBe(false);
+    });
+
+    it('the surau short name is never asked (console mode too): default Surau, -Surau and the saved name are honoured', () => {
+      const e = makeEnv();
+      // no -Yes, no -Surau, no -Wizard: Read-Host would fail under -NonInteractive
+      const base = layoutArgs(e).filter((a, i, all) => a !== '-Yes' && a !== '-Surau' && all[i - 1] !== '-Surau');
+      const r = runSetup(base);
+      expect(r.status, r.out).toBe(0);
+      expect(stateOf(e).surau).toBe('Surau');
+      const r2 = runSetup([...base, '-Surau', 'Al Hidayah']);
+      expect(r2.status, r2.out).toBe(0);
+      expect(stateOf(e).surau).toBe('Al Hidayah');
+      const r3 = runSetup(base);
+      expect(r3.status, r3.out).toBe(0);
+      expect(stateOf(e).surau).toBe('Al Hidayah');
+    });
+
+    it('-Lang is saved, reused when absent, replaced by a new -Lang; default ms', () => {
+      const e = makeEnv();
+      expect(runSetup(layoutArgs(e)).status).toBe(0);
+      expect(stateOf(e).lang).toBe('ms');
+      expect(runSetup(layoutArgs(e, ['-Lang', 'ar'])).status).toBe(0);
+      expect(stateOf(e).lang).toBe('ar');
+      expect(runSetup(layoutArgs(e)).status).toBe(0);
+      expect(stateOf(e).lang).toBe('ar');
+      expect(runSetup(layoutArgs(e, ['-Lang', 'en'])).status).toBe(0);
+      expect(stateOf(e).lang).toBe('en');
+    });
+
+    it('power follows an explicit -Kiosk when -Power is not given; -Power wins; no -Kiosk keeps the saved value', () => {
+      const e = makeEnv();
+      const withKiosk = (k: string, extra: string[] = []): string[] => {
+        const a = layoutArgs(e, ['-KioskUser', 'Uji', ...extra]);
+        a[a.indexOf('-Kiosk') + 1] = k;
+        return a;
+      };
+      expect(runSetup(withKiosk('khas')).status).toBe(0);
+      expect(stateOf(e).power).toBe('kotak');
+      expect(runSetup(withKiosk('kongsi')).status).toBe(0);
+      expect(stateOf(e).power).toBe('kekal');
+      expect(runSetup(withKiosk('khas')).status).toBe(0);
+      expect(stateOf(e).power).toBe('kotak');
+      expect(runSetup(withKiosk('kongsi', ['-Power', 'kotak'])).status).toBe(0);
+      expect(stateOf(e).power).toBe('kotak');
+      // the same mode again keeps the saved power value (only a changed mode makes power follow it)
+      expect(runSetup(withKiosk('kongsi')).status).toBe(0);
+      expect(stateOf(e).power).toBe('kotak');
+      const noKiosk = layoutArgs(e);
+      noKiosk.splice(noKiosk.indexOf('-Kiosk'), 2);
+      expect(runSetup(noKiosk).status).toBe(0);
+      expect(stateOf(e).kiosk).toBe('kongsi');
+      expect(stateOf(e).power).toBe('kotak');
+    });
+
+    it('dedicated mode without -KioskUser: the console user when it fits the account pattern, else the running account; no prompt', () => {
+      const e = makeEnv();
+      const cim = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', '(Get-CimInstance Win32_ComputerSystem).UserName'], { encoding: 'utf8' });
+      const console1 = (cim.stdout ?? '').trim();
+      const fits = /^[A-Za-z0-9 ._$-]{1,64}(\\[A-Za-z0-9 ._$-]{1,64})?$/.test(console1);
+      const a = noYes(e, ['-Wizard']);
+      a[a.indexOf('-Kiosk') + 1] = 'khas';
+      const r = runSetup(a);
+      expect(r.status, r.out).toBe(0);
+      const want = fits ? console1 : `${process.env.USERDOMAIN}\\${process.env.USERNAME}`;
+      expect(stateOf(e).kioskUser.toLowerCase()).toBe(want.toLowerCase());
+    });
   });
 
   it('a changed byte in the bundle stops at the preflight with GAGAL and creates nothing', () => {
@@ -541,5 +686,220 @@ describe.runIf(isWin)('setup.ps1 ProgramData folder and installed layout', { tim
     const out = `${run.stdout}${run.stderr}`;
     expect(run.status, out).toBe(0);
     expect(out).toContain(`HELLO ${join(e.data, 'surau.db')} | ${e.data}`);
+  });
+});
+
+describe.runIf(isWin)('setup.ps1 marker paths and helpers, run in-process (functions cut out of setup.ps1)', { timeout: PS_CASE_TIMEOUT_MS }, () => {
+  const psm1 = join(dirname(setupPath), 'MaxcomSetup.psm1');
+  const fn = (name: string): string => {
+    const m = new RegExp(`^function ${name}\\b[\\s\\S]*?^}\\r?$`, 'm').exec(src);
+    if (!m) throw new Error(`function ${name} not found in setup.ps1`);
+    return m[0];
+  };
+  const prelude = (names: string[]): string =>
+    [
+      "$ErrorActionPreference = 'Stop'",
+      `Import-Module -Name '${psm1.replaceAll("'", "''")}' -Force -Global -DisableNameChecking`,
+      '$Wizard = $true',
+      "$script:EndDone = $false; $script:CurStep = 0; $script:FailReason = ''; $script:PreflightFirst = ''; $script:FailMsg = ''; $script:MicFailed = $false; $script:Dirty = $false",
+      '$script:StepNames = @(1..11 | ForEach-Object { "$_ id$_" })',
+      "$script:S = @{ Dry = $false; Lang = 'en'; BoxId = ''; P = @{ InstallRoot = 'x' } }",
+      ...names.map(fn),
+    ].join('\n');
+  function ps(names: string[], body: string): { status: number | null; lines: string[]; out: string } {
+    const d = tmp();
+    const f = join(d, 'case.ps1');
+    writeFileSync(f, `${prelude(names)}\n${body}\n`);
+    const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', f], { encoding: 'utf8', timeout: 100_000 });
+    const out = `${r.stdout ?? ''}${r.stderr ?? ''}`;
+    return { status: r.status, lines: out.split(/\r?\n/), out };
+  }
+  const markers = (lines: string[]): string[] => lines.filter((l) => l.startsWith('@@MAXCOM ')).map((l) => l.slice(9));
+  const MARK = ['Write-Marker', 'ConvertTo-OneLine', 'Write-End', 'Complete-Wizard', 'Invoke-MarkedStep'];
+
+  it('a failure inside a numbered step: fail <n>, the reason from the step GAGAL text, one end fail', () => {
+    const r = ps(MARK, `
+try { Invoke-MarkedStep 5 'x' { throw 'boom in the step' } } catch { }
+Complete-Wizard 1
+Complete-Wizard 1`);
+    const m = markers(r.lines);
+    expect(m).toEqual(['step 5 id5', 'fail 5', 'reason 5 id5: boom in the step', 'end fail']);
+    expect(r.out).toContain('GAGAL: 5 id5: boom in the step');
+  });
+
+  it('the health check failing: the reason is the first failing check line of the run, else the generic text', () => {
+    const mock = (output: string) => `
+function Get-ScheduledTask { param($TaskName, $ErrorAction) [pscustomobject]@{ State = 'Running' } }
+function Enable-ScheduledTask { param($TaskName) }
+function Start-ScheduledTask { param($TaskName) }
+function Invoke-SetupScript { param($Name, $Arguments, [switch]$Show) $script:LastScriptOutput = @(${output}); throw 'GAGAL: doctor.ps1 gagal (kod 1)' }
+try { Invoke-MarkedStep 11 'x' { Step-StartCheck } } catch { }
+Complete-Wizard 1`;
+    const names = [...MARK, 'Step-StartCheck'];
+    const a = ps(names, mock("'OK health_http fine', '  GAGAL: theme: The theme is not valid.', 'GAGAL: second: other'"));
+    expect(markers(a.lines)).toEqual(['step 11 id11', 'fail 11', 'reason 11 id11: GAGAL: theme: The theme is not valid.', 'end fail']);
+    const b = ps(names, mock("'OK health_http fine', 'LANGKAU x: y'"));
+    expect(markers(b.lines)).toContain('reason 11 id11: GAGAL: Semak MAXCOM tidak lulus; lihat baris di atas');
+    const c = ps(names, mock("'GAGAL: café: bad'"));
+    expect(markers(c.lines).find((x) => x.startsWith('reason '))).toMatch(/^[\x20-\x7e]+$/);
+  });
+
+  it('a microphone problem: warn mic, step 10 still done, end warn (and end ok when the microphone step succeeds)', () => {
+    const m = /^ {6}Invoke-MarkedStep 10 'tetapan kuasa' \{ Step-Power \} \{[\s\S]*?^ {6}\}\r?$/m.exec(src);
+    expect(m, 'the step 10 block of Invoke-Main').not.toBeNull();
+    const block = (m as RegExpExecArray)[0];
+    const run = (mic: string) =>
+      ps(MARK, `function Step-Power { return $false }\nfunction Step-MicAccess { ${mic} }\n${block}\nComplete-Wizard 0`);
+    const bad = run("throw 'mic broke'");
+    expect(markers(bad.lines)).toEqual(['step 10 id10', 'warn mic', 'done 10', 'end warn']);
+    expect(bad.out).toContain('GAGAL: 10 id10 (mikrofon): mic broke');
+    expect(markers(run('return $false').lines)).toEqual(['step 10 id10', 'done 10', 'end ok']);
+  });
+
+  it('Get-ReliableBoxName: file and certificate agree gives the name; mismatch, bad number, oversized file, missing certificate or file give nothing', () => {
+    const r = ps(['Get-ReliableBoxName'], `
+function New-Leaf([string]$Path, [string]$Dns) {
+  $rsa = [System.Security.Cryptography.RSA]::Create(2048)
+  $req = New-Object System.Security.Cryptography.X509Certificates.CertificateRequest('CN=uji', $rsa, [System.Security.Cryptography.HashAlgorithmName]::SHA256, [System.Security.Cryptography.RSASignaturePadding]::Pkcs1)
+  $san = New-Object System.Security.Cryptography.X509Certificates.SubjectAlternativeNameBuilder
+  $san.AddDnsName($Dns)
+  $req.CertificateExtensions.Add($san.Build())
+  $c = $req.CreateSelfSigned([DateTimeOffset]::UtcNow.AddDays(-1), [DateTimeOffset]::UtcNow.AddDays(30))
+  [System.IO.File]::WriteAllBytes($Path, $c.Export('Cer'))
+}
+$base = Join-Path ([System.IO.Path]::GetTempPath()) ('rbn-' + [guid]::NewGuid().ToString('N'))
+function Case([string]$Label, [string]$Json, [string]$CertDns) {
+  $d = Join-Path $base $Label
+  $data = Join-Path $d 'data'; $pki = Join-Path $d 'pki'
+  [void][System.IO.Directory]::CreateDirectory($data); [void][System.IO.Directory]::CreateDirectory($pki)
+  if ($Json -ne '') { [System.IO.File]::WriteAllText((Join-Path $data 'box-name.json'), $Json) }
+  if ($CertDns -ne '') { New-Leaf (Join-Path $pki 'box-leaf.cer') $CertDns }
+  $script:S = @{ P = @{ DataDir = $data; Pki = $pki } }
+  Write-Output ('CASE ' + $Label + '=' + (Get-ReliableBoxName))
+}
+try {
+  Case 'match' '{"n":3}' 'box3-surau.local'
+  Case 'match-two-digits' '{"v":1,"n":12,"x":1}' 'box12-surau.local'
+  Case 'mismatch' '{"n":3}' 'box4-surau.local'
+  Case 'zero' '{"n":0}' 'box0-surau.local'
+  Case 'three-digits' '{"n":100}' 'box10-surau.local'
+  Case 'oversized' ('{"n":3,"pad":"' + ('x' * 1100) + '"}') 'box3-surau.local'
+  Case 'no-cert' '{"n":3}' ''
+  Case 'no-file' '' 'box3-surau.local'
+  Case 'other-name' '{"n":3}' 'example.local'
+} finally { Remove-Item -LiteralPath $base -Recurse -Force -ErrorAction SilentlyContinue }`);
+    const got = Object.fromEntries(r.lines.filter((l) => l.startsWith('CASE ')).map((l) => l.slice(5).split('=') as [string, string]));
+    expect(got, r.out).toEqual({
+      match: 'box3-surau.local',
+      'match-two-digits': 'box12-surau.local',
+      mismatch: '',
+      zero: '',
+      'three-digits': '',
+      oversized: '',
+      'no-cert': '',
+      'no-file': '',
+      'other-name': '',
+    });
+  });
+});
+
+describe.runIf(isWin)('setup.ps1 console-mode language question (Read-LanguageChoice)', { timeout: PS_CASE_TIMEOUT_MS }, () => {
+  const psm1 = join(dirname(setupPath), 'MaxcomSetup.psm1');
+  const fnText = (name: string): string => {
+    const m = new RegExp(`^function ${name}\\b[\\s\\S]*?^}\\r?$`, 'm').exec(src);
+    if (!m) throw new Error(`function ${name} not found`);
+    return m[0];
+  };
+  const PROMPT = 'Bahasa / Language: 1 = Bahasa Melayu, 2 = English, 3 = Arabic';
+
+  /** Answers are given in order; a mocked Read-Line returns the next one (or the default for 'Enter'). */
+  function choose(answers: string[]): { result: string; asked: number } {
+    const d = tmp();
+    const f = join(d, 'choice.ps1');
+    const list = answers.map((a) => `'${a}'`).join(', ');
+    writeFileSync(
+      f,
+      [
+        `$script:answers = @(${list}); $script:asked = 0; $script:prompts = @()`,
+        "function Read-Line([string]$Prompt, [string]$Default = '') { $script:prompts += $Prompt; $a = $script:answers[$script:asked]; $script:asked++; if ($a -eq '') { return $Default }; return $a }",
+        fnText('Read-LanguageChoice'),
+        "$r = Read-LanguageChoice",
+        "Write-Output ('RESULT=' + $r + ' ASKED=' + $script:asked + ' PROMPT=' + $script:prompts[0])",
+      ].join('\n'),
+    );
+    const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', f], { encoding: 'utf8', timeout: 60_000 });
+    const m = /RESULT=(\w+) ASKED=(\d+) PROMPT=(.*)/.exec(r.stdout ?? '');
+    if (!m) throw new Error(`no result: ${r.stdout}${r.stderr}`);
+    expect(m[3]?.trim()).toBe(PROMPT);
+    return { result: m[1] as string, asked: Number(m[2]) };
+  }
+
+  it('maps 1, Enter, 2 and 3 to ms, ms, en and ar; a wrong answer asks again at most twice, then ms', () => {
+    expect(choose(['1'])).toEqual({ result: 'ms', asked: 1 });
+    expect(choose([''])).toEqual({ result: 'ms', asked: 1 });
+    expect(choose(['2'])).toEqual({ result: 'en', asked: 1 });
+    expect(choose(['3'])).toEqual({ result: 'ar', asked: 1 });
+    expect(choose(['x', '3'])).toEqual({ result: 'ar', asked: 2 });
+    expect(choose(['9', '0', '2'])).toEqual({ result: 'en', asked: 3 });
+    expect(choose(['9', '0', 'y', '2'])).toEqual({ result: 'ms', asked: 3 });
+  });
+
+  it('the question is ASCII and goes through Read-Line (no extra Read-Host)', () => {
+    const t = fnText('Read-LanguageChoice');
+    for (const ch of t) expect(ch.charCodeAt(0)).toBeLessThan(128);
+    expect(t).not.toContain('Read-Host');
+    expect(src).toContain("$S.Ask -and -not $Wizard -and (Test-MaxcomInteractive)) { $v = Read-LanguageChoice }");
+  });
+
+  /** A run at a "console" (MAXCOM_UI_FORCE) with typed input, so Read-Host can really be answered. No -NonInteractive. */
+  function typed(args: string[], input: string) {
+    const r = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', setupPath, ...args], {
+      encoding: 'utf8',
+      timeout: 150_000,
+      input,
+      env: { ...process.env, MAXCOM_UI_FORCE: '1' },
+    });
+    return { status: r.status, out: `${r.stdout ?? ''}${r.stderr ?? ''}` };
+  }
+  const stateLang = (e: Env): string => (JSON.parse(readFileSync(join(e.root, 'state', 'install.json'), 'utf8')) as { lang: string }).lang;
+  const noYes = (e: Env, extra: string[] = []): string[] => layoutArgs(e, extra).filter((a) => a !== '-Yes');
+
+  it('asked once, before anything else, at a console with nothing given and nothing saved; the answer is saved like -Lang', () => {
+    const e = makeEnv();
+    const r = typed(noYes(e), '3\r\n');
+    expect(r.status, r.out).toBe(0);
+    expect(stateLang(e)).toBe('ar');
+    const e2 = makeEnv();
+    const r2 = typed(noYes(e2), '2\r\n');
+    expect(r2.status, r2.out).toBe(0);
+    expect(stateLang(e2)).toBe('en');
+    const e3 = makeEnv();
+    const r3 = typed(noYes(e3), '\r\n');
+    expect(r3.status, r3.out).toBe(0);
+    expect(stateLang(e3)).toBe('ms');
+  });
+
+  it('NOT asked (the typed answer stays unread, so the language is the given or saved one): with -Yes, with -Lang, with a saved language, with -Wizard, and when the run is captured (no console)', () => {
+    const a = makeEnv();
+    const ra = typed(layoutArgs(a), '3\r\n'); // -Yes
+    expect(ra.status, ra.out).toBe(0);
+    expect(stateLang(a)).toBe('ms');
+    const b = makeEnv();
+    const rb = typed(noYes(b, ['-Lang', 'en']), '3\r\n');
+    expect(rb.status, rb.out).toBe(0);
+    expect(stateLang(b)).toBe('en');
+    const c = makeEnv();
+    expect(typed(layoutArgs(c, ['-Lang', 'ar']), '').status).toBe(0); // saves ar
+    const rc = typed(noYes(c), '2\r\n');
+    expect(rc.status, rc.out).toBe(0);
+    expect(stateLang(c)).toBe('ar');
+    const d = makeEnv();
+    const rd = typed(noYes(d, ['-Wizard']), '3\r\n');
+    expect(stateLang(d)).toBe('ms');
+    // captured run: stdin and stdout are pipes and MAXCOM_UI_FORCE is not set
+    const e = makeEnv();
+    const re = runSetup(noYes(e));
+    expect(re.status, re.out).toBe(0);
+    expect(stateLang(e)).toBe('ms');
   });
 });

@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -28,6 +28,12 @@ describe('uninstall.ps1, switch-release.ps1, Buang MAXCOM.cmd (static)', () => {
       expect(text.replace(/\r\n/g, '')).not.toMatch(/[\r\n]/);
     }
     for (const f of [uninstallPs1, switchPs1]) expect(code(f)).not.toMatch(/&&|\|\||\?\?|\?\./);
+  });
+
+  it('removes the whole MAXCOM Start menu folder (so shortcuts in any of the three languages go), not shortcuts by name', () => {
+    const c = code(uninstallPs1);
+    expect(c).toMatch(/\$sm = \$paths\.StartMenu[\s\S]*?Split-Path -Leaf \$sm\) -ceq 'MAXCOM'[\s\S]*?Remove-TreeSafe \$sm -Under \(Split-Path -Parent \$sm\)/);
+    expect(c).not.toMatch(/\.lnk/);
   });
 
   it('deletes only through Remove-TreeSafe / Remove-JunctionSafe, stops processes by PID only, builds no cmd line', () => {
@@ -68,7 +74,8 @@ describe('uninstall.ps1, switch-release.ps1, Buang MAXCOM.cmd (static)', () => {
     // the key is deleted for ECDSA and RSA, and a failed key delete is an error, not a message
     expect(u).toMatch(/ECDsaCertificateExtensions\]::GetECDsaPrivateKey/);
     expect(u).toMatch(/RSACertificateExtensions\]::GetRSAPrivateKey/);
-    expect(u).toMatch(/throw 'kunci peribadi sijil root CA tidak dapat dibuang/);
+    expect(u).toMatch(/throw \(Get-Msg 'ca_key_fail'\)/);
+    expect(readFileSync(uninstallPs1, 'utf8')).toContain("@('kunci peribadi sijil root CA tidak dapat dibuang");
     expect(u).toMatch(/CN=MAXCOM Root CA\*/);
     // the elevation request comes before the typed words and the question
     expect(u.indexOf('$code = Start-Elevated')).toBeGreaterThan(-1);
@@ -453,5 +460,210 @@ describe.runIf(win)('uninstall.ps1 and switch-release.ps1 (run, temp folders onl
     expect(r.out).toMatch(/tiada salinan pangkalan data/);
     expect(snapshot(l)).toEqual(snap);
     expect(readFileSync(join(l.root, 'current', 'release.json'), 'utf8')).toContain('2.0.0');
+  });
+});
+
+describe.runIf(win)('uninstall.ps1 languages (ms, en, ar; run, temp folders only)', () => {
+  let base = '';
+  let n = 0;
+  beforeAll(() => {
+    base = mkdtempSync(join(tmpdir(), 'maxcom uninstall lang '));
+  });
+  afterAll(() => {
+    rmSync(base, { recursive: true, force: true });
+  });
+
+  interface L { dir: string; root: string; data: string }
+  /** A small fake install (what -LayoutOnly removes). lang is written into state\install.json when given. */
+  function mini(lang?: string): L {
+    const dir = join(base, `MAXCOM ${++n} & 'bahasa'`);
+    const root = join(dir, 'Program MAXCOM');
+    const data = join(dir, 'MAXCOM Home', 'data');
+    mkdirSync(join(root, 'state'), { recursive: true });
+    writeFileSync(join(root, 'state', 'install.json'), JSON.stringify({ v: 1, ...(lang ? { lang } : {}) }));
+    writeFileSync(join(root, 'launcher.mjs'), '// fake\n');
+    writeFileSync(join(root, 'box-config.json'), JSON.stringify({ v: 1, dataDir: data, env: {} }));
+    mkdirSync(join(root, 'releases', '1.0.0'), { recursive: true });
+    writeFileSync(join(root, 'releases', '1.0.0', '.ok'), '1');
+    mkdirSync(join(data, 'secret'), { recursive: true });
+    writeFileSync(join(data, 'surau.db'), 'DB');
+    return { dir, root, data };
+  }
+  function run(args: string[], env: Record<string, string> = {}) {
+    const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', uninstallPs1, ...args], {
+      encoding: 'utf8',
+      timeout: 110000,
+      cwd: tmpdir(),
+      env: { ...process.env, ...env },
+    });
+    return { status: r.status, out: `${r.stdout ?? ''}${r.stderr ?? ''}`, stdout: r.stdout ?? '' };
+  }
+  const WIN = { MAXCOM_UI_FORCE: '1', MAXCOM_UI_AUTOCLOSE_MS: '1500' };
+
+  it('-Lang en: a dry run and a real removal print English lines with the same leading tokens', () => {
+    const l = mini();
+    const dry = run(['-InstallRoot', l.root, '-LayoutOnly', '-DryRun', '-Lang', 'en']);
+    expect(dry.status).toBe(0);
+    expect(dry.out).toMatch(/^DRYRUN links: remove the links current and node_modules/m);
+    expect(dry.out).toMatch(/^DRYRUN installation folder: remove /m);
+    expect(dry.out).toContain('DRYRUN finished: nothing was changed.');
+    expect(dry.out).toContain(`KEPT: the surau data stays in ${l.data}`);
+    expect(existsSync(l.root)).toBe(true);
+    const real = run(['-InstallRoot', l.root, '-LayoutOnly', '-Yes', '-Lang', 'en']);
+    expect(real.status, real.out).toBe(0);
+    expect(real.out).toMatch(/^OK links already in place$/m);
+    expect(real.out).toMatch(/^SET installation folder: done$/m);
+    expect(real.out).toContain('The MAX Kiosk Server software has been removed.');
+    expect(existsSync(l.root)).toBe(false);
+    expect(existsSync(join(l.data, 'surau.db'))).toBe(true);
+    for (const ch of real.out) expect(ch.charCodeAt(0)).toBeLessThan(128);
+  });
+
+  it('-Lang ms is unchanged (the Malay words), also when ms is the saved language', () => {
+    const l = mini('ms');
+    const r = run(['-InstallRoot', l.root, '-LayoutOnly', '-Yes']);
+    expect(r.status).toBe(0);
+    expect(r.out).toMatch(/^OK pautan sudah siap$/m);
+    expect(r.out).toMatch(/^SET folder pemasangan: selesai$/m);
+    expect(r.out).toContain('Perisian MAX Kiosk Server telah dibuang.');
+    expect(r.out).toContain(`KEKAL: data surau di ${l.data}`);
+  });
+
+  it('without -Lang the saved language is used; -Lang wins over it; a bad saved value means ms; a bad -Lang is refused', () => {
+    const saved = mini('en');
+    expect(run(['-InstallRoot', saved.root, '-LayoutOnly', '-DryRun']).out).toContain('DRYRUN finished: nothing was changed.');
+    expect(run(['-InstallRoot', saved.root, '-LayoutOnly', '-DryRun', '-Lang', 'ms']).out).toContain('DRYRUN selesai: tiada apa yang diubah.');
+    const bad = mini('xx');
+    expect(run(['-InstallRoot', bad.root, '-LayoutOnly', '-DryRun']).out).toContain('DRYRUN selesai: tiada apa yang diubah.');
+    const r = run(['-InstallRoot', saved.root, '-LayoutOnly', '-DryRun', '-Lang', 'fr']);
+    expect(r.status).not.toBe(0);
+    expect(existsSync(saved.root)).toBe(true);
+  });
+
+  it('-Lang ar with a captured run (or -Plain) prints the English lines, pure ASCII, and opens no window', () => {
+    const a = mini('ar');
+    const saved = run(['-InstallRoot', a.root, '-LayoutOnly', '-Yes']); // the saved language is ar; output is redirected
+    expect(saved.status, saved.out).toBe(0);
+    expect(saved.out).toContain('The MAX Kiosk Server software has been removed.');
+    for (const ch of saved.out) expect(ch.charCodeAt(0)).toBeLessThan(128);
+    const b = mini();
+    const plain = run(['-InstallRoot', b.root, '-LayoutOnly', '-Yes', '-Lang', 'ar', '-Plain'], WIN); // even when a window is forced
+    expect(plain.status, plain.out).toBe(0);
+    expect(plain.out).toContain('The MAX Kiosk Server software has been removed.');
+    expect(existsSync(b.root)).toBe(false);
+  });
+
+  it('English wording: the question, the typed-word refusal and a refusal of a folder that is not an installation', () => {
+    const l = mini();
+    const q = run(['-InstallRoot', l.root, '-LayoutOnly', '-Lang', 'en']);
+    expect(q.status).toBe(2);
+    expect(q.out).toContain('Remove the MAX Kiosk Server software from this computer? The surau data will be KEPT. (y/n)');
+    expect(q.out).toContain('Cancelled. Nothing was removed.');
+    const w = run(['-InstallRoot', l.root, '-LayoutOnly', '-Yes', '-RemoveData', '-Lang', 'en']);
+    expect(w.status).toBe(1);
+    expect(w.out).toMatch(/GAGAL: -RemoveData needs the word BUANG DATA/);
+    const empty = join(base, 'not an install');
+    mkdirSync(empty, { recursive: true });
+    const no = run(['-InstallRoot', empty, '-LayoutOnly', '-Yes', '-Lang', 'en']);
+    expect(no.status).toBe(1);
+    expect(no.out).toMatch(/GAGAL: .* is not a MAXCOM installation/);
+    expect(existsSync(l.root)).toBe(true);
+  });
+
+  it('Arabic window run: the confirmation defaults to No (closing it removes nothing), also for the typed word; the result window prints nothing to the console', () => {
+    const l = mini();
+    const no = run(['-InstallRoot', l.root, '-LayoutOnly', '-Lang', 'ar'], WIN);
+    expect(no.status, no.out).toBe(102); // 2 + 100: cancelled
+    expect(no.stdout).toBe('');
+    expect(existsSync(l.root)).toBe(true);
+    expect(existsSync(join(l.root, 'releases', '1.0.0', '.ok'))).toBe(true);
+    const word = run(['-InstallRoot', l.root, '-LayoutOnly', '-RemoveData', '-Lang', 'ar'], WIN);
+    expect(word.status, word.out).toBe(101); // the word window closed without the word, then the result window
+    expect(word.stdout).toBe('');
+    expect(existsSync(l.data)).toBe(true);
+    expect(existsSync(l.root)).toBe(true);
+    const dry = run(['-InstallRoot', l.root, '-LayoutOnly', '-DryRun', '-Lang', 'ar'], WIN);
+    expect(dry.status, dry.out).toBe(100);
+    expect(dry.stdout).toBe('');
+    expect(existsSync(l.root)).toBe(true);
+    const done = run(['-InstallRoot', l.root, '-LayoutOnly', '-Yes', '-Lang', 'ar'], WIN);
+    expect(done.status, done.out).toBe(0); // -Yes is a scripted removal: console lines, no window, no shifted code (the removal result window itself is only reachable after a real Yes click)
+    expect(done.stdout).toContain('The MAX Kiosk Server software has been removed.');
+    expect(existsSync(l.root)).toBe(false);
+    expect(existsSync(join(l.data, 'surau.db'))).toBe(true);
+  });
+
+  it('-Yes (a scripted removal) never opens a window, even at an interactive console with -Lang ar; exit codes stay un-shifted', () => {
+    const l = mini();
+    const r = run(['-InstallRoot', l.root, '-LayoutOnly', '-Yes', '-Lang', 'ar'], WIN);
+    expect(r.status, r.out).toBe(0); // not 100
+    expect(r.out).toContain('The MAX Kiosk Server software has been removed.');
+    expect(existsSync(l.root)).toBe(false);
+    const bad = mini();
+    const w = run(['-InstallRoot', bad.root, '-LayoutOnly', '-Yes', '-RemoveData', '-Lang', 'ar'], WIN);
+    expect(w.status).toBe(1); // not 101: refused for the missing word, on the console
+    expect(w.out).toMatch(/GAGAL: -RemoveData needs the word BUANG DATA/);
+    expect(existsSync(bad.root)).toBe(true);
+  });
+
+  it('-PreviewWindow shows the sample windows and changes nothing', () => {
+    const l = mini();
+    const r = run(['-InstallRoot', l.root, '-PreviewWindow'], { MAXCOM_UI_AUTOCLOSE_MS: '800' });
+    expect(r.status, r.out).toBe(0);
+    expect(r.stdout).toBe('');
+    expect(existsSync(join(l.root, 'releases', '1.0.0', '.ok'))).toBe(true);
+    expect(existsSync(join(l.data, 'surau.db'))).toBe(true);
+  });
+
+  it('a missing or broken lang-ar.json falls back to English; the module reads a good one', () => {
+    const copy = join(base, 'copy of scripts');
+    mkdirSync(copy, { recursive: true });
+    for (const f of ['uninstall.ps1', 'MaxcomSetup.psm1']) copyFileSync(join(setupDir, f), join(copy, f));
+    const l = mini();
+    for (const body of [null, '{ this is not json', '']) {
+      if (body !== null) writeFileSync(join(copy, 'lang-ar.json'), body);
+      const r = spawnSync(
+        'powershell.exe',
+        ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', join(copy, 'uninstall.ps1'), '-InstallRoot', l.root, '-PreviewWindow'],
+        { encoding: 'utf8', timeout: 110000, cwd: tmpdir(), env: { ...process.env, MAXCOM_UI_AUTOCLOSE_MS: '600' } },
+      );
+      expect(r.status, `${body}: ${r.stdout}${r.stderr}`).toBe(0);
+    }
+    const probe = spawnSync(
+      'powershell.exe',
+      [
+        '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command',
+        `Import-Module '${join(setupDir, 'MaxcomSetup.psm1').replaceAll("'", "''")}' -Force; ` +
+          `$good = Import-MaxcomArData @('${setupDir.replaceAll("'", "''")}'); $none = Import-MaxcomArData @('${copy.replaceAll("'", "''")}'); ` +
+          `$t = @{ k = @('ms text', 'en text {0}') }; ` +
+          `Write-Output ('good=' + ($null -ne $good)); Write-Output ('broken=' + ($null -eq $none)); ` +
+          `Write-Output ('ar-null=' + (Get-MaxcomMessage -Table $t -Ar $null -Lang 'ar' -Key 'k' -Values @('v'))); ` +
+          `Write-Output ('ms=' + (Get-MaxcomMessage -Table $t -Ar $null -Lang 'ms' -Key 'k')); ` +
+          `Write-Output ('missing-key=' + (Get-MaxcomMessage -Table $t -Ar $good -Lang 'ar' -Key 'k' -Values @('v')))`,
+      ],
+      { encoding: 'utf8', timeout: 60000 },
+    );
+    expect(probe.stdout).toContain('good=True');
+    expect(probe.stdout).toContain('broken=True');
+    expect(probe.stdout).toContain('ar-null=en text v');
+    expect(probe.stdout).toContain('ms=ms text');
+    expect(probe.stdout).toContain('missing-key=en text v');
+  });
+});
+
+describe('uninstall.ps1 languages (static)', () => {
+  it('keeps the Arabic out of the script, and the .cmd skips its pause after an Arabic window run', () => {
+    const t = readFileSync(uninstallPs1, 'utf8');
+    for (const ch of t) expect(ch.charCodeAt(0)).toBeLessThan(128);
+    expect(t).toContain('-Plain');
+    // the Arabic text file is read from the script's own folder only, never from a folder named by the caller
+    expect(t).toContain('Import-MaxcomArData @($PSScriptRoot)');
+    expect(t).not.toMatch(/Import-MaxcomArData.*InstallRoot/);
+    expect(readFileSync(join(setupDir, 'doctor.ps1'), 'utf8')).toContain('Import-MaxcomArData @($PSScriptRoot)');
+    expect(readFileSync(join(setupDir, 'doctor.ps1'), 'utf8')).not.toMatch(/Import-MaxcomArData.*(root|InstallRoot)/);
+    const m = readFileSync(join(setupDir, 'MaxcomSetup.psm1'), 'utf8');
+    expect(m).not.toMatch(/Add-Type.*-MemberDefinition/);
+    expect(m).not.toMatch(/\$lre|\$pdf/);
+    expect(readFileSync(cmdFile, 'utf8')).toMatch(/ & if not errorlevel 100 pause\r\n$/);
   });
 });

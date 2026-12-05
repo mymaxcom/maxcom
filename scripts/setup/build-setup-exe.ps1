@@ -3,7 +3,9 @@
   MAX Kiosk Server: builds MAX-Kiosk-Server-Setup-<version>-windows.exe (Inno Setup 6) from the bundle folder made by build-setup.ps1.
   Windows PowerShell 5.1.
 .DESCRIPTION
-  The exe carries the whole bundle folder and runs setup\setup.ps1 from it (see maxcom-setup.iss). The bundle folder
+  The exe carries the whole bundle folder and runs setup\setup.ps1 -Wizard from it (see maxcom-setup.iss; its texts are in
+  lang\*.isl and its images in wizard\). The build number (builds.json) is passed as /DMyBuild so the wizard shows
+  "<version> (build N)". A UI proof build (/DUiProof, see maxcom-setup.iss) is never produced here. The bundle folder
   MAX-Kiosk-Server-Setup-<version>-windows must already exist in -SetupDir (run build-setup.ps1 first). It is checked with
   Test-BundleManifest from MaxcomSetup.psm1 before compiling. After the compile, <exe>.sha256 is written
   (one line: lower-case hex, two spaces, file name).
@@ -72,6 +74,12 @@ $psm = Join-Path $PSScriptRoot 'MaxcomSetup.psm1'
 
 if (-not (Test-Path -LiteralPath $issPath -PathType Leaf)) { Fail "maxcom-setup.iss tiada di $issPath" }
 if (-not (Test-Path -LiteralPath $psm -PathType Leaf)) { Fail "MaxcomSetup.psm1 tiada di $psm" }
+foreach ($n in @('lang\en.isl', 'lang\ms.isl', 'lang\ar.isl', 'wizard\wizard-large-202x386.png', 'wizard\wizard-small-58.png')) {
+  if (-not (Test-Path -LiteralPath (Join-Path $PSScriptRoot $n) -PathType Leaf)) { Fail "fail wizard tiada: $n" }
+}
+# A UI proof build (no elevation, stub bundle) must never become a release exe: refuse a script that turns it on.
+$issText = [System.IO.File]::ReadAllText($issPath)
+if ($issText -match '(?m)^[ \t]*#[ \t]*define[ \t]+UiProof\b') { Fail 'maxcom-setup.iss mentakrifkan UiProof; binaan bukti UI tidak boleh dikeluarkan.' }
 
 if ($Iscc -eq '') {
   $cands = @(
@@ -91,6 +99,7 @@ if ($DryRun) {
   Write-Host "DRYRUN skrip   : $issPath"
   Write-Host "DRYRUN bundle  : $bundle"
   Write-Host "DRYRUN ikon    : $IconFile"
+  Write-Host "DRYRUN binaan  : $Build"
   Write-Host "DRYRUN exe     : $exePath"
   Write-Host "DRYRUN sha256  : $exePath.sha256"
   Write-Host 'DRYRUN: tiada apa dikompil, ditulis atau dipadam.'
@@ -113,11 +122,18 @@ $isccArgs = @(
   "/DOutDir=$SetupDir",
   "/DOutBase=$topName",
   "/DIconFile=$IconFile",
+  "/DMyBuild=$Build",
   $issPath
 )
+foreach ($a in $isccArgs) { if ($a -match 'UiProof') { Fail 'binaan bukti UI tidak boleh dikeluarkan.' } }
 & $Iscc @isccArgs | Out-Host
 if ($LASTEXITCODE -ne 0) { Fail "ISCC gagal dengan kod $LASTEXITCODE" }
 if (-not (Test-Path -LiteralPath $exePath -PathType Leaf)) { Fail "ISCC selesai tetapi exe tiada: $exePath" }
+$desc = [string](Get-Item -LiteralPath $exePath).VersionInfo.FileDescription
+if ($desc -match 'proof') {
+  Remove-Item -LiteralPath $exePath -Force
+  Fail "exe ialah binaan bukti UI ($desc); dipadam, tidak dikeluarkan."
+}
 
 $hash = Get-Sha256Of $exePath
 $size = (Get-Item -LiteralPath $exePath).Length
