@@ -3,9 +3,9 @@
   "testPrivateJwk": {
     "kty": "EC",
     "crv": "P-256",
-    "x": "mJ3y27EljD-gT2pbkibxWrEf6rzGZHi2BvdabhXN84s",
-    "y": "4wfoCA0h51mca9v4om6A-toyVwfX_LQQZS6wGCW68hI",
-    "d": "SWqIQMNdKi3qAkXX-TrhDztpHFyPh1rhrOoY3uCol2o"
+    "x": "en5D8_nzoxXhRFV7jWhPeuK7AvShKgXJPYJ0WVa-6iw",
+    "y": "4Ky6mqkeSS9wotWwb5IY-4JYylsoi73JmfLu_bHwQkU",
+    "d": "0LGWWqd8F4djtCdVzyALSySQvNzclhJKDwt283YvQi0"
   },
   "cases": [
     {
@@ -13,42 +13,42 @@
       "payload": {
         "v": 1,
         "boxId": "f75a03d830b3fc84",
-        "keyFp": "c0cdbe9fc00096cd",
-        "nonce": "CNeCenZ_6jXjX4UQDhKJz32Ma7YO1BE7eHupVRsb4xo",
+        "keyFp": "c9f479ca61c5e60b",
+        "nonce": "5Emt4gcGbBoQVC5fnAFXdT6NDe7lnzDZhggWJgKaP2A",
         "iat": 1795000000,
         "exp": 1795000600,
         "pub": {
           "kty": "EC",
           "crv": "P-256",
-          "x": "mJ3y27EljD-gT2pbkibxWrEf6rzGZHi2BvdabhXN84s",
-          "y": "4wfoCA0h51mca9v4om6A-toyVwfX_LQQZS6wGCW68hI"
+          "x": "en5D8_nzoxXhRFV7jWhPeuK7AvShKgXJPYJ0WVa-6iw",
+          "y": "4Ky6mqkeSS9wotWwb5IY-4JYylsoi73JmfLu_bHwQkU"
         },
         "type": "setup",
         "name": "MAXCOM 4F2A",
         "box": "https://10.168.0.20:8443",
         "caSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
         "linked": false,
-        "sig": "bNe050bbX_cdXXdTtPYGW4jrsSAzphyO-gnpiGtTGNJp5rZuKs1QMQIYNDAR6ZGlZUk1imvpZ1XHBVlyjVF9sA"
+        "sig": "E_DpMop7oSYIvzAWNXy6rooH_ZUYChQdBWTAonG_554U1Lu3kidH4sYktfYDR_TfNYtbhvw2UYFCeVHvfJSJCA"
       },
-      "text": "maxcom1:eyJ2IjoxLCJib3hJZCI6ImY3NWEwM2Q4MzBiM2ZjODQiLCJrZXlGcCI6ImMwY2RiZTlmYzAwMDk2Y2QiLCJub25jZSI6IkNOZUNlblpfNmpYalg0VVFEaEtKejMyTWE3WU8xQkU3ZUh1cFZSc2I0eG8iLCJpYXQiOjE3OTUwMDAwMDAsImV4cCI6MTc5NTAwMDYwMCwicHViIjp7Imt0eSI6IkVDIiwiY3J2IjoiUC0yNTYiLCJ4IjoibUozeTI3RWxqRC1nVDJwYmtpYnhXckVmNnJ6R1pIaTJCdmRhYmhYTjg0cyIsInkiOiI0d2ZvQ0EwaDUxbWNhOXY0b202QS10b3lWd2ZYX0xRUVpTNndHQ1c2OGhJIn0sInR5cGUiOiJzZXR1cCIsIm5hbWUiOiJNQVhDT00gNEYyQSIsImJveCI6Imh0dHBzOi8vMTAuMTY4LjAuMjA6ODQ0MyIsImNhU2hhMjU2IjoiYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSIsImxpbmtlZCI6ZmFsc2UsInNpZyI6ImJOZTA1MGJiWF9jZFhYZFR0UFlHVzRqcnNTQXpwaHlPLWducGlHdFRHTkpwNXJadUtzMVFNUUlZTkRBUjZaR2xaVWsxaW12cFoxWEhCVmx5alZGOXNBIn0",
-      "canonicalWithoutSig": "{\"box\":\"https://10.168.0.20:8443\",\"boxId\":\"f75a03d830b3fc84\",\"caSha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"exp\":1795000600,\"iat\":1795000000,\"keyFp\":\"c0cdbe9fc00096cd\",\"linked\":false,\"name\":\"MAXCOM 4F2A\",\"nonce\":\"CNeCenZ_6jXjX4UQDhKJz32Ma7YO1BE7eHupVRsb4xo\",\"pub\":{\"crv\":\"P-256\",\"kty\":\"EC\",\"x\":\"mJ3y27EljD-gT2pbkibxWrEf6rzGZHi2BvdabhXN84s\",\"y\":\"4wfoCA0h51mca9v4om6A-toyVwfX_LQQZS6wGCW68hI\"},\"type\":\"setup\",\"v\":1}",
-      "messageHex": "6d6178636f6d2d71720a663735613033643833306233666338340a73657475700a33363366363763616564633934343736313839303262383234623965353033343262366331383232303231636664323335373537316466636638633863366162",
-      "keyFp": "c0cdbe9fc00096cd"
+      "text": "maxcom1:eyJ2IjoxLCJib3hJZCI6ImY3NWEwM2Q4MzBiM2ZjODQiLCJrZXlGcCI6ImM5ZjQ3OWNhNjFjNWU2MGIiLCJub25jZSI6IjVFbXQ0Z2NHYkJvUVZDNWZuQUZYZFQ2TkRlN2xuekRaaGdnV0pnS2FQMkEiLCJpYXQiOjE3OTUwMDAwMDAsImV4cCI6MTc5NTAwMDYwMCwicHViIjp7Imt0eSI6IkVDIiwiY3J2IjoiUC0yNTYiLCJ4IjoiZW41RDhfbnpveFhoUkZWN2pXaFBldUs3QXZTaEtnWEpQWUowV1ZhLTZpdyIsInkiOiI0S3k2bXFrZVNTOXdvdFd3YjVJWS00Sll5bHNvaTczSm1mTHVfYkh3UWtVIn0sInR5cGUiOiJzZXR1cCIsIm5hbWUiOiJNQVhDT00gNEYyQSIsImJveCI6Imh0dHBzOi8vMTAuMTY4LjAuMjA6ODQ0MyIsImNhU2hhMjU2IjoiYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSIsImxpbmtlZCI6ZmFsc2UsInNpZyI6IkVfRHBNb3A3b1NZSXZ6QVdOWHk2cm9vSF9aVVlDaFFkQldUQW9uR181NTRVMUx1M2tpZEg0c1lrdGZZRFJfVGZOWXRiaHZ3MlVZRkNlVkh2ZkpTSkNBIn0",
+      "canonicalWithoutSig": "{\"box\":\"https://10.168.0.20:8443\",\"boxId\":\"f75a03d830b3fc84\",\"caSha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"exp\":1795000600,\"iat\":1795000000,\"keyFp\":\"c9f479ca61c5e60b\",\"linked\":false,\"name\":\"MAXCOM 4F2A\",\"nonce\":\"5Emt4gcGbBoQVC5fnAFXdT6NDe7lnzDZhggWJgKaP2A\",\"pub\":{\"crv\":\"P-256\",\"kty\":\"EC\",\"x\":\"en5D8_nzoxXhRFV7jWhPeuK7AvShKgXJPYJ0WVa-6iw\",\"y\":\"4Ky6mqkeSS9wotWwb5IY-4JYylsoi73JmfLu_bHwQkU\"},\"type\":\"setup\",\"v\":1}",
+      "messageHex": "6d6178636f6d2d71720a663735613033643833306233666338340a73657475700a62386435303864343037303837313266323532343861306430623862303932613332346335383935373166653334336663373330633134366464636464336531",
+      "keyFp": "c9f479ca61c5e60b"
     },
     {
       "name": "recovery, https, linked with cloud",
       "payload": {
         "v": 1,
         "boxId": "f75a03d830b3fc84",
-        "keyFp": "c0cdbe9fc00096cd",
-        "nonce": "XrOUpoVOSjP8s1hj0WrLD8_DncYzjsTymlhrfN0DhuA",
+        "keyFp": "c9f479ca61c5e60b",
+        "nonce": "R9YhyMxABk9pNVCXLRvIGoBOPKiIy7MFc9RF6GiUOgQ",
         "iat": 1795000001,
         "exp": 1795000601,
         "pub": {
           "kty": "EC",
           "crv": "P-256",
-          "x": "mJ3y27EljD-gT2pbkibxWrEf6rzGZHi2BvdabhXN84s",
-          "y": "4wfoCA0h51mca9v4om6A-toyVwfX_LQQZS6wGCW68hI"
+          "x": "en5D8_nzoxXhRFV7jWhPeuK7AvShKgXJPYJ0WVa-6iw",
+          "y": "4Ky6mqkeSS9wotWwb5IY-4JYylsoi73JmfLu_bHwQkU"
         },
         "type": "recovery",
         "name": "MAXCOM Dewan Utama",
@@ -56,108 +56,108 @@
         "caSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
         "linked": true,
         "cloud": "https://api.mymaxcom.my",
-        "sig": "6TKVkzlW2tJ2h5avpozPiNEx_vQO9onLE0p7sYSzeopf9bPd3xOB3kPHPSfvznORVixTohOs_phjENHrRYke6g"
+        "sig": "NNleKLZbs0WIVgp3oj8hcZClRIKzJjjKiE6iHuqRnyl96CJSH_L9EdAU8Mk2c8D-KN8L4DUbswElbASBzJMkMQ"
       },
-      "text": "maxcom1:eyJ2IjoxLCJib3hJZCI6ImY3NWEwM2Q4MzBiM2ZjODQiLCJrZXlGcCI6ImMwY2RiZTlmYzAwMDk2Y2QiLCJub25jZSI6IlhyT1Vwb1ZPU2pQOHMxaGowV3JMRDhfRG5jWXpqc1R5bWxocmZOMERodUEiLCJpYXQiOjE3OTUwMDAwMDEsImV4cCI6MTc5NTAwMDYwMSwicHViIjp7Imt0eSI6IkVDIiwiY3J2IjoiUC0yNTYiLCJ4IjoibUozeTI3RWxqRC1nVDJwYmtpYnhXckVmNnJ6R1pIaTJCdmRhYmhYTjg0cyIsInkiOiI0d2ZvQ0EwaDUxbWNhOXY0b202QS10b3lWd2ZYX0xRUVpTNndHQ1c2OGhJIn0sInR5cGUiOiJyZWNvdmVyeSIsIm5hbWUiOiJNQVhDT00gRGV3YW4gVXRhbWEiLCJib3giOiJodHRwczovLzEwLjE2OC4wLjIwOjg0NDMiLCJjYVNoYTI1NiI6ImJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmIiLCJsaW5rZWQiOnRydWUsImNsb3VkIjoiaHR0cHM6Ly9hcGkubXltYXhjb20ubXkiLCJzaWciOiI2VEtWa3psVzJ0SjJoNWF2cG96UGlORXhfdlFPOW9uTEUwcDdzWVN6ZW9wZjliUGQzeE9CM2tQSFBTZnZ6bk9SVml4VG9oT3NfcGhqRU5IclJZa2U2ZyJ9",
-      "canonicalWithoutSig": "{\"box\":\"https://10.168.0.20:8443\",\"boxId\":\"f75a03d830b3fc84\",\"caSha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"cloud\":\"https://api.mymaxcom.my\",\"exp\":1795000601,\"iat\":1795000001,\"keyFp\":\"c0cdbe9fc00096cd\",\"linked\":true,\"name\":\"MAXCOM Dewan Utama\",\"nonce\":\"XrOUpoVOSjP8s1hj0WrLD8_DncYzjsTymlhrfN0DhuA\",\"pub\":{\"crv\":\"P-256\",\"kty\":\"EC\",\"x\":\"mJ3y27EljD-gT2pbkibxWrEf6rzGZHi2BvdabhXN84s\",\"y\":\"4wfoCA0h51mca9v4om6A-toyVwfX_LQQZS6wGCW68hI\"},\"type\":\"recovery\",\"v\":1}",
-      "messageHex": "6d6178636f6d2d71720a663735613033643833306233666338340a7265636f766572790a39306138626530616564353662653736363063636333303135643630393933643936656565356365383630336230386637353935333434363361303231623432",
-      "keyFp": "c0cdbe9fc00096cd"
+      "text": "maxcom1:eyJ2IjoxLCJib3hJZCI6ImY3NWEwM2Q4MzBiM2ZjODQiLCJrZXlGcCI6ImM5ZjQ3OWNhNjFjNWU2MGIiLCJub25jZSI6IlI5WWh5TXhBQms5cE5WQ1hMUnZJR29CT1BLaUl5N01GYzlSRjZHaVVPZ1EiLCJpYXQiOjE3OTUwMDAwMDEsImV4cCI6MTc5NTAwMDYwMSwicHViIjp7Imt0eSI6IkVDIiwiY3J2IjoiUC0yNTYiLCJ4IjoiZW41RDhfbnpveFhoUkZWN2pXaFBldUs3QXZTaEtnWEpQWUowV1ZhLTZpdyIsInkiOiI0S3k2bXFrZVNTOXdvdFd3YjVJWS00Sll5bHNvaTczSm1mTHVfYkh3UWtVIn0sInR5cGUiOiJyZWNvdmVyeSIsIm5hbWUiOiJNQVhDT00gRGV3YW4gVXRhbWEiLCJib3giOiJodHRwczovLzEwLjE2OC4wLjIwOjg0NDMiLCJjYVNoYTI1NiI6ImJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmIiLCJsaW5rZWQiOnRydWUsImNsb3VkIjoiaHR0cHM6Ly9hcGkubXltYXhjb20ubXkiLCJzaWciOiJOTmxlS0xaYnMwV0lWZ3Azb2o4aGNaQ2xSSUt6SmpqS2lFNmlIdXFSbnlsOTZDSlNIX0w5RWRBVThNazJjOEQtS044TDREVWJzd0VsYkFTQnpKTWtNUSJ9",
+      "canonicalWithoutSig": "{\"box\":\"https://10.168.0.20:8443\",\"boxId\":\"f75a03d830b3fc84\",\"caSha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"cloud\":\"https://api.mymaxcom.my\",\"exp\":1795000601,\"iat\":1795000001,\"keyFp\":\"c9f479ca61c5e60b\",\"linked\":true,\"name\":\"MAXCOM Dewan Utama\",\"nonce\":\"R9YhyMxABk9pNVCXLRvIGoBOPKiIy7MFc9RF6GiUOgQ\",\"pub\":{\"crv\":\"P-256\",\"kty\":\"EC\",\"x\":\"en5D8_nzoxXhRFV7jWhPeuK7AvShKgXJPYJ0WVa-6iw\",\"y\":\"4Ky6mqkeSS9wotWwb5IY-4JYylsoi73JmfLu_bHwQkU\"},\"type\":\"recovery\",\"v\":1}",
+      "messageHex": "6d6178636f6d2d71720a663735613033643833306233666338340a7265636f766572790a36626437353866383432326135326430663661393231393934346530353963656462373166363262623339626434303831643332336634346166393533666132",
+      "keyFp": "c9f479ca61c5e60b"
     },
     {
       "name": "probe, https, unlinked",
       "payload": {
         "v": 1,
         "boxId": "f75a03d830b3fc84",
-        "keyFp": "c0cdbe9fc00096cd",
-        "nonce": "wpsQfH9eMtlHDiSgOTreI-_h11eVRbjOVwUA3e8FTeI",
+        "keyFp": "c9f479ca61c5e60b",
+        "nonce": "EkiKyxjeKsnZQiLfCDfs1TwlM53cw2ypvBuBxpZ7WLc",
         "iat": 1795000002,
         "exp": 1795000602,
         "pub": {
           "kty": "EC",
           "crv": "P-256",
-          "x": "mJ3y27EljD-gT2pbkibxWrEf6rzGZHi2BvdabhXN84s",
-          "y": "4wfoCA0h51mca9v4om6A-toyVwfX_LQQZS6wGCW68hI"
+          "x": "en5D8_nzoxXhRFV7jWhPeuK7AvShKgXJPYJ0WVa-6iw",
+          "y": "4Ky6mqkeSS9wotWwb5IY-4JYylsoi73JmfLu_bHwQkU"
         },
         "type": "probe",
         "name": "MAXCOM 4F2A",
         "box": "https://10.0.0.5:8443",
         "caSha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
         "linked": false,
-        "sig": "_lxzcVfPxJZ8f2LGqmiNlnaQA0qaFiIUw5w2Im41ShmA7KBf3e3a5U7bs9hHDgTYYqjh0UrIOH9hw5DXjELuUw"
+        "sig": "eHQzSAW3f3cNHU4-YXgP2Nd-_bts7Ez6op7MIa0rnDiBOFG2TAMGsqN4MxQqxdEk-UVEqZCfhg_cKTyNKFXhCw"
       },
-      "text": "maxcom1:eyJ2IjoxLCJib3hJZCI6ImY3NWEwM2Q4MzBiM2ZjODQiLCJrZXlGcCI6ImMwY2RiZTlmYzAwMDk2Y2QiLCJub25jZSI6Indwc1FmSDllTXRsSERpU2dPVHJlSS1faDExZVZSYmpPVndVQTNlOEZUZUkiLCJpYXQiOjE3OTUwMDAwMDIsImV4cCI6MTc5NTAwMDYwMiwicHViIjp7Imt0eSI6IkVDIiwiY3J2IjoiUC0yNTYiLCJ4IjoibUozeTI3RWxqRC1nVDJwYmtpYnhXckVmNnJ6R1pIaTJCdmRhYmhYTjg0cyIsInkiOiI0d2ZvQ0EwaDUxbWNhOXY0b202QS10b3lWd2ZYX0xRUVpTNndHQ1c2OGhJIn0sInR5cGUiOiJwcm9iZSIsIm5hbWUiOiJNQVhDT00gNEYyQSIsImJveCI6Imh0dHBzOi8vMTAuMC4wLjU6ODQ0MyIsImNhU2hhMjU2IjoiY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjYyIsImxpbmtlZCI6ZmFsc2UsInNpZyI6Il9seHpjVmZQeEpaOGYyTEdxbWlObG5hUUEwcWFGaUlVdzV3MkltNDFTaG1BN0tCZjNlM2E1VTdiczloSERnVFlZcWpoMFVySU9IOWh3NURYakVMdVV3In0",
-      "canonicalWithoutSig": "{\"box\":\"https://10.0.0.5:8443\",\"boxId\":\"f75a03d830b3fc84\",\"caSha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"exp\":1795000602,\"iat\":1795000002,\"keyFp\":\"c0cdbe9fc00096cd\",\"linked\":false,\"name\":\"MAXCOM 4F2A\",\"nonce\":\"wpsQfH9eMtlHDiSgOTreI-_h11eVRbjOVwUA3e8FTeI\",\"pub\":{\"crv\":\"P-256\",\"kty\":\"EC\",\"x\":\"mJ3y27EljD-gT2pbkibxWrEf6rzGZHi2BvdabhXN84s\",\"y\":\"4wfoCA0h51mca9v4om6A-toyVwfX_LQQZS6wGCW68hI\"},\"type\":\"probe\",\"v\":1}",
-      "messageHex": "6d6178636f6d2d71720a663735613033643833306233666338340a70726f62650a33373231373764646534613934356638363935316433396464633766303432343934383636316238323332343464383933663630653962323833616533373463",
-      "keyFp": "c0cdbe9fc00096cd"
+      "text": "maxcom1:eyJ2IjoxLCJib3hJZCI6ImY3NWEwM2Q4MzBiM2ZjODQiLCJrZXlGcCI6ImM5ZjQ3OWNhNjFjNWU2MGIiLCJub25jZSI6IkVraUt5eGplS3NuWlFpTGZDRGZzMVR3bE01M2N3MnlwdkJ1QnhwWjdXTGMiLCJpYXQiOjE3OTUwMDAwMDIsImV4cCI6MTc5NTAwMDYwMiwicHViIjp7Imt0eSI6IkVDIiwiY3J2IjoiUC0yNTYiLCJ4IjoiZW41RDhfbnpveFhoUkZWN2pXaFBldUs3QXZTaEtnWEpQWUowV1ZhLTZpdyIsInkiOiI0S3k2bXFrZVNTOXdvdFd3YjVJWS00Sll5bHNvaTczSm1mTHVfYkh3UWtVIn0sInR5cGUiOiJwcm9iZSIsIm5hbWUiOiJNQVhDT00gNEYyQSIsImJveCI6Imh0dHBzOi8vMTAuMC4wLjU6ODQ0MyIsImNhU2hhMjU2IjoiY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjYyIsImxpbmtlZCI6ZmFsc2UsInNpZyI6ImVIUXpTQVczZjNjTkhVNC1ZWGdQMk5kLV9idHM3RXo2b3A3TUlhMHJuRGlCT0ZHMlRBTUdzcU40TXhRcXhkRWstVVZFcVpDZmhnX2NLVHlOS0ZYaEN3In0",
+      "canonicalWithoutSig": "{\"box\":\"https://10.0.0.5:8443\",\"boxId\":\"f75a03d830b3fc84\",\"caSha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"exp\":1795000602,\"iat\":1795000002,\"keyFp\":\"c9f479ca61c5e60b\",\"linked\":false,\"name\":\"MAXCOM 4F2A\",\"nonce\":\"EkiKyxjeKsnZQiLfCDfs1TwlM53cw2ypvBuBxpZ7WLc\",\"pub\":{\"crv\":\"P-256\",\"kty\":\"EC\",\"x\":\"en5D8_nzoxXhRFV7jWhPeuK7AvShKgXJPYJ0WVa-6iw\",\"y\":\"4Ky6mqkeSS9wotWwb5IY-4JYylsoi73JmfLu_bHwQkU\"},\"type\":\"probe\",\"v\":1}",
+      "messageHex": "6d6178636f6d2d71720a663735613033643833306233666338340a70726f62650a66373736363736636437663939643538333438313230663961633233373565316434646137313436636164316664333664363162633730316434656535633262",
+      "keyFp": "c9f479ca61c5e60b"
     },
     {
       "name": "setup, unicode name",
       "payload": {
         "v": 1,
         "boxId": "f75a03d830b3fc84",
-        "keyFp": "c0cdbe9fc00096cd",
-        "nonce": "-4fuaomEKe-et52dYJn_IyxIf1sudv0TK4U_Czvbt7A",
+        "keyFp": "c9f479ca61c5e60b",
+        "nonce": "mboyiC-xpW1qKNDHKFKt_MzLsI0Px-2uPR_9pXPOb_E",
         "iat": 1795000003,
         "exp": 1795000603,
         "pub": {
           "kty": "EC",
           "crv": "P-256",
-          "x": "mJ3y27EljD-gT2pbkibxWrEf6rzGZHi2BvdabhXN84s",
-          "y": "4wfoCA0h51mca9v4om6A-toyVwfX_LQQZS6wGCW68hI"
+          "x": "en5D8_nzoxXhRFV7jWhPeuK7AvShKgXJPYJ0WVa-6iw",
+          "y": "4Ky6mqkeSS9wotWwb5IY-4JYylsoi73JmfLu_bHwQkU"
         },
         "type": "setup",
         "name": "Surau Al-Ikhlās · Taman Ṣāliḥ 😀",
         "box": "https://10.168.1.2:8443",
         "caSha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
         "linked": false,
-        "sig": "oBTw2hZ0NPyyVB_cBIUuUclevZ7R0P-e5G5_y8SDAOTtJQEcH5AxKdl81eRGZdqxe0MSxtvtfslnJjYQS5UmRw"
+        "sig": "G7ck3viX1Ckfl68MnO2wj32qhMs4RKQZ7X5Nlb5LA80PSjmg_XpLshhTSfO8OM_jWCiZ_3A3Z11G_51x2EjInA"
       },
-      "text": "maxcom1:eyJ2IjoxLCJib3hJZCI6ImY3NWEwM2Q4MzBiM2ZjODQiLCJrZXlGcCI6ImMwY2RiZTlmYzAwMDk2Y2QiLCJub25jZSI6Ii00ZnVhb21FS2UtZXQ1MmRZSm5fSXl4SWYxc3VkdjBUSzRVX0N6dmJ0N0EiLCJpYXQiOjE3OTUwMDAwMDMsImV4cCI6MTc5NTAwMDYwMywicHViIjp7Imt0eSI6IkVDIiwiY3J2IjoiUC0yNTYiLCJ4IjoibUozeTI3RWxqRC1nVDJwYmtpYnhXckVmNnJ6R1pIaTJCdmRhYmhYTjg0cyIsInkiOiI0d2ZvQ0EwaDUxbWNhOXY0b202QS10b3lWd2ZYX0xRUVpTNndHQ1c2OGhJIn0sInR5cGUiOiJzZXR1cCIsIm5hbWUiOiJTdXJhdSBBbC1Ja2hsxIFzIMK3IFRhbWFuIOG5osSBbGnhuKUg8J-YgCIsImJveCI6Imh0dHBzOi8vMTAuMTY4LjEuMjo4NDQzIiwiY2FTaGEyNTYiOiJkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkIiwibGlua2VkIjpmYWxzZSwic2lnIjoib0JUdzJoWjBOUHl5VkJfY0JJVXVVY2xldlo3UjBQLWU1RzVfeThTREFPVHRKUUVjSDVBeEtkbDgxZVJHWmRxeGUwTVN4dHZ0ZnNsbkpqWVFTNVVtUncifQ",
-      "canonicalWithoutSig": "{\"box\":\"https://10.168.1.2:8443\",\"boxId\":\"f75a03d830b3fc84\",\"caSha256\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\"exp\":1795000603,\"iat\":1795000003,\"keyFp\":\"c0cdbe9fc00096cd\",\"linked\":false,\"name\":\"Surau Al-Ikhlās · Taman Ṣāliḥ 😀\",\"nonce\":\"-4fuaomEKe-et52dYJn_IyxIf1sudv0TK4U_Czvbt7A\",\"pub\":{\"crv\":\"P-256\",\"kty\":\"EC\",\"x\":\"mJ3y27EljD-gT2pbkibxWrEf6rzGZHi2BvdabhXN84s\",\"y\":\"4wfoCA0h51mca9v4om6A-toyVwfX_LQQZS6wGCW68hI\"},\"type\":\"setup\",\"v\":1}",
-      "messageHex": "6d6178636f6d2d71720a663735613033643833306233666338340a73657475700a64316536313137373364353933366466633535393339656266636565623362383964633234306438326537393831643761396239386262383135313733366230",
-      "keyFp": "c0cdbe9fc00096cd"
+      "text": "maxcom1:eyJ2IjoxLCJib3hJZCI6ImY3NWEwM2Q4MzBiM2ZjODQiLCJrZXlGcCI6ImM5ZjQ3OWNhNjFjNWU2MGIiLCJub25jZSI6Im1ib3lpQy14cFcxcUtOREhLRkt0X016THNJMFB4LTJ1UFJfOXBYUE9iX0UiLCJpYXQiOjE3OTUwMDAwMDMsImV4cCI6MTc5NTAwMDYwMywicHViIjp7Imt0eSI6IkVDIiwiY3J2IjoiUC0yNTYiLCJ4IjoiZW41RDhfbnpveFhoUkZWN2pXaFBldUs3QXZTaEtnWEpQWUowV1ZhLTZpdyIsInkiOiI0S3k2bXFrZVNTOXdvdFd3YjVJWS00Sll5bHNvaTczSm1mTHVfYkh3UWtVIn0sInR5cGUiOiJzZXR1cCIsIm5hbWUiOiJTdXJhdSBBbC1Ja2hsxIFzIMK3IFRhbWFuIOG5osSBbGnhuKUg8J-YgCIsImJveCI6Imh0dHBzOi8vMTAuMTY4LjEuMjo4NDQzIiwiY2FTaGEyNTYiOiJkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkIiwibGlua2VkIjpmYWxzZSwic2lnIjoiRzdjazN2aVgxQ2tmbDY4TW5PMndqMzJxaE1zNFJLUVo3WDVObGI1TEE4MFBTam1nX1hwTHNoaFRTZk84T01faldDaVpfM0EzWjExR181MXgyRWpJbkEifQ",
+      "canonicalWithoutSig": "{\"box\":\"https://10.168.1.2:8443\",\"boxId\":\"f75a03d830b3fc84\",\"caSha256\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\"exp\":1795000603,\"iat\":1795000003,\"keyFp\":\"c9f479ca61c5e60b\",\"linked\":false,\"name\":\"Surau Al-Ikhlās · Taman Ṣāliḥ 😀\",\"nonce\":\"mboyiC-xpW1qKNDHKFKt_MzLsI0Px-2uPR_9pXPOb_E\",\"pub\":{\"crv\":\"P-256\",\"kty\":\"EC\",\"x\":\"en5D8_nzoxXhRFV7jWhPeuK7AvShKgXJPYJ0WVa-6iw\",\"y\":\"4Ky6mqkeSS9wotWwb5IY-4JYylsoi73JmfLu_bHwQkU\"},\"type\":\"setup\",\"v\":1}",
+      "messageHex": "6d6178636f6d2d71720a663735613033643833306233666338340a73657475700a63316533396632356566666436646132326362383534313363653431643766383461666334616562333234343135623035353161613031626536366334663035",
+      "keyFp": "c9f479ca61c5e60b"
     },
     {
       "name": "setup, box empty (no https), no CA",
       "payload": {
         "v": 1,
         "boxId": "f75a03d830b3fc84",
-        "keyFp": "c0cdbe9fc00096cd",
-        "nonce": "FV4jQKJz3sXkaFt5trSUGwMxwtnXj0cikTDLz2QOXYw",
+        "keyFp": "c9f479ca61c5e60b",
+        "nonce": "BW0HqZLNuHygaKEfrnz2HkvfVF-Rj1wIddH7DuT5C9Y",
         "iat": 1795000004,
         "exp": 1795000604,
         "pub": {
           "kty": "EC",
           "crv": "P-256",
-          "x": "mJ3y27EljD-gT2pbkibxWrEf6rzGZHi2BvdabhXN84s",
-          "y": "4wfoCA0h51mca9v4om6A-toyVwfX_LQQZS6wGCW68hI"
+          "x": "en5D8_nzoxXhRFV7jWhPeuK7AvShKgXJPYJ0WVa-6iw",
+          "y": "4Ky6mqkeSS9wotWwb5IY-4JYylsoi73JmfLu_bHwQkU"
         },
         "type": "setup",
         "name": "MAXCOM 0000",
         "box": "",
         "caSha256": null,
         "linked": false,
-        "sig": "Ku-PTyCC9RZ3UiKq8bs5dO3o8JSuFRSBvGCpMzOi4HhKFP_tVYXqsPzVwUT8U8WWWwk7kAzz1e404f7B6QeIzw"
+        "sig": "6W4Tm-uXdiPnAzfrH2-6dVRRaFyhUCAKNHHtu2CFb5hkFkjsw_YhtA09eaz7RtZwztxOwguqYXPjuEasYeWljA"
       },
-      "text": "maxcom1:eyJ2IjoxLCJib3hJZCI6ImY3NWEwM2Q4MzBiM2ZjODQiLCJrZXlGcCI6ImMwY2RiZTlmYzAwMDk2Y2QiLCJub25jZSI6IkZWNGpRS0p6M3NYa2FGdDV0clNVR3dNeHd0blhqMGNpa1RETHoyUU9YWXciLCJpYXQiOjE3OTUwMDAwMDQsImV4cCI6MTc5NTAwMDYwNCwicHViIjp7Imt0eSI6IkVDIiwiY3J2IjoiUC0yNTYiLCJ4IjoibUozeTI3RWxqRC1nVDJwYmtpYnhXckVmNnJ6R1pIaTJCdmRhYmhYTjg0cyIsInkiOiI0d2ZvQ0EwaDUxbWNhOXY0b202QS10b3lWd2ZYX0xRUVpTNndHQ1c2OGhJIn0sInR5cGUiOiJzZXR1cCIsIm5hbWUiOiJNQVhDT00gMDAwMCIsImJveCI6IiIsImNhU2hhMjU2IjpudWxsLCJsaW5rZWQiOmZhbHNlLCJzaWciOiJLdS1QVHlDQzlSWjNVaUtxOGJzNWRPM284SlN1RlJTQnZHQ3BNek9pNEhoS0ZQX3RWWVhxc1B6VndVVDhVOFdXV3drN2tBenoxZTQwNGY3QjZRZUl6dyJ9",
-      "canonicalWithoutSig": "{\"box\":\"\",\"boxId\":\"f75a03d830b3fc84\",\"caSha256\":null,\"exp\":1795000604,\"iat\":1795000004,\"keyFp\":\"c0cdbe9fc00096cd\",\"linked\":false,\"name\":\"MAXCOM 0000\",\"nonce\":\"FV4jQKJz3sXkaFt5trSUGwMxwtnXj0cikTDLz2QOXYw\",\"pub\":{\"crv\":\"P-256\",\"kty\":\"EC\",\"x\":\"mJ3y27EljD-gT2pbkibxWrEf6rzGZHi2BvdabhXN84s\",\"y\":\"4wfoCA0h51mca9v4om6A-toyVwfX_LQQZS6wGCW68hI\"},\"type\":\"setup\",\"v\":1}",
-      "messageHex": "6d6178636f6d2d71720a663735613033643833306233666338340a73657475700a35343533336661346563666330653765313338383630373634393136363239363665656432353166363363663061323136643434613962383436643864323638",
-      "keyFp": "c0cdbe9fc00096cd"
+      "text": "maxcom1:eyJ2IjoxLCJib3hJZCI6ImY3NWEwM2Q4MzBiM2ZjODQiLCJrZXlGcCI6ImM5ZjQ3OWNhNjFjNWU2MGIiLCJub25jZSI6IkJXMEhxWkxOdUh5Z2FLRWZybnoySGt2ZlZGLVJqMXdJZGRIN0R1VDVDOVkiLCJpYXQiOjE3OTUwMDAwMDQsImV4cCI6MTc5NTAwMDYwNCwicHViIjp7Imt0eSI6IkVDIiwiY3J2IjoiUC0yNTYiLCJ4IjoiZW41RDhfbnpveFhoUkZWN2pXaFBldUs3QXZTaEtnWEpQWUowV1ZhLTZpdyIsInkiOiI0S3k2bXFrZVNTOXdvdFd3YjVJWS00Sll5bHNvaTczSm1mTHVfYkh3UWtVIn0sInR5cGUiOiJzZXR1cCIsIm5hbWUiOiJNQVhDT00gMDAwMCIsImJveCI6IiIsImNhU2hhMjU2IjpudWxsLCJsaW5rZWQiOmZhbHNlLCJzaWciOiI2VzRUbS11WGRpUG5BemZySDItNmRWUlJhRnloVUNBS05ISHR1MkNGYjVoa0ZranN3X1lodEEwOWVhejdSdFp3enR4T3dndXFZWFBqdUVhc1llV2xqQSJ9",
+      "canonicalWithoutSig": "{\"box\":\"\",\"boxId\":\"f75a03d830b3fc84\",\"caSha256\":null,\"exp\":1795000604,\"iat\":1795000004,\"keyFp\":\"c9f479ca61c5e60b\",\"linked\":false,\"name\":\"MAXCOM 0000\",\"nonce\":\"BW0HqZLNuHygaKEfrnz2HkvfVF-Rj1wIddH7DuT5C9Y\",\"pub\":{\"crv\":\"P-256\",\"kty\":\"EC\",\"x\":\"en5D8_nzoxXhRFV7jWhPeuK7AvShKgXJPYJ0WVa-6iw\",\"y\":\"4Ky6mqkeSS9wotWwb5IY-4JYylsoi73JmfLu_bHwQkU\"},\"type\":\"setup\",\"v\":1}",
+      "messageHex": "6d6178636f6d2d71720a663735613033643833306233666338340a73657475700a33376536303332626261333339643334333337343239303565613238353637626234306233366331313265326561636536363262613037363063393061333632",
+      "keyFp": "c9f479ca61c5e60b"
     },
     {
       "name": "recovery, box empty, linked with cloud",
       "payload": {
         "v": 1,
         "boxId": "f75a03d830b3fc84",
-        "keyFp": "c0cdbe9fc00096cd",
-        "nonce": "dZD7ZvjUseTlDiQKR6SvnYqDBgLFPmjy-PcBS3gIsOE",
+        "keyFp": "c9f479ca61c5e60b",
+        "nonce": "q7iGKya2YrDCke3iodjYvYviQ23ac3VL_1r4xXp2xEU",
         "iat": 1795000005,
         "exp": 1795000605,
         "pub": {
           "kty": "EC",
           "crv": "P-256",
-          "x": "mJ3y27EljD-gT2pbkibxWrEf6rzGZHi2BvdabhXN84s",
-          "y": "4wfoCA0h51mca9v4om6A-toyVwfX_LQQZS6wGCW68hI"
+          "x": "en5D8_nzoxXhRFV7jWhPeuK7AvShKgXJPYJ0WVa-6iw",
+          "y": "4Ky6mqkeSS9wotWwb5IY-4JYylsoi73JmfLu_bHwQkU"
         },
         "type": "recovery",
         "name": "MAXCOM 9A9A",
@@ -165,108 +165,108 @@
         "caSha256": null,
         "linked": true,
         "cloud": "https://api.mymaxcom.my",
-        "sig": "98PC0V0RfNdtXRjHzSyTa8OvmpRzZUlvoV8mdPt9JedlJnOej0N2x7lTzZs5IboWcX3YLl0O_eqZGH4Hsvxcew"
+        "sig": "e43G6ntTOOyR9yh-oYuRmqwL_97LTvXofmW6ZDOnRGhYx-0gbMlD9PPlHLtr61akLA5sfRlPrZU_2_g_t7KBeA"
       },
-      "text": "maxcom1:eyJ2IjoxLCJib3hJZCI6ImY3NWEwM2Q4MzBiM2ZjODQiLCJrZXlGcCI6ImMwY2RiZTlmYzAwMDk2Y2QiLCJub25jZSI6ImRaRDdadmpVc2VUbERpUUtSNlN2bllxREJnTEZQbWp5LVBjQlMzZ0lzT0UiLCJpYXQiOjE3OTUwMDAwMDUsImV4cCI6MTc5NTAwMDYwNSwicHViIjp7Imt0eSI6IkVDIiwiY3J2IjoiUC0yNTYiLCJ4IjoibUozeTI3RWxqRC1nVDJwYmtpYnhXckVmNnJ6R1pIaTJCdmRhYmhYTjg0cyIsInkiOiI0d2ZvQ0EwaDUxbWNhOXY0b202QS10b3lWd2ZYX0xRUVpTNndHQ1c2OGhJIn0sInR5cGUiOiJyZWNvdmVyeSIsIm5hbWUiOiJNQVhDT00gOUE5QSIsImJveCI6IiIsImNhU2hhMjU2IjpudWxsLCJsaW5rZWQiOnRydWUsImNsb3VkIjoiaHR0cHM6Ly9hcGkubXltYXhjb20ubXkiLCJzaWciOiI5OFBDMFYwUmZOZHRYUmpIelN5VGE4T3ZtcFJ6WlVsdm9WOG1kUHQ5SmVkbEpuT2VqME4yeDdsVHpaczVJYm9XY1gzWUxsME9fZXFaR0g0SHN2eGNldyJ9",
-      "canonicalWithoutSig": "{\"box\":\"\",\"boxId\":\"f75a03d830b3fc84\",\"caSha256\":null,\"cloud\":\"https://api.mymaxcom.my\",\"exp\":1795000605,\"iat\":1795000005,\"keyFp\":\"c0cdbe9fc00096cd\",\"linked\":true,\"name\":\"MAXCOM 9A9A\",\"nonce\":\"dZD7ZvjUseTlDiQKR6SvnYqDBgLFPmjy-PcBS3gIsOE\",\"pub\":{\"crv\":\"P-256\",\"kty\":\"EC\",\"x\":\"mJ3y27EljD-gT2pbkibxWrEf6rzGZHi2BvdabhXN84s\",\"y\":\"4wfoCA0h51mca9v4om6A-toyVwfX_LQQZS6wGCW68hI\"},\"type\":\"recovery\",\"v\":1}",
-      "messageHex": "6d6178636f6d2d71720a663735613033643833306233666338340a7265636f766572790a33323962623637386538396230333366636138326231663462636331386562373233623763613730396536323764353237316266376237343361353864663537",
-      "keyFp": "c0cdbe9fc00096cd"
+      "text": "maxcom1:eyJ2IjoxLCJib3hJZCI6ImY3NWEwM2Q4MzBiM2ZjODQiLCJrZXlGcCI6ImM5ZjQ3OWNhNjFjNWU2MGIiLCJub25jZSI6InE3aUdLeWEyWXJEQ2tlM2lvZGpZdll2aVEyM2FjM1ZMXzFyNHhYcDJ4RVUiLCJpYXQiOjE3OTUwMDAwMDUsImV4cCI6MTc5NTAwMDYwNSwicHViIjp7Imt0eSI6IkVDIiwiY3J2IjoiUC0yNTYiLCJ4IjoiZW41RDhfbnpveFhoUkZWN2pXaFBldUs3QXZTaEtnWEpQWUowV1ZhLTZpdyIsInkiOiI0S3k2bXFrZVNTOXdvdFd3YjVJWS00Sll5bHNvaTczSm1mTHVfYkh3UWtVIn0sInR5cGUiOiJyZWNvdmVyeSIsIm5hbWUiOiJNQVhDT00gOUE5QSIsImJveCI6IiIsImNhU2hhMjU2IjpudWxsLCJsaW5rZWQiOnRydWUsImNsb3VkIjoiaHR0cHM6Ly9hcGkubXltYXhjb20ubXkiLCJzaWciOiJlNDNHNm50VE9PeVI5eWgtb1l1Um1xd0xfOTdMVHZYb2ZtVzZaRE9uUkdoWXgtMGdiTWxEOVBQbEhMdHI2MWFrTEE1c2ZSbFByWlVfMl9nX3Q3S0JlQSJ9",
+      "canonicalWithoutSig": "{\"box\":\"\",\"boxId\":\"f75a03d830b3fc84\",\"caSha256\":null,\"cloud\":\"https://api.mymaxcom.my\",\"exp\":1795000605,\"iat\":1795000005,\"keyFp\":\"c9f479ca61c5e60b\",\"linked\":true,\"name\":\"MAXCOM 9A9A\",\"nonce\":\"q7iGKya2YrDCke3iodjYvYviQ23ac3VL_1r4xXp2xEU\",\"pub\":{\"crv\":\"P-256\",\"kty\":\"EC\",\"x\":\"en5D8_nzoxXhRFV7jWhPeuK7AvShKgXJPYJ0WVa-6iw\",\"y\":\"4Ky6mqkeSS9wotWwb5IY-4JYylsoi73JmfLu_bHwQkU\"},\"type\":\"recovery\",\"v\":1}",
+      "messageHex": "6d6178636f6d2d71720a663735613033643833306233666338340a7265636f766572790a30336138383331363061613438363766343564636639313363313335633438393361313939363661643738383230376166396364633630303261376262386632",
+      "keyFp": "c9f479ca61c5e60b"
     },
     {
       "name": "probe, no cloud key",
       "payload": {
         "v": 1,
         "boxId": "f75a03d830b3fc84",
-        "keyFp": "c0cdbe9fc00096cd",
-        "nonce": "yWxF9rmttEVMFQ1cvZvWbwEeX8ZHtZ69FbipHSCc9es",
+        "keyFp": "c9f479ca61c5e60b",
+        "nonce": "qKwef3m2uGQ1Ok6KsRgpeeVPfmgDwwGkg_VT8hlrzH0",
         "iat": 1795000006,
         "exp": 1795000606,
         "pub": {
           "kty": "EC",
           "crv": "P-256",
-          "x": "mJ3y27EljD-gT2pbkibxWrEf6rzGZHi2BvdabhXN84s",
-          "y": "4wfoCA0h51mca9v4om6A-toyVwfX_LQQZS6wGCW68hI"
+          "x": "en5D8_nzoxXhRFV7jWhPeuK7AvShKgXJPYJ0WVa-6iw",
+          "y": "4Ky6mqkeSS9wotWwb5IY-4JYylsoi73JmfLu_bHwQkU"
         },
         "type": "probe",
         "name": "x",
         "box": "https://box.local:8443",
         "caSha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
         "linked": false,
-        "sig": "6mZedF1JQkT3bwNybCGjDf-HQSJR1lZI3X_VAkDsD-2B6B1BG9ugsB2_EoICEvUE3QWzBPlaq-OYR2oM5tlffg"
+        "sig": "NcHX-XnnWS8AIHVbBEXTAwu70zjKkEkALHDXLPbu7G4eRzpRLQT3ncrWeDA2IqugKG30VpypPrDuRwo7adgYHQ"
       },
-      "text": "maxcom1:eyJ2IjoxLCJib3hJZCI6ImY3NWEwM2Q4MzBiM2ZjODQiLCJrZXlGcCI6ImMwY2RiZTlmYzAwMDk2Y2QiLCJub25jZSI6InlXeEY5cm10dEVWTUZRMWN2WnZXYndFZVg4Wkh0WjY5RmJpcEhTQ2M5ZXMiLCJpYXQiOjE3OTUwMDAwMDYsImV4cCI6MTc5NTAwMDYwNiwicHViIjp7Imt0eSI6IkVDIiwiY3J2IjoiUC0yNTYiLCJ4IjoibUozeTI3RWxqRC1nVDJwYmtpYnhXckVmNnJ6R1pIaTJCdmRhYmhYTjg0cyIsInkiOiI0d2ZvQ0EwaDUxbWNhOXY0b202QS10b3lWd2ZYX0xRUVpTNndHQ1c2OGhJIn0sInR5cGUiOiJwcm9iZSIsIm5hbWUiOiJ4IiwiYm94IjoiaHR0cHM6Ly9ib3gubG9jYWw6ODQ0MyIsImNhU2hhMjU2IjoiZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZSIsImxpbmtlZCI6ZmFsc2UsInNpZyI6IjZtWmVkRjFKUWtUM2J3TnliQ0dqRGYtSFFTSlIxbFpJM1hfVkFrRHNELTJCNkIxQkc5dWdzQjJfRW9JQ0V2VUUzUVd6QlBsYXEtT1lSMm9NNXRsZmZnIn0",
-      "canonicalWithoutSig": "{\"box\":\"https://box.local:8443\",\"boxId\":\"f75a03d830b3fc84\",\"caSha256\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"exp\":1795000606,\"iat\":1795000006,\"keyFp\":\"c0cdbe9fc00096cd\",\"linked\":false,\"name\":\"x\",\"nonce\":\"yWxF9rmttEVMFQ1cvZvWbwEeX8ZHtZ69FbipHSCc9es\",\"pub\":{\"crv\":\"P-256\",\"kty\":\"EC\",\"x\":\"mJ3y27EljD-gT2pbkibxWrEf6rzGZHi2BvdabhXN84s\",\"y\":\"4wfoCA0h51mca9v4om6A-toyVwfX_LQQZS6wGCW68hI\"},\"type\":\"probe\",\"v\":1}",
-      "messageHex": "6d6178636f6d2d71720a663735613033643833306233666338340a70726f62650a38633135323764656663333733363437303330313866383734336235656234326361636663386166393936646163633564663864346135636561376661623461",
-      "keyFp": "c0cdbe9fc00096cd"
+      "text": "maxcom1:eyJ2IjoxLCJib3hJZCI6ImY3NWEwM2Q4MzBiM2ZjODQiLCJrZXlGcCI6ImM5ZjQ3OWNhNjFjNWU2MGIiLCJub25jZSI6InFLd2VmM20ydUdRMU9rNktzUmdwZWVWUGZtZ0R3d0drZ19WVDhobHJ6SDAiLCJpYXQiOjE3OTUwMDAwMDYsImV4cCI6MTc5NTAwMDYwNiwicHViIjp7Imt0eSI6IkVDIiwiY3J2IjoiUC0yNTYiLCJ4IjoiZW41RDhfbnpveFhoUkZWN2pXaFBldUs3QXZTaEtnWEpQWUowV1ZhLTZpdyIsInkiOiI0S3k2bXFrZVNTOXdvdFd3YjVJWS00Sll5bHNvaTczSm1mTHVfYkh3UWtVIn0sInR5cGUiOiJwcm9iZSIsIm5hbWUiOiJ4IiwiYm94IjoiaHR0cHM6Ly9ib3gubG9jYWw6ODQ0MyIsImNhU2hhMjU2IjoiZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZSIsImxpbmtlZCI6ZmFsc2UsInNpZyI6Ik5jSFgtWG5uV1M4QUlIVmJCRVhUQXd1NzB6aktrRWtBTEhEWExQYnU3RzRlUnpwUkxRVDNuY3JXZURBMklxdWdLRzMwVnB5cFByRHVSd283YWRnWUhRIn0",
+      "canonicalWithoutSig": "{\"box\":\"https://box.local:8443\",\"boxId\":\"f75a03d830b3fc84\",\"caSha256\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"exp\":1795000606,\"iat\":1795000006,\"keyFp\":\"c9f479ca61c5e60b\",\"linked\":false,\"name\":\"x\",\"nonce\":\"qKwef3m2uGQ1Ok6KsRgpeeVPfmgDwwGkg_VT8hlrzH0\",\"pub\":{\"crv\":\"P-256\",\"kty\":\"EC\",\"x\":\"en5D8_nzoxXhRFV7jWhPeuK7AvShKgXJPYJ0WVa-6iw\",\"y\":\"4Ky6mqkeSS9wotWwb5IY-4JYylsoi73JmfLu_bHwQkU\"},\"type\":\"probe\",\"v\":1}",
+      "messageHex": "6d6178636f6d2d71720a663735613033643833306233666338340a70726f62650a33353433376266623733386530396434356330643063653539373065343536396535373566613332373635356633616263343261356265386233616364633865",
+      "keyFp": "c9f479ca61c5e60b"
     },
     {
       "name": "setup, name 60 chars",
       "payload": {
         "v": 1,
         "boxId": "f75a03d830b3fc84",
-        "keyFp": "c0cdbe9fc00096cd",
-        "nonce": "pTR-ymGLOWiMcFQ43Pp3g1m2yNcImze94IPhy3HDLPM",
+        "keyFp": "c9f479ca61c5e60b",
+        "nonce": "VhzGsvoQ1W6Q2lmpfKaVpPgjhY87Vvc4G0BMbz8P9So",
         "iat": 1795000007,
         "exp": 1795000607,
         "pub": {
           "kty": "EC",
           "crv": "P-256",
-          "x": "mJ3y27EljD-gT2pbkibxWrEf6rzGZHi2BvdabhXN84s",
-          "y": "4wfoCA0h51mca9v4om6A-toyVwfX_LQQZS6wGCW68hI"
+          "x": "en5D8_nzoxXhRFV7jWhPeuK7AvShKgXJPYJ0WVa-6iw",
+          "y": "4Ky6mqkeSS9wotWwb5IY-4JYylsoi73JmfLu_bHwQkU"
         },
         "type": "setup",
         "name": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN",
         "box": "https://10.168.0.20:8443",
         "caSha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
         "linked": false,
-        "sig": "om9LuB7gegrgUBpJOkzDIhcpVxF9m1iqmkkZEWlT9CopJE__x5xoafIdEUUekj97gMUEaF9FykwHTjxM7GF8WA"
+        "sig": "pMnhiTwT6S1Qt441lxcKfgqtclo_Be8NHNodV1vi-6Ru9j_bLdhs_pDUrPYY5_3KWZKegWSROnUScydELJK8DA"
       },
-      "text": "maxcom1:eyJ2IjoxLCJib3hJZCI6ImY3NWEwM2Q4MzBiM2ZjODQiLCJrZXlGcCI6ImMwY2RiZTlmYzAwMDk2Y2QiLCJub25jZSI6InBUUi15bUdMT1dpTWNGUTQzUHAzZzFtMnlOY0ltemU5NElQaHkzSERMUE0iLCJpYXQiOjE3OTUwMDAwMDcsImV4cCI6MTc5NTAwMDYwNywicHViIjp7Imt0eSI6IkVDIiwiY3J2IjoiUC0yNTYiLCJ4IjoibUozeTI3RWxqRC1nVDJwYmtpYnhXckVmNnJ6R1pIaTJCdmRhYmhYTjg0cyIsInkiOiI0d2ZvQ0EwaDUxbWNhOXY0b202QS10b3lWd2ZYX0xRUVpTNndHQ1c2OGhJIn0sInR5cGUiOiJzZXR1cCIsIm5hbWUiOiJOTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk4iLCJib3giOiJodHRwczovLzEwLjE2OC4wLjIwOjg0NDMiLCJjYVNoYTI1NiI6ImZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmYiLCJsaW5rZWQiOmZhbHNlLCJzaWciOiJvbTlMdUI3Z2VncmdVQnBKT2t6REloY3BWeEY5bTFpcW1ra1pFV2xUOUNvcEpFX194NXhvYWZJZEVVVWVrajk3Z01VRWFGOUZ5a3dIVGp4TTdHRjhXQSJ9",
-      "canonicalWithoutSig": "{\"box\":\"https://10.168.0.20:8443\",\"boxId\":\"f75a03d830b3fc84\",\"caSha256\":\"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\",\"exp\":1795000607,\"iat\":1795000007,\"keyFp\":\"c0cdbe9fc00096cd\",\"linked\":false,\"name\":\"NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN\",\"nonce\":\"pTR-ymGLOWiMcFQ43Pp3g1m2yNcImze94IPhy3HDLPM\",\"pub\":{\"crv\":\"P-256\",\"kty\":\"EC\",\"x\":\"mJ3y27EljD-gT2pbkibxWrEf6rzGZHi2BvdabhXN84s\",\"y\":\"4wfoCA0h51mca9v4om6A-toyVwfX_LQQZS6wGCW68hI\"},\"type\":\"setup\",\"v\":1}",
-      "messageHex": "6d6178636f6d2d71720a663735613033643833306233666338340a73657475700a65623864393434383065666665633730383966303863633464666139666638656331636136383361326565623966376564363665653764646539626263383765",
-      "keyFp": "c0cdbe9fc00096cd"
+      "text": "maxcom1:eyJ2IjoxLCJib3hJZCI6ImY3NWEwM2Q4MzBiM2ZjODQiLCJrZXlGcCI6ImM5ZjQ3OWNhNjFjNWU2MGIiLCJub25jZSI6IlZoekdzdm9RMVc2UTJsbXBmS2FWcFBnamhZODdWdmM0RzBCTWJ6OFA5U28iLCJpYXQiOjE3OTUwMDAwMDcsImV4cCI6MTc5NTAwMDYwNywicHViIjp7Imt0eSI6IkVDIiwiY3J2IjoiUC0yNTYiLCJ4IjoiZW41RDhfbnpveFhoUkZWN2pXaFBldUs3QXZTaEtnWEpQWUowV1ZhLTZpdyIsInkiOiI0S3k2bXFrZVNTOXdvdFd3YjVJWS00Sll5bHNvaTczSm1mTHVfYkh3UWtVIn0sInR5cGUiOiJzZXR1cCIsIm5hbWUiOiJOTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk4iLCJib3giOiJodHRwczovLzEwLjE2OC4wLjIwOjg0NDMiLCJjYVNoYTI1NiI6ImZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmYiLCJsaW5rZWQiOmZhbHNlLCJzaWciOiJwTW5oaVR3VDZTMVF0NDQxbHhjS2ZncXRjbG9fQmU4TkhOb2RWMXZpLTZSdTlqX2JMZGhzX3BEVXJQWVk1XzNLV1pLZWdXU1JPblVTY3lkRUxKSzhEQSJ9",
+      "canonicalWithoutSig": "{\"box\":\"https://10.168.0.20:8443\",\"boxId\":\"f75a03d830b3fc84\",\"caSha256\":\"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\",\"exp\":1795000607,\"iat\":1795000007,\"keyFp\":\"c9f479ca61c5e60b\",\"linked\":false,\"name\":\"NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN\",\"nonce\":\"VhzGsvoQ1W6Q2lmpfKaVpPgjhY87Vvc4G0BMbz8P9So\",\"pub\":{\"crv\":\"P-256\",\"kty\":\"EC\",\"x\":\"en5D8_nzoxXhRFV7jWhPeuK7AvShKgXJPYJ0WVa-6iw\",\"y\":\"4Ky6mqkeSS9wotWwb5IY-4JYylsoi73JmfLu_bHwQkU\"},\"type\":\"setup\",\"v\":1}",
+      "messageHex": "6d6178636f6d2d71720a663735613033643833306233666338340a73657475700a32323634616333646534323534633735353332376632333563616632323530393366363131343565383437666362343230613166316562646566313937323865",
+      "keyFp": "c9f479ca61c5e60b"
     },
     {
       "name": "recovery, unlinked, cloud absent",
       "payload": {
         "v": 1,
         "boxId": "f75a03d830b3fc84",
-        "keyFp": "c0cdbe9fc00096cd",
-        "nonce": "GgTF1JMotw350CvXv2EpRqybSc-KVoXs1UFjIqxiPGM",
+        "keyFp": "c9f479ca61c5e60b",
+        "nonce": "75_gAode7_zBH2xiwx7gDWOmPkvjirg6099xw-JZqv0",
         "iat": 1795000008,
         "exp": 1795000608,
         "pub": {
           "kty": "EC",
           "crv": "P-256",
-          "x": "mJ3y27EljD-gT2pbkibxWrEf6rzGZHi2BvdabhXN84s",
-          "y": "4wfoCA0h51mca9v4om6A-toyVwfX_LQQZS6wGCW68hI"
+          "x": "en5D8_nzoxXhRFV7jWhPeuK7AvShKgXJPYJ0WVa-6iw",
+          "y": "4Ky6mqkeSS9wotWwb5IY-4JYylsoi73JmfLu_bHwQkU"
         },
         "type": "recovery",
         "name": "MAXCOM 1234",
         "box": "https://10.168.0.20:8443",
         "caSha256": "0000000000000000000000000000000000000000000000000000000000000000",
         "linked": false,
-        "sig": "B8niEv7mZ6IKffsG6SLktyy6UQYFq1usglfdvrptA6bMkCeBzbe_9OBqtG5bnS23gYvZ3Gh6ocZUPn3h64uz7Q"
+        "sig": "MBfSeVTDKqeSZoY_lwabbRWSx0TraYIzpzVt-0d9F1-sAltQfxq60go8PD4xocoMtvGDEhBm7sPMYaZ4iGbuFw"
       },
-      "text": "maxcom1:eyJ2IjoxLCJib3hJZCI6ImY3NWEwM2Q4MzBiM2ZjODQiLCJrZXlGcCI6ImMwY2RiZTlmYzAwMDk2Y2QiLCJub25jZSI6IkdnVEYxSk1vdHczNTBDdlh2MkVwUnF5YlNjLUtWb1hzMVVGaklxeGlQR00iLCJpYXQiOjE3OTUwMDAwMDgsImV4cCI6MTc5NTAwMDYwOCwicHViIjp7Imt0eSI6IkVDIiwiY3J2IjoiUC0yNTYiLCJ4IjoibUozeTI3RWxqRC1nVDJwYmtpYnhXckVmNnJ6R1pIaTJCdmRhYmhYTjg0cyIsInkiOiI0d2ZvQ0EwaDUxbWNhOXY0b202QS10b3lWd2ZYX0xRUVpTNndHQ1c2OGhJIn0sInR5cGUiOiJyZWNvdmVyeSIsIm5hbWUiOiJNQVhDT00gMTIzNCIsImJveCI6Imh0dHBzOi8vMTAuMTY4LjAuMjA6ODQ0MyIsImNhU2hhMjU2IjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMCIsImxpbmtlZCI6ZmFsc2UsInNpZyI6IkI4bmlFdjdtWjZJS2Zmc0c2U0xrdHl5NlVRWUZxMXVzZ2xmZHZycHRBNmJNa0NlQnpiZV85T0JxdEc1Ym5TMjNnWXZaM0doNm9jWlVQbjNoNjR1ejdRIn0",
-      "canonicalWithoutSig": "{\"box\":\"https://10.168.0.20:8443\",\"boxId\":\"f75a03d830b3fc84\",\"caSha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"exp\":1795000608,\"iat\":1795000008,\"keyFp\":\"c0cdbe9fc00096cd\",\"linked\":false,\"name\":\"MAXCOM 1234\",\"nonce\":\"GgTF1JMotw350CvXv2EpRqybSc-KVoXs1UFjIqxiPGM\",\"pub\":{\"crv\":\"P-256\",\"kty\":\"EC\",\"x\":\"mJ3y27EljD-gT2pbkibxWrEf6rzGZHi2BvdabhXN84s\",\"y\":\"4wfoCA0h51mca9v4om6A-toyVwfX_LQQZS6wGCW68hI\"},\"type\":\"recovery\",\"v\":1}",
-      "messageHex": "6d6178636f6d2d71720a663735613033643833306233666338340a7265636f766572790a66633330336230656234663530306632643361643430376438383639393566393965323733353063333166373133386162366265656365373165626662623332",
-      "keyFp": "c0cdbe9fc00096cd"
+      "text": "maxcom1:eyJ2IjoxLCJib3hJZCI6ImY3NWEwM2Q4MzBiM2ZjODQiLCJrZXlGcCI6ImM5ZjQ3OWNhNjFjNWU2MGIiLCJub25jZSI6Ijc1X2dBb2RlN196QkgyeGl3eDdnRFdPbVBrdmppcmc2MDk5eHctSlpxdjAiLCJpYXQiOjE3OTUwMDAwMDgsImV4cCI6MTc5NTAwMDYwOCwicHViIjp7Imt0eSI6IkVDIiwiY3J2IjoiUC0yNTYiLCJ4IjoiZW41RDhfbnpveFhoUkZWN2pXaFBldUs3QXZTaEtnWEpQWUowV1ZhLTZpdyIsInkiOiI0S3k2bXFrZVNTOXdvdFd3YjVJWS00Sll5bHNvaTczSm1mTHVfYkh3UWtVIn0sInR5cGUiOiJyZWNvdmVyeSIsIm5hbWUiOiJNQVhDT00gMTIzNCIsImJveCI6Imh0dHBzOi8vMTAuMTY4LjAuMjA6ODQ0MyIsImNhU2hhMjU2IjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMCIsImxpbmtlZCI6ZmFsc2UsInNpZyI6Ik1CZlNlVlRES3FlU1pvWV9sd2FiYlJXU3gwVHJhWUl6cHpWdC0wZDlGMS1zQWx0UWZ4cTYwZ284UEQ0eG9jb010dkdERWhCbTdzUE1ZYVo0aUdidUZ3In0",
+      "canonicalWithoutSig": "{\"box\":\"https://10.168.0.20:8443\",\"boxId\":\"f75a03d830b3fc84\",\"caSha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"exp\":1795000608,\"iat\":1795000008,\"keyFp\":\"c9f479ca61c5e60b\",\"linked\":false,\"name\":\"MAXCOM 1234\",\"nonce\":\"75_gAode7_zBH2xiwx7gDWOmPkvjirg6099xw-JZqv0\",\"pub\":{\"crv\":\"P-256\",\"kty\":\"EC\",\"x\":\"en5D8_nzoxXhRFV7jWhPeuK7AvShKgXJPYJ0WVa-6iw\",\"y\":\"4Ky6mqkeSS9wotWwb5IY-4JYylsoi73JmfLu_bHwQkU\"},\"type\":\"recovery\",\"v\":1}",
+      "messageHex": "6d6178636f6d2d71720a663735613033643833306233666338340a7265636f766572790a36393637323265326532363035633839393837303239323764313338313766336432306630623764383163633933383166313264663938346233346332633134",
+      "keyFp": "c9f479ca61c5e60b"
     },
     {
       "name": "probe, linked",
       "payload": {
         "v": 1,
         "boxId": "f75a03d830b3fc84",
-        "keyFp": "c0cdbe9fc00096cd",
-        "nonce": "V92i0pv9qoLUHQSAQ8C7wtWCA5301spWmGmTa49TqDY",
+        "keyFp": "c9f479ca61c5e60b",
+        "nonce": "L98L3ze6d5IFVo5aR2Rt-T50kgHWLDbJgRZARmReP7E",
         "iat": 1795000009,
         "exp": 1795000609,
         "pub": {
           "kty": "EC",
           "crv": "P-256",
-          "x": "mJ3y27EljD-gT2pbkibxWrEf6rzGZHi2BvdabhXN84s",
-          "y": "4wfoCA0h51mca9v4om6A-toyVwfX_LQQZS6wGCW68hI"
+          "x": "en5D8_nzoxXhRFV7jWhPeuK7AvShKgXJPYJ0WVa-6iw",
+          "y": "4Ky6mqkeSS9wotWwb5IY-4JYylsoi73JmfLu_bHwQkU"
         },
         "type": "probe",
         "name": "MAXCOM 4F2A",
@@ -274,12 +274,12 @@
         "caSha256": "1111111111111111111111111111111111111111111111111111111111111111",
         "linked": true,
         "cloud": "https://api.mymaxcom.my",
-        "sig": "9gNC0TNf6EJjfjifJVIsvZGL-ZOd2jA2hcZYUDTA7FhWPLrSzGkmAU5BxWFdj9Scj_I7bmA_NjYM7KcwRRCljg"
+        "sig": "-LWG_S3iyhvNFun7WX9CTUnKkIxJs9-TGg87lHpfAl7jmt2Jqmdr0XspyafmZkDvS1heIASK_meQwSvPlw21nA"
       },
-      "text": "maxcom1:eyJ2IjoxLCJib3hJZCI6ImY3NWEwM2Q4MzBiM2ZjODQiLCJrZXlGcCI6ImMwY2RiZTlmYzAwMDk2Y2QiLCJub25jZSI6IlY5MmkwcHY5cW9MVUhRU0FROEM3d3RXQ0E1MzAxc3BXbUdtVGE0OVRxRFkiLCJpYXQiOjE3OTUwMDAwMDksImV4cCI6MTc5NTAwMDYwOSwicHViIjp7Imt0eSI6IkVDIiwiY3J2IjoiUC0yNTYiLCJ4IjoibUozeTI3RWxqRC1nVDJwYmtpYnhXckVmNnJ6R1pIaTJCdmRhYmhYTjg0cyIsInkiOiI0d2ZvQ0EwaDUxbWNhOXY0b202QS10b3lWd2ZYX0xRUVpTNndHQ1c2OGhJIn0sInR5cGUiOiJwcm9iZSIsIm5hbWUiOiJNQVhDT00gNEYyQSIsImJveCI6Imh0dHBzOi8vMTAuMTY4LjAuMjA6ODQ0MyIsImNhU2hhMjU2IjoiMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMSIsImxpbmtlZCI6dHJ1ZSwiY2xvdWQiOiJodHRwczovL2FwaS5teW1heGNvbS5teSIsInNpZyI6IjlnTkMwVE5mNkVKamZqaWZKVklzdlpHTC1aT2QyakEyaGNaWVVEVEE3RmhXUExyU3pHa21BVTVCeFdGZGo5U2NqX0k3Ym1BX05qWU03S2N3UlJDbGpnIn0",
-      "canonicalWithoutSig": "{\"box\":\"https://10.168.0.20:8443\",\"boxId\":\"f75a03d830b3fc84\",\"caSha256\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"cloud\":\"https://api.mymaxcom.my\",\"exp\":1795000609,\"iat\":1795000009,\"keyFp\":\"c0cdbe9fc00096cd\",\"linked\":true,\"name\":\"MAXCOM 4F2A\",\"nonce\":\"V92i0pv9qoLUHQSAQ8C7wtWCA5301spWmGmTa49TqDY\",\"pub\":{\"crv\":\"P-256\",\"kty\":\"EC\",\"x\":\"mJ3y27EljD-gT2pbkibxWrEf6rzGZHi2BvdabhXN84s\",\"y\":\"4wfoCA0h51mca9v4om6A-toyVwfX_LQQZS6wGCW68hI\"},\"type\":\"probe\",\"v\":1}",
-      "messageHex": "6d6178636f6d2d71720a663735613033643833306233666338340a70726f62650a35636663323764303330666431343361376662336539633161656565633538376461623330353862353338633730313131633334666566303038306463333636",
-      "keyFp": "c0cdbe9fc00096cd"
+      "text": "maxcom1:eyJ2IjoxLCJib3hJZCI6ImY3NWEwM2Q4MzBiM2ZjODQiLCJrZXlGcCI6ImM5ZjQ3OWNhNjFjNWU2MGIiLCJub25jZSI6Ikw5OEwzemU2ZDVJRlZvNWFSMlJ0LVQ1MGtnSFdMRGJKZ1JaQVJtUmVQN0UiLCJpYXQiOjE3OTUwMDAwMDksImV4cCI6MTc5NTAwMDYwOSwicHViIjp7Imt0eSI6IkVDIiwiY3J2IjoiUC0yNTYiLCJ4IjoiZW41RDhfbnpveFhoUkZWN2pXaFBldUs3QXZTaEtnWEpQWUowV1ZhLTZpdyIsInkiOiI0S3k2bXFrZVNTOXdvdFd3YjVJWS00Sll5bHNvaTczSm1mTHVfYkh3UWtVIn0sInR5cGUiOiJwcm9iZSIsIm5hbWUiOiJNQVhDT00gNEYyQSIsImJveCI6Imh0dHBzOi8vMTAuMTY4LjAuMjA6ODQ0MyIsImNhU2hhMjU2IjoiMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMSIsImxpbmtlZCI6dHJ1ZSwiY2xvdWQiOiJodHRwczovL2FwaS5teW1heGNvbS5teSIsInNpZyI6Ii1MV0dfUzNpeWh2TkZ1bjdXWDlDVFVuS2tJeEpzOS1UR2c4N2xIcGZBbDdqbXQySnFtZHIwWHNweWFmbVprRHZTMWhlSUFTS19tZVF3U3ZQbHcyMW5BIn0",
+      "canonicalWithoutSig": "{\"box\":\"https://10.168.0.20:8443\",\"boxId\":\"f75a03d830b3fc84\",\"caSha256\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"cloud\":\"https://api.mymaxcom.my\",\"exp\":1795000609,\"iat\":1795000009,\"keyFp\":\"c9f479ca61c5e60b\",\"linked\":true,\"name\":\"MAXCOM 4F2A\",\"nonce\":\"L98L3ze6d5IFVo5aR2Rt-T50kgHWLDbJgRZARmReP7E\",\"pub\":{\"crv\":\"P-256\",\"kty\":\"EC\",\"x\":\"en5D8_nzoxXhRFV7jWhPeuK7AvShKgXJPYJ0WVa-6iw\",\"y\":\"4Ky6mqkeSS9wotWwb5IY-4JYylsoi73JmfLu_bHwQkU\"},\"type\":\"probe\",\"v\":1}",
+      "messageHex": "6d6178636f6d2d71720a663735613033643833306233666338340a70726f62650a39383036623133646134353139383831656265623733326466383834386338643835353662373165343538303263643432336662616330373962303464323136",
+      "keyFp": "c9f479ca61c5e60b"
     }
   ]
 }
