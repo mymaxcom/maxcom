@@ -5,7 +5,7 @@ import type { FastifyInstance } from 'fastify';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BoxInfo, NetCheckView } from '@surau/core';
 import { buildApp } from '../src/app.ts';
-import { createUser } from '../src/auth/users.ts';
+import { createUser, putUserSynced } from '../src/auth/users.ts';
 import { getSettings, putFeature } from '../src/settingsStore.ts';
 import { readFeed } from '../src/sync/feed.ts';
 import { issueNonce, verifyRecoveryCode } from '../src/setup/codes.ts';
@@ -94,6 +94,57 @@ describe('first setup', () => {
     expect(r.json().code).toBe('already_set_up');
     expect(app.surau.db.prepare('SELECT COUNT(*) AS n FROM users').get()?.n).toBe(1);
     expect(app.surau.db.prepare('SELECT COUNT(*) AS n FROM devices').get()?.n).toBe(1);
+  });
+
+  describe('a box the cloud approved before any phone was paired', () => {
+    const star = (app: FastifyInstance): void => {
+      const at = new Date(clock.t).toISOString();
+      putUserSynced(app.surau.db, 'u-maxcom', { name: 'MAXCOM SuperAdmin', roles: ['superadmin', 'support'], active: true }, 'cli', { editedAt: at, origin: 'cloud', rev: `${at}|local`, syncedAt: at, trusted: true } as never, 'sdm');
+      expect(app.surau.db.prepare("SELECT surau_id FROM users WHERE id = 'u-maxcom'").get()?.surau_id).toBe('*');
+    };
+    const state = async (app: FastifyInstance): Promise<string> => ((await app.inject({ method: 'GET', url: '/api/box/info' })).json() as BoxInfo).state;
+
+    it('keeps the setup QR, and the QR shown before the sync still sets the box up', async () => {
+      const { app } = make();
+      const nonce = await screenNonce(app);
+      star(app);
+      expect(await state(app)).toBe('setup');
+      const r = await post(app, await form(nonce));
+      expect(r.statusCode).toBe(201);
+      expect(r.json().roles).toEqual(['admin']);
+      expect(await state(app)).toBe('active');
+      // and only once
+      const again = await post(app, await form(issueNonce(app.surau.db, 'setup', new Date(clock.t)).nonce));
+      expect(again.statusCode).toBe(409);
+      expect(again.json().code).toBe('already_set_up');
+    });
+
+    it.each([
+      ['a person of the surau, even deleted', (app: FastifyInstance) => {
+        const u = createUser(app.surau.db, { name: 'Haji Ali', roles: ['ajk'] }, 'local', 'sdm');
+        app.surau.db.prepare('UPDATE users SET active = 0, deleted_at = ? WHERE id = ?').run(new Date(clock.t).toISOString(), u.id);
+      }],
+      ['a surau id', (app: FastifyInstance) => void app.surau.db.prepare("INSERT INTO meta (key, value) VALUES ('surau_id', 'abcdefghijkl')").run()],
+      ['a recovery code', (app: FastifyInstance) => void app.surau.db.prepare("INSERT INTO meta (key, value) VALUES ('recovery_code_hash', 'x')").run()],
+    ])('never reopens setup on a box with %s', async (_what, mark) => {
+      const { app } = make();
+      star(app);
+      mark(app);
+      expect(await state(app)).toBe('recovery');
+      const r = await post(app, await form(issueNonce(app.surau.db, 'setup', new Date(clock.t)).nonce));
+      expect(r.statusCode).toBe(409);
+    });
+
+    it('never reopens setup on a box where a Pentadbir MAXCOM holds a phone, revoked or not', async () => {
+      const { app } = make();
+      const r = await post(app, await form(await screenNonce(app)));
+      const db = app.surau.db;
+      db.prepare("UPDATE users SET surau_id = '*', roles_json = '[\"superadmin\"]' WHERE id = (SELECT user_id FROM devices WHERE id = ?)").run(r.json().deviceId);
+      db.prepare("DELETE FROM meta WHERE key IN ('surau_id', 'recovery_code_hash')").run();
+      expect(await state(app)).toBe('active');
+      db.prepare('UPDATE devices SET revoked_at = ?').run(new Date(clock.t).toISOString());
+      expect(await state(app)).toBe('recovery');
+    });
   });
 
   it('two phones on one nonce: exactly one winner, the other is 401 and writes nothing', async () => {

@@ -12,6 +12,7 @@ import { surauPublicInfo } from '../settingsStore.ts';
 import { boxId } from '../auth/secrets.ts';
 import { openDb } from '../db.ts';
 import { setupFromCli } from '../setup/complete.ts';
+import { neverSetUp } from '../setup/state.ts';
 import { enrolCloudOrigin } from '../sync/sites.ts';
 import { loadTls } from '../tls.ts';
 import type { TlsMaterial } from '../tls.ts';
@@ -150,8 +151,8 @@ function run(argv: string[]): number {
       process.stdout.write(lines.join('\n') + '\n');
       return 0;
     }
-    // An empty box runs the same setup core as the QR on the TV; a box with only non-admin users just gets its first admin.
-    if (listUsers(db, LOCAL_SURAU_ID, true).length === 0) {
+    // A box never set up runs the same setup core as the QR on the TV; a box with only non-admin users just gets its first admin.
+    if (neverSetUp(db)) {
       const done = setupFromCli(db, dataDir, boxId(dataDir), {
         adminName: name,
         ...(args['surau-name'] !== undefined ? { surauName: args['surau-name'] } : {}),

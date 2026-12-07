@@ -199,9 +199,11 @@ begin
   Result := Hex8(G.A) + Hex8(G.B) + Hex8(G.C) + Hex8(G.D);
 end;
 
+// The bundle has its own folder inside the locked run folder: setup.ps1 refuses a bundle that holds any file not in
+// manifest.json, so the wizard's log stays beside it (RunLog), never in it.
 function GetRunDir(Param: String): String;
 begin
-  Result := RunDir;
+  Result := RunDir + '\bundle';
 end;
 
 function GetCustomSetupExitCode: Integer;
@@ -1021,7 +1023,7 @@ begin
   end;
   if Kiosk = '' then Kiosk := ChosenKiosk;
   PassedKiosk := LowerCase(Kiosk);
-  Result := '-NoProfile -ExecutionPolicy Bypass -File ' + QuoteArg(RunDir + '\setup\setup.ps1') + ' -Wizard -Lang ' + WizardLangArg;
+  Result := '-NoProfile -ExecutionPolicy Bypass -File ' + QuoteArg(GetRunDir('') + '\setup\setup.ps1') + ' -Wizard -Lang ' + WizardLangArg;
   if Migrate <> '' then Result := Result + ' -MigrateFrom ' + QuoteArg(Migrate);
   if Surau <> '' then Result := Result + ' -Surau ' + QuoteArg(Surau);
   if Kiosk <> '' then Result := Result + ' -Kiosk ' + QuoteArg(LowerCase(Kiosk));

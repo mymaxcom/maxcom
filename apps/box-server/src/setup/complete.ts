@@ -23,7 +23,7 @@ import {
   verifyRecoveryCode,
 } from './codes.ts';
 import type { NonceStatus } from './codes.ts';
-import { boxName as boxNameOf, boxState, checkBoxName, setBoxNameIn, writeBoxJson } from './state.ts';
+import { boxName as boxNameOf, boxState, checkBoxName, neverSetUp, setBoxNameIn, writeBoxJson } from './state.ts';
 
 export interface JoinInput {
   nonce: string;
@@ -282,7 +282,7 @@ export function recordProbe(db: DatabaseSync, nonce: string, ip: string, now: Da
 
 /**
  * The development bootstrap (`cli/bootstrap.ts`) on the same core as the setup QR: the first admin user, the surau
- * and box names, the surau id and the recovery code in one transaction, only while the box has no users. The CLI
+ * and box names, the surau id and the recovery code in one transaction, only while the box was never set up. The CLI
  * issues the enrolment code itself afterwards (there is no phone to hand a device key over yet).
  */
 export function setupFromCli(
@@ -298,7 +298,7 @@ export function setupFromCli(
   }
   const name = input.boxName === undefined ? undefined : checkBoxName(input.boxName);
   const out = tx(db, () => {
-    if (Number(db.prepare('SELECT COUNT(*) AS n FROM users').get()?.n ?? 0) !== 0) {
+    if (!neverSetUp(db)) {
       throw bad('already_set_up', 'MAXCOM ini sudah disediakan', 409);
     }
     const user = createUserIn(db, { name: input.adminName, roles: ['admin'] }, 'local', LOCAL_SURAU_ID);

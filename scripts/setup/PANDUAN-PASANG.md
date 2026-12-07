@@ -14,7 +14,7 @@ Panduan ini untuk sukarelawan surau. MAX Kiosk Server ialah perisian kotak MAXCO
 Fail `.exe` ialah cara yang disyorkan. Fail `.zip` untuk keadaan apabila `.exe` disekat (lihat hujung bahagian 3).
 
 1. Muat turun fail `MAX-Kiosk-Server-Setup-<versi>-windows.exe` dari laman MAXCOM (mymaxcom.my). Fail `.sha256` dengan nama yang sama ada di sebelahnya.
-   Untuk keluaran ini (versi `2026.11.16`, build 5), `<versi>` ialah `2026.11.16-b5`.
+   Untuk keluaran ini (versi `2026.11.16`, build 6), `<versi>` ialah `2026.11.16-b6`.
 2. Semak fail itu tidak rosak atau diubah. Buka PowerShell di folder Downloads dan jalankan:
 
    ```
@@ -31,7 +31,7 @@ Fail `.exe` ialah cara yang disyorkan. Pemasang ini dalam English, Bahasa Melayu
 2. Windows bertanya `Do you want to allow this app to make changes to your device?` (UAC). Tekan `Yes`. Pemasang ini perlu hak pentadbir.
 3. Pemasang ini belum ditandatangani, jadi Windows SmartScreen mungkin memaparkan `Windows protected your PC`. Tekan `Maklumat lanjut` (`More info`), kemudian tekan `Jalankan juga` (`Run anyway`). Langkah ini hanya perlu kerana pemasang belum ditandatangani; teruskan hanya jika kod SHA-256 pada bahagian 2 sepadan.
 4. Pada halaman `Pilih bahasa`, pilih `English`, `Bahasa Melayu` atau `Arabic` (bahasa paparan Windows dipilih dahulu), kemudian tekan `OK`. Semua halaman pemasang, nama item dalam menu Start, serta alat semak dan buang MAXCOM akan menggunakan bahasa itu.
-5. Halaman pertama ialah `Pasang MAX Kiosk Server pada komputer ini`. Ia menyatakan masa kira-kira 3 hingga 5 minit, tidak perlukan internet dan tiada apa perlu ditaip, dan menunjukkan versi `2026.11.16 (build 5)`. Tekan `Seterusnya`.
+5. Halaman pertama ialah `Pasang MAX Kiosk Server pada komputer ini`. Ia menyatakan masa kira-kira 3 hingga 5 minit, tidak perlukan internet dan tiada apa perlu ditaip, dan menunjukkan versi `2026.11.16 (build 6)`. Tekan `Seterusnya`.
 6. Pilih jawapan kepada satu soalan, `Bagaimana komputer ini digunakan?`, kemudian tekan `Pasang`:
    - `Khas untuk MAXCOM` (disyorkan): skrin MAXCOM bermula sendiri setiap kali komputer dihidupkan dan komputer tidak akan tidur. Pilih ini untuk PC yang hanya untuk TV surau.
    - `Komputer dikongsi`: komputer turut digunakan untuk kerja lain. Skrin MAXCOM dibuka dari menu Start bila perlu.

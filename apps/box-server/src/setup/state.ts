@@ -6,6 +6,7 @@ import { defaultBoxName } from '@surau/core';
 import type { BoxState, BoxStateReason } from '@surau/core';
 import { AuthError, logChange, tx } from '../auth/users.ts';
 import { bumpVersion } from '../settingsStore.ts';
+import { recoveryCodeExists } from './codes.ts';
 
 /** Active users holding `admin` (or `superadmin`) with at least one unrevoked device that is not a TV screen. */
 export function activeAdminDeviceCount(db: DatabaseSync): number {
@@ -33,11 +34,26 @@ function syncStateValue(db: DatabaseSync, key: string): string | null {
   return typeof r?.value === 'string' ? r.value : null;
 }
 
+/**
+ * True while nobody has ever set this box up. An unpaired box that the cloud has approved receives the Pentadbir MAXCOM
+ * rows (`users.surau_id = '*'`) but never their devices, so those rows alone do not make it a box in use.
+ * A box with no user row at all is always new. With such rows, any sign of an earlier setup (a person of the surau, deleted or not; a device of a `'*'` person, revoked or not; a surau id; a
+ * recovery code) keeps it out of the open setup screen.
+ */
+export function neverSetUp(db: DatabaseSync): boolean {
+  if (db.prepare('SELECT 1 AS x FROM users LIMIT 1').get() === undefined) return true;
+  return (
+    db.prepare("SELECT 1 AS x FROM users WHERE surau_id <> '*' LIMIT 1").get() === undefined &&
+    db.prepare('SELECT 1 AS x FROM devices WHERE user_id IN (SELECT id FROM users) LIMIT 1').get() === undefined &&
+    db.prepare("SELECT 1 AS x FROM meta WHERE key = 'surau_id' LIMIT 1").get() === undefined &&
+    !recoveryCodeExists(db)
+  );
+}
+
 /** The box state of the database (a database that cannot be opened is decided by main.ts, not here). */
 export function boxState(db: DatabaseSync): { state: BoxState; reason: BoxStateReason } {
   if (syncStateValue(db, 'suspended') === '1') return { state: 'locked', reason: 'none' };
-  const users = Number(db.prepare('SELECT COUNT(*) AS n FROM users').get()?.n ?? 0);
-  if (users === 0) return { state: 'setup', reason: 'none' };
+  if (neverSetUp(db)) return { state: 'setup', reason: 'none' };
   if (activeAdminDeviceCount(db) > 0) return { state: 'active', reason: 'none' };
   return { state: 'recovery', reason: 'no_admin' };
 }

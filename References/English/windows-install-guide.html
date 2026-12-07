@@ -125,7 +125,7 @@ html[dir=rtl] ol, html[dir=rtl] ul { padding-left: 0; padding-right: 1.6rem; }
 <h2>2. Download</h2>
 <p>The <code>.exe</code> file is the recommended way. The <code>.zip</code> file is for when the <code>.exe</code> is blocked (see the end of section 3).</p>
 <ol class="steps">
-<li>Download <code>MAX-Kiosk-Server-Setup-&lt;version&gt;-windows.exe</code> from the MAXCOM site (mymaxcom.my). A <code>.sha256</code> file with the same name sits beside it. For this release (version <code>2026.11.16</code>, build 5), <code>&lt;version&gt;</code> is <code>2026.11.16-b5</code>.</li>
+<li>Download <code>MAX-Kiosk-Server-Setup-&lt;version&gt;-windows.exe</code> from the MAXCOM site (mymaxcom.my). A <code>.sha256</code> file with the same name sits beside it. For this release (version <code>2026.11.16</code>, build 6), <code>&lt;version&gt;</code> is <code>2026.11.16-b6</code>.</li>
 <li>Check that the file is not damaged or changed. Open PowerShell in the Downloads folder and run:
 <pre><code>Get-FileHash .\MAX-Kiosk-Server-Setup-&lt;version&gt;-windows.exe -Algorithm SHA256</code></pre>
 Compare the <code>Hash</code> code it prints with the code in the <code>.sha256</code> file or the one published on the site. The two must be the same. If they differ, do not run the file; download it again.</li>
@@ -140,7 +140,7 @@ Compare the <code>Hash</code> code it prints with the code in the <code>.sha256<
 <li>Windows asks <code>Do you want to allow this app to make changes to your device?</code> (UAC). Press <code>Yes</code>. The installer needs administrator rights.</li>
 <li>The installer is not signed yet, so Windows SmartScreen may show <code>Windows protected your PC</code>. Press <code>Maklumat lanjut</code> (<code>More info</code>), then <code>Jalankan juga</code> (<code>Run anyway</code>). This step is needed only because the installer is not signed yet; go on only if the SHA-256 code from section 2 matched.</li>
 <li>On the page <code>Choose a language</code>, pick <code>English</code>, <code>Bahasa Melayu</code> or <code>Arabic</code> (the Windows display language is chosen first), then press <code>OK</code>. Every installer page, the Start menu names, and the MAXCOM health check and removal tools use that language.</li>
-<li>The first page is <code>Set up MAX Kiosk Server on this computer</code>. It says the install takes about 3 to 5 minutes, needs no internet and has nothing to type, and shows the version <code>2026.11.16 (build 5)</code>. Press <code>Next</code>.</li>
+<li>The first page is <code>Set up MAX Kiosk Server on this computer</code>. It says the install takes about 3 to 5 minutes, needs no internet and has nothing to type, and shows the version <code>2026.11.16 (build 6)</code>. Press <code>Next</code>.</li>
 <li>Answer one question, <code>How is this computer used?</code>, then press <code>Install</code>:
 <ul>
 <li><code>Dedicated to MAXCOM</code> (recommended): the MAXCOM display starts by itself every time the computer is switched on, and the computer will not go to sleep. Choose this for a PC that is only for the musalla TV.</li>

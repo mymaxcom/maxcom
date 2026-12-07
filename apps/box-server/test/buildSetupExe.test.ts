@@ -111,6 +111,10 @@ describe('maxcom-setup.iss', () => {
     expect(iss).not.toMatch(/DestDir:\s*"\{(app|pf|commonpf|autopf|sd|userdocs|tmp)/);
     expect(iss).not.toContain('{tmp}\\maxcom-setup');
     expect(iss).toContain('function GetRunDir(Param: String): String;');
+    // build 5 wrote its log inside the bundle, and setup.ps1 refused every install: the log sits beside the bundle
+    expect(iss).toContain("Result := RunDir + '\\bundle';");
+    expect(iss.match(/RunLog := (?!'')/g)?.length).toBe(1);
+    expect(iss).toContain("RunLog := RunDir + '\\setup-wizard.log';");
     expect(release).toContain("ExpandConstant('{commonappdata}') + '\\MAXCOM-setup-' + Suffix");
     expect(release).not.toContain('GetTempDir');
     expect(iss).toContain('CoCreateGuid');
@@ -151,7 +155,7 @@ describe('maxcom-setup.iss', () => {
     expect(iss).toContain("ExecAndLogOutput(ExpandConstant('{sys}\\WindowsPowerShell\\v1.0\\powershell.exe'), Args, RunDir");
     expect(iss).toContain('ewWaitUntilTerminated, ResultCode, @OnScriptLine)');
     expect(iss).toContain('-NoProfile -ExecutionPolicy Bypass -File ');
-    expect(iss).toContain("RunDir + '\\setup\\setup.ps1'");
+    expect(iss).toContain("QuoteArg(GetRunDir('') + '\\setup\\setup.ps1')");
     // hidden: the powershell run itself is started with SW_HIDE
     expect(iss).toMatch(
       /ExecAndLogOutput\(ExpandConstant\('\{sys\}\\WindowsPowerShell\\v1\.0\\powershell\.exe'\), Args, RunDir, SW_HIDE, ewWaitUntilTerminated/,

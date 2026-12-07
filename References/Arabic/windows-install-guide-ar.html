@@ -127,7 +127,7 @@ html[dir=rtl] ol, html[dir=rtl] ul { padding-left: 0; padding-right: 1.6rem; }
 <h2>2. التنزيل</h2>
 <p>ملف <code>.exe</code> هو الطريقة الموصى بها. أما ملف <code>.zip</code> فللحالة التي يكون فيها ملف <code>.exe</code> محظورًا (انظروا آخر القسم 3).</p>
 <ol class="steps">
-<li>نزّلوا الملف <code>MAX-Kiosk-Server-Setup-&lt;version&gt;-windows.exe</code> من موقع <bdi dir="ltr">MAXCOM</bdi> (<bdi dir="ltr">mymaxcom.my</bdi>). وبجانبه ملف <code>.sha256</code> يحمل الاسم نفسه. في هذا الإصدار (<bdi dir="ltr">2026.11.16</bdi>، <bdi dir="ltr">build 5</bdi>) تكون <code>&lt;version&gt;</code> هي <code>2026.11.16-b5</code>.</li>
+<li>نزّلوا الملف <code>MAX-Kiosk-Server-Setup-&lt;version&gt;-windows.exe</code> من موقع <bdi dir="ltr">MAXCOM</bdi> (<bdi dir="ltr">mymaxcom.my</bdi>). وبجانبه ملف <code>.sha256</code> يحمل الاسم نفسه. في هذا الإصدار (<bdi dir="ltr">2026.11.16</bdi>، <bdi dir="ltr">build 6</bdi>) تكون <code>&lt;version&gt;</code> هي <code>2026.11.16-b6</code>.</li>
 <li>تحققوا من أن الملف غير تالف وغير معدَّل. افتحوا <bdi dir="ltr">PowerShell</bdi> في مجلد <bdi dir="ltr">Downloads</bdi> وشغّلوا:
 <pre><code>Get-FileHash .\MAX-Kiosk-Server-Setup-&lt;version&gt;-windows.exe -Algorithm SHA256</code></pre>
 قارنوا رمز <code>Hash</code> الذي يظهر بالرمز الموجود في ملف <code>.sha256</code> أو بالرمز المنشور في الموقع. يجب أن يكون الرمزان متطابقين. وإذا اختلفا، فلا تشغّلوا الملف وأعيدوا تنزيله.</li>
@@ -142,7 +142,7 @@ html[dir=rtl] ol, html[dir=rtl] ul { padding-left: 0; padding-right: 1.6rem; }
 <li>يسأل <bdi dir="ltr">Windows</bdi>: <code>Do you want to allow this app to make changes to your device?</code> (<bdi dir="ltr">UAC</bdi>). اضغطوا <code>Yes</code>. يحتاج برنامج التثبيت إلى صلاحيات المسؤول.</li>
 <li>برنامج التثبيت غير موقَّع رقميًا بعد، لذلك قد يعرض <bdi dir="ltr">Windows SmartScreen</bdi> الرسالة <code>Windows protected your PC</code>. اضغطوا <code>Maklumat lanjut</code> (<code>More info</code>، أي: مزيد من المعلومات)، ثم <code>Jalankan juga</code> (<code>Run anyway</code>، أي: تشغيل على أي حال). هذه الخطوة لازمة فقط لأن برنامج التثبيت غير موقَّع بعد؛ فلا تتابعوا إلا إذا تطابق رمز <bdi dir="ltr">SHA-256</bdi> في القسم 2.</li>
 <li>في صفحة <code>Choose a language</code> (اختر اللغة)، اختاروا <code>English</code> أو <code>Bahasa Melayu</code> أو <code>Arabic</code> (تُختار أولًا لغة العرض في <bdi dir="ltr">Windows</bdi>)، ثم اضغطوا <strong>موافق</strong>. تستخدم هذه اللغة جميع صفحات برنامج التثبيت، وأسماء العناصر في قائمة <bdi dir="ltr">Start</bdi>، وأداتا فحص <bdi dir="ltr">MAXCOM</bdi> وإزالته.</li>
-<li>الصفحة الأولى بعنوان <strong>تثبيت <bdi dir="ltr">MAX Kiosk Server</bdi> على هذا الحاسوب</strong>. تذكر أن التثبيت يستغرق نحو 3 إلى 5 دقائق، ولا يحتاج إلى الإنترنت، ولا شيء فيه يُكتب، وتعرض الإصدار <bdi dir="ltr">2026.11.16 (build 5)</bdi>. اضغطوا <strong>التالي</strong>.</li>
+<li>الصفحة الأولى بعنوان <strong>تثبيت <bdi dir="ltr">MAX Kiosk Server</bdi> على هذا الحاسوب</strong>. تذكر أن التثبيت يستغرق نحو 3 إلى 5 دقائق، ولا يحتاج إلى الإنترنت، ولا شيء فيه يُكتب، وتعرض الإصدار <bdi dir="ltr">2026.11.16 (build 6)</bdi>. اضغطوا <strong>التالي</strong>.</li>
 <li>أجيبوا عن سؤال واحد، <strong>كيف يُستخدم هذا الحاسوب؟</strong>، ثم اضغطوا <strong>تثبيت</strong>:
 <ul>
 <li><strong>مخصص لـ <bdi dir="ltr">MAXCOM</bdi></strong> (موصى به): تبدأ شاشة <bdi dir="ltr">MAXCOM</bdi> تلقائيًا كلما شُغّل الحاسوب، ولا يدخل الحاسوب في وضع السكون. اختاروا هذا لحاسوب مخصص لتلفاز المصلّى فقط.</li>

@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.setConfig({ testTimeout: 180_000 });
 import { completeEnrolment, listDevices } from '../src/auth/devices.ts';
 import { boxId } from '../src/auth/secrets.ts';
-import { getAuthUser, listUsers } from '../src/auth/users.ts';
+import { getAuthUser, listUsers, putUserSynced } from '../src/auth/users.ts';
 import { openDb } from '../src/db.ts';
 import { getVersion } from '../src/settingsStore.ts';
 
@@ -417,6 +417,27 @@ describe('bootstrap on the setup core and the Plan 14 dev commands', () => {
     expect(readBoxJson(dir)).toEqual({ boxName: 'MAXCOM Dewan Utama', surauName: 'Surau Al-Hidayah' });
     // the usage line says it is for development
     expect(cli(BOOTSTRAP, []).stderr).toContain('Untuk pembangunan');
+  });
+
+  it('on a box that holds only the cloud Pentadbir MAXCOM row it still runs the full first setup', () => {
+    const { db } = tempDb();
+    const at = '2026-12-05T10:04:11.000Z';
+    const d = openDb(db);
+    try {
+      putUserSynced(d, 'u-maxcom', { name: 'MAXCOM SuperAdmin', roles: ['superadmin', 'support'], active: true }, 'cli', { editedAt: at, origin: 'cloud', rev: `${at}|local`, syncedAt: at, trusted: true } as never, 'sdm');
+    } finally {
+      d.close();
+    }
+    const r = cli(BOOTSTRAP, ['--db', db, '--name', 'Haji Ali', '--surau-name', 'Surau Al-Hidayah']);
+    expect(r.stderr).toBe('');
+    expect(r.code).toBe(0);
+    expect(recoveryOf(r.stdout)).toHaveLength(19);
+    const e = openDb(db);
+    try {
+      expect(String(e.prepare("SELECT value FROM meta WHERE key = 'surau_id'").get()?.value)).toMatch(/^[a-z2-7]{12}$/);
+    } finally {
+      e.close();
+    }
   });
 
   it('without the new flags it keeps the default surau name and box name, and the recovery code still exists', () => {
