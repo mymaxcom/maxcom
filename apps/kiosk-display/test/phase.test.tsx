@@ -115,7 +115,7 @@ describe('Phase screens', () => {
 
   it('english copy', () => {
     const r = show(makeView('2026-11-03', '16:12', { settings: { language: { lang: 'en' } } }));
-    expect(r.getByText('Azan Asr in')).toBeTruthy();
+    expect(r.getByText('Asr azan in')).toBeTruthy();
   });
 });
 
@@ -265,7 +265,7 @@ describe('surau name comes from settings.surauInfo', () => {
     const { surauNameOf } = await import('../src/i18n.ts');
     // Neutral: never another surau's name on a box that has not been named yet.
     expect(surauNameOf({ surauInfo: { name: '  ' } }, 'ms')).toBe('Surau');
-    expect(surauNameOf(undefined, 'en')).toBe('Surau');
+    expect(surauNameOf(undefined, 'en')).toBe('Musalla');
     expect(surauNameOf({ surauInfo: { name: 'Masjid X' } }, 'ms')).toBe('Masjid X');
   });
 });

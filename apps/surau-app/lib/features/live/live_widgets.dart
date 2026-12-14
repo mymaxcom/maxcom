@@ -176,6 +176,14 @@ class LivePreviewFrame extends StatelessWidget {
                 top: 12,
                 child: live
                     ? OnAirPill(seconds: state.durationSec)
+                    // the engine failed (finding 14): said as a fault, never "Sedia"
+                    : state.phase == PublisherPhase.error
+                    ? _GlassTag(
+                        key: const ValueKey('live-preview-error'),
+                        icon: Icons.error_rounded,
+                        label: s.liveStartFailed,
+                        tone: LiveColors.onAir,
+                      )
                     : _ReadyPill(label: s.liveReady),
               ),
               if (state.muted)
@@ -327,6 +335,7 @@ class _ReadyPill extends StatelessWidget {
 
 class _GlassTag extends StatelessWidget {
   const _GlassTag({
+    super.key,
     required this.icon,
     required this.label,
     required this.tone,
@@ -617,7 +626,7 @@ class _LegChip extends StatelessWidget {
 
 // ---- stats ----
 
-/// Duration, bitrate and frames per second under the monitor.
+/// The elapsed time under the monitor. Bitrate and frames per second are not for an ordinary admin (finding 28).
 class LiveStatsStrip extends StatelessWidget {
   const LiveStatsStrip({super.key, required this.state});
 
@@ -626,42 +635,14 @@ class LiveStatsStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
-    final live = state.isLive;
-    String dash(String v) => live ? v : '--';
-    return Row(
-      children: [
-        Expanded(
-          child: _Stat(
-            label: s.liveDuration,
-            value: live ? formatDuration(state.durationSec) : '00:00',
-          ),
-        ),
-        const _StatRule(),
-        Expanded(
-          child: _Stat(
-            label: s.liveBitrate,
-            value: dash(formatBitrate(state.stats.bitrateKbps)),
-          ),
-        ),
-        const _StatRule(),
-        Expanded(
-          child: _Stat(label: s.liveFps, value: dash('${state.stats.fps}')),
-        ),
-      ],
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: _Stat(
+        label: s.liveDuration,
+        value: state.isLive ? formatDuration(state.durationSec) : '00:00',
+      ),
     );
   }
-}
-
-class _StatRule extends StatelessWidget {
-  const _StatRule();
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 1,
-    height: 34,
-    color: SurauColors.line,
-    margin: const EdgeInsets.symmetric(horizontal: 12),
-  );
 }
 
 class _Stat extends StatelessWidget {
@@ -950,9 +931,14 @@ class LiveNotice extends StatelessWidget {
     this.action,
     this.danger = false,
     this.leading,
+    this.code,
   });
 
   final IconData icon;
+
+  /// The Box's warning code this notice words (`LIVE_WARNINGS`), when it words one: a Box that sends the status model
+  /// (`phase`) has such notices gathered into the one message of the live screen, never dropped (live_message.dart).
+  final String? code;
 
   /// Drawn instead of [icon] when set (the box's own status glyph).
   final Widget? leading;

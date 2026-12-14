@@ -21,7 +21,10 @@ rtspTransports: [tcp]
 # Every listener the box does not use is switched off by name. MediaMTX v1.21 enables a MoQ server
 # (TCP 8892, UDP 8892, UDP 8893) by default and generates a certificate for it: it stays off.
 # A test compares this file with the shipped default so a listener added by a later release cannot stay on.
+# RTMP: the listener stays off in this file. The box switches it on through the API only while a saved RTMP source is
+# offered, and only when the box has one LAN address (an empty host here means every interface: it is never switched on then).
 rtmp: no
+rtmpAddress: {{MEDIA_HOST}}:1935
 hls: no
 playback: no
 metrics: no
@@ -81,4 +84,44 @@ paths:
   surau-snd-aac:
     source: publisher
   surau-uji:
+    source: publisher
+  # Inbound slots of the saved push sources (laptop, push camera). One publisher user per slot, set through the API.
+  # The empty passphrase here is replaced through the API for a saved SRT source.
+  # overridePublisher: no (MediaMTX defaults to yes): a second sender with a seen key cannot push the connected one off the slot.
+  surau-src-1:
+    source: publisher
+    srtPublishPassphrase: ''
+    overridePublisher: no
+  surau-src-2:
+    source: publisher
+    srtPublishPassphrase: ''
+    overridePublisher: no
+  surau-src-3:
+    source: publisher
+    srtPublishPassphrase: ''
+    overridePublisher: no
+  surau-src-4:
+    source: publisher
+    srtPublishPassphrase: ''
+    overridePublisher: no
+  surau-src-5:
+    source: publisher
+    srtPublishPassphrase: ''
+    overridePublisher: no
+  surau-src-6:
+    source: publisher
+    srtPublishPassphrase: ''
+    overridePublisher: no
+  surau-src-7:
+    source: publisher
+    srtPublishPassphrase: ''
+    overridePublisher: no
+  surau-src-8:
+    source: publisher
+    srtPublishPassphrase: ''
+    overridePublisher: no
+  # the small picture's pull, and the picture compositor's output
+  surau-cam2:
+    source: publisher
+  surau-pip:
     source: publisher

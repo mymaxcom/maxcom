@@ -10,9 +10,9 @@ import { parseArgs } from './bootstrap.ts';
 
 const USAGE = [
   'Guna: node apps/box-server/src/cli/cloudLink.ts --data <folder data> [--db <laluan surau.db>] <arahan>',
-  '  link <https://alamat-awan> <kod>   pautkan kotak ini ke awan dengan kod sekali guna',
+  '  link <https://alamat-awan> <kod>   pautkan Box ini ke awan dengan kod sekali guna',
   '  status                              tunjukkan keadaan penyelarasan',
-  '  unlink                              buang pautan (kunci tapak dipadam dari kotak ini)',
+  '  unlink                              buang pautan (kunci tapak dipadam dari Box ini)',
 ].join('\n');
 
 export interface CloudLinkIo {
@@ -66,7 +66,7 @@ export async function runCloudLink(argv: string[], io: CloudLinkIo, fetchImpl?: 
             method: 'POST',
             redirect: 'manual',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ boxId: id, code: codeArg, publicJwk, name: 'kotak' }),
+            body: JSON.stringify({ boxId: id, code: codeArg, publicJwk, name: 'Box' }),
             signal: AbortSignal.timeout(30_000),
           });
         } catch {
@@ -115,11 +115,11 @@ export async function runCloudLink(argv: string[], io: CloudLinkIo, fetchImpl?: 
         const had = removeSyncKey(dataDir);
         const db = openDb(dbPath);
         try {
-          db.prepare("DELETE FROM sync_state WHERE key IN ('linked', 'cloud_url', 'last_error', 'last_push', 'last_pull', 'last_ok', 'last_push_seq', 'last_pull_seq', 'pending_out', 'camera_relay_seq', 'camera_relay_result')").run();
+          db.prepare("DELETE FROM sync_state WHERE key IN ('linked', 'cloud_url', 'last_error', 'last_push', 'last_pull', 'last_ok', 'last_push_seq', 'last_pull_seq', 'pending_out', 'camera_relay_seq', 'camera_relay_result', 'source_relay_seq', 'source_relay_result', 'source_secret_pending', 'source_secret_synced') OR key LIKE 'owe_up/%' OR key LIKE 'owe_down/%'").run();
         } finally {
           db.close();
         }
-        io.out(had ? 'Pautan ke awan dibuang' : 'Kotak ini tidak dipautkan');
+        io.out(had ? 'Pautan ke awan dibuang' : 'Box ini tidak dipautkan');
         return 0;
       }
       default:

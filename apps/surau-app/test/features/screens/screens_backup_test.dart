@@ -210,10 +210,10 @@ void main() {
       ('lan_only', 403, 'Pautan MAXCOM Kiosk Box hanya boleh dibuat di Wi-Fi surau.'),
       ('pin_required', 400, 'Masukkan PIN anda untuk meneruskan.'),
       ('wrong_pin', 401, 'PIN salah. Cuba lagi.'),
-      ('locked', 423, 'PIN dikunci buat sementara. Cuba lagi sebentar lagi.'),
+      ('locked', 423, 'PIN dikunci buat sementara. Cuba sebentar lagi.'),
       ('linking', 409, 'Pautan sedang dibuat. Cuba sebentar lagi.'),
       ('live_on', 409, 'Hentikan siaran langsung dahulu, kemudian cuba lagi.'),
-      ('has_followers', 409, 'Box ini masih mempunyai Box pengikut. Tanggalkan mereka dahulu.'),
+      ('has_followers', 409, 'Box ini masih mempunyai Box pengikut. Tanggalkan Box pengikut dahulu.'),
       ('kept_exists', 409, 'Data lama masih ada. Buang data lama dahulu.'),
       ('other_volume', 409, 'Sandaran berada di storan lain dan tidak boleh dipulihkan di sini.'),
       ('confirm_required', 400, 'Taip perkataan pengesahan dahulu.'),
@@ -236,7 +236,7 @@ void main() {
     }
   });
 
-  Future<ShellHarness> openRefusedLink(WidgetTester tester, {required Object? kept, AppLang lang = AppLang.ms}) async {
+  Future<ShellHarness> openRefusedLink(WidgetTester tester, {required Object? kept, AppLang lang = AppLang.ms, int backupStatus = 200}) async {
     final h = await open(tester, body: boxesBody(), lang: lang);
     h.handlers['GET /api/link/status'] = (r) async => jsonResponse(200, {
       'mode': 'main',
@@ -245,7 +245,7 @@ void main() {
       'progress': null,
       'checks': {'lan': true, 'live': false, 'caseX': false, 'setUp': true},
     });
-    h.handlers['GET /api/link/backup'] = (r) async => jsonResponse(200, {'backup': null, 'kept': kept, 'freeBytes': 9000000000, 'followers': 0});
+    h.handlers['GET /api/link/backup'] = (r) async => jsonResponse(backupStatus, backupStatus == 200 ? {'backup': null, 'kept': kept, 'freeBytes': 9000000000, 'followers': 0} : {'error': 'x'});
     h.handlers['POST /api/link/show'] = (r) async => jsonResponse(409, {'code': 'kept_data', 'errors': ['kept_data'], 'until': '2026-11-10T02:00:00.000Z'});
     h.router.go('/screens/link');
     await settle(tester);
@@ -268,6 +268,16 @@ void main() {
     expect(find.text('Data lama dibuang.'), findsOneWidget);
     expect(find.byKey(const ValueKey('link-kept-notice')), findsNothing, reason: 'the refusal is cleared once the data is gone');
     await close(tester);
+  });
+
+  testWidgets('M10: a failed read of the kept data says neither "other box" nor nothing: it offers to ask again', (tester) async {
+    final h = await openRefusedLink(tester, kept: null, backupStatus: 500);
+    expect(find.byKey(const ValueKey('link-kept-other')), findsNothing);
+    expect(find.byKey(const ValueKey('link-kept-retry')), findsOneWidget);
+    h.handlers['GET /api/link/backup'] = (r) async => jsonResponse(200, {'backup': null, 'kept': keptJson(), 'freeBytes': 9000000000, 'followers': 0});
+    await tapKey(tester, 'link-kept-retry');
+    expect(find.byKey(const ValueKey('link-kept-drop')), findsOneWidget);
+    expect(find.byKey(const ValueKey('link-kept-other')), findsNothing);
   });
 
   testWidgets('a refused link start for kept data on the OTHER box: this box has none, so the line says where to remove it', (tester) async {

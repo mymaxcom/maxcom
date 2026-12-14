@@ -23,6 +23,8 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.util.concurrent.TimeUnit
+import my.maxcom.app.NotificationTexts
+import my.maxcom.app.NotificationTextsStore
 import my.maxcom.app.live.LiveEngine
 
 /** Where the worker's events leave for Dart (the app may be closed: then they are dropped; `status` replays). */
@@ -179,6 +181,11 @@ class UploadChannel private constructor(private val context: Context) :
         if (!UploadPlan.fitsInput(jobJson)) {
             result.error("job_too_large", null, null)
             return
+        }
+        // The words of the progress notification, in the language chosen in the app. Saved before the work is queued,
+        // also when the same job is kept (U8): a running worker draws its next notification with the new words.
+        NotificationTexts.fromMap(call.argument<Map<String, Any?>>("notificationTexts"))?.let {
+            NotificationTextsStore.save(context, it)
         }
         val req = request(jobJson, job["allowMobile"] == true)
         // U8: the same job again keeps the running worker; only a changed job (a new upload address, mobile data

@@ -21,7 +21,7 @@ import '../features/people/people_activity.dart';
 import '../features/prayer/prayer_names.dart' show shortDate;
 import '../features/setup/setup_providers.dart';
 import '../l10n/generated/s.dart';
-import '../sync/sync_providers.dart' show syncViewProvider;
+import '../sync/sync_providers.dart' show awayFromSurauProvider;
 import 'device_sheet.dart';
 import 'devices_screen.dart' show DeviceRow, devicesPath, parseDevices;
 import 'users_screen.dart' show parseUsers, usersPath;
@@ -51,7 +51,7 @@ class PairingScreen extends ConsumerWidget {
     final text = Theme.of(context).textTheme;
     // Away from the surau network (the app is talking to the cloud) a display cannot be paired: the pending list
     // and the approval need the box on the surau Wi-Fi.
-    final away = ref.watch(syncViewProvider).value?.via == 'cloud';
+    final away = ref.watch(awayFromSurauProvider);
     final boxInfo = ref.watch(boxInfoProvider).value;
     return ShellPage(
       title: s.navPeople,
@@ -141,7 +141,7 @@ class _Screens extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = S.of(context);
     final cancelled = ref.watch(cancelledDeviceIdsProvider);
-    final away = ref.watch(syncViewProvider).value?.via == 'cloud';
+    final away = ref.watch(awayFromSurauProvider);
     final activity = away ? null : ref.watch(peopleActivityProvider).value;
     final usersBody = ref.watch(boxJsonProvider(usersPath)).value;
     final people = <String, UserDto>{

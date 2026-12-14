@@ -88,12 +88,10 @@
   margin: 0;
   min-width: 0;
   color: var(--ink);
-  font-size: 1.35rem;
+  font-size: max(0.9375rem, calc(1.35rem * var(--bn-fk, 1)));
   font-weight: 800;
-  letter-spacing: 0.3em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  letter-spacing: calc(0.3em * var(--bn-lk, 1));
+  overflow-wrap: anywhere;
 }
 .stage[data-template='creative'] .screen--main .clock { position: absolute; inset-inline-start: 2.4rem; top: 5.2rem; color: var(--ink); line-height: 0.84; }
 .stage[data-template='creative'] .screen--main .clock__hm { font-size: 13.5rem; letter-spacing: -0.04em; }
@@ -340,19 +338,21 @@
 .stage[data-template='creative'] .live--blurred .live__veil::before { opacity: 0.84; }
 .stage[data-template='creative'][data-dim='true'] .live--blurred .live__veil::before,
 .stage[data-template='creative'][data-dim='true'] .live--blurred .live__veil::after { opacity: 0.08; }
-.stage[data-template='creative'] .live-screen__ident {
+.stage[data-template='creative'][data-kind='live'] .live-screen__ident {
+  --live-name-ls: 0.2em;
   background: #0d1823;
   border: 0;
   border-radius: 0 1.563rem 0 1.563rem;
 }
-.stage[data-template='creative'] .live-screen__ident .brand-name { color: var(--mint); letter-spacing: 0.3em; }
-.stage[data-template='creative'] .live-screen__time {
+.stage[data-template='creative'] .live-screen__ident .brand-name { color: var(--mint); }
+.stage[data-template='creative'][data-kind='live'][data-live-layout] .live-screen__time {
   background: #0d1823;
   border: 0;
   border-inline-start: 0.417rem solid var(--accent);
   border-radius: 0 1.354rem 0 1.354rem;
 }
-.stage[data-template='creative'] .screen--live .next--chip { border-radius: 0 2.083rem 0 2.083rem; }
+/* (dark ink on amber with the surau's own picture too: the picture rules turn --ink light for the free text) */
+.stage[data-template='creative'] .screen--live .next--chip { border-radius: 0 2.083rem 0 2.083rem; color: #1a1306; --chip-cd-bg: #1a1306; --chip-cd-ink: var(--accent); }
 .stage[data-template='creative'] .live-strip {
   background: var(--mint);
   color: #06231c;
@@ -364,8 +364,15 @@
   clip-path: polygon(0 0, calc(100% - 4.5rem) 0, 100% 100%, 0 100%);
 }
 .stage[data-template='creative'] .live-strip__tag { background: #d6262c; color: #ffffff; border-inline-end: 0; border-radius: 0.7rem; margin: 1.1rem 0 1.1rem 0.5rem; }
+.stage[data-template='creative'][data-lang='ar'] .live-strip {
+  -webkit-clip-path: polygon(4.5rem 0, 100% 0, 100% 100%, 0 100%);
+  clip-path: polygon(4.5rem 0, 100% 0, 100% 100%, 0 100%);
+}
+.stage[data-template='creative'] .live-strip__tag .live-strip__dot { background: #ffffff; box-shadow: 0 0 0 0.25rem rgb(255 255 255 / 0.3); }
+.stage[data-template='creative'] .live-strip__body { padding-inline-end: 4.4rem; }
 .stage[data-template='creative'] .live-strip__label { color: #06231c; }
 .stage[data-template='creative'] .live-strip .sep { background: #06231c; }
+.stage[data-template='creative'] .live-notice { background: #0d1823; border: 0; border-inline-start: 0.7rem solid var(--accent); border-radius: 0; box-shadow: none; text-shadow: none; }
 .stage[data-template='creative'] .live-screen__waiting { color: var(--accent); }
 /* ======================================================================================================
    Every layout template: the identity block is `display: contents` on the main screen, so its own fade (the
@@ -475,7 +482,9 @@
    ([data-kind='full'] ... .is-idle); a card on the main screen keeps the 2026.11.10 layout.
    ====================================================================================================== */
 .stage[data-template='creative'][data-kind='full'] .screen--main.is-idle .ident__head { top: 2.6rem; max-width: 34rem; }
-.stage[data-template='creative'][data-kind='full'] .screen--main.is-idle .ident__name { font-size: 1.75rem; letter-spacing: 0; text-transform: none; }
+.stage[data-template='creative'][data-kind='full'] .screen--main.is-idle .ident__name { font-size: max(0.9375rem, calc(1.75rem * var(--bn-fk, 1))); letter-spacing: 0; text-transform: none; }
+.stage[data-template='creative'][data-kind='full'] .screen--main.is-idle .ident__name { line-height: 1.22; }
+.stage[data-template='creative'][data-kind='full'] .screen--main.is-idle .ident__head:is(.name-t3, .name-t4) { --bn-fk: 0.86; }
 .stage[data-template='creative'][data-kind='full'] .screen--main.is-idle .clock { top: 11.2rem; }
 .stage[data-template='creative'][data-kind='full'] .screen--main.is-idle .ident__dates { top: 27.4rem; font-size: 2.6rem; font-weight: 700; text-transform: none; letter-spacing: 0; gap: 0.35rem; }
 .stage[data-template='creative'][data-kind='full'] .screen--main.is-idle .pbar { width: 28rem; }

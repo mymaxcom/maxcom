@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { themesCss } from './themeCss.ts';
 import { liveLayoutOf } from '../src/themes/index.ts';
 import { KIOSK_TEMPLATE_IDS } from '@surau/core';
+import type { InstalledPack } from '@surau/core';
 
 // jsdom lays nothing out, so the live screen's size contract is checked on the stylesheets (like layout.test.ts).
 // 1rem = min(1vw, 1.7777vh) = 19.2px on a 1920x1080 TV; 18px there is 0.9375rem, the legibility floor, and the
@@ -136,28 +137,70 @@ describe('live video: a portrait picture is shown whole', () => {
   });
 });
 
-describe('the live layout per theme: full-screen or framed video (spec 6.12.6)', () => {
-  const full = bodies(live, ".stage[data-live-layout='full']");
-  const frameW = (id: string): number => {
-    const own = bodies(templates, `.stage[data-template='${id}']`).match(/--live-frame-w:\s*([\d.]+)rem/);
-    return Number(own?.[1] ?? rem(rule(live, '.stage'), '--live-frame-w'));
-  };
-  it('default and creative give the live frame the whole stage', () => {
-    expect([...FULL].sort()).toEqual(['creative', 'default']);
+/** Every rule of the built-in themes, comments removed. */
+const themeRules = templates
+  .replace(/\/\*[\s\S]*?\*\//g, '')
+  .split('}')
+  .map((b) => ({ sel: (b.split('{')[0] ?? '').trim(), body: b.split('{').pop() ?? '' }))
+  .filter((r) => r.sel !== '' && !r.sel.startsWith('@'));
+
+/** A pack record as the display gets it: only its presence counts for the layout. */
+const PACK = { assetId: 'a'.repeat(64), version: 1, title: 'x', base: 'bar', contract: 1, bytes: 1, fonts: [], screens: [], images: {}, defaults: {} } as unknown as InstalledPack;
+
+describe('the live layout per theme: the whole stage (owner decision 2026-12-08)', () => {
+  const FULL_STAGE = ".stage[data-kind][data-live-layout='full']";
+  const full = bodies(live, FULL_STAGE);
+  it('every built-in theme gives the live picture the whole stage', () => {
+    expect([...FULL].sort()).toEqual([...KIOSK_TEMPLATE_IDS].sort());
     for (const v of ['--live-pad-top: 0rem', '--live-pad-x: 0rem', '--live-pad-bottom: 0rem', '--live-frame-w: 100rem', '--live-frame-h: 56.25rem', '--live-frame-radius: 0']) expect(full, v).toContain(v);
-    expect(live).toMatch(/\.stage\[data-live-layout='full'\] \.live-screen__frame \{[^}]*inset:\s*0/);
+    expect(rule(live, `${FULL_STAGE} .live-screen__frame`)).toMatch(/inset:\s*0/);
   });
-  it('colourful, oldschool and minimal frame the video (75 to 85 percent) and keep the clock and the chip beside it', () => {
-    for (const id of ['colourful', 'oldschool', 'minimal']) {
-      expect(liveLayoutOf({ base: id }), id).toBe('framed');
-      const w = frameW(id);
-      expect(w, id).toBeLessThan(100);
-      expect(w / 100, id).toBeGreaterThanOrEqual(0.75);
-      expect(w / 100, id).toBeLessThanOrEqual(0.85);
+  it('no theme can shrink it again: the full sizes are named one attribute higher than any theme names its own', () => {
+    const sized = themeRules.filter((r) => /--live-(?:frame-[wh]|pad-[a-z]+):/.test(r.body));
+    expect(sized.length).toBeGreaterThan(4);
+    for (const r of sized) expect(r.sel).toMatch(/^\.stage\[data-template='[a-z]+'\]$/);
+  });
+  it('an uploaded theme keeps the layout of the base it was made on: framed, but for Default and Creative', () => {
+    for (const id of KIOSK_TEMPLATE_IDS) {
+      expect(liveLayoutOf({ base: id, pack: null }), id).toBe('full');
+      expect(liveLayoutOf({ base: id, pack: PACK }), id).toBe(id === 'default' || id === 'creative' ? 'full' : 'framed');
     }
-    // the clock and the chip are in the side column, a grid cell next to the frame: never over the video
+    // the framed look those packs wear is still there: the clock and the chip in a grid cell beside the frame
     expect(rule(live, '.screen--live')).toContain("'frame side'");
     expect(rule(live, '.live-screen__side')).toMatch(/grid-area:\s*side/);
+    for (const id of ['colourful', 'oldschool', 'minimal', 'arabic']) {
+      const w = Number(bodies(templates, `.stage[data-template='${id}']`).match(/--live-frame-w:\s*([\d.]+)rem/)?.[1]);
+      expect(w, id).toBeGreaterThanOrEqual(75);
+      expect(w, id).toBeLessThanOrEqual(85);
+    }
+  });
+  it('the layer over the picture: the brand and the clock share one row, the chip is under the clock, the strip at the foot', () => {
+    const side = rule(live, `${FULL_STAGE} .live-screen__side`);
+    expect(side).toContain("'brand time'");
+    expect(side).toContain("'brand next'");
+    expect(side).toMatch(/grid-template-columns:\s*minmax\(0, 1fr\) auto/);
+    expect(rule(live, `${FULL_STAGE} .live-screen__strip`)).toMatch(/bottom:\s*var\(--live-edge-bottom\)/);
+  });
+  it('solid grounds: the words of a white slide never show through the name, the clock, the chip, the strip or the notice', () => {
+    expect(rule(live, '.stage').length).toBeGreaterThan(0);
+    expect(live).toMatch(/--live-plate:\s*rgb\(var\(--glass-rgb\)\);/);
+    expect(rule(live, ".stage[data-live-layout='full'] :is(.live-strip, .live-notice)")).toMatch(/background:\s*var\(--live-plate\)/);
+    const dress = themeRules.filter((r) => r.sel.includes("[data-live-layout='full']") || /\.live-(?:strip|notice)$/.test(r.sel));
+    expect(dress.length).toBeGreaterThan(20);
+    for (const r of dress) {
+      for (const bg of r.body.matchAll(/(?:^|[\s;])(?:background(?:-color)?|--live-plate):\s*([^;]+)/g)) expect(bg[1], r.sel).not.toMatch(/rgb\([^)]*\/|transparent|rgba\(/);
+    }
+  });
+  it('a theme that dresses the shared glass gives its strip and its notice a ground of their own', () => {
+    // (.glass is see-through and, in a theme file, as specific as live.css's own solid ground and later)
+    for (const id of KIOSK_TEMPLATE_IDS) {
+      const css = themeRules.filter((r) => r.sel.includes(`'${id}'`));
+      if (!css.some((r) => /\.glass$/.test(r.sel) && /background:/.test(r.body))) continue;
+      for (const part of ['live-strip', 'live-notice']) {
+        const own = css.some((r) => /background:/.test(r.body) && !r.sel.includes("'framed'") && (r.sel.endsWith(`.${part}`) || (r.sel.endsWith(')') && r.sel.slice(r.sel.lastIndexOf(':is(')).includes(`.${part}`))));
+        expect(own, `${id} .${part}`).toBe(true);
+      }
+    }
   });
   it('the blur is still exactly one rule on the video', () => {
     expect((live.replace(/\/\*[\s\S]*?\*\//g, '').match(/filter:\s*blur/g) ?? []).length).toBe(1);

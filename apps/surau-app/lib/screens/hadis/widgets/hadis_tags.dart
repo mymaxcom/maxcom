@@ -63,6 +63,14 @@ class HadisTagChip extends StatelessWidget {
           foreground: HadisColors.updateInk,
           border: HadisColors.updateLine,
         );
+      case HadisTagKind.sourceGone:
+        return HadisTagChip(
+          label: s.hadisTagGone,
+          icon: Icons.link_off_rounded,
+          background: HadisColors.updateFill,
+          foreground: HadisColors.updateInk,
+          border: HadisColors.updateLine,
+        );
       case HadisTagKind.hidden:
         return HadisTagChip(
           label: s.hadisTagHidden,

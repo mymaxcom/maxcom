@@ -35,6 +35,7 @@ import 'package:go_router/go_router.dart';
 
 import '../app/app_lang.dart';
 import '../app/providers.dart';
+import '../sync/sync_providers.dart' show awayFromSurauProvider;
 import '../app/router.dart';
 import '../app/shell.dart';
 import '../app/theme.dart';
@@ -205,7 +206,7 @@ class _UserAddFlowState extends ConsumerState<UserAddFlow> {
     _user = user;
     _e164 = phone164 ?? '';
     // A surau person's code is made by the box on the surau Wi-Fi only.
-    if (ref.read(isCloudGatewayProvider)) {
+    if (ref.read(awayFromSurauProvider)) {
       _savedNoQr(user);
       return;
     }

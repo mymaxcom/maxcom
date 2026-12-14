@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/providers.dart';
 import '../box/box_address.dart' show currentIpOrigin;
+import '../box/wire.dart' show SessionDto;
 import '../box/cloud_origin.dart';
 import '../box/locator.dart';
 import '../features/enrol/enrol_flow.dart' show EnrolledBox;
@@ -147,6 +148,17 @@ final cloudWakeProvider = Provider<CloudWake?>((ref) {
   );
 });
 
+/// Whether the phone is away from the surau network: the session came from the cloud, or the last sync did. One
+/// definition for every page that offers something only the box can do (M9).
+final awayFromSurauProvider = Provider<bool>(
+  (ref) => ref.watch(isCloudGatewayProvider) || ref.watch(syncViewProvider).value?.via == 'cloud',
+);
+
+/// Whether a base that refused a token ([via], `box` or `cloud`) is the one that issued [session]. A refusal from
+/// another base is that base's own spent token, not the end of a good session (M12).
+bool refusalConcernsSession(SessionDto? session, String via) =>
+    session == null || session.offline || session.via == via;
+
 /// The engine; null until enrolled, unlocked and the store is open.
 final syncEngineProvider = Provider<SyncEngine?>((ref) {
   final deps = ref.watch(appDepsProvider);
@@ -189,11 +201,18 @@ final syncEngineProvider = Provider<SyncEngine?>((ref) {
       ref.read(revokedProvider.notifier).set();
       ref.read(sessionProvider.notifier).clear();
     },
-    onSessionExpired: () {
-      if (ref.mounted) unawaited(ref.read(sessionKeeperProvider).expired());
+    onSessionExpired: (link) {
+      if (!ref.mounted) return;
+      // A refusal from a base other than the one that issued this session says nothing about the session: only that
+      // base's own token is dropped (the next round asks for a silent unlock there), the good session stays (M12).
+      if (!refusalConcernsSession(ref.read(sessionProvider), link.via)) {
+        ref.read(sessionTokensProvider).remove(link.base);
+        return;
+      }
+      unawaited(ref.read(sessionKeeperProvider).expired());
     },
     onNeedsUnlock: () {
-      if (ref.mounted) ref.read(sessionKeeperProvider).kick();
+      if (ref.mounted) ref.read(sessionKeeperProvider).needsUnlock();
     },
     onWakeNeeded: () => wake?.wakeSoon(cloudOriginOf(box)),
     clockOffsetMs: () => ref.mounted ? ref.read(boxClockOffsetProvider) : null,

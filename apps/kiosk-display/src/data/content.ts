@@ -3,15 +3,18 @@ import { buildCycle, currentSlot, dateOf, videoAfterPrayerSlots, videoSlotSecond
 import type { AfterPrayerSlot } from '@surau/core';
 import type { KioskContent, Slot, SlotFeature } from '@surau/core';
 import { num } from '../content/assets.ts';
+import { kioskNowMs } from './boxTime.ts';
 import { subscribe, subscribePlayNow } from './bundle.ts';
 import { clearMedia, keepMedia } from './media.ts';
+import { assetIdsOf, ownAddressUrls, settingsAssetIds } from './offline.ts';
 import {
   PREVIEW_POLL_MS, isPreview, kioskFetch, preparePreviewAssets, usePreviewPoster, usePreviewTheme, usePreviewToken,
 } from './preview.ts';
 import type { PreviewPoster } from './preview.ts';
 import type { KioskView } from './kiosk.ts';
-import { tarawihMonthFor } from './tarawih.ts';
 import { videoRoomSeconds } from '../video/room.ts';
+
+export { assetIdsOf };
 
 export interface LoadedContent {
   content: KioskContent;
@@ -121,38 +124,14 @@ export async function loadContent(
   throw new Error(`no content: ${failure}`);
 }
 
-const SHA256 = /^[0-9a-f]{64}$/;
-
-/** Every picture the content refers to (speaker and duty photos, covers, posters, notice pictures, programme and calendar images), once each. */
-export function assetIdsOf(content: KioskContent): string[] {
-  const found = new Set<string>();
-  const add = (v: unknown): void => {
-    if (typeof v === 'string' && SHA256.test(v)) found.add(v);
-  };
-  for (const k of content.kuliah) {
-    add(k.penceramah?.photoAssetId);
-    add(k.kitab?.coverAssetId);
-  }
-  for (const p of content.posters) add(p.assetId);
-  // A notice's picture (pengumuman bergambar, 2026.11.11): optional (`KioskPengumuman.pictureAssetId`).
-  for (const p of content.pengumuman) add(p.pictureAssetId);
-  for (const p of content.programKhas) add(p.assetId);
-  for (const t of content.takwim) add(t.assetId);
-  for (const t of content.tugasan) add(t.petugas?.photoAssetId);
-  return [...found];
-}
-
 /**
- * Fetches every picture once, in the background, so the service worker keeps them: the card that shows a poster
+ * Fetches every file once, in the background, so the service worker keeps them: the card that shows a poster
  * may not come up for minutes, and the box may be down by then. Failures are ignored (the card drops itself).
  */
-export async function warmAssets(
-  content: KioskContent,
-  fetchImpl: typeof fetch = kioskFetch,
-): Promise<void> {
-  for (const id of assetIdsOf(content)) {
+export async function warmAssets(urls: readonly string[], fetchImpl: typeof fetch = kioskFetch): Promise<void> {
+  for (const url of urls) {
     try {
-      const res = await fetchImpl(`/assets/${id}`, { credentials: 'same-origin' });
+      const res = await fetchImpl(url, { credentials: 'same-origin' });
       if (res.ok) await res.arrayBuffer();
     } catch {
       /* offline or refused: nothing to keep */
@@ -236,11 +215,6 @@ export function useContent(view: KioskView): ContentView {
             if (shouldReplaceContent(loadedRef.current, r)) {
               loadedRef.current = r;
               setLoaded(r);
-              // Only a page the service worker controls can keep the pictures; without one this would be wasted traffic.
-              if (!preview && r.source === 'network' && globalThis.navigator?.serviceWorker?.controller) {
-                keepMedia(assetIdsOf(r.content));
-                void warmAssets(r.content);
-              }
             }
           },
           () => {
@@ -265,6 +239,20 @@ export function useContent(view: KioskView): ContentView {
       clearInterval(timer);
     };
   }, [preview, previewToken]);
+
+  // What the TV needs with the box off: the pictures of the content and of the settings share one cache, so the worker
+  // is told about both together, and only once the surau's settings are known (else it would drop their pictures).
+  const keep = useMemo(() => {
+    if (preview || loaded?.source !== 'network' || !view.ready || view.error !== null) return null;
+    const ids = [...new Set([...settingsAssetIds(view.settings), ...assetIdsOf(loaded.content)])];
+    return { ids, urls: [...ownAddressUrls(view.settings, view.logo), ...ids.map((id) => `/assets/${id}`)] };
+  }, [preview, loaded, view.ready, view.error, view.settings, view.logo]);
+  useEffect(() => {
+    // Only a page the service worker controls can keep the files; without one this would be wasted traffic.
+    if (keep === null || !globalThis.navigator?.serviceWorker?.controller) return;
+    keepMedia(keep.ids);
+    void warmAssets(keep.urls);
+  }, [keep]);
 
   // The KL date rolling over reloads the content at once (a day's ayat and hadis change at midnight).
   const klDate = dateOf(view.now, view.tz);
@@ -333,7 +321,7 @@ export function useContent(view: KioskView): ContentView {
     () =>
       subscribePlayNow((data) => {
         const id = isObj(data) && typeof data.itemId === 'string' ? data.itemId : null;
-        if (id !== null) setPlayNow({ itemId: id, startedAt: new Date() });
+        if (id !== null) setPlayNow({ itemId: id, startedAt: new Date(kioskNowMs()) });
       }),
     [],
   );
@@ -358,7 +346,7 @@ export function useContent(view: KioskView): ContentView {
   }, [preview]);
   const roomChecked = useRef(new Set<number>());
   const today = view.state.today;
-  const hijriMonth = view.hijri?.m;
+  const { tarawihMonth } = view;
   const tooLate = useMemo(() => {
     if (!natural || natural.slot.feature !== 'videos') return false;
     const key = natural.startedAt.getTime();
@@ -367,7 +355,7 @@ export function useContent(view: KioskView): ContentView {
     if (roomChecked.current.has(key)) return false;
     roomChecked.current.add(key);
     if (roomChecked.current.size > 50) roomChecked.current = new Set([key]);
-    const room = videoRoomSeconds(view.now, today ?? null, settings, content?.tilawah.slots ?? [], tarawihMonthFor(view.now, today ? [today] : [], settings) ?? hijriMonth, content?.zikir.length ?? 0);
+    const room = videoRoomSeconds(view.now, today ?? null, settings, content?.tilawah.slots ?? [], tarawihMonth, content?.zikir.length ?? 0);
     return room < natural.slot.durationSeconds;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [natural, skipped]);
@@ -433,14 +421,13 @@ export function useContent(view: KioskView): ContentView {
 
   // Where today's after-prayer videos start; one that could not finish before the next phase or recitation is left out
   // (the same room rule as a video in the rotation, decided at its own start, so it is the same answer all day).
-  const afterMonth = tarawihMonthFor(view.now, today ? [today] : [], settings) ?? hijriMonth;
   const afterSlots = useMemo((): AfterPrayerSlot[] => {
     if (!content) return [];
-    return videoAfterPrayerSlots(content, settings, view.now, today ?? null, afterMonth).filter(
-      (a) => videoRoomSeconds(new Date(a.startsAt.getTime() - 1), today ?? null, settings, content.tilawah.slots, afterMonth, content.zikir.length) >= a.durationSeconds,
+    return videoAfterPrayerSlots(content, settings, view.now, today ?? null, tarawihMonth).filter(
+      (a) => videoRoomSeconds(new Date(a.startsAt.getTime() - 1), today ?? null, settings, content.tilawah.slots, tarawihMonth, content.zikir.length) >= a.durationSeconds,
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [content, settings, klDate, today, afterMonth]);
+  }, [content, settings, klDate, today, tarawihMonth]);
   const doneKey = (a: AfterPrayerSlot): string => `${klDate}|${a.itemId}`;
   const afterNow = useMemo(() => {
     const t = view.now.getTime();
@@ -471,11 +458,10 @@ export function useContent(view: KioskView): ContentView {
   const zikir = useMemo(() => {
     if (!content) return keptZikirWindow(lastZikir.current, view.now);
     const days = today ? [today] : [];
-    const month = tarawihMonthFor(view.now, days, settings) ?? view.hijri?.m;
-    const w = zikirWindow(view.now, days, settings, month, content.zikir.length);
+    const w = zikirWindow(view.now, days, settings, tarawihMonth, content.zikir.length);
     lastZikir.current = w;
     return w;
-  }, [view.now, today, settings, view.hijri, content]);
+  }, [view.now, today, settings, tarawihMonth, content]);
 
   const urlOverride = useMemo(() => {
     try {

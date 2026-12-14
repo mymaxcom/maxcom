@@ -314,7 +314,8 @@ const PUBLIC_RULES = ROUTE_PERMISSIONS.filter((r) => r.permission === 'public');
 describe('1 route enumeration: nothing registered is unlisted, nothing is reachable anonymously', () => {
   let c: Ctx;
   beforeAll(async () => {
-    c = make({}, true);
+    // a live runtime (stub process, no real MediaMTX) so the routes that exist only with live tools are enumerated too
+    c = make({ liveTools: { dir: join(tempDir(), 'tools'), spawn: { exe: process.execPath, args: ['-e', 'setInterval(() => {}, 1000)'] }, apiPort: 1, webrtcPort: 1 } }, true);
     await c.app.ready();
   });
   afterAll(async () => {
@@ -724,16 +725,39 @@ describe('4 lockout, rate limits and parallel guessing', () => {
     expect(Number(live?.n)).toBeLessThanOrEqual(5);
   });
 
-  it('per-IP limits: challenge/unlock 20 per 5 min, enrolment 5 per 10 min, pairing begin 3 per 10 min; 429 carries Retry-After', async () => {
+  it('an admin who reopens the app often is never refused: 30 good unlocks of one phone in 5 minutes all succeed (operator 9 Dec: only failures count)', async () => {
+    const { app } = make();
+    const d = await newDevice(app);
+    for (let i = 0; i < 30; i++) {
+      const r = await d.unlock(await d.body(await d.challenge(), TEST_PIN));
+      expect(r.status, `unlock ${i + 1}`).toBe(200);
+    }
+  });
+
+  it('failed unlocks of one phone are limited: after 10 bad signatures in 5 minutes even a good unlock is refused with 429 and Retry-After', async () => {
+    const { app } = make();
+    const d = await newDevice(app);
+    for (let i = 0; i < 10; i++) {
+      const nonce = await d.challenge();
+      const r = await d.unlock({ deviceId: d.deviceId, nonce, signature: 'A'.repeat(86), pin: TEST_PIN });
+      expect(r.status, `bad signature ${i + 1}`).toBe(401);
+    }
+    const good = await d.unlock(await d.body(await d.challenge(), TEST_PIN));
+    expect(good.status).toBe(429);
+    expect(Number(good.headers['retry-after'])).toBeGreaterThan(0);
+  });
+
+  it('per-IP limits: challenge/unlock 60 per 5 min, enrolment 5 per 10 min, pairing begin 3 per 10 min; 429 carries Retry-After', async () => {
     const { app } = make();
     const ip = '203.0.113.9';
     let last = 0;
-    for (let i = 0; i < 25; i++) {
+    for (let i = 0; i < 65; i++) {
       const r = await call(app, { method: 'POST', url: '/api/auth/challenge', payload: { deviceId: `d${i}` }, remoteAddress: ip });
       last = r.status;
       if (r.status === 429) {
         expect(Number(r.headers['retry-after'])).toBeGreaterThan(0);
-        expect(i).toBeLessThanOrEqual(20);
+        expect(i).toBeGreaterThanOrEqual(60);
+        expect(i).toBeLessThanOrEqual(60);
         break;
       }
     }

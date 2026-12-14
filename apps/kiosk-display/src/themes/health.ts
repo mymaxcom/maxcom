@@ -560,10 +560,16 @@ export const realMeasure: Measure = (el) => {
   };
 };
 
+/** The video card has no prayer strip (the shell leaves it out), so like the poster it needs the clock and the next chip only. */
+const NO_STRIP_ROLES: readonly ProtectedEl[] = ['clock', 'next'];
+
 /** The elements the screen must still show: the catalog's list (the phases without an entry need the clock and the prayer times), plus the logo when the surau has one. */
-export function requiredRoles(screen: StageScreenId, logoSet: boolean): ProtectedEl[] {
-  const own = Object.prototype.hasOwnProperty.call(PROTECTED, screen) ? PROTECTED[screen as ScreenId] : (['clock', 'prayers'] as const);
-  const roles: ProtectedEl[] = [...own];
+export function requiredRoles(screen: StageScreenId, logoSet: boolean, clockHidden = false): ProtectedEl[] {
+  const own = Object.prototype.hasOwnProperty.call(PROTECTED, screen)
+    ? PROTECTED[screen as ScreenId]
+    : screen === 'video' ? NO_STRIP_ROLES : (['clock', 'prayers'] as const);
+  // The zikir's "show clock" setting takes the clock off the screen on purpose: it is not a fault of the theme.
+  const roles: ProtectedEl[] = own.filter((r) => !(clockHidden && r === 'clock' && (screen === 'zikir' || screen === 'arab-zikir')));
   if (logoSet && !roles.includes('logo')) roles.push('logo');
   return roles;
 }
@@ -621,11 +627,11 @@ function passes(m: ElMetrics, need: number, role: ProtectedEl, viewport: { width
 export function checkScreenHealth(
   stage: Element,
   screen: StageScreenId,
-  opts: { logoSet: boolean; base: KioskTemplateId; viewport: { width: number; height: number }; measure?: Measure },
+  opts: { logoSet: boolean; base: KioskTemplateId; viewport: { width: number; height: number }; measure?: Measure; clockHidden?: boolean },
 ): HealthResult {
   const measure = opts.measure ?? realMeasure;
   const failed: ProtectedEl[] = [];
-  for (const role of requiredRoles(screen, opts.logoSet)) {
+  for (const role of requiredRoles(screen, opts.logoSet, opts.clockHidden === true)) {
     const need = minSizeOf(opts.base, screen, role);
     const candidates = [...stage.querySelectorAll(`[data-role="${role}"]`)].filter((e) => e.parentElement?.closest("[aria-hidden='true']") == null);
     let ok = false;

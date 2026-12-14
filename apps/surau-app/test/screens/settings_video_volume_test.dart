@@ -83,7 +83,7 @@ void main() {
     await settle(tester);
     await tester.tap(find.byKey(const ValueKey('feature-reset')));
     await settle(tester);
-    await tester.tap(find.widgetWithText(FilledButton, 'Set semula kepada lalai'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Set semula kepada tetapan asal'));
     await settle(tester);
     final put = h.box.byPath('/api/settings/videos')!;
     expect((jsonDecode(put.body) as Map).containsKey('volume'), isFalse);

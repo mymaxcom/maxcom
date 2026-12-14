@@ -840,6 +840,50 @@ void main() {
       expect(await repo.lateEntryIds('2026-10'), ['late1']);
     });
 
+    test(
+      'an entry made here in a closed month is kept, named late at once, and the saved report is untouched',
+      () async {
+        await store.putDoc(Collections.financeMonths, '2026-10', {
+          'id': '2026-10',
+          'ym': '2026-10',
+          'status': 'closed',
+          'closedAt': '2026-11-02T03:00:00.000Z',
+          'report': null,
+        });
+        await store.putDoc(Collections.financeMonths, '2026-11', {
+          'id': '2026-11',
+          'ym': '2026-11',
+          'status': 'closed',
+          'closedAt': '2026-11-03T03:00:00.000Z',
+        });
+        final late = await repo.appendCollection({
+          ...cash(sen: 2500),
+          'entryDate': '2026-10-30',
+        });
+        expect(await repo.lateEntryIds('2026-10'), [late.id]);
+        // the later closed month's opening moved too, so it is told as well
+        expect(await repo.lateEntryIds('2026-11'), [late.id]);
+        expect(await repo.monthClosed('2026-10'), isTrue);
+        // the same note arriving from the box does not double it
+        await repo.noteLateEntry(late);
+        expect(await repo.lateEntryIds('2026-10'), [late.id]);
+      },
+    );
+
+    test('an open month is never marked late', () async {
+      await store.putDoc(Collections.financeMonths, '2026-11', {
+        'id': '2026-11',
+        'ym': '2026-11',
+        'status': 'closed',
+      });
+      final e = await repo.appendCollection({
+        ...cash(sen: 100),
+        'entryDate': '2026-10-30',
+      });
+      expect(await repo.lateEntryIds('2026-10'), isEmpty);
+      expect(await repo.lateEntryIds('2026-11'), [e.id]);
+    });
+
     test('[F2] a snapshot month row with lateEntries names them', () async {
       await store.putDoc(Collections.financeMonths, '2026-10', {
         'id': '2026-10',

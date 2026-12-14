@@ -120,17 +120,17 @@
   },
   "mediamtx": {
     "armeabi-v7a": {
-      "version": "v1.21.3",
-      "url": "https://github.com/bluenviron/mediamtx/releases/download/v1.21.3/mediamtx_v1.21.3_linux_armv7.tar.gz",
-      "file": "mediamtx_v1.21.3_linux_armv7.tar.gz",
-      "sha256": "134b53bfdb26583d02e1c27fc256d587cf3482e80c9e3b49083595e19a096284",
+      "version": "v1.22.1",
+      "url": "https://github.com/bluenviron/mediamtx/releases/download/v1.22.1/mediamtx_v1.22.1_linux_armv7.tar.gz",
+      "file": "mediamtx_v1.22.1_linux_armv7.tar.gz",
+      "sha256": "59d3229af50547ee05d47f6ed4e5853b033676b820434f8a392f2fcde8ab4a7f",
       "licence": "MIT"
     },
     "arm64-v8a": {
-      "version": "v1.21.3",
-      "url": "https://github.com/bluenviron/mediamtx/releases/download/v1.21.3/mediamtx_v1.21.3_linux_arm64.tar.gz",
-      "file": "mediamtx_v1.21.3_linux_arm64.tar.gz",
-      "sha256": "27f038237cb5f77a724f6afc58eca2798f2bc4edf9989895631a80eeb41a4fe2",
+      "version": "v1.22.1",
+      "url": "https://github.com/bluenviron/mediamtx/releases/download/v1.22.1/mediamtx_v1.22.1_linux_arm64.tar.gz",
+      "file": "mediamtx_v1.22.1_linux_arm64.tar.gz",
+      "sha256": "8e87db9faa4f875a1edbae708cfc817ded30ea24a0a249a7f30ae46015d53bf7",
       "licence": "MIT"
     }
   },

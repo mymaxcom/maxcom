@@ -17,6 +17,7 @@ vi.mock('../src/data/boxState.ts', async (orig) => ({
 
 import { App } from '../src/app.tsx';
 import { NetCheck, classifyInterfaces } from '../src/screens/NetCheck.tsx';
+import { altText, findByAltText } from './mxHelpers.ts';
 
 const PROBE_EXPIRES = '2026-11-03T08:01:41Z';
 const netFixture = (over: Partial<NetCheckView> = {}): NetCheckView => ({
@@ -77,9 +78,9 @@ describe('NetCheck rows', () => {
     expect(r.getByText('Disambung, 10.168.1.20')).toBeTruthy();
     expect(r.getByText('Tidak digunakan')).toBeTruthy(); // Wi-Fi
     expect(r.getByText('Berjalan di https://10.168.1.20:8443')).toBeTruthy();
-    expect(r.getByText('Telefon sampai ke MAXCOM ini pada 3:51 PTG')).toBeTruthy();
-    expect(r.getByText('Dipautkan, Diselaraskan 3:48 PTG')).toBeTruthy();
-    expect(r.getByText('Telefon boleh sampai ke MAXCOM ini')).toBeTruthy();
+    expect(findByAltText(r.container, 'Telefon sampai ke MAXCOM ini pada 3:51 PTG')).not.toBeNull();
+    expect(r.getByText('Dipautkan, diselaraskan 3:48 PTG')).toBeTruthy();
+    expect(findByAltText(r.container, 'Telefon boleh sampai ke MAXCOM ini')).not.toBeNull();
     expect(r.queryByText(/pengasingan pelanggan/)).toBeNull();
   });
 
@@ -143,7 +144,7 @@ describe('NetCheck keys', () => {
     key('Enter', 'keyup');
     await flush();
     expect(calls).toBe(2);
-    expect(r.getByText('Telefon sampai ke MAXCOM ini pada 3:51 PTG')).toBeTruthy();
+    expect(findByAltText(r.container, 'Telefon sampai ke MAXCOM ini pada 3:51 PTG')).not.toBeNull();
   });
 
   it('a failed re-test keeps the last rows on screen', async () => {

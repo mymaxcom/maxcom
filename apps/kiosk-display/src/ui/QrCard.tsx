@@ -4,6 +4,7 @@ import { dirOf, tb } from '../i18n-box.ts';
 import type { BoxLang } from '../i18n-box.ts';
 import { fmtMmSs, useSecondsLeft } from '../screens/Pair.tsx';
 import { Qr, qrPath } from './Qr.tsx';
+import type { QrLevel } from './Qr.tsx';
 
 /** Every box code lives ten minutes (`NONCE_TTL_MS` on the box): the bar under the code runs down from that. */
 const NONCE_LIFETIME_S = 600;
@@ -28,20 +29,21 @@ export interface QrCardProps {
   rem: number;
   keyFp?: string;
   hint?: string;
+  level?: QrLevel;
   /** The box screen's language (Malay, English or Arabic). */
   lang: BoxLang;
 }
 
 /** The white card: the code, what it is, when it is replaced, and the fingerprint to check against the phone. */
-export function QrCard({ payload, expiresAt, caption, rem, keyFp, hint, lang }: QrCardProps) {
+export function QrCard({ payload, expiresAt, caption, rem, keyFp, hint, level = 'M', lang }: QrCardProps) {
   const left = useSecondsLeft(expiresAt ?? null);
   const text = payload ?? '';
-  const modules = useMemo(() => qrPath(text)?.modules ?? 0, [text]);
+  const modules = useMemo(() => qrPath(text, 4, level)?.modules ?? 0, [text, level]);
   // The same unit styles.css sets on :root.
   const unit = Math.min(window.innerWidth, (window.innerHeight * 16) / 9) / 100;
   const px = qrPixelSize(rem * unit, modules, window.devicePixelRatio || 1);
   // The screen re-renders every second for the clock: the same vnode lets Preact skip redrawing a dense code.
-  const code = useMemo(() => (px > 0 ? <Qr text={text} size={px} lang={lang} /> : null), [text, px, lang]);
+  const code = useMemo(() => (px > 0 ? <Qr text={text} size={px} lang={lang} level={level} /> : null), [text, px, lang, level]);
   const showCode = code !== null && left !== 0;
 
   return (

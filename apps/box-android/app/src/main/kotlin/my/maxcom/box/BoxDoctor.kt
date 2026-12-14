@@ -46,7 +46,7 @@ class BoxDoctor(
         lines += safe("HTTPS pada rangkaian") { https(ips) }
         lines += safe("Nama setempat") { localName() }
         lines += safe("Versi dipasang") { release() }
-        lines += safe("Tempoh pensijil") { certDays() }
+        lines += safe("Tempoh sijil") { certDays() }
         lines += safe("Kunci akar") { rootStore() }
         lines += safe("Proses Node") { processLine("libnode.so", "Node") }
         lines += safe("Proses MediaMTX") { processLine("libmediamtx.so", "MediaMTX") }
@@ -81,7 +81,7 @@ class BoxDoctor(
     private fun https(ips: List<String>): DoctorLine {
         val ip = ips.firstOrNull() ?: return DoctorLine(false, "HTTPS tidak disemak: tiada alamat rangkaian.")
         val rootBytes = paths.rootCa.takeIf { it.isFile && it.length() <= MAX_CERT }?.readBytes()
-            ?: return DoctorLine(false, "Pensijil akar tiada.")
+            ?: return DoctorLine(false, "Sijil akar tiada.")
         val root = CertificateFactory.getInstance("X.509").generateCertificate(rootBytes.inputStream())
         val ks = KeyStore.getInstance(KeyStore.getDefaultType()).apply { load(null, null); setCertificateEntry("root", root) }
         val tmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply { init(ks) }
@@ -92,10 +92,10 @@ class BoxDoctor(
         c.readTimeout = TIMEOUT_MS
         return try {
             val code = c.responseCode
-            if (code == 200) DoctorLine(true, "HTTPS pada $ip:8443 sah dengan pensijil akar MAXCOM.")
+            if (code == 200) DoctorLine(true, "HTTPS pada $ip:8443 sah dengan sijil akar MAXCOM.")
             else DoctorLine(false, "HTTPS pada $ip:8443 menjawab kod $code.")
         } catch (e: javax.net.ssl.SSLException) {
-            DoctorLine(false, "HTTPS pada $ip:8443: pensijil tidak sepadan dengan akar (" + e.javaClass.simpleName + ").")
+            DoctorLine(false, "HTTPS pada $ip:8443: sijil tidak sepadan dengan sijil akar (" + e.javaClass.simpleName + ").")
         } finally {
             c.disconnect()
         }
@@ -116,14 +116,14 @@ class BoxDoctor(
 
     private fun certDays(): DoctorLine {
         val f = paths.leafCert
-        if (!f.isFile || f.length() > MAX_CERT) return DoctorLine(false, "Pensijil ${FollowerTexts.BOX_TERM} tiada.")
+        if (!f.isFile || f.length() > MAX_CERT) return DoctorLine(false, "Sijil ${FollowerTexts.BOX_TERM} tiada.")
         val cert = CertificateFactory.getInstance("X.509").generateCertificate(f.readBytes().inputStream()) as X509Certificate
         return DoctorReport.certDays(Duration.between(now(), cert.notAfter.toInstant()).toDays())
     }
 
     private fun rootStore(): DoctorLine {
         val f = paths.boxCaJson
-        if (!f.isFile || f.length() > 16 * 1024) return DoctorLine(false, "Rekod pensijil akar tiada.")
+        if (!f.isFile || f.length() > 16 * 1024) return DoctorLine(false, "Rekod sijil akar tiada.")
         val store = Regex("\"store\"\\s*:\\s*\"([^\"]*)\"").find(f.readText())?.groupValues?.get(1)
         return when (store) {
             "AndroidKeyStore" -> DoctorLine(true, "Kunci akar: Keystore.")

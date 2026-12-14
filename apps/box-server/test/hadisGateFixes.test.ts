@@ -59,7 +59,7 @@ describe('group 1: a downgraded grade leaves the TV at once', () => {
     const c = await setup();
     await add(c, '66512');
     expect(pool(c)).toEqual(['hadeethenc-66512']);
-    c.fake.one.set('66512', { ...fixture('one-66512'), grade: 'ضعيف' });
+    c.fake.one.set('66512', { ...fixture('one-66512'), grade: 'ضعيف', grade_ar: 'ضعيف' });
     await check(c);
     const item = getItem(c.app.surau.db, 'hadis', 'hadeethenc-66512', 'sdm')!;
     expect(item.shown).toBe(true);
@@ -72,7 +72,7 @@ describe('group 1: a downgraded grade leaves the TV at once', () => {
   it('an unknown new grade hides it the same way', async () => {
     const c = await setup();
     await add(c, '66512');
-    c.fake.one.set('66512', { ...fixture('one-66512'), grade: 'ضعيف جدا' });
+    c.fake.one.set('66512', { ...fixture('one-66512'), grade: 'ضعيف جدا', grade_ar: 'ضعيف جدا' });
     await check(c);
     expect(getItem(c.app.surau.db, 'hadis', 'hadeethenc-66512', 'sdm')?.ext?.blocked).toBe(true);
     expect(pool(c)).toEqual([]);
@@ -92,7 +92,7 @@ describe('group 1: a downgraded grade leaves the TV at once', () => {
   it('the grade recovering (source back to what is saved) clears the flag and the item shows again', async () => {
     const c = await setup();
     await add(c, '66512');
-    c.fake.one.set('66512', { ...fixture('one-66512'), grade: 'ضعيف' });
+    c.fake.one.set('66512', { ...fixture('one-66512'), grade: 'ضعيف', grade_ar: 'ضعيف' });
     await check(c);
     expect(pool(c)).toEqual([]);
     c.fake.one.set('66512', fixture('one-66512'));
@@ -105,9 +105,9 @@ describe('group 1: a downgraded grade leaves the TV at once', () => {
   it('a flagged item whose new grade is savable again but with new text is unflagged and the text waits', async () => {
     const c = await setup();
     await add(c, '66512');
-    c.fake.one.set('66512', { ...fixture('one-66512'), grade: 'ضعيف' });
+    c.fake.one.set('66512', { ...fixture('one-66512'), grade: 'ضعيف', grade_ar: 'ضعيف' });
     await check(c);
-    c.fake.one.set('66512', { ...fixture('one-66512'), grade: 'حسن', hadeeth: `${String(fixture('one-66512').hadeeth)} Lain.` });
+    c.fake.one.set('66512', { ...fixture('one-66512'), grade: 'حسن', grade_ar: 'حسن', hadeeth: `${String(fixture('one-66512').hadeeth)} Lain.` });
     await check(c);
     expect(getItem(c.app.surau.db, 'hadis', 'hadeethenc-66512', 'sdm')?.ext?.blocked).toBeUndefined();
     expect(pool(c)).toEqual(['hadeethenc-66512']);
@@ -116,7 +116,7 @@ describe('group 1: a downgraded grade leaves the TV at once', () => {
   it('accepting the update clears the flag: a blocked grade then stays hidden by shown:false', async () => {
     const c = await setup();
     await add(c, '66512');
-    c.fake.one.set('66512', { ...fixture('one-66512'), grade: 'ضعيف' });
+    c.fake.one.set('66512', { ...fixture('one-66512'), grade: 'ضعيف', grade_ar: 'ضعيف' });
     await check(c);
     const acc = await post(c, '/api/hadis/hadeethenc-66512/accept-update', {});
     expect(acc.statusCode).toBe(200);
@@ -131,7 +131,7 @@ describe('group 1: a downgraded grade leaves the TV at once', () => {
     const c = await setup();
     await add(c, '66512');
     const seen: number[] = [];
-    c.fake.one.set('66512', { ...fixture('one-66512'), grade: 'ضعيف' });
+    c.fake.one.set('66512', { ...fixture('one-66512'), grade: 'ضعيف', grade_ar: 'ضعيف' });
     await check(c, { onChange: () => seen.push(1) });
     expect(seen).toHaveLength(1);
     await check(c, { onChange: () => seen.push(1) });

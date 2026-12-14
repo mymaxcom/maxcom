@@ -29,10 +29,20 @@ const CAM_USER = 'camuser';
 const CAM_PASS = 'Cam-Pa55word9';
 const CAM_URL = `rtsp://${CAM_USER}:${CAM_PASS}@192.0.2.60:554/stream1`;
 
+/** Sessions built beside the app's own: shut down before the database closes, like the app's (no timer into a closed database). */
+const extraSessions: LiveSessions[] = [];
+class TrackedSessions extends LiveSessions {
+  constructor(deps: ConstructorParameters<typeof LiveSessions>[0]) {
+    super(deps);
+    extraSessions.push(this);
+  }
+}
+
 const harnesses: LiveHarness[] = [];
 const minis: FastifyInstance[] = [];
 afterEach(async () => {
   vi.restoreAllMocks();
+  for (const x of extraSessions.splice(0)) await x.shutdown().catch(() => undefined);
   for (const m of minis.splice(0)) await m.close();
   for (const h of harnesses.splice(0)) await h.close();
 });
@@ -191,7 +201,7 @@ async function rig(o: { camera?: Partial<Rig['camera']>; combiner?: NonNullable<
   const camera: Rig['camera'] = { record: { url: CAM_URL }, lastTest: LAST_TEST, ...(o.camera ?? {}) };
   const source: CameraSource = { get: () => camera.record, get lastTest() { return camera.lastTest; } };
   const inputAvailable: Rig['inputAvailable'] = { v: null };
-  const s = new LiveSessions({
+  const s = new TrackedSessions({
     db: h.app.surau.db,
     now: h.clock.now,
     runtime,
@@ -753,7 +763,7 @@ describe('A16, A17, A19: the camera bitrate', () => {
     };
     const r = await rig();
     putFeature(r.h.app.surau.db, 'liveYoutube', { enabled: true, relayVideo: 'copy', maxBitrateKbps: 2500 }, 'test', undefined, 'sdm');
-    const sessions = new LiveSessions({
+    const sessions = new TrackedSessions({
       db: r.h.app.surau.db,
       now: r.h.clock.now,
       runtime: r.runtime,
@@ -910,7 +920,7 @@ process.on('SIGTERM', () => process.exit(0));
     putFeature(r.h.app.surau.db, 'liveOnKiosk', { audio: true }, 'test', undefined, 'sdm');
     putFeature(r.h.app.surau.db, 'liveYoutube', { enabled: youtube, relayVideo: 'copy', maxBitrateKbps: 2500 }, 'test', undefined, 'sdm');
     const mixers: FakeMixer[] = [];
-    const s = new LiveSessions({
+    const s = new TrackedSessions({
       db: r.h.app.surau.db,
       now: r.h.clock.now,
       runtime: r.runtime,
@@ -1321,7 +1331,7 @@ process.on('SIGTERM', () => process.exit(0));
         harnesses.push(h);
         putFeature(h.app.surau.db, 'liveOnKiosk', { audio: true }, 'test', undefined, 'sdm');
         const events: Array<{ live: boolean; path?: string }> = [];
-        const s = new LiveSessions({
+        const s = new TrackedSessions({
           db: h.app.surau.db,
           now: h.clock.now,
           runtime: h.app.liveRuntime,

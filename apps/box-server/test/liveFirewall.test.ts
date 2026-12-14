@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { LiveFirewall, evaluateRules, parseRules, ruleName } from '../src/live/firewall.ts';
+import { LIVE_RULES, LiveFirewall, evaluateRules, parseRules, ruleName } from '../src/live/firewall.ts';
 import type { RunCommand } from '../src/live/firewall.ts';
 
 function block(name: string, over: Record<string, string> = {}): string {
-  const port = name.includes('SRT') ? '8890' : name.includes('RTP') ? '8000-8001' : '8189';
+  const port = name.includes('SRT') ? '8890' : name.includes('RTP') ? '8000-8001' : name.includes('RTMP') ? '1935' : '8189';
   const f: Record<string, string> = {
     Enabled: 'Yes',
     Direction: 'In',
@@ -11,7 +11,7 @@ function block(name: string, over: Record<string, string> = {}): string {
     Grouping: '',
     LocalIP: 'Any',
     RemoteIP: 'LocalSubnet',
-    Protocol: 'UDP',
+    Protocol: name.includes('RTMP') ? 'TCP' : 'UDP',
     LocalPort: port,
     RemotePort: 'Any',
     'Edge traversal': 'No',
@@ -24,6 +24,7 @@ function block(name: string, over: Record<string, string> = {}): string {
 }
 const NO_RULE = 'No rules match the specified criteria.';
 const GOOD = { WebRTC: block('MAXCOM Live WebRTC'), SRT: block('MAXCOM Live SRT'), RTP: block('MAXCOM Live RTP') };
+const GOOD_RTMP = block('MAXCOM Live RTMP');
 
 /** A fake netsh/fltmc/powershell. `rules` maps the queried rule name to the output (or null = no such rule). */
 function fakeRunner(opts: {
@@ -243,5 +244,91 @@ describe('the camera RTP rule (UDP transport of the external camera)', () => {
     expect(await mk(fakeRunner({ rules: { WebRTC: GOOD.WebRTC, SRT: GOOD.SRT, RTP: GOOD.RTP } })).fw.check()).toBe('ok');
     // an install from before the camera work has no RTP rule: the media-ports check reports it missing
     expect(await mk(fakeRunner({ rules: { WebRTC: GOOD.WebRTC, SRT: GOOD.SRT } })).fw.check()).toBe('missing');
+  });
+});
+
+describe('the RTMP rule (TCP 1935, local subnet only)', () => {
+  it('is a TCP rule on 1935, and the three UDP rules are unchanged', () => {
+    expect(ruleName('rtmp')).toBe('MAXCOM Live RTMP');
+    const rtmp = LIVE_RULES.find((r) => r.key === 'rtmp');
+    expect(rtmp).toMatchObject({ name: 'MAXCOM Live RTMP', port: 1935, protocol: 'TCP' });
+    const udp = LIVE_RULES.filter((r) => r.key !== 'rtmp');
+    expect(udp.map((r) => [r.key, r.name, r.port, r.localPort, r.protocol ?? 'UDP'])).toEqual([
+      ['webrtc', 'MAXCOM Live WebRTC', 8189, undefined, 'UDP'],
+      ['srt', 'MAXCOM Live SRT', 8890, undefined, 'UDP'],
+      ['rtp', 'MAXCOM Live RTP', 8000, '8000-8001', 'UDP'],
+    ]);
+  });
+
+  it('a TCP rule on 1935 is ok; a UDP rule on 1935 is wrong; a wide or Private-only TCP rule is wrong', () => {
+    expect(evaluateRules(parseRules(GOOD_RTMP), 1935, 'TCP')).toBe('ok');
+    expect(evaluateRules(parseRules(block('MAXCOM Live RTMP', { Protocol: 'UDP' })), 1935, 'TCP')).toBe('wrong');
+    expect(evaluateRules(parseRules(GOOD_RTMP), 1935)).toBe('wrong');
+    const bads: Array<Record<string, string>> = [{ RemoteIP: 'Any' }, { RemoteIP: '10.168.0.0/16' }, { Profiles: 'Private' }, { Enabled: 'No' }, { Action: 'Block' }, { LocalPort: '1936' }];
+    for (const bad of bads) {
+      expect(evaluateRules(parseRules(block('MAXCOM Live RTMP', bad)), 1935, 'TCP'), JSON.stringify(bad)).toBe('wrong');
+    }
+    expect(evaluateRules([], 1935, 'TCP')).toBe('missing');
+  });
+
+  it('the three UDP rules still evaluate with the default protocol, and a TCP copy of one is wrong', () => {
+    expect(evaluateRules(parseRules(GOOD.SRT), 8890)).toBe('ok');
+    expect(evaluateRules(parseRules(GOOD.SRT), 8890, 'UDP')).toBe('ok');
+    expect(evaluateRules(parseRules(block('MAXCOM Live SRT', { Protocol: 'TCP' })), 8890)).toBe('wrong');
+  });
+
+  it('check() never reads the RTMP rule: a box with no RTMP rule keeps its state and no extra netsh call is made', async () => {
+    const r = fakeRunner({ rules: GOOD });
+    const { fw, logs } = mk(r);
+    expect(await fw.check()).toBe('ok');
+    expect(r.calls.filter((c) => c[0] === 'netsh')).toHaveLength(3);
+    expect(r.calls.some((c) => c.join(' ').includes('RTMP'))).toBe(false);
+    expect(fw.rtmpState()).toBe('unknown');
+    expect(logs).toEqual([]);
+  });
+
+  it('checkRtmp reports ok, missing and wrong on its own, read-only, and never changes check()', async () => {
+    const ok = mk(fakeRunner({ rules: { ...GOOD, RTMP: GOOD_RTMP } }));
+    expect(await ok.fw.checkRtmp()).toBe('ok');
+    expect(ok.fw.rtmpState()).toBe('ok');
+    const gone = mk(fakeRunner({ rules: GOOD }));
+    expect(await gone.fw.checkRtmp()).toBe('missing');
+    expect(gone.fw.rtmpState()).toBe('missing');
+    expect(await gone.fw.check()).toBe('ok');
+    expect(gone.fw.state()).toBe('ok');
+    const wide = mk(fakeRunner({ rules: { ...GOOD, RTMP: block('MAXCOM Live RTMP', { RemoteIP: 'Any' }) } }));
+    expect(await wide.fw.checkRtmp()).toBe('wrong');
+    expect(await wide.fw.check()).toBe('ok');
+  });
+
+  it('missing and not elevated: no repair, one log line that names the rule and the port', async () => {
+    const r = fakeRunner({ rules: GOOD, elevated: false });
+    const { fw, logs, clock } = mk(r);
+    expect(await fw.checkRtmp()).toBe('missing');
+    expect(r.calls.some((c) => c[0] === 'powershell')).toBe(false);
+    expect(logs).toHaveLength(1);
+    expect(logs[0]).toContain('MAXCOM Live RTMP');
+    expect(logs[0]).toContain('TCP 1935');
+    clock.t += 61_000;
+    await fw.checkRtmp();
+    expect(logs).toHaveLength(1);
+  });
+
+  it('missing and elevated: runs the admin-only copy once, then re-checks', async () => {
+    let fixed = false;
+    const rules: Record<string, string | null> = { ...GOOD };
+    const r = fakeRunner({ rules, elevated: true, onEnsure: () => { rules.RTMP = GOOD_RTMP; fixed = true; } });
+    const { fw } = mk(r);
+    expect(await fw.checkRtmp()).toBe('ok');
+    expect(fixed).toBe(true);
+    const ps = r.calls.filter((c) => c[0] === 'powershell');
+    expect(ps).toHaveLength(1);
+    expect(ps[0]!.join(' ')).toContain(INSTALLED);
+  });
+
+  it('any netsh failure other than "no rules match" is unknown for RTMP too', async () => {
+    const r = fakeRunner({ rules: GOOD, netshFail: { code: 1, stdout: 'The Windows Firewall service is not running.' } });
+    const { fw } = mk(r);
+    expect(await fw.checkRtmp()).toBe('unknown');
   });
 });

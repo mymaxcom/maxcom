@@ -245,7 +245,7 @@ void main() {
     await reveal(tester, k('theme-apply-all'));
     await tester.tap(k('theme-apply-all'));
     await settle(tester);
-    expect(find.text('Guna rupa skrin ini untuk semua skrin tema Creative?'), findsOneWidget);
+    expect(find.text('Gunakan rupa skrin ini untuk semua skrin tema Creative?'), findsOneWidget);
     await tester.tap(k('confirm-yes'));
     await settle(tester);
     expect(lastTheme(h).entry.semua, {'shade': 40});

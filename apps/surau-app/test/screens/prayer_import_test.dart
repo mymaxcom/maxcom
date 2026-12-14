@@ -70,12 +70,12 @@ void main() {
     await pumpPrayer(tester, _screenWith(_file('ratiba.csv')), location: AppRoutes.prayerImport, repo: repo);
     await _pick(tester);
     expect(find.textContaining('62 hari, 1 Dis 2026 hingga 31 Jan 2027'), findsOneWidget);
-    await reveal(tester, find.text('Disimpan: 62 hari. Ditambah 31, diganti 31, dilangkau 0.'));
-    expect(find.text('Disimpan: 62 hari. Ditambah 31, diganti 31, dilangkau 0.'), findsOneWidget);
+    await reveal(tester, find.text('Akan disimpan: 62 hari. Ditambah 31, diganti 31, dilangkau 0.'));
+    expect(find.text('Akan disimpan: 62 hari. Ditambah 31, diganti 31, dilangkau 0.'), findsOneWidget);
 
     await tapRevealed(tester, find.byKey(const ValueKey('imp-overlap-keep')));
     expect(repo.previewOverlaps, ['replace', 'keep'], reason: 'the box counts each choice');
-    expect(find.text('Disimpan: 31 hari. Ditambah 31, diganti 0, dilangkau 31.'), findsOneWidget);
+    expect(find.text('Akan disimpan: 31 hari. Ditambah 31, diganti 0, dilangkau 31.'), findsOneWidget);
   });
 
   testWidgets('a file that the source order would never use says so, with a link to the sources', (tester) async {

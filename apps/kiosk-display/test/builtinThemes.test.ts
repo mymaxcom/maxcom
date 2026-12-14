@@ -42,7 +42,7 @@ it('bar and flipboard are the seventh and eighth built-ins, with their own manif
   for (const id of ['bar', 'flipboard'] as const) {
     expect(resolveTheme({ kioskTemplate: { enabled: true, templateId: id } } as never)).toMatchObject({ name: id, base: id, builtIn: true });
     expect(ARAB_LOOKS[id]).toEqual([]);
-    expect(liveLayoutOf({ base: id })).toBe('framed');
+    expect(liveLayoutOf({ base: id })).toBe('full');
   }
 });
 it('resolveTheme: built-in ids resolve to themselves, anything else to default', () => {

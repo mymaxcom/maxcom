@@ -1,10 +1,15 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { hadisCategoryMs } from '@surau/core';
-import type { HeCategory, HeHadith } from './hadeethenc.ts';
+import type { HeCategory, HeHadith, HeLang } from './hadeethenc.ts';
 
 /** The box-local HadeethEnc catalog (never synced): categories, hadis texts for local search, crawl state. */
 
 const PROVIDER = 'hadeethenc';
+/**
+ * The tables key on (provider, id): the English texts sit under their own provider key, so the Malay rows the app
+ * browses and searches are untouched and no migration is needed. `text_ms` / `intro_ms` hold that language's text.
+ */
+const providerOf = (lang: HeLang): string => (lang === 'ms' ? PROVIDER : `${PROVIDER}:${lang}`);
 
 /** NFKD, no combining marks, lower-case, punctuation to space, single spaces. Shared by indexing and queries. */
 export function normalise(s: string): string {
@@ -109,7 +114,8 @@ export class CatalogCapError extends Error {
   }
 }
 
-export function upsertHadith(db: DatabaseSync, h: HeHadith, fetchedAt: string): void {
+export function upsertHadith(db: DatabaseSync, h: HeHadith, fetchedAt: string, lang: HeLang = 'ms'): void {
+  const provider = providerOf(lang);
   for (const f of ['textAr', 'title', 'attributionAr'] as const) if (h[f].length > CATALOG_MAX[f]) throw new CatalogCapError(f);
   inTx(db, () => {
     db.prepare(
@@ -122,12 +128,12 @@ export function upsertHadith(db: DatabaseSync, h: HeHadith, fetchedAt: string): 
          categories_json = excluded.categories_json, search_norm = excluded.search_norm, title_norm = excluded.title_norm,
          digest = excluded.digest, fetched_at = excluded.fetched_at`,
     ).run(
-      PROVIDER, h.id, h.title, h.textMs, h.introMs, h.textAr, h.introAr, h.attributionAr, h.gradeAr,
+      provider, h.id, h.title, h.textMs, h.introMs, h.textAr, h.introAr, h.attributionAr, h.gradeAr,
       JSON.stringify(h.categories), normalise(`${h.title} ${h.textMs}`), normalise(h.title), h.digest, fetchedAt,
     );
-    db.prepare('DELETE FROM hadis_catalog_cat WHERE provider = ? AND hadith_id = ?').run(PROVIDER, h.id);
+    db.prepare('DELETE FROM hadis_catalog_cat WHERE provider = ? AND hadith_id = ?').run(provider, h.id);
     const link = db.prepare('INSERT OR IGNORE INTO hadis_catalog_cat (provider, category_id, hadith_id) VALUES (?, ?, ?)');
-    for (const c of h.categories) link.run(PROVIDER, c, h.id);
+    for (const c of h.categories) link.run(provider, c, h.id);
   });
 }
 
@@ -155,15 +161,15 @@ function toHadith(r: Row): HeHadith {
   };
 }
 
-export function getHadith(db: DatabaseSync, id: string): HeHadith | null {
-  const row = db.prepare('SELECT * FROM hadis_catalog WHERE provider = ? AND id = ?').get(PROVIDER, id);
+export function getHadith(db: DatabaseSync, id: string, lang: HeLang = 'ms'): HeHadith | null {
+  const row = db.prepare('SELECT * FROM hadis_catalog WHERE provider = ? AND id = ?').get(providerOf(lang), id);
   return row ? toHadith(row) : null;
 }
 
 /** Catalog ids with the time they were fetched. */
-export function catalogIndex(db: DatabaseSync): Map<string, string> {
+export function catalogIndex(db: DatabaseSync, lang: HeLang = 'ms'): Map<string, string> {
   const out = new Map<string, string>();
-  for (const r of db.prepare('SELECT id, fetched_at FROM hadis_catalog WHERE provider = ?').all(PROVIDER)) {
+  for (const r of db.prepare('SELECT id, fetched_at FROM hadis_catalog WHERE provider = ?').all(providerOf(lang))) {
     out.set(String(r.id), String(r.fetched_at));
   }
   return out;

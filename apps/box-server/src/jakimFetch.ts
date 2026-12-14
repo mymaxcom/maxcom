@@ -33,9 +33,9 @@ export async function fetchJakimYear(
   assertSourceUrl(baseUrl, 'e-Solat');
   const apiUrl = `${baseUrl}${baseUrl.includes('?') ? '&' : '?'}period=duration&zone=`;
 
-  // NOTE: the upstream "duration" form (POST datestart/dateend) is unverified against the live
-  // e-Solat API; a field test is still to do. The year is requested explicitly so a request made
-  // late in the year cannot return the wrong one.
+  // The "duration" form (POST datestart/dateend) was checked against the live e-Solat API on 2026-12-09
+  // (SGR01: a whole published year parses; an unpublished one is NO_RECORD). The year is requested
+  // explicitly so a request made late in the year cannot return the wrong one.
   let response: Response;
   try {
     response = await fetchImpl(`${apiUrl}${zone}`, {

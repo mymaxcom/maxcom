@@ -118,7 +118,7 @@ void main() {
 
     test('[CL-7] the error state has words in ms, en and ar for both links', () {
       expect(linkWords(SEn(), LinkKind.cloud, LinkState.error), 'MAXCOM cloud: sync error');
-      expect(linkWords(SEn(), LinkKind.box, LinkState.error), 'MAXCOM at the surau: error');
+      expect(linkWords(SEn(), LinkKind.box, LinkState.error), 'MAXCOM at the musalla: error');
       expect(linkWords(SAr(), LinkKind.cloud, LinkState.error), 'سحابة MAXCOM: خطأ في المزامنة');
       expect(linkWords(SAr(), LinkKind.box, LinkState.error), 'MAXCOM في المصلى: خطأ');
     });
@@ -174,6 +174,14 @@ void main() {
       expect(cloudStateOf(v(err: 'cloud_unreachable', last: _lastSync)), LinkState.disconnected);
     });
 
+    test('H4: a blocked sync (needs unlock, session ended) is an error, not connected', () {
+      for (final code in ['needs_unlock', 'session_expired']) {
+        final v = SyncView(pendingOut: 2, lastSync: _lastSync, lastError: code, via: 'box');
+        expect(cloudStateOf(v), LinkState.error, reason: code);
+        expect(cloudStateOf(v.copyWith(pendingOut: 0)), LinkState.error, reason: code);
+      }
+    });
+
     testWidgets('box away, cloud answering: each icon shows its own state', (tester) async {
       final h = await _shell(tester, SyncView(lastSync: _lastSync, via: 'cloud'));
       h.boxAway = true;
@@ -196,7 +204,7 @@ void main() {
     });
   });
 
-  testWidgets('a 320 dp phone with a long title: the title ends in dots, both icons stay whole', (tester) async {
+  testWidgets('a 320 dp phone with a long title: the title wraps on two lines, both icons stay whole', (tester) async {
     final h = await _shell(tester, SyncView(lastSync: _lastSync, via: 'box'), path: '/users');
     tester.view.physicalSize = const Size(320, 640) * 2;
     tester.view.devicePixelRatio = 2;
@@ -204,7 +212,7 @@ void main() {
     await settle(tester);
     final title = tester.widget<Text>(find.descendant(of: find.byType(AppBar), matching: find.text('Pengguna & peranti')));
     expect(title.overflow, TextOverflow.ellipsis);
-    expect(title.maxLines, 1);
+    expect(title.maxLines, 2);
     for (final key in const ['link-cloud', 'link-box']) {
       final r = tester.getRect(find.byKey(ValueKey(key)));
       expect(r.left, greaterThanOrEqualTo(0), reason: key);

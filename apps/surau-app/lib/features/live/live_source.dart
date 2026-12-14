@@ -23,10 +23,35 @@ import '../../l10n/s_lookup.dart' show sFor;
 import '../labels_cam.dart';
 import '../shell/box_gateway.dart' show BoxGateway;
 import '../settings_defaults.dart';
+import '../settings_widgets/video_sources/video_sources_page.dart' show videoSourcesSupportedProvider;
 import '../shell/live_camera_gateway.dart';
+import '../shell/video_sources_gateway.dart' hide VideoSourceKind;
 import 'live_controller.dart';
+import 'live_next.dart';
 import 'publisher.dart';
 import 'web_publisher.dart';
+
+/// `GET /api/live/sources/:id/source` (`live:control`): the full address of an RTSP source, for the phone that pulls it
+/// itself. Kept in memory only by the caller.
+extension BoxGatewayLiveSourceAddress on BoxGateway {
+  /// `GET /api/live/picture/sources` (`live:control`): the OFFERED saved sources with a name, kind, type, mode and state,
+  /// and nothing else (no address, login or key). What the Live screen picks from, so a person who may only run a live gets
+  /// the picker too; the full list (`/api/live/sources`) is for the source settings page.
+  Future<List<VideoSource>> listPictureSources() async {
+    final out = await getFresh('/api/live/picture/sources');
+    return [
+      if (out['sources'] is List)
+        for (final x in out['sources'] as List)
+          if (VideoSource.fromJson(x) case final VideoSource v) v,
+    ];
+  }
+
+  Future<String> liveSourceAddress(String id) async {
+    final out = await getFresh('/api/live/sources/${Uri.encodeComponent(id)}/source');
+    final url = out['url'];
+    return url is String ? url : '';
+  }
+}
 
 // ---- the mix ----
 
@@ -216,7 +241,48 @@ class LiveSourceState {
     this.cameraInUse = false,
     this.cameraRefused = false,
     this.listed = const {},
+    this.mainRef = phoneRef,
+    this.sources = const [],
+    this.sourcesUi = false,
+    this.smallRef,
+    this.corner = 'br',
   });
+
+  /// The small picture the person chose for the next live (2026.12.1, two pictures): [phoneRef], a saved source id, or null
+  /// for "Tiada". Never the same as [mainRef]. Only sent for a box that reports `videoPip`.
+  final String? smallRef;
+
+  /// Where the small picture sits: `tl`, `tr`, `bl` or `br` (the default).
+  final String corner;
+
+  /// The main picture the person chose (2026.12.1): [phoneRef], or the id of a saved source (`external` for the one the
+  /// box upgraded from the single camera). [video] follows it: the phone, or the external camera.
+  final String mainRef;
+
+  /// The saved sources of a box that has `videoSources`, as the box listed them (offered or not). Empty on an older box.
+  final List<VideoSource> sources;
+
+  /// The box has `videoSources` and its list was read: the Live screen picks the main picture among them. False on an
+  /// older box (today's phone or "Kamera luaran" choice, only the old routes) and for a member who may not read the list.
+  final bool sourcesUi;
+
+  /// The saved sources the person may pick: switched on ("Tawarkan sumber ini").
+  List<VideoSource> get offeredSources => [for (final s in sources) if (s.enabled) s];
+
+  /// The saved source that is the main picture; null for the phone, or a source that is gone.
+  VideoSource? get mainSource {
+    if (!sourcesUi || mainRef == phoneRef) return null;
+    for (final s in sources) {
+      if (s.id == mainRef) return s;
+    }
+    return null;
+  }
+
+  /// `rtsp`, `srt` or `rtmp` of the main saved source; null for the phone or on an older box.
+  String? get mainType => mainSource?.type;
+
+  /// A saved source that is not RTSP is always pulled by the box: the phone never pulls it (Android phone rule).
+  bool get mainNeedsBox => external && mainType != null && mainType != 'rtsp';
 
   /// The sound rows the Audio card lists (build 6). The box keeps ONE source enabled, so a row that another pick turned
   /// off stays listed here as an off row; only its X button (or never having been added) takes it out of the list.
@@ -258,8 +324,8 @@ class LiveSourceState {
 
   bool get external => video == VideoSourceKind.external;
 
-  /// The external camera with the box pulling it by the admin's choice.
-  bool get boxPull => external && videoPath == videoPathBox;
+  /// The external camera with the box pulling it: by the admin's choice, or because the main source is not RTSP.
+  bool get boxPull => external && (videoPath == videoPathBox || mainNeedsBox);
 
   /// The camera has no audio track (known from a test).
   bool get cameraNoAudio => external && camera.hasAudio == false;
@@ -278,7 +344,17 @@ class LiveSourceState {
     bool? cameraInUse,
     bool? cameraRefused,
     Set<String>? listed,
+    String? mainRef,
+    List<VideoSource>? sources,
+    bool? sourcesUi,
+    Object? smallRef = _k,
+    String? corner,
   }) => LiveSourceState(
+    smallRef: identical(smallRef, _k) ? this.smallRef : smallRef as String?,
+    corner: corner ?? this.corner,
+    mainRef: mainRef ?? this.mainRef,
+    sources: sources ?? this.sources,
+    sourcesUi: sourcesUi ?? this.sourcesUi,
     listed: listed ?? this.listed,
     cameraRefused: cameraRefused ?? this.cameraRefused,
     videoPath: videoPath ?? this.videoPath,
@@ -297,6 +373,105 @@ class LiveSourceState {
 
 const String videoPathDevice = 'device';
 const String videoPathBox = 'box';
+
+/// The main picture of the phone's own camera (core `PictureRef`).
+const String phoneRef = 'phone';
+
+/// The saved source the box upgraded from the single camera (core `LEGACY_SOURCE_ID`).
+const String legacySourceId = 'external';
+
+/// The main picture remembered on this device (2026.12.1), under its own key: [phoneRef] or a saved source id. Without
+/// it the old `live.source.v1` choice decides (`external` is the source `external`), so nothing is lost on an upgrade.
+abstract class LiveMainRefStore {
+  Future<String?> read();
+  Future<void> write(String ref);
+}
+
+class PrefsLiveMainRefStore implements LiveMainRefStore {
+  const PrefsLiveMainRefStore();
+
+  static const key = 'live.mainRef.v1';
+  static final _id = RegExp(r'^s[a-z0-9]{8}$');
+
+  @override
+  Future<String?> read() async {
+    try {
+      final v = (await SharedPreferences.getInstance()).getString(key);
+      return v == phoneRef || v == legacySourceId || (v != null && _id.hasMatch(v)) ? v : null;
+    } on Object {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> write(String ref) async {
+    try {
+      await (await SharedPreferences.getInstance()).setString(key, ref);
+    } on Object {
+      // storage can be blocked: the choice lasts for this run
+    }
+  }
+}
+
+final liveMainRefStoreProvider = Provider<LiveMainRefStore>((_) => const PrefsLiveMainRefStore());
+
+/// The small picture and its corner remembered on this device (2026.12.1), so they survive a restart of the app. The Box's
+/// `nextLive` does not carry them yet (an ask in contract-n1), so they stay on the phone.
+abstract class LiveSmallStore {
+  Future<({String? ref, String corner})> read();
+  Future<void> write(String? ref, String corner);
+}
+
+class PrefsLiveSmallStore implements LiveSmallStore {
+  const PrefsLiveSmallStore();
+
+  static const key = 'live.small.v1';
+  static final _id = RegExp(r'^s[a-z0-9]{8}$');
+
+  @override
+  Future<({String? ref, String corner})> read() async {
+    try {
+      final raw = (await SharedPreferences.getInstance()).getString(key);
+      if (raw == null) return (ref: null, corner: 'br');
+      final j = jsonDecode(raw);
+      if (j is! Map) return (ref: null, corner: 'br');
+      final r = j['ref'];
+      final c = j['corner'];
+      return (
+        ref: r == phoneRef || r == legacySourceId || (r is String && _id.hasMatch(r)) ? r as String : null,
+        corner: c is String && const ['tl', 'tr', 'bl', 'br'].contains(c) ? c : 'br',
+      );
+    } on Object {
+      return (ref: null, corner: 'br');
+    }
+  }
+
+  @override
+  Future<void> write(String? ref, String corner) async {
+    try {
+      await (await SharedPreferences.getInstance()).setString(key, jsonEncode({'ref': ref, 'corner': corner}));
+    } on Object {
+      // storage can be blocked: the choice lasts for this run
+    }
+  }
+}
+
+final liveSmallStoreProvider = Provider<LiveSmallStore>((_) => const PrefsLiveSmallStore());
+
+/// The Live screen's view of a saved source as the external camera (name, switch, last test), for the audio rows and the
+/// notices that read [LiveSourceState.camera]. Never holds an address.
+LiveCameraInfo cameraInfoOfSource(VideoSource s) => LiveCameraInfo(
+  enabled: s.enabled,
+  name: s.name,
+  configured: true,
+  hasAudio: s.lastTest?.hasAudio,
+  reachable: switch (s.state) {
+    VideoSourceState.ready => true,
+    VideoSourceState.unreachable => false,
+    _ => null,
+  },
+  control: s.control ?? const LiveCameraControl(),
+);
 
 // ---- remembered on this device ----
 
@@ -458,7 +633,7 @@ class LiveSourceNotifier extends Notifier<LiveSourceState> {
   bool _mayApplyBoxMain(LiveAudioMix mix) => !_boxMainDecided && _newBox && isPlainExternalDefault(mix);
 
   /// The external camera goes through the box now (the web always does): only a change made then settles the default.
-  bool get _pathIsBox => state.external && (_isWeb || state.videoPath == videoPathBox);
+  bool get _pathIsBox => state.external && (_isWeb || state.boxPull);
 
   void _decideBoxMain() {
     if (_boxMainDecided) return;
@@ -469,7 +644,7 @@ class LiveSourceNotifier extends Notifier<LiveSourceState> {
   /// The box has just told that it has the new controls: a fresh mix of a live the box pulls gets the box-main default now.
   void boxCapabilityKnown() {
     if (!state.loaded || _publisher.current.isLive) return;
-    final pulledByBox = _isWeb || state.videoPath == videoPathBox;
+    final pulledByBox = _isWeb || state.boxPull;
     if (state.external && pulledByBox && state.boxInputAvailable && _mayApplyBoxMain(state.mix)) {
       _set(state.copyWith(mix: _normalise(state.video, boxMainMix(state.mix), state.camera)));
       _decideBoxMain();
@@ -477,7 +652,31 @@ class LiveSourceNotifier extends Notifier<LiveSourceState> {
   }
 
   @override
-  LiveSourceState build() => LiveSourceState(mix: defaultMix(VideoSourceKind.phone));
+  LiveSourceState build() {
+    // another admin changed the picture of the next live: this screen follows (never during a live, never to a source that
+    // is not offered here)
+    ref.listen(liveNextProvider.select((n) => n.fromBox?.picture), (prev, next) {
+      if (next == null || next == prev || !state.loaded || !state.sourcesUi || next == state.mainRef) return;
+      if (_publisher.current.isLive) return;
+      if (next == phoneRef || _offeredSource(next) != null) unawaited(selectMain(next));
+    });
+    followBoxSmall();
+    return LiveSourceState(mix: defaultMix(VideoSourceKind.phone));
+  }
+
+  /// The small picture or its corner changed on another admin's phone: this screen follows it, never during a live.
+  @visibleForTesting
+  void followBoxSmall() {
+    ref.listen(liveNextProvider.select((n) => (n.fromBox?.small, n.fromBox?.corner)), (prev, next) {
+      if (!state.loaded || _publisher.current.isLive || prev == next) return;
+      final (small, corner) = next;
+      if (corner != null && corner != state.corner) state = state.copyWith(corner: corner);
+      if (!state.sourcesUi || small == state.smallRef) return;
+      if (small == null || (small != state.mainRef && (small == phoneRef || _offeredSource(small) != null))) {
+        state = state.copyWith(smallRef: small);
+      }
+    });
+  }
 
   LivePublisher get _publisher => ref.read(livePublisherProvider);
 
@@ -539,8 +738,34 @@ class LiveSourceNotifier extends Notifier<LiveSourceState> {
         boxOk = false;
       }
     }
-    var video = saved?.video ?? VideoSourceKind.phone;
+    // 2026.12.1: a box with saved sources lists them; the main picture is one of them, or the phone. An older box, or a
+    // member who may not read the list, keeps today's choice (the phone or "Kamera luaran") and only the old routes.
+    var sources = const <VideoSource>[];
+    var sourcesUi = false;
+    if (gateway != null && ref.read(videoSourcesSupportedProvider)) {
+      try {
+        sources = await gateway.listPictureSources();
+        sourcesUi = true;
+      } on Object {
+        // not a `live:settings` holder, or the box is away: today's choice stays
+      }
+    }
+    var mainRef = phoneRef;
+    VideoSource? mainPick;
+    if (sourcesUi) {
+      // the Box's own record leads where it keeps one; this phone's memory serves an older Box
+      final savedMain = _held?.picture ?? await ref.read(liveMainRefStoreProvider).read();
+      mainRef = savedMain ?? (saved?.video == VideoSourceKind.external ? legacySourceId : phoneRef);
+      for (final x in sources) {
+        if (x.enabled && x.id == mainRef) mainPick = x;
+      }
+      // a source that was deleted or is no longer offered: the phone camera is used
+      if (mainRef != phoneRef && mainPick == null) mainRef = phoneRef;
+      camera = mainPick != null ? cameraInfoOfSource(mainPick) : const LiveCameraInfo();
+    }
+    var video = sourcesUi ? (mainRef == phoneRef ? VideoSourceKind.phone : VideoSourceKind.external) : (saved?.video ?? VideoSourceKind.phone);
     var mix = saved?.mix ?? defaultMix(video);
+    if (sourcesUi && saved != null && saved.video != video) mix = defaultMix(video);
     if (_fellBack && _fallbackCamera != _cameraSignature(camera)) _fellBack = false;
     if (_fellBack && video == VideoSourceKind.external) {
       // an unrelated refresh: the phone camera stays in use, the notice is not shown again
@@ -557,11 +782,22 @@ class LiveSourceNotifier extends Notifier<LiveSourceState> {
       mix = withSource(mix, idCamera, AudioSourceMix(enabled: video == VideoSourceKind.external, volume: mix.camera.volume == 0 ? 100 : mix.camera.volume));
     }
     // a live the box pulls, on a box with a jack input: its microphone is the main sound unless the person chose otherwise
-    final pulledByBox = _isWeb || (savedPath ?? state.videoPath) == videoPathBox;
+    final pulledByBox = _isWeb || (savedPath ?? state.videoPath) == videoPathBox || (mainPick != null && mainPick.type != 'rtsp');
     if (video == VideoSourceKind.external && pulledByBox && boxOk && _mayApplyBoxMain(mix)) {
       mix = boxMainMix(mix);
       _decideBoxMain();
     }
+    // the small picture and its corner of the last time, kept on this phone: only one that is still offered and is not the main one
+    // (a Box that keeps them for the next live leads; the phone's copy serves an older Box)
+    final held = _held;
+    final rememberedSmall = !sourcesUi
+        ? (ref: null as String?, corner: 'br')
+        : held != null && held.smallOffered
+        ? (ref: held.small, corner: held.corner)
+        : await ref.read(liveSmallStoreProvider).read();
+    final smallOk = rememberedSmall.ref != null &&
+        rememberedSmall.ref != mainRef &&
+        (rememberedSmall.ref == phoneRef || sources.any((x) => x.enabled && x.id == rememberedSmall.ref));
     final seeded = _enabledIds(mix);
     state = state.copyWith(
       video: video,
@@ -573,6 +809,11 @@ class LiveSourceNotifier extends Notifier<LiveSourceState> {
       loaded: true,
       videoPath: savedPath ?? state.videoPath,
       cameraRefused: false,
+      mainRef: mainRef,
+      sources: sources,
+      sourcesUi: sourcesUi,
+      smallRef: smallOk ? rememberedSmall.ref : null,
+      corner: rememberedSmall.corner,
     );
   }
 
@@ -636,7 +877,13 @@ class LiveSourceNotifier extends Notifier<LiveSourceState> {
   void _set(LiveSourceState next, {bool persist = true}) {
     state = next.copyWith(listed: {...next.listed, ..._enabledIds(next.mix)});
     // while the phone camera stands in for the saved external one, nothing is saved
-    if (persist && !_fellBack) unawaited(ref.read(liveSourceStoreProvider).write(next.video, next.mix));
+    if (persist && !_fellBack) {
+      unawaited(ref.read(liveSourceStoreProvider).write(next.video, next.mix));
+      // the sound chosen is kept on the Box too where it offers to, once per change
+      final sound = soundOn(next.mix);
+      final held = _held;
+      if (held != null && held.offered && sound != held.sound) _saveNext({'sound': sound});
+    }
   }
 
   /// "Sumber video": the phone's (or iPad's) camera or the external camera.
@@ -679,6 +926,177 @@ class LiveSourceNotifier extends Notifier<LiveSourceState> {
       } on Object catch (e) {
         debugPrint('live source restore failed: ${e.runtimeType}');
       }
+    }
+  }
+
+  /// "Gambar utama" before the start (2026.12.1): the phone, or one of the offered saved sources. A source that is not
+  /// offered cannot be picked. [video] follows (the phone, or the external camera); the remembered choice is written.
+  Future<void> selectMain(String pick) async {
+    if (!state.sourcesUi) return;
+    // the small picture cannot also be the main one: the main choice wins and the small one goes back to "Tiada"
+    if (state.smallRef == pick) state = state.copyWith(smallRef: null);
+    if (pick == phoneRef) {
+      await selectVideo(VideoSourceKind.phone);
+      if (state.video == VideoSourceKind.phone) {
+        state = state.copyWith(mainRef: phoneRef);
+        _rememberMain(phoneRef);
+      }
+      return;
+    }
+    final src = _offeredSource(pick);
+    if (src == null) return;
+    final prevRef = state.mainRef;
+    final prevCamera = state.camera;
+    final wasExternal = state.external;
+    // the camera info and the choice move first: the switch to the external camera needs the camera "offered"
+    state = state.copyWith(mainRef: pick, camera: cameraInfoOfSource(src), error: null);
+    if (!wasExternal) {
+      await selectVideo(VideoSourceKind.external);
+      if (state.video != VideoSourceKind.external) {
+        // the picture did not change: the screen goes back to the source really in use
+        state = state.copyWith(mainRef: prevRef, camera: prevCamera);
+        return;
+      }
+    } else if (pick != prevRef) {
+      // another source with the external camera already the picture: its sound facts and its address change
+      _set(state.copyWith(mix: _normalise(state.video, state.mix, state.camera)));
+      final phase = _publisher.current.phase;
+      if (!_publisher.current.isLive && (phase == PublisherPhase.ready || phase == PublisherPhase.idle || phase == PublisherPhase.stopped)) {
+        try {
+          await prepare(recording: _publisher.current.recording.on, frontCamera: _publisher.current.frontCamera);
+        } on Object catch (e) {
+          debugPrint('live main prepare failed: ${e.runtimeType}');
+        }
+      }
+    }
+    _rememberMain(pick);
+  }
+
+  /// "Tukar gambar" during a live the box pulls (2026.12.1, sheet 4F): the phone's camera goes through the engine as
+  /// "Tukar ke telefon" does today; any saved source is asked of the box at once (`POST /api/live/picture`), and when the
+  /// phone's own camera was the picture the engine lets go first. [otherDevice]: the live is another device's, so this
+  /// device only asks the box. Says what happened; a refusal leaves the old choice and carries the box's code.
+  Future<PictureChange> changeMainDuringLive(String target, {bool otherDevice = false}) async {
+    final box = ref.read(liveBoxProvider.notifier);
+    final current = ref.read(liveBoxProvider).picture?.main.ref ?? state.mainRef;
+    if (target == current) return const PictureChange.ok();
+    if (target == phoneRef) {
+      if (otherDevice) return const PictureChange.refused('audio_unsupported');
+      await selectVideo(VideoSourceKind.phone);
+      if (state.video != VideoSourceKind.phone) return const PictureChange.refused('switch_failed');
+      state = state.copyWith(mainRef: phoneRef);
+      _rememberMain(phoneRef);
+      return const PictureChange.ok();
+    }
+    final src = _offeredSource(target);
+    if (src == null && !otherDevice) return const PictureChange.refused('source_not_found');
+    final prevRef = state.mainRef;
+    final prevCamera = state.camera;
+    // this call moved the phone off its own camera (it then sends the saved source's picture)
+    var switched = false;
+    if (!otherDevice) {
+      if (src != null) state = state.copyWith(mainRef: target, camera: cameraInfoOfSource(src), error: null);
+      if (state.video == VideoSourceKind.phone) {
+        await selectVideo(VideoSourceKind.external);
+        if (state.video != VideoSourceKind.external) {
+          state = state.copyWith(mainRef: prevRef, camera: prevCamera);
+          return const PictureChange.refused('switch_failed');
+        }
+        switched = true;
+      }
+    }
+    final result = await box.changeMainPicture(target);
+    if (!result.ok) {
+      if (!otherDevice) {
+        // audit 2 M8: the phone camera goes back on air too, not only the choice on the screen
+        if (switched) await selectVideo(VideoSourceKind.phone);
+        state = state.copyWith(mainRef: prevRef, camera: prevCamera);
+      }
+      return result;
+    }
+    if (!otherDevice) {
+      _set(state.copyWith(mix: _normalise(state.video, state.mix, state.camera)));
+      _rememberMain(target);
+    }
+    return result;
+  }
+
+  /// "Gambar kecil" before the start: [ref] (the phone or an offered saved source; never the main picture), or null for "Tiada".
+  void selectSmall(String? ref) {
+    if (!state.sourcesUi) return;
+    if (ref == null) {
+      state = state.copyWith(smallRef: null);
+      _rememberSmall();
+      return;
+    }
+    if (ref == state.mainRef) return;
+    if (ref != phoneRef && _offeredSource(ref) == null) return;
+    state = state.copyWith(smallRef: ref);
+    _rememberSmall();
+  }
+
+  void _rememberSmall() {
+    unawaited(ref.read(liveSmallStoreProvider).write(state.smallRef, state.corner));
+    // the Box keeps them for every admin where it offers to (13 Dec 2026); an older Box: this phone only
+    if (_held?.smallOffered == true) _saveNext({'small': state.smallRef, 'corner': state.corner});
+  }
+
+  /// "Kedudukan gambar kecil" before the start.
+  void selectCorner(String corner) {
+    if (!const ['tl', 'tr', 'bl', 'br'].contains(corner)) return;
+    state = state.copyWith(corner: corner);
+    _rememberSmall();
+  }
+
+  /// Reads the saved sources again (their states move): kept as they were when the box does not answer.
+  Future<void> refreshSources() async {
+    if (!state.sourcesUi) return;
+    final gateway = ref.read(gatewayProvider);
+    if (gateway == null) return;
+    try {
+      final list = await gateway.listPictureSources();
+      final mine = state.mainRef;
+      // the picture of the screen follows a source that is still there; its facts (sound, state) are the new ones
+      VideoSource? now;
+      for (final x in list) {
+        if (x.id == mine) now = x;
+      }
+      state = state.copyWith(sources: list, camera: now != null && state.external ? cameraInfoOfSource(now) : null);
+    } on Object catch (e) {
+      debugPrint('live sources not read: ${e.runtimeType}');
+    }
+  }
+
+  VideoSource? _offeredSource(String id) {
+    for (final x in state.sources) {
+      if (x.enabled && x.id == id) return x;
+    }
+    return null;
+  }
+
+  void _rememberMain(String main) {
+    unawaited(ref.read(liveMainRefStoreProvider).write(main));
+    // the Box keeps it for every admin where it offers to (2026.12.1); an older Box: this phone only. A small picture the Box
+    // still holds that is now the main one goes back to none in the same write (it refuses two equal pictures).
+    final held = _held;
+    final dropSmall = held != null && held.smallOffered && state.smallRef == null && held.small != null;
+    _saveNext({'picture': main, if (dropSmall) 'small': null});
+  }
+
+  /// What the Box keeps of the next live; null where the provider cannot be built (a bare test container).
+  LiveNext? get _held {
+    try {
+      return ref.read(liveNextProvider);
+    } on Object {
+      return null;
+    }
+  }
+
+  void _saveNext(Map<String, Object?> partial) {
+    try {
+      unawaited(ref.read(liveNextProvider.notifier).save(partial));
+    } on Object {
+      // no Box record to write to: the phone keeps it
     }
   }
 
@@ -783,7 +1201,9 @@ class LiveSourceNotifier extends Notifier<LiveSourceState> {
   Future<ExternalCameraSource?> cameraSource() async {
     final gateway = ref.read(gatewayProvider);
     if (gateway == null) return null;
-    final url = await gateway.liveCameraSource();
+    // a saved source other than the upgraded camera has its own address route; the old one is for source `external`
+    final id = state.mainRef;
+    final url = state.sourcesUi && state.external && id != legacySourceId ? await gateway.liveSourceAddress(id) : await gateway.liveCameraSource();
     if (url.isEmpty) return null;
     final settings = ref.read(settingsProvider).value?.value;
     final f = settings?['liveCamera'];
@@ -996,6 +1416,29 @@ class AudioRowModel {
     this.rowMute = false,
     this.on = true,
   });
+
+  /// This row as a choice of the one sound (the Bunyi card): chosen when it is on, otherwise a tap chooses it.
+  AudioRowModel asChoice() => AudioRowModel(
+    id: id,
+    name: name,
+    volume: volume,
+    level: level,
+    status: status,
+    tone: tone,
+    chip: chip,
+    hint: hint,
+    removable: false,
+    slider: slider,
+    mute: mute,
+    dim: dim,
+    manual: manual,
+    readOnly: readOnly,
+    lift: lift,
+    toggle: on,
+    toggleEnabled: true,
+    rowMute: rowMute,
+    on: on,
+  );
 
   /// "Naikkan suara perlahan" on or off; null = this row has no such switch.
   final bool? lift;

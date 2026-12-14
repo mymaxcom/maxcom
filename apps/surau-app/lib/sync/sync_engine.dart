@@ -249,7 +249,7 @@ class SyncEngine {
   final void Function()? onRevoked;
 
   /// A 401 on the located base: the caller clears the session.
-  final void Function()? onSessionExpired;
+  final void Function(SyncLink link)? onSessionExpired;
 
   /// A base answered but this device holds no session there (the offline
   /// session, or a cloud session when the box is back): unlock silently.
@@ -749,7 +749,7 @@ class SyncEngine {
         await _wipeRevoked();
         return _view;
       }
-      onSessionExpired?.call();
+      onSessionExpired?.call(link);
       _emit(
         _view.copyWith(lastError: 'session_expired', state: SyncState.idle),
       );
@@ -822,7 +822,7 @@ class SyncEngine {
           await _wipeRevoked();
           return false;
         }
-        onSessionExpired?.call();
+        onSessionExpired?.call(link);
         _emit(
           _view.copyWith(lastError: 'session_expired', state: SyncState.idle),
         );

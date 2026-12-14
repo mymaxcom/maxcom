@@ -115,6 +115,7 @@ class _HadisDetailPanelState extends ConsumerState<HadisDetailPanel> {
       AddFailure.tooLong => s.hadisAddTooLong,
       AddFailure.limitReached => s.hadisAddLimit(maxSaved),
       AddFailure.sourceUnavailable => s.hadisAddUnavailable,
+      AddFailure.sourceGone => s.hadisSourceGone,
       AddFailure.forbidden => s.errorForbidden,
       _ => r.message ?? s.errorUnknown,
     });
@@ -248,7 +249,11 @@ class _HadisDetailPanelState extends ConsumerState<HadisDetailPanel> {
             const Icon(Icons.cloud_off_rounded, size: 36, color: SurauColors.outline),
             const SizedBox(height: 12),
             Text(
-              state.detailError is BoxUnreachable ? s.errorBoxUnreachable : s.loadFailed,
+              switch (state.detailError) {
+                BoxUnreachable() => s.errorBoxUnreachable,
+                BoxError(status: 404, code: 'source_gone') => s.hadisSourceGone,
+                _ => s.loadFailed,
+              },
               textAlign: TextAlign.center,
               style: text.bodyLarge,
             ),
@@ -269,6 +274,7 @@ class _HadisDetailPanelState extends ConsumerState<HadisDetailPanel> {
     final itemId = d.savedItemId ?? providerItemId(d.id);
     final item = list.items.where((x) => x.providerId == d.id).firstOrNull;
     final updated = saved && list.updates.contains(item?.id ?? itemId);
+    final gone = saved && list.gone.contains(item?.id ?? itemId);
     final isLong = d.length == 'long';
     final short = d.attributionShort ?? d.attributionAr;
 
@@ -485,6 +491,15 @@ class _HadisDetailPanelState extends ConsumerState<HadisDetailPanel> {
               ],
             ),
           ),
+        ),
+      ],
+      if (gone) ...[
+        const SizedBox(height: 12),
+        HadisNote(
+          key: const ValueKey('hadis-gone-note'),
+          tone: HadisNoteTone.gold,
+          icon: Icons.link_off_rounded,
+          child: Text(s.hadisGoneNote),
         ),
       ],
       if (updated) ...[

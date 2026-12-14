@@ -323,13 +323,38 @@ void main() {
       await reveal(tester, byK('hadis-down-hadeethenc-66512'));
       await tester.tap(byK('hadis-down-hadeethenc-66512'));
       await settle(tester);
-      expect(find.text('Susun semula perlukan sambungan ke MAXCOM'), findsOneWidget);
+      expect(find.text('Susun semula memerlukan sambungan ke MAXCOM'), findsOneWidget);
     });
 
-    testWidgets('offline: Cari hadis is disabled, the help line shows, Tambah sendiri stays', (tester) async {
-      final (h, _) = await open(tester, _list, setup: (b) => b.online = false);
+    testWidgets('offline with the box catalog filled: Cari hadis stays open, no help line', (tester) async {
+      await open(tester, _list, setup: (b) => b.online = false);
+      expect(tester.widget<FilledButton>(byK('hadis-cari')).onPressed, isNotNull);
+      expect(find.textContaining('Cari hadis memerlukan internet'), findsNothing);
+    });
+
+    testWidgets('a hadis HadeethEnc removed shows its tag and no text-update tag', (tester) async {
+      await open(tester, _list, setup: (b) {
+        b.updates.clear();
+        b.updates.add({
+          'itemId': 'hadeethenc-66512',
+          'providerId': '66512',
+          'foundAt': _t,
+          'changed': ['gone'],
+          'gone': true,
+          'preview': {'title': 'T', 'textMs': '', 'textAr': '', 'gradeAr': ''},
+        });
+      });
+      expect(find.text('Dibuang di HadeethEnc'), findsOneWidget);
+      expect(find.text('Teks dikemas kini'), findsNothing);
+    });
+
+    testWidgets('offline with an empty catalog: Cari hadis is disabled, the help line shows, Tambah sendiri stays', (tester) async {
+      final (h, _) = await open(tester, _list, setup: (b) {
+        b.online = false;
+        b.entries = 0;
+      });
       expect(tester.widget<FilledButton>(byK('hadis-cari')).onPressed, isNull);
-      expect(find.textContaining('Cari hadis perlukan internet'), findsOneWidget);
+      expect(find.textContaining('Cari hadis memerlukan internet'), findsOneWidget);
       expect(tester.widget<OutlinedButton>(byK('hadis-tambah')).onPressed, isNotNull);
       expect(find.text('MAXCOM tiada internet.', findRichText: true), findsNothing);
       await reveal(tester, byK('hadis-switch-hadeethenc-66512'));
@@ -444,7 +469,7 @@ void main() {
       await search.openCategory('88');
       await settle(tester);
       expect(find.textContaining('Islam itu dibina'), findsOneWidget);
-      expect(find.text('Sudah di kiosk'), findsOneWidget);
+      expect(find.text('Sudah di skrin TV'), findsOneWidget);
       expect(byK('hadis-cat-header'), findsOneWidget);
       expect(find.textContaining('Nama asal dari API'), findsOneWidget);
       await tester.tap(find.textContaining('Islam itu dibina'));
@@ -511,10 +536,30 @@ void main() {
       expect(h.location, _cari);
     });
 
+    testWidgets('offline with the box catalog filled: browse and search work, a short note says where from', (tester) async {
+      final (_, box) = await open(tester, _cari, setup: (b) => b.online = false);
+      expect(byK('hadis-offline-card'), findsNothing);
+      expect(byK('hadis-catalog-offline-note'), findsOneWidget);
+      expect(find.textContaining('salinan senarai HadeethEnc di MAXCOM (232 hadis)'), findsOneWidget);
+      expect(find.text('Carian memerlukan internet'), findsNothing);
+      await tester.enterText(find.byType(TextField).first, 'niat');
+      await tester.pump(const Duration(milliseconds: 600));
+      await settle(tester);
+      expect(box.searches, isNotEmpty);
+    });
+
+    testWidgets('online: no offline note', (tester) async {
+      await open(tester, _cari);
+      expect(byK('hadis-catalog-offline-note'), findsNothing);
+    });
+
     testWidgets('offline: the Carian perlukan internet card with its two ways out', (tester) async {
-      final (h, _) = await open(tester, _cari, setup: (b) => b.online = false);
+      final (h, _) = await open(tester, _cari, setup: (b) {
+        b.online = false;
+        b.entries = 0;
+      });
       expect(byK('hadis-offline-card'), findsOneWidget);
-      expect(find.text('Carian perlukan internet'), findsOneWidget);
+      expect(find.text('Carian memerlukan internet'), findsOneWidget);
       await matchesAtEverySize(tester, h, 'hadis_search_offline');
       await tester.tap(byK('hadis-offline-retry'));
       await settle(tester);
@@ -546,7 +591,7 @@ void main() {
     testWidgets('shows text, Arabic, grade, attribution, categories, long note, preview', (tester) async {
       final (h, _) = await open(tester, detail);
       expect(find.textContaining('HADIS 66513'), findsOneWidget);
-      expect(find.text('Terjemahan Bahasa Melayu'), findsOneWidget);
+      expect(find.text('Terjemahan bahasa Melayu'), findsOneWidget);
       await reveal(tester, byK('hadis-long-note'));
       expect(find.textContaining('aksara'), findsOneWidget);
       expect(byK('hadis-detail-preview'), findsOneWidget);
@@ -559,7 +604,7 @@ void main() {
       await settle(tester);
       expect(box.added, ['66513']);
       expect(byK('hadis-saved'), findsOneWidget);
-      expect(find.text('Hadis ditambah ke kiosk'), findsOneWidget);
+      expect(find.text('Hadis ditambah ke skrin TV'), findsOneWidget);
     });
 
     testWidgets('a refusal says why in BM and adds nothing', (tester) async {
@@ -574,10 +619,53 @@ void main() {
       expect(byK('hadis-saved'), findsNothing);
     });
 
-    testWidgets('offline: the add button is disabled with the line under it', (tester) async {
-      await open(tester, detail, setup: (b) => b.online = false);
+    testWidgets('offline with the box catalog filled: Tambah ke kiosk still adds', (tester) async {
+      final (_, box) = await open(tester, detail, setup: (b) => b.online = false);
+      expect(tester.widget<FilledButton>(byK('hadis-add')).onPressed, isNotNull);
+      await tester.tap(byK('hadis-add'));
+      await settle(tester);
+      expect(box.added, ['66513']);
+    });
+
+    testWidgets('a hadis HadeethEnc removed: add says so, never needs internet', (tester) async {
+      final (h, _) = await open(tester, detail);
+      h.handlers['POST /api/hadis/add'] = (_) async => jsonResponse(404, {
+        'errors': ['Hadis ini sudah tiada di HadeethEnc'],
+        'code': 'source_gone',
+      });
+      await tester.tap(byK('hadis-add'));
+      await settle(tester);
+      expect(find.text('Hadis ini sudah dibuang daripada HadeethEnc.'), findsOneWidget);
+      expect(find.textContaining('memerlukan internet'), findsNothing);
+      expect(find.textContaining('tidak dapat mencapai'), findsNothing);
+      expect(byK('hadis-saved'), findsNothing);
+    });
+
+    testWidgets('a saved hadis HadeethEnc removed: note for the Pentadbir, no review button', (tester) async {
+      await open(tester, '/content/hadis/cari/66512', setup: (b) {
+        b.updates.clear();
+        b.updates.add({
+          'itemId': 'hadeethenc-66512',
+          'providerId': '66512',
+          'foundAt': _t,
+          'changed': ['gone'],
+          'gone': true,
+          'preview': {'title': 'T', 'textMs': '', 'textAr': '', 'gradeAr': ''},
+        });
+      });
+      await reveal(tester, byK('hadis-gone-note'));
+      expect(find.textContaining('Pentadbir menentukan'), findsOneWidget);
+      expect(byK('hadis-review-update'), findsNothing);
+      expect(byK('hadis-update-note'), findsNothing);
+    });
+
+    testWidgets('offline with an empty catalog: the add button is disabled with the line under it', (tester) async {
+      await open(tester, detail, setup: (b) {
+        b.online = false;
+        b.entries = 0;
+      });
       expect(tester.widget<FilledButton>(byK('hadis-add')).onPressed, isNull);
-      expect(find.text('Tambah perlukan internet melalui MAXCOM.'), findsOneWidget);
+      expect(find.text('Tambah memerlukan internet melalui MAXCOM.'), findsOneWidget);
     });
 
     testWidgets('saved: Buang asks, removes, and the add button comes back', (tester) async {
@@ -607,7 +695,7 @@ void main() {
       expect(find.text('Teks dikemas kini di HadeethEnc'), findsOneWidget);
       expect(find.text('Teks baharu dari HadeethEnc.'), findsOneWidget);
       await expectLater(find.byWidget(h.app), matchesGoldenFile('hadis_update_dialog_phone.png'));
-      await tester.tap(find.text('Kekal teks lama'));
+      await tester.tap(find.text('Kekalkan teks lama'));
       await settle(tester);
       expect(box.accepted, 0);
       await reveal(tester, byK('hadis-review-update'));

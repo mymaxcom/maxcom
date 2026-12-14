@@ -18,6 +18,8 @@ export type RelayQuality = 'full' | 'low';
 
 /** B6: the H.264 encoders the low step can use; the first that works on the box is probed by lowEncoder.ts. */
 export type LowEncoder = 'h264_qsv' | 'h264_mf' | 'libx264';
+/** O6: the encoder's own failure lines (not the muxer or network lines that carry the encoder's name). */
+const HW_ENCODER_ERROR = /Invalid FrameType|Error submitting (?:a |the )?video frame to the encoder|Error (?:while )?(?:opening|initializing) (?:the )?encoder|Error sending frames to the encoder|Could not open encoder|Error during encoding/i;
 const LOW_ENCODERS: ReadonlySet<string> = new Set(['h264_qsv', 'h264_mf', 'libx264']);
 
 /** LiveStatus['relay'] plus the ffmpeg progress numbers (the extra fields are optional for readers). */
@@ -30,6 +32,8 @@ export interface RelayStatus {
   dropFrames: number | null;
   /** B6: seconds the output is behind real time in the current run (null before two progress samples and after a restart). */
   behindSeconds: number | null;
+  /** Output seconds per wall second over the last few seconds (ffmpeg's own `speed` is the average of the whole run); null while the run is too young. */
+  recentSpeed?: number | null;
   /** B6: `low` while the 480p ladder step is in use (a `low` request without an encoder stays `full`). */
   quality: RelayQuality;
   /** The planned quality restarts among `restarts` (not failures; the app's reconnect count leaves them out). */
@@ -248,6 +252,45 @@ export class LagWindow {
   }
 }
 
+const RECENT_SHORT_MS = 5_000;
+const RECENT_LONG_MS = 10_000;
+const RECENT_SAMPLE_MS = 500;
+
+/**
+ * The recent speed of a run: output time gained per wall second over the last 5 s and over the last 10 s, the larger of
+ * the two. ffmpeg's `speed=` is the average since the run began, so an hour of 1.0 hides a run that has just fallen
+ * behind; and one stalled second (a rate of 0.8 over 5 s, 0.9 over 10 s) is not a Box in trouble. Both windows must read
+ * low for the speed to read low. Null until a sample 10 s old exists.
+ */
+export class RecentRate {
+  private samples: Array<{ t: number; us: number }> = [];
+
+  add(t: number, us: number): void {
+    const last = this.samples[this.samples.length - 1];
+    if (last !== undefined && t - last.t < RECENT_SAMPLE_MS) return;
+    this.samples.push({ t, us });
+    // the second sample already older than the long window makes the first one useless
+    while (this.samples.length > 1 && t - this.samples[1]!.t >= RECENT_LONG_MS) this.samples.shift();
+  }
+
+  speed(t: number, us: number): number | null {
+    const short = this.rate(t, us, RECENT_SHORT_MS);
+    const long = this.rate(t, us, RECENT_LONG_MS);
+    return short === null || long === null ? null : Math.max(short, long);
+  }
+
+  reset(): void {
+    this.samples = [];
+  }
+
+  private rate(t: number, us: number, windowMs: number): number | null {
+    let from: { t: number; us: number } | null = null;
+    for (const s of this.samples) if (t - s.t >= windowMs) from = s;
+    if (from === null) return null;
+    return (us - from.us) / 1e6 / ((t - from.t) / 1000);
+  }
+}
+
 function parseNumber(value: string): number | null {
   const m = /^\s*([0-9]+(?:\.[0-9]+)?)/.exec(value);
   return m ? Number(m[1]) : null;
@@ -274,9 +317,12 @@ export class Relay {
   private outSamples = 0;
   /** B12: the run's lag samples of the last 10 minutes. */
   private readonly lags = new LagWindow();
+  private readonly recent = new RecentRate();
   /** B6: set by setQuality while a run is alive: its end is planned, not a failure. */
   private plannedEnd = false;
   private plannedRestarts = 0;
+  /** Set by the capability guard: every later run copies the picture (see stepDownToCopy). */
+  private forceCopy = false;
   private startOpts: RelayStartOptions | null = null;
   private stderrTail: string[] = [];
   private started = false;
@@ -310,6 +356,7 @@ export class Relay {
       speed: this.speed,
       dropFrames: this.dropFrames,
       behindSeconds: this.behind(),
+      recentSpeed: this.outSamples < 2 ? null : this.recent.speed(this.now(), this.outLastUs),
       quality: this.effectiveQuality(),
       plannedRestarts: this.plannedRestarts,
       stderrTail: [...this.stderrTail],
@@ -334,6 +381,7 @@ export class Relay {
     this.outLastUs = 0;
     this.outSamples = 0;
     this.lags.reset();
+    this.recent.reset();
   }
 
   private effectiveQuality(): RelayQuality {
@@ -354,6 +402,24 @@ export class Relay {
       this.line(`quality ${q}: restarting`);
       this.killChild();
     }
+  }
+
+  /**
+   * The capability guard: a re-encoding YouTube run had sustained trouble, so the rest of this live is relayed as it is
+   * (copy). The live run ends and the next starts at once, like a quality change. Never back up; false when there is
+   * nothing to step down (not started, already copy, stopped).
+   */
+  stepDownToCopy(): boolean {
+    const o = this.startOpts;
+    if (!this.started || this.stopped || this.kind !== 'youtube' || this.forceCopy || o === null || o.relayVideo !== 'reencode') return false;
+    this.forceCopy = true;
+    const c = this.child;
+    if (c !== null && c.exitCode === null && c.signalCode === null) {
+      this.plannedEnd = true;
+      this.line('capability guard: re-encode stepped down to copy, restarting');
+      this.killChild();
+    }
+    return true;
   }
 
   /** Begins relaying in the background. Never throws; problems show in status(). */
@@ -475,13 +541,14 @@ export class Relay {
       return [...head, '-c:v', 'copy', '-af', 'aresample=async=1:first_pts=0', '-c:a', 'libopus', '-b:a', '96k', '-ar', '48000', '-ac', '2', '-f', 'rtsp', '-rtsp_transport', 'tcp', out];
     }
     const kbps = Math.round(opts.maxBitrateKbps);
-    const lift = opts.relayVideo === 'reencode' ? BRIGHTNESS_FILTER[opts.brightness ?? 'normal'] : null;
+    const relayVideo = this.forceCopy ? 'copy' : opts.relayVideo;
+    const lift = relayVideo === 'reencode' ? BRIGHTNESS_FILTER[opts.brightness ?? 'normal'] : null;
     const lowEnc = this.quality === 'low' && opts.lowEncoder !== undefined && LOW_ENCODERS.has(opts.lowEncoder) ? opts.lowEncoder : null;
     const video =
       lowEnc !== null
         ? [
             '-vf',
-            opts.relayVideo === 'reencode' && lift !== null ? `${lift},scale=-2:480` : 'scale=-2:480',
+            relayVideo === 'reencode' && lift !== null ? `${lift},scale=-2:480` : 'scale=-2:480',
             '-c:v',
             lowEnc,
             '-b:v',
@@ -496,7 +563,7 @@ export class Relay {
             lowEnc === 'h264_qsv' ? 'nv12' : 'yuv420p',
             ...(lowEnc === 'libx264' ? ['-preset', 'veryfast', '-tune', 'zerolatency'] : []),
           ]
-        : opts.relayVideo === 'reencode'
+        : relayVideo === 'reencode'
         ? // a keyframe every 2 s whatever the frame rate (-g 60 is 2.4 s at 25 fps), none on scene cuts, CBR signalled (YouTube's encoder guidance)
           [...(lift === null ? [] : ['-vf', lift]), '-c:v', 'libx264', '-preset', 'veryfast', '-tune', 'zerolatency', '-force_key_frames', 'expr:gte(t,n_forced*2)', '-sc_threshold', '0', '-x264-params', 'nal-hrd=cbr', '-b:v', `${kbps}k`, '-minrate', `${kbps}k`, '-maxrate', `${kbps}k`, '-bufsize', `${kbps * 2}k`, '-pix_fmt', 'yuv420p']
         : ['-c:v', 'copy'];
@@ -559,6 +626,7 @@ export class Relay {
     const windowMs = this.o.windowMs ?? 300_000;
     const stableMs = this.o.stableMs ?? 60_000;
     let exits: number[] = [];
+    let run = opts;
     while (!this.stopped) {
       if (!(await this.waitReady())) {
         if (!this.stopped) this.lastError = 'ingest_not_ready';
@@ -571,7 +639,7 @@ export class Relay {
         // the relay and the kiosk audio leg are ffmpeg on this box: loopback only
         await this.o.api.authUserAdd({ user: this.user, pass: this.pass, permissions: this.permissions(), ips: ['127.0.0.1', '::1'] });
         const t0 = this.now();
-        reason = await this.runOnce(opts);
+        reason = await this.runOnce(run);
         ranMs = this.now() - t0;
         this.resetBehind();
       } catch {
@@ -612,6 +680,14 @@ export class Relay {
       }
       this.restarts++;
       this.state = 'retrying';
+      // O6: the hardware encoder of the low step died of its own error (QSV "Invalid FrameType:0" on one frame): the next
+      // run uses software x264 at once, so one bad frame does not cost a back-off and a second crash
+      if (this.quality === 'low' && (run.lowEncoder === 'h264_qsv' || run.lowEncoder === 'h264_mf') && this.stderrTail.some((l) => HW_ENCODER_ERROR.test(l))) {
+        run = { ...run, lowEncoder: 'libx264' };
+        this.startOpts = run;
+        this.line('low encoder failed: continuing with libx264');
+        continue;
+      }
       await this.sleep(Math.min(max, base * 2 ** (exits.length - 1)));
     }
   }
@@ -725,6 +801,7 @@ export class Relay {
             }
             this.outLastUs = n;
             this.outSamples++;
+            this.recent.add(this.now(), n);
             if (this.outSamples >= 2) {
               const t = this.now();
               this.lags.add(t, this.lagAt(t));
@@ -749,6 +826,8 @@ export class Relay {
       proc.on('error', (e: NodeJS.ErrnoException) => {
         const msg = this.redact(`spawn ${e.code ?? 'error'}`).text;
         this.line(`process error: ${msg}`);
+        // V8: an error of a child that started (a failed kill, a pipe) is not its end: the run waits for `close`
+        if (proc.pid !== undefined) return;
         lastLine = msg;
         finish(msg);
       });

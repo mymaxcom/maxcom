@@ -504,11 +504,12 @@ describe('A11: the bitrate default', () => {
 
   it('the relay always gets 3500, a stored value is ignored', async () => {
     const r = await rig();
-    const cap = (v: unknown): number => (r.s as unknown as { relayMaxKbps: (x: unknown) => number }).relayMaxKbps(v);
-    expect(cap(undefined)).toBe(3500);
-    expect(cap(5000)).toBe(3500);
-    expect(cap(0)).toBe(3500);
-    expect(cap(-1)).toBe(3500);
+    const cap = (): number => (r.s as unknown as { maxBitrateKbps: () => number }).maxBitrateKbps();
+    expect(cap()).toBe(3500);
+    for (const v of [5000, 1000, 8000]) {
+      putFeature(r.h.app.surau.db, 'liveYoutube', { maxBitrateKbps: v }, 'test', undefined, 'sdm');
+      expect(cap()).toBe(3500);
+    }
   });
 });
 

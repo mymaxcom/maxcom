@@ -25,8 +25,7 @@ import 'package:web/web.dart' as web;
 
 import '../../l10n/generated/s.dart';
 import '../../l10n/s_lookup.dart';
-import '../shell/live_camera_gateway.dart'
-    show AudioSourceMix, LiveAudioMix;
+import '../shell/live_camera_gateway.dart' show AudioSourceMix, LiveAudioMix;
 import 'android_publisher.dart' show PublisherException;
 import 'publisher.dart';
 import 'recordings_store.dart';
@@ -45,6 +44,9 @@ abstract class CaptureStream {
   /// screen locks or the tab goes away).
   Stream<void> get ended;
   bool get hasEnded;
+
+  /// Whether the capture carries a picture (an external-camera live holds the microphone alone).
+  bool get hasVideo;
   void setAudioEnabled(bool enabled);
 
   /// Stops every track (the camera light goes off).
@@ -83,6 +85,7 @@ abstract class PeerLink {
   Future<OfferResult> createOffer(
     CaptureStream s, {
     required int maxBitrateBps,
+    bool videoOnly = false,
   });
   Future<void> applyAnswer(String sdp);
 
@@ -123,8 +126,11 @@ typedef AudioChanger = Future<void> Function(LiveAudioMix mix);
 /// camera; a mid-live switch) and [avOffsetMs] (the hand-set offset of the
 /// iPad microphone, 0 to 2000 ms in steps of 50). A tear-off of
 /// `BoxGatewayLiveCamera.changeLiveAudio` fits it.
-typedef AudioChangeSender =
-    Future<void> Function(LiveAudioMix mix, {String? video, int? avOffsetMs});
+typedef AudioChangeSender = Future<void> Function(
+  LiveAudioMix mix, {
+  String? video,
+  int? avOffsetMs,
+});
 
 /// Stores the fallback "Imbangan masa audio" of an added source (`deviceMic`
 /// or `boxInput`, 0 to 2000 ms) in the camera settings.
@@ -179,7 +185,14 @@ abstract class PageEnv {
 
 // ---- the publisher ----
 
-class WebPublisher implements LivePublisher, LiveMicControl, LiveLiftControl, LiveRecordingControl {
+class WebPublisher
+    implements
+        LivePublisher,
+        LiveMicControl,
+        LiveLiftControl,
+        LiveRecordingControl,
+        LivePreparedRelease,
+        LivePictureTrackControl {
   WebPublisher({
     this.tokenProvider,
     Uri? box,
@@ -280,6 +293,17 @@ class WebPublisher implements LivePublisher, LiveMicControl, LiveLiftControl, Li
   bool _live = false;
   int _epoch = 0;
   String _whip = whipPath;
+
+  /// The second WHIP of the phone as the small picture (`/api/live/whip?track=picture`) and what it holds while open.
+  static const String pictureTrackPath = '/api/live/whip?track=picture';
+  String _pictureWhip = '';
+  PeerLink? _picturePeer;
+  String? _pictureLocation;
+  bool _pictureOpening = false;
+
+  /// The camera the small picture opened for itself (the main capture holds no picture); stopped with the picture track.
+  CaptureStream? _pictureCapture;
+  StreamSubscription<String>? _pictureSub;
   String _label = 'siaran';
   String? _sessionId;
   int _attempt = 0;
@@ -363,7 +387,11 @@ class WebPublisher implements LivePublisher, LiveMicControl, LiveLiftControl, Li
     _emit(_state.copyWith(warnings: next));
   }
 
-  static Map<String, Object?> constraintsFor({required bool front, String? micId, bool agc = true}) => {
+  static Map<String, Object?> constraintsFor({
+    required bool front,
+    String? micId,
+    bool agc = true,
+  }) => {
     'video': {
       'facingMode': front ? 'user' : 'environment',
       // Always a 16:9 1280x720 track, whatever way the device is held. Where
@@ -461,9 +489,10 @@ class WebPublisher implements LivePublisher, LiveMicControl, LiveLiftControl, Li
 
   /// The iPad microphone alone (an added source of the box's mix): raw, for
   /// a PA, like the camera capture's audio.
-  static Map<String, Object?> micConstraints({String? micId, bool agc = true}) => {
-    'audio': _audioConstraints(micId, agc),
-  };
+  static Map<String, Object?> micConstraints({
+    String? micId,
+    bool agc = true,
+  }) => {'audio': _audioConstraints(micId, agc)};
 
   void _swapCapture(CaptureStream cap) {
     final old = _capture;
@@ -486,9 +515,10 @@ class WebPublisher implements LivePublisher, LiveMicControl, LiveLiftControl, Li
       // A box-pulled live shows no picture on this device (build 4) but still receives the stream to record it:
       // a detached, muted video element keeps the received tracks flowing without drawing anything.
       if (_extMode && n != null) {
-        final sink = _sink ??= (web.document.createElement('video') as web.HTMLVideoElement)
-          ..autoplay = true
-          ..setAttribute('playsinline', '');
+        final sink = _sink ??=
+            (web.document.createElement('video') as web.HTMLVideoElement)
+              ..autoplay = true
+              ..setAttribute('playsinline', '');
         sink.muted = true;
         sink.srcObject = n as web.MediaStream?;
         unawaited(sink.play().toDart.catchError((Object _) => null));
@@ -555,6 +585,7 @@ class WebPublisher implements LivePublisher, LiveMicControl, LiveLiftControl, Li
     }
     if (_live) return;
     final path = _whipTarget(t.ingestUrl);
+    _pictureWhip = t.pictureUrl == pictureTrackPath ? pictureTrackPath : '';
     _live = true;
     _epoch++;
     final epoch = _epoch;
@@ -589,6 +620,8 @@ class WebPublisher implements LivePublisher, LiveMicControl, LiveLiftControl, Li
       return;
     }
     await _startRecording(epoch);
+    // a stop came while the recording was being set up: this start is over, nothing goes on air
+    if (!_active(epoch)) return;
     _tick = Timer.periodic(const Duration(seconds: 1), (_) => _onTick(epoch));
     _emit(_state.copyWith(phase: PublisherPhase.live));
     await _connectOnce(epoch);
@@ -614,6 +647,113 @@ class WebPublisher implements LivePublisher, LiveMicControl, LiveLiftControl, Li
       u.port == _origin.port;
 
   bool _active(int epoch) => _live && epoch == _epoch;
+
+  // ---- the second WHIP: the phone as the small picture ----
+
+  @override
+  bool get pictureTrackOpen => _picturePeer != null;
+
+  @override
+  Future<bool> openPictureTrack() async {
+    if (!_live || _pictureWhip.isEmpty) return false;
+    if (_picturePeer != null) return true;
+    if (_pictureOpening) return false;
+    _pictureOpening = true;
+    final epoch = _epoch;
+    PeerLink? peer;
+    CaptureStream? own;
+    try {
+      var source = _capture;
+      if (source == null || source.hasEnded || !source.hasVideo) {
+        // a saved-source main holds the microphone alone: the small picture opens the back camera for itself
+        own = await _getUserMedia({
+          'video': constraintsFor(front: false)['video'],
+        });
+        source = own;
+        if (!_active(epoch) || _picturePeer != null) {
+          own.stop();
+          return false;
+        }
+      }
+      peer = _peerFactory();
+      final offer = await peer.createOffer(
+        source,
+        maxBitrateBps: maxBitrateKbps * 1000,
+        videoOnly: true,
+      );
+      final token = await tokenProvider?.call();
+      final reply = await _fetch(
+        WhipRequest('POST', _pictureWhip, {
+          'Content-Type': 'application/sdp',
+          if (token != null && token.isNotEmpty)
+            'Authorization': 'Bearer $token',
+        }, body: offer.sdp),
+      ).timeout(const Duration(seconds: 10));
+      final location = _safeLocation(reply.location, allowPictureQuery: true);
+      if (!_active(epoch) || (reply.status != 201 && reply.status != 200)) {
+        peer.close();
+        own?.stop();
+        if (location != null) unawaited(_deleteWhip(location));
+        return false;
+      }
+      _pictureLocation = location;
+      _picturePeer = peer;
+      _pictureCapture = own;
+      final opened = peer;
+      unawaited(_pictureSub?.cancel());
+      _pictureSub = peer.connectionStates.listen(
+        (st) => _onPictureConnection(opened, st),
+      );
+      await peer.applyAnswer(reply.body);
+      return true;
+    } catch (_) {
+      peer?.close();
+      own?.stop();
+      if (identical(_picturePeer, peer)) {
+        final loc = _pictureLocation;
+        _picturePeer = null;
+        _pictureLocation = null;
+        _pictureCapture = null;
+        unawaited(_pictureSub?.cancel());
+        _pictureSub = null;
+        if (loc != null) unawaited(_deleteWhip(loc));
+      }
+      return false;
+    } finally {
+      _pictureOpening = false;
+    }
+  }
+
+  /// A picture peer that failed or closed is let go (its Location deleted) so the next status reopens it.
+  void _onPictureConnection(PeerLink peer, String st) {
+    if ((st != 'failed' && st != 'closed') || !identical(peer, _picturePeer))
+      return;
+    final loc = _pictureLocation;
+    final cam = _pictureCapture;
+    _picturePeer = null;
+    _pictureLocation = null;
+    _pictureCapture = null;
+    unawaited(_pictureSub?.cancel());
+    _pictureSub = null;
+    peer.close();
+    cam?.stop();
+    if (loc != null) unawaited(_deleteWhip(loc));
+  }
+
+  @override
+  Future<void> closePictureTrack() async {
+    final peer = _picturePeer;
+    final loc = _pictureLocation;
+    final cam = _pictureCapture;
+    _picturePeer = null;
+    _pictureLocation = null;
+    _pictureCapture = null;
+    unawaited(_pictureSub?.cancel());
+    _pictureSub = null;
+    peer?.close();
+    cam?.stop();
+    if (loc != null) await _deleteWhip(loc);
+  }
 
   // ---- the kiosk leg (WHIP) ----
 
@@ -750,10 +890,23 @@ class WebPublisher implements LivePublisher, LiveMicControl, LiveLiftControl, Li
   }
 
   /// A same-origin `/api/live/whip/<id>` path, or null.
-  String? _safeLocation(String? loc, {String base = whipPath}) {
+  String? _safeLocation(
+    String? loc, {
+    String base = whipPath,
+    bool allowPictureQuery = false,
+  }) {
     if (loc == null || loc.isEmpty) return null;
     final u = Uri.tryParse(loc);
     if (u == null) return null;
+    // the Location of the picture track carries its query (`?track=picture`) and nothing else
+    if (allowPictureQuery &&
+        u.hasQuery &&
+        u.query == 'track=picture' &&
+        (!u.hasAuthority || _sameOrigin(u)) &&
+        RegExp('^${RegExp.escape(base)}/[A-Za-z0-9._~-]{1,128}\$')
+            .hasMatch(u.path)) {
+      return '${u.path}?track=picture';
+    }
     if (u.hasAuthority && !_sameOrigin(u)) return null;
     if (!RegExp('^${RegExp.escape(base)}/[A-Za-z0-9._~-]{1,128}\$')
         .hasMatch(u.path)) {
@@ -816,6 +969,8 @@ class WebPublisher implements LivePublisher, LiveMicControl, LiveLiftControl, Li
   Future<void> _startRecording(int epoch) async {
     if (!_recordingOn) return;
     final free = await _freeBytes();
+    // stopped meanwhile: no piece is begun on a capture that is being let go
+    if (!_active(epoch)) return;
     if (free != null && free < _stopBytes) {
       _recError = 'storage_low';
       _recStopped = true;
@@ -931,7 +1086,12 @@ class WebPublisher implements LivePublisher, LiveMicControl, LiveLiftControl, Li
         // the reader exists only for the recording: it is closed with it
         await _closeReceiver();
         _releaseSink();
-        _setExt(_ext.copyWith(recording: ExternalRecording.off, preview: ExternalPreview.idle));
+        _setExt(
+          _ext.copyWith(
+            recording: ExternalRecording.off,
+            preview: ExternalPreview.idle,
+          ),
+        );
       }
       return;
     }
@@ -1078,7 +1238,9 @@ class WebPublisher implements LivePublisher, LiveMicControl, LiveLiftControl, Li
     final front = !_front;
     final CaptureStream next;
     try {
-      next = await _openCapture((id) => constraintsFor(front: front, micId: id, agc: _agc));
+      next = await _openCapture(
+        (id) => constraintsFor(front: front, micId: id, agc: _agc),
+      );
     } catch (_) {
       return; // the camera stays as it was
     }
@@ -1198,6 +1360,7 @@ class WebPublisher implements LivePublisher, LiveMicControl, LiveLiftControl, Li
     await _peerSub?.cancel();
     peer?.close();
     if (loc != null) await _deleteWhip(loc);
+    await closePictureTrack();
     try {
       await _wake?.release();
     } catch (_) {}
@@ -1214,6 +1377,32 @@ class WebPublisher implements LivePublisher, LiveMicControl, LiveLiftControl, Li
         warnings: const {},
       ),
     );
+  }
+
+  /// Audit 2 M7: the camera and microphone a prepare opened are let go when no live uses them (the Live page was
+  /// left): the browser's capture mark goes off. Does nothing during a live, a start or a stop. Never throws.
+  @override
+  Future<void> releasePrepared() async {
+    final p = _state.phase;
+    if (_live ||
+        (p != PublisherPhase.ready &&
+            p != PublisherPhase.error &&
+            p != PublisherPhase.stopped))
+      return;
+    try {
+      final cap = _capture;
+      _capture = null;
+      await _endedSub?.cancel();
+      _endedSub = null;
+      cap?.stop();
+      if (_extMode) {
+        await _closeReceiver();
+        _releaseSink();
+      }
+    } catch (_) {
+      // nothing more to let go
+    }
+    if (!_live) _emit(_state.copyWith(phase: PublisherPhase.idle));
   }
 
   Future<void> dispose() async {
@@ -1366,7 +1555,10 @@ class WebPublisher implements LivePublisher, LiveMicControl, LiveLiftControl, Li
     _setExt(
       _ext.copyWith(
         mic: ExternalMic.off,
-        notice: externalMicRefusedMessage(cameraHasAudio: _ext.cameraHasAudio, lang: _s),
+        notice: externalMicRefusedMessage(
+          cameraHasAudio: _ext.cameraHasAudio,
+          lang: _s,
+        ),
         canUseMicOnly: false,
       ),
     );
@@ -1762,7 +1954,9 @@ class WebPublisher implements LivePublisher, LiveMicControl, LiveLiftControl, Li
     final epoch = _epoch;
     final CaptureStream cam;
     try {
-      cam = await _openCapture((id) => constraintsFor(front: _front, micId: id, agc: _agc));
+      cam = await _openCapture(
+        (id) => constraintsFor(front: _front, micId: id, agc: _agc),
+      );
     } catch (_) {
       return false;
     }
@@ -1828,15 +2022,20 @@ class WebPublisher implements LivePublisher, LiveMicControl, LiveLiftControl, Li
   // ---- default fetch ----
 
   Future<WhipReply> _browserFetch(WhipRequest r) async {
-    final ok = [whipPath, whepPath].any(
-      (b) => r.path == b || r.path.startsWith('$b/'),
-    );
-    if (!ok) throw const PublisherException('bad_target');
+    final target = Uri.parse(r.path);
+    final ok = [
+      whipPath,
+      whepPath,
+    ].any((b) => target.path == b || target.path.startsWith('$b/'));
+    // only the one query of the picture track is ever sent
+    if (!ok || (target.hasQuery && target.query != 'track=picture'))
+      throw const PublisherException('bad_target');
     final url = Uri(
       scheme: _origin.scheme,
       host: _origin.host,
       port: _origin.hasPort ? _origin.port : null,
-      path: r.path,
+      path: target.path,
+      query: target.hasQuery ? target.query : null,
     );
     final headers = web.Headers();
     r.headers.forEach((k, v) => headers.append(k, v));
@@ -1994,6 +2193,9 @@ class CroppedCapture implements CaptureStream {
   bool get hasEnded => _inner.hasEnded;
 
   @override
+  bool get hasVideo => true;
+
+  @override
   void setAudioEnabled(bool enabled) => _inner.setAudioEnabled(enabled);
 
   @override
@@ -2042,6 +2244,9 @@ class BrowserCapture implements CaptureStream {
       _hasEnded || _primary.every((t) => t.readyState == 'ended');
 
   @override
+  bool get hasVideo => stream.getVideoTracks().toDart.isNotEmpty;
+
+  @override
   void setAudioEnabled(bool enabled) {
     for (final t in stream.getAudioTracks().toDart) {
       t.enabled = enabled;
@@ -2071,6 +2276,9 @@ class ReceivedCapture implements CaptureStream {
 
   @override
   bool get hasEnded => false;
+
+  @override
+  bool get hasVideo => true;
 
   @override
   void setAudioEnabled(bool enabled) {}
@@ -2175,6 +2383,7 @@ class RtcPeerLink implements PeerLink {
   Future<OfferResult> createOffer(
     CaptureStream s, {
     required int maxBitrateBps,
+    bool videoOnly = false,
   }) async {
     final stream = s.native as web.MediaStream;
     final pc = web.RTCPeerConnection(
@@ -2188,6 +2397,8 @@ class RtcPeerLink implements PeerLink {
     final videoSenders = <web.RTCRtpSender>[];
     for (final track in stream.getTracks().toDart) {
       final isVideo = track.kind == 'video';
+      // the second WHIP of the small picture carries the picture only: the sound stays on its own path
+      if (videoOnly && !isVideo) continue;
       web.RTCRtpTransceiver tr;
       try {
         final init = web.RTCRtpTransceiverInit(direction: 'sendonly');

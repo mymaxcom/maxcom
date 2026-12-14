@@ -7,7 +7,7 @@ import '@fontsource/amiri-quran/400.css';
 import './styles.css';
 
 import { useEffect, useRef, useState } from 'preact/hooks';
-import type { Settings, ThemeStyleEntry, Tone } from '@surau/core';
+import type { Tone } from '@surau/core';
 import { rememberTvLang, useBoxLang } from './data/boxLang.ts';
 import { useBoxState } from './data/boxState.ts';
 import { followerInfoOf, linkScreenOf, useLinkState, useMasterLostSince } from './data/linkState.ts';
@@ -17,12 +17,14 @@ import { useKiosk } from './data/kiosk.ts';
 import { useLive } from './data/live.ts';
 import { useNotPaired } from './data/pairing.ts';
 import { isForcedScreen } from './data/content.ts';
+import { menuImageIds } from './data/offline.ts';
 import { isPreview, usePreviewExtraAssets, usePreviewTheme } from './data/preview.ts';
 import { assetSrc } from './content/assets.ts';
 import { useRemoteKeys } from './data/remote.ts';
 import { isBoxLang } from './i18n-box.ts';
 import { dirOfLang, t } from './i18n.ts';
 import type { Lang } from './i18n.ts';
+import { LiveEnded, useLiveEnded } from './live/LiveEnded.tsx';
 import { LiveVideo } from './live/LiveLayer.tsx';
 import { liveDisplayMode, useLiveAnchors } from './live/liveMode.ts';
 import { LiveDecoderContext } from './video/decoder.ts';
@@ -36,6 +38,7 @@ import { Phase, CALM_PHASES, azanFullOf } from './screens/Phase.tsx';
 import { Recovery } from './screens/Recovery.tsx';
 import { kindOf } from './screens/kind.ts';
 import { screenIdOf } from './screens/screenId.ts';
+import { zikirOptions } from './content/ZikirOverlay.tsx';
 import type { Shown } from './screens/screenId.ts';
 import { Setup } from './screens/Setup.tsx';
 import { Background, ownListPictureOn, pictureTone, resolveTone, themeListPicture, toneVars } from './ui/Background.tsx';
@@ -56,7 +59,7 @@ import { createFailedPictures } from './themes/failedPictures.ts';
 import { effectiveShade, harakatOn, stageStyleFor, styleVars } from './themes/styleVars.ts';
 import { ThemeTraitsContext, traitsOf } from './themes/traits.ts';
 import { FlipContext, useFlipControl } from './ui/flip.ts';
-import { SCALE_FACTOR, isAlarmBeep, sanitizeThemeStyles, tvLanguage } from '@surau/core';
+import { SCALE_FACTOR, isAlarmBeep, tvLanguage } from '@surau/core';
 import { ScaleContext } from './content/scale.ts';
 // After every component import, so the contract's rules follow styles.css and content.css and a template's rules follow the contract.
 import './themes/contract.css';
@@ -71,17 +74,6 @@ const NOT_PAIRED_MESSAGE = new NotPairedError().message;
 
 /** The admin app's preview shows the normal kiosk: it never asks the box which state it is in. */
 const noBoxFetch: typeof fetch = () => Promise.reject(new Error('preview'));
-
-/** Every menu picture id the surau set for a theme (all-screens layer and each screen). */
-function menuImageIds(settings: Settings, theme: string, override?: ThemeStyleEntry): string[] {
-  const all = sanitizeThemeStyles(settings.themeStyle?.styles);
-  const e = override ?? (Object.prototype.hasOwnProperty.call(all, theme) ? all[theme] : undefined);
-  if (!e) return [];
-  const ids = new Set<string>();
-  if (e.semua.bgImage) ids.add(e.semua.bgImage);
-  for (const s of Object.values(e.skrin)) if (s?.bgImage) ids.add(s.bgImage);
-  return [...ids];
-}
 
 /** The text font of styles.css (:root --font), for an Arabic screen that adds its Arabic face in front of it. */
 const DEFAULT_FONT = "'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif";
@@ -166,7 +158,11 @@ export function App() {
   // The preview has no player by design (nothing can play): it keeps showing the live screen as the illustration.
   // The Ubah suai preview can ask for the live screen with no video (the waiting panel).
   const forcedLive = preview && previewTheme?.screen === 'live';
-  const liveMode = forcedLive ? 'clear' : liveOnAir || (live.live === true && !live.playable) ? liveWanted : 'none';
+  // The Box says the live is only starting (phase `starting`): the normal screens stay and the player is silent until it is live.
+  const liveStarting = !forcedLive && live.live === true && live.phase === 'starting';
+  const liveMode = forcedLive ? 'clear' : liveStarting ? 'none' : liveOnAir || (live.live === true && !live.playable) ? liveWanted : 'none';
+  // "Siaran telah tamat" for a few seconds after a live this TV was showing ends.
+  const liveEnded = useLiveEnded(live, liveMode !== 'none');
   // A stopped box shows nothing of the surau, and that includes the prayer tones. While the live has priority
   // (clear) no prayer tone sounds over it either: the tones of the windows (masuk waktu, the iqamah end warning)
   // still sound, because their screens are up then.
@@ -185,7 +181,7 @@ export function App() {
   // The pack's own picture for this screen (the surau's menu picture, when there is one, comes first).
   const packKey = packOn && themeNow.pack !== null ? packPictureKey(themeNow.pack, screen) : null;
   const packPicture = usePackPicture(themeNow, packKey, previewTheme?.staged ?? null);
-  useThemeHealth({ active: packOn, theme: themeNow, screen, logoSet: view.logo !== null, reject: packLoad.reject, report: !preview });
+  useThemeHealth({ active: packOn, theme: themeNow, screen, logoSet: view.logo !== null, clockHidden: (screen === 'zikir' || screen === 'arab-zikir') && !zikirOptions(settings).showClock, reject: packLoad.reject, report: !preview });
   const notPaired = useNotPaired();
   const cloud = useCloudStatus(preview ? { fetchImpl: noBoxFetch } : {});
   const [netCheckOpen, setNetCheckOpen] = useState(false);
@@ -322,9 +318,11 @@ export function App() {
   // A picture the surau (or the pack) put under the text: the menu or pack picture, the list picture of a theme, or
   // the default look's own list picture. The stage wears `data-picture` and the contract lays a theme-tinted scrim over
   // the picture, plates under the text blocks and a soft glow on the text (theme round 2, operator 2026-11-16).
-  const pictureOn = hasPicture || (theme.base === 'default' && ownListPictureOn(settings, view.now));
+  // Not under a full-screen live: the video covers the picture and every word stands on the theme's own solid plate.
+  const coveredByLive = liveClear && liveLayoutOf(themeNow) === 'full';
+  const pictureOn = !coveredByLive && (hasPicture || (theme.base === 'default' && ownListPictureOn(settings, view.now)));
   const measuredPic =
-    !dim && pictureId !== null && menuLuma.id === pictureId
+    !dim && !coveredByLive && pictureId !== null && menuLuma.id === pictureId
       ? pictureTone(menuLuma.luma, shade / 100)
       : null;
   // The scrim over a picture (contract.css, data-picture) is the theme's own ground: light in Minimal and Old School,
@@ -394,7 +392,7 @@ export function App() {
         </div>
         {liveWanted !== 'none' ? (
           <QuietBoundary>
-            <LiveVideo key={live.since ?? 'live'} live={live} settings={settings} mode={liveWanted} onAir={setLiveOnAir} />
+            <LiveVideo key={live.since ?? 'live'} live={live} settings={settings} mode={liveWanted} onAir={setLiveOnAir} silent={liveStarting} />
           </QuietBoundary>
         ) : null}
         {liveClear ? (
@@ -404,6 +402,7 @@ export function App() {
         ) : (
           <Phase key={state.phase} view={view} lang={lang} />
         )}
+        {liveEnded && !preview ? <LiveEnded lang={lang} /> : null}
         {showBadge ? (
           <div class="pair-badge" data-testid="pair-badge" data-dim={normal ? 'false' : 'true'} role="status">
             <span class="pair-badge__dot" aria-hidden="true" />

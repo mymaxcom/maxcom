@@ -91,7 +91,8 @@ BoxCall boxCallOf(BoxGateway gateway) {
         gateway.onSessionExpired();
         throw SessionExpired(BoxError.genericMessage, code: code);
       }
-      throw LinkRefusal(res.statusCode, code ?? 'unknown', body);
+      // A 429 (too many wrong PINs) comes without a code of its own.
+      throw LinkRefusal(res.statusCode, code ?? (res.statusCode == 429 ? 'too_many' : 'unknown'), body);
     }
     return body;
   };
@@ -118,8 +119,8 @@ abstract class LinkApi {
   /// `GET /api/boxes`.
   Future<Map<String, dynamic>> boxes();
 
-  /// `DELETE /api/boxes/:id` ("Tanggalkan").
-  Future<void> removeBox(String id);
+  /// `DELETE /api/boxes/:id` ("Tanggalkan"): the PIN typed now ([pin] is null when the app lock is off) and `confirm: true`.
+  Future<void> removeBox(String id, {String? pin});
 
   /// `GET /api/link/backup`: the backup before the link, the data kept after an unlink, the free room.
   Future<LinkBackupInfo> backup();
@@ -197,8 +198,8 @@ class BoxLinkApi implements LinkApi {
   Future<Map<String, dynamic>> boxes() => _call('GET', '/api/boxes');
 
   @override
-  Future<void> removeBox(String id) async {
-    await _call('DELETE', '/api/boxes/${Uri.encodeComponent(id)}');
+  Future<void> removeBox(String id, {String? pin}) async {
+    await _call('DELETE', '/api/boxes/${Uri.encodeComponent(id)}', json: {'pin': ?pin, 'confirm': true});
   }
 
   @override

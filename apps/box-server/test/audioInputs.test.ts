@@ -108,7 +108,7 @@ function make(over: Partial<ConstructorParameters<typeof AudioInputs>[0]> = {}, 
 describe('AudioInputs view', () => {
   it('Android box: unavailable with the BM reason, ffmpeg never run', async () => {
     const { inputs, run } = make({ platform: 'android' });
-    expect(await inputs.view()).toEqual({ platform: 'android', available: false, devices: [], selected: null, reason: 'Kotak Android belum menyokong Mic-in' });
+    expect(await inputs.view()).toEqual({ platform: 'android', available: false, devices: [], selected: null, reason: 'Box Android belum menyokong Mic-in' });
     expect(inputs.boxInput()).toBeNull();
     expect(run).not.toHaveBeenCalled();
   });
@@ -130,7 +130,7 @@ describe('AudioInputs view', () => {
   it('no devices: unavailable with the reason', async () => {
     const { inputs } = make({}, 'Error opening input file dummy.');
     const v = await inputs.view();
-    expect(v).toMatchObject({ available: false, reason: 'Tiada input audio pada kotak ini' });
+    expect(v).toMatchObject({ available: false, reason: 'Tiada input audio pada Box ini' });
     expect(inputs.boxInput()).toBeNull();
   });
 
@@ -344,7 +344,7 @@ describe('routes', () => {
     expect(r.headers['cache-control']).toBe('no-store');
     expect(r.json()).toMatchObject({ platform: 'windows', available: true, devices: [{ name: 'Microphone Array (Test Digital Microphones)', usable: true }] });
     const a = await app('android');
-    expect((await a.f.inject({ method: 'GET', url: '/api/live/audio-inputs' })).json().reason).toBe('Kotak Android belum menyokong Mic-in');
+    expect((await a.f.inject({ method: 'GET', url: '/api/live/audio-inputs' })).json().reason).toBe('Box Android belum menyokong Mic-in');
   });
 
   it('PUT chooses a listed device and audits it; unknown or unusable names are refused', async () => {

@@ -61,12 +61,13 @@ class _MetricsWatcher with WidgetsBindingObserver {
 }
 
 class AndroidPublisher
-    implements LivePublisher, LiveSourceControl, LiveMicControl, LiveLiftControl, LiveSessionHolder, LivePreparedRelease, LiveBrightnessControl, LiveLostCardControl, LiveScreenKeep {
+    implements LivePublisher, LiveSourceControl, LiveMicControl, LiveLiftControl, LiveSessionHolder, LivePreparedRelease, LiveBrightnessControl, LiveLostCardControl, LiveScreenKeep, LiveRecordingClaims {
   AndroidPublisher({
     this.segmentMinutes = 15,
     this.videoBitrateKbps = 3500,
     this.recordDir = 'Movies/MAXCOM',
     bool Function()? portraitProvider,
+    this.notificationTexts,
   }) : _portraitProvider = portraitProvider ?? _deviceIsPortrait {
     WidgetsBinding.instance.addObserver(_metrics);
     _events = eventChannel.receiveBroadcastStream().listen(
@@ -87,6 +88,11 @@ class AndroidPublisher
 
   /// A label for where recordings land (shown, not a path the plugin trusts).
   final String recordDir;
+
+  /// The words of the live notification in the language the app shows now
+  /// (`notificationTextsOf`); sent with each start. Null: the service keeps
+  /// Bahasa Malaysia.
+  final Map<String, String> Function()? notificationTexts;
 
   final bool Function() _portraitProvider;
   late final _metrics = _MetricsWatcher(deviceTurned);
@@ -318,18 +324,6 @@ class AndroidPublisher
   @override
   Future<void> setLift(String id, bool on) => _call('setLift', {'id': id, 'on': on});
 
-  @override
-  Future<void> clapCapture() => _call('clapCapture');
-
-  @override
-  Future<void> clapReplay(int offsetMs) => _call('clapReplay', offsetMs);
-
-  @override
-  Future<void> clapOffset(int offsetMs) => _call('clapOffset', offsetMs);
-
-  @override
-  Future<void> clapStop() => _call('clapStop');
-
   Future<void> _call(String method, [Object? args]) async {
     try {
       await methodChannel.invokeMethod<void>(method, args);
@@ -369,6 +363,7 @@ class AndroidPublisher
       // The box's session id, for the service's `status` (a handle only):
       // the one this start belongs to, else the one set on the publisher.
       'sessionId': t.sessionId ?? _liveSessionId,
+      if (notificationTexts != null) 'notificationTexts': notificationTexts!(),
     };
     _emit(
       _state.copyWith(
@@ -456,6 +451,32 @@ class AndroidPublisher
       return const [];
     } on MissingPluginException {
       return const [];
+    }
+  }
+
+  @override
+  Future<Map<String, List<String>>> pendingRecordings() async {
+    try {
+      final m = await methodChannel.invokeMethod<Map<dynamic, dynamic>>('pendingRecordings');
+      return {
+        for (final e in (m ?? const {}).entries)
+          if (e.key is String && e.value is List) e.key as String: [for (final n in e.value as List) if (n is String) n],
+      };
+    } on PlatformException {
+      return const {};
+    } on MissingPluginException {
+      return const {};
+    }
+  }
+
+  @override
+  Future<void> claimRecordings(String sessionId) async {
+    try {
+      await methodChannel.invokeMethod<void>('claimRecordings', {'sessionId': sessionId});
+    } on PlatformException {
+      // kept by the engine: offered again later
+    } on MissingPluginException {
+      // an engine without it keeps nothing
     }
   }
 
@@ -653,9 +674,6 @@ class AndroidPublisher
             clearMicUnavailable: un is! String,
           ),
         );
-      case 'clap':
-        final c = _byName(ClapPhase.values, e['state']);
-        if (c != null) _emit(_state.copyWith(clap: c));
     }
   }
 

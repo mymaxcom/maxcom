@@ -57,6 +57,20 @@ final financeFundsProvider = FutureProvider.autoDispose<List<Fund>>((
   return repo == null ? const [] : repo.funds();
 });
 
+/// Archived funds, in display order. They still take entries, corrections and
+/// moves, so the pickers offer them in a group of their own.
+final financeArchivedFundsProvider = FutureProvider.autoDispose<List<Fund>>((
+  ref,
+) async {
+  ref.watch(financeSummaryProvider);
+  final repo = ref.watch(financeRepositoryProvider);
+  if (repo == null) return const [];
+  return [
+    for (final f in await repo.funds(includeArchived: true))
+      if (f.archived) f,
+  ];
+});
+
 /// Unarchived perihal of one direction (`in` or `out`).
 final financePerihalProvider = FutureProvider.autoDispose
     .family<List<Perihal>, String>((ref, direction) async {
@@ -767,6 +781,64 @@ class FinChips<T> extends StatelessWidget {
             selected: v == value,
             onSelected: disabled.contains(v) ? null : (_) => onChanged(v),
           ),
+      ],
+    );
+  }
+}
+
+/// The tabung to pick from: the active ones as chips, then the archived ones
+/// in a group of their own (an archived tabung still takes money). [exclude]
+/// leaves one tabung out (the one a correction moves money away from).
+class FinFundChips extends ConsumerWidget {
+  const FinFundChips({
+    super.key,
+    required this.value,
+    required this.onChanged,
+    this.exclude,
+  });
+
+  final String? value;
+  final ValueChanged<String> onChanged;
+  final String? exclude;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = S.of(context);
+    final active = [
+      for (final f in ref.watch(financeFundsProvider).value ?? const <Fund>[])
+        if (f.id != exclude) f,
+    ];
+    final archived = [
+      for (final f
+          in ref.watch(financeArchivedFundsProvider).value ?? const <Fund>[])
+        if (f.id != exclude) f,
+    ];
+    final inArchived = archived.any((f) => f.id == value);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        FinChips<String>(
+          items: [for (final f in active) (f.id, f.name)],
+          value: inArchived ? null : value,
+          onChanged: onChanged,
+        ),
+        if (archived.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.only(top: 10, bottom: 4),
+            child: Text(
+              s.finFundsArchivedGroup,
+              key: const Key('fin-funds-archived-group'),
+              style: Theme.of(context).textTheme.labelMedium!.copyWith(
+                color: SurauColors.muted,
+              ),
+            ),
+          ),
+          FinChips<String>(
+            items: [for (final f in archived) (f.id, f.name)],
+            value: inArchived ? value : null,
+            onChanged: onChanged,
+          ),
+        ],
       ],
     );
   }

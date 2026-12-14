@@ -14,6 +14,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/decode_size.dart';
 import '../../app/providers.dart';
 import '../../app/router.dart';
 import '../../app/theme.dart';
@@ -669,6 +670,7 @@ class _VideoEditorState extends ConsumerState<VideoEditor> {
                       width: 112,
                       height: 63,
                       fit: BoxFit.cover,
+                      cacheWidth: decodePx(context, 112),
                       errorBuilder: (_, _, _) => const SizedBox(width: 112, height: 63, child: Icon(Icons.smart_display_outlined)),
                     ),
                   ),
@@ -797,7 +799,10 @@ class _PreviewDialog extends StatelessWidget {
                 color: Colors.black,
                 alignment: Alignment.center,
                 child: thumb != null
-                    ? Image.network(thumb, fit: BoxFit.cover, width: double.infinity, height: double.infinity, errorBuilder: (_, _, _) => const _PlayGlyph())
+                    ? LayoutBuilder(
+                        // A video thumbnail is 4:3 or 16:9, so the box's width is the side that covers.
+                        builder: (context, box) => Image.network(thumb, fit: BoxFit.cover, width: double.infinity, height: double.infinity, cacheWidth: decodePx(context, box.maxWidth), errorBuilder: (_, _, _) => const _PlayGlyph()),
+                      )
                     : const _PlayGlyph(),
               ),
             ),

@@ -11,11 +11,16 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
+import '../../app/app_lang.dart' show AppLang;
+import '../../app/decode_size.dart';
 import '../../app/theme.dart';
 import '../../l10n/generated/s.dart';
 import '../labels.dart' show appLangOf;
 import '../labels_cam.dart';
+import '../labels_src.dart';
 import '../shell/live_camera_gateway.dart' show CameraControlOutcome, LiveCameraProfile;
+import '../shell/video_sources_gateway.dart' as vsg show VideoSource, VideoSourceKind, VideoSourceState;
+import 'live_controller.dart' show PictureChange;
 import 'live_source.dart';
 import 'live_widgets.dart';
 import 'publisher.dart';
@@ -208,6 +213,7 @@ class FoldSection extends StatelessWidget {
     required this.open,
     required this.onToggle,
     required this.child,
+    this.groupLabel,
   });
 
   final String sectionKey;
@@ -218,6 +224,9 @@ class FoldSection extends StatelessWidget {
   final VoidCallback onToggle;
   final Widget child;
 
+  /// A small grey label above the head row (mockup 3A: "Sumber video" over the "Gambar utama" row).
+  final String? groupLabel;
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
@@ -227,6 +236,15 @@ class FoldSection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (groupLabel != null)
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 0),
+              child: Text(
+                groupLabel!,
+                key: ValueKey('live-section-$sectionKey-group'),
+                style: text.bodyMedium!.copyWith(color: SurauColors.muted),
+              ),
+            ),
           InkWell(
             key: ValueKey('live-section-$sectionKey-head'),
             onTap: onToggle,
@@ -542,7 +560,17 @@ class _SharedPictureViewState extends State<SharedPictureView> {
       color: SurauColors.glass,
       child: frame == null
           ? const Center(child: Icon(Icons.connected_tv_rounded, size: 44, color: Colors.white54))
-          : Image.memory(frame, fit: BoxFit.contain, gaplessPlayback: true, errorBuilder: (_, _, _) => const SizedBox.shrink()),
+          : LayoutBuilder(
+              // Contain never draws wider (or taller) than the frame's box, so that side is enough to stay sharp.
+              builder: (context, box) => Image.memory(
+                frame,
+                fit: BoxFit.contain,
+                gaplessPlayback: true,
+                cacheWidth: decodePx(context, box.maxWidth),
+                cacheHeight: box.maxWidth.isFinite ? null : decodePx(context, box.maxHeight),
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              ),
+            ),
     );
   }
 }
@@ -554,43 +582,26 @@ class AudioCardBody extends StatelessWidget {
     super.key,
     required this.rows,
     required this.notices,
-    required this.canAdd,
-    required this.onAdd,
     required this.onVolume,
-    required this.onRemove,
     required this.onMute,
     required this.onUseOnly,
-    this.offsetBlock,
     this.onToggle,
-    this.onLift,
     this.onRowMute,
-    this.syncBlock,
   });
 
-  /// The sync block of the box microphone in a box-pulled live (three states), after the rows.
-  final Widget? syncBlock;
-
-  /// A phone input's on/off switch, a row's loudness lift and a row's own mute (volume to 0 and back).
+  /// The choice of the sound (one at a time) and a row's own mute (volume to 0 and back). The loudness lift and the sound
+  /// to picture correction are on "Sumber audio".
   final void Function(String id, bool on)? onToggle;
-  final void Function(String id, bool on)? onLift;
   final void Function(String id)? onRowMute;
 
   final List<AudioRowModel> rows;
   final List<AudioNotice> notices;
-  final bool canAdd;
-  final VoidCallback onAdd;
   final void Function(String id, int volume) onVolume;
-  final void Function(String id) onRemove;
   final VoidCallback onMute;
   final void Function(String id) onUseOnly;
 
-  /// The fallback block of a camera with no audio (built by the screen).
-  final Widget Function(AudioRowModel row)? offsetBlock;
-
   @override
   Widget build(BuildContext context) {
-    final lang = appLangOf(context);
-    final text = Theme.of(context).textTheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -599,30 +610,9 @@ class AudioCardBody extends StatelessWidget {
           AudioRowTile(
             row: rows[i],
             onVolume: onVolume,
-            onRemove: onRemove,
             onMute: onMute,
             onToggle: onToggle,
-            onLift: onLift,
             onRowMute: onRowMute,
-            extra: rows[i].manual && offsetBlock != null ? offsetBlock!(rows[i]) : null,
-          ),
-        ],
-        if (syncBlock != null) ...[const Divider(height: 1), syncBlock!],
-        if (canAdd) ...[
-          if (rows.isNotEmpty) const Divider(height: 1),
-          InkWell(
-            key: const ValueKey('audio-add'),
-            onTap: onAdd,
-            child: Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(20, 14, 16, 14),
-              child: Row(
-                children: [
-                  const Icon(Icons.add_rounded, color: SurauColors.teal),
-                  const SizedBox(width: 14),
-                  Text(liveAudioAdd(lang), style: text.titleSmall!.copyWith(color: SurauColors.teal)),
-                ],
-              ),
-            ),
           ),
         ],
         if (notices.isNotEmpty) const SizedBox(height: 4),
@@ -633,26 +623,38 @@ class AudioCardBody extends StatelessWidget {
   }
 }
 
+/// The one-choice mark of a sound row (the sound is chosen, never added or removed): a filled ring for the chosen one. A tap on
+/// an unchosen row chooses it; the chosen one stays chosen.
+class AudioChoice extends StatelessWidget {
+  const AudioChoice({super.key, required this.selected, required this.onSelected});
+
+  final bool selected;
+  final VoidCallback? onSelected;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    onPressed: selected ? null : onSelected,
+    icon: Icon(
+      selected ? Icons.radio_button_checked_rounded : Icons.radio_button_unchecked_rounded,
+      color: onSelected == null && !selected ? SurauColors.outline : SurauColors.teal,
+    ),
+  );
+}
+
 class AudioRowTile extends StatelessWidget {
   const AudioRowTile({
     super.key,
     required this.row,
     required this.onVolume,
-    required this.onRemove,
     required this.onMute,
-    this.extra,
     this.onToggle,
-    this.onLift,
     this.onRowMute,
   });
 
   final AudioRowModel row;
   final void Function(String id, int volume) onVolume;
-  final void Function(String id) onRemove;
   final VoidCallback onMute;
-  final Widget? extra;
   final void Function(String id, bool on)? onToggle;
-  final void Function(String id, bool on)? onLift;
   final void Function(String id)? onRowMute;
 
   IconData get _icon => switch (row.id) {
@@ -712,21 +714,15 @@ class AudioRowTile extends StatelessWidget {
                 if (row.toggle != null)
                   Semantics(
                     label: '${liveAudioInputUse(lang)}: ${row.name}',
-                    child: Switch(
+                    inMutuallyExclusiveGroup: true,
+                    checked: row.toggle!,
+                    child: AudioChoice(
                       key: ValueKey('audio-switch-${row.id}'),
-                      value: row.toggle!,
-                      onChanged: row.readOnly || !row.toggleEnabled || onToggle == null ? null : (v) => onToggle!(row.id, v),
+                      selected: row.toggle!,
+                      onSelected: row.readOnly || !row.toggleEnabled || onToggle == null ? null : () => onToggle!(row.id, true),
                     ),
                   ),
-                if (row.removable)
-                  IconButton(
-                    key: ValueKey('audio-remove-${row.id}'),
-                    tooltip: '${liveAudioRemove(lang)} ${row.name}',
-                    onPressed: () => onRemove(row.id),
-                    icon: const Icon(Icons.close_rounded),
-                  )
-                else
-                  const SizedBox(width: 12),
+                const SizedBox(width: 12),
               ],
             ),
             if (row.slider)
@@ -784,359 +780,14 @@ class AudioRowTile extends StatelessWidget {
                   ),
                 ),
               ),
-            if (row.lift != null)
-              Padding(
-                padding: const EdgeInsetsDirectional.only(top: 4, end: 4),
-                child: Row(
-                  children: [
-                    Expanded(child: Text(liveAudioLift(lang), style: text.bodySmall!.copyWith(color: SurauColors.muted))),
-                    Switch(
-                      key: ValueKey('audio-lift-${row.id}'),
-                      value: row.lift!,
-                      onChanged: row.readOnly || onLift == null ? null : (v) => onLift!(row.id, v),
-                    ),
-                  ],
-                ),
-              ),
             if (row.hint != null)
               Padding(
                 padding: const EdgeInsetsDirectional.only(top: 6, end: 12),
                 child: Text(row.hint!, key: ValueKey('audio-hint-${row.id}'), style: text.bodySmall!.copyWith(color: SurauColors.muted)),
               ),
-            if (extra != null) Padding(padding: const EdgeInsetsDirectional.only(top: 10, end: 12), child: extra),
           ],
         ),
       ),
-    );
-  }
-}
-
-// ---- "Tambah audio" ----
-
-/// Bottom sheet: the sources that can still be added, the unavailable ones
-/// greyed with their reason. Pops the chosen id.
-class AddAudioSheet extends StatelessWidget {
-  const AddAudioSheet({super.key, required this.source, required this.ipad});
-
-  final LiveSourceState source;
-  final bool ipad;
-
-  @override
-  Widget build(BuildContext context) {
-    final lang = appLangOf(context);
-    final text = Theme.of(context).textTheme;
-    final ext = source.external;
-    Widget item({
-      required String id,
-      required IconData icon,
-      required String title,
-      required String hint,
-      required bool added,
-      String? reason,
-    }) {
-      final off = reason != null;
-      return Opacity(
-        opacity: off ? 0.6 : 1,
-        child: Padding(
-          key: ValueKey('add-audio-$id'),
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          child: Row(
-            children: [
-              Icon(icon, color: SurauColors.teal),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: text.titleSmall),
-                    off
-                        ? Row(
-                            children: [
-                              const ToneDot(RowTone.idle),
-                              const SizedBox(width: 6),
-                              Flexible(
-                                child: Text(reason, style: text.bodySmall!.copyWith(color: SurauColors.muted, fontWeight: FontWeight.w600)),
-                              ),
-                            ],
-                          )
-                        : Text(hint, style: text.bodySmall!.copyWith(color: SurauColors.muted)),
-                  ],
-                ),
-              ),
-              if (added)
-                Text(liveAudioAdded(lang), style: text.labelMedium!.copyWith(color: SurauColors.teal))
-              else if (!off)
-                OutlinedButton.icon(
-                  key: ValueKey('add-audio-button-$id'),
-                  onPressed: () => Navigator.pop(context, id),
-                  icon: const Icon(Icons.add_rounded, size: 18),
-                  label: Text(liveAudioAddButton(lang)),
-                ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 16),
-        child: Column(
-          key: const ValueKey('add-audio-sheet'),
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(liveAudioAdd(lang), style: text.titleLarge),
-            const SizedBox(height: 4),
-            Text(ext ? liveAudioAddHelpCamera(lang) : liveAudioAddHelpPhone(lang),
-                style: text.bodySmall!.copyWith(color: SurauColors.muted)),
-            if (ext)
-              item(
-                id: idDeviceMic,
-                icon: Icons.mic_rounded,
-                title: ipad ? liveAudioIpadMicRow(lang) : liveAudioPhoneMicRow(lang),
-                hint: liveAudioMicHint(lang, ipad),
-                added: source.listed.contains(idDeviceMic),
-              ),
-            item(
-              id: idBoxInput,
-              icon: Icons.settings_input_component_rounded,
-              title: liveAudioBoxInputRow(lang),
-              hint: liveAudioAddBoxHint(lang),
-              added: source.listed.contains(idBoxInput),
-              reason: source.boxInputAvailable ? null : (source.boxInputReason ?? liveAudioBoxInputMissing(lang)),
-            ),
-            Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: TextButton(onPressed: () => Navigator.pop(context), child: Text(liveAudioClose(lang))),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ---- "Imbangan masa audio" and "Uji tepukan" ----
-
-/// The fallback for a camera with no audio track: a stepper (0 to 2000 ms,
-/// steps of 50) and the clap test.
-class OffsetBlock extends StatelessWidget {
-  const OffsetBlock({super.key, required this.ms, required this.onStep, this.onClap});
-
-  final int ms;
-  final void Function(int delta) onStep;
-
-  /// "Uji tepukan"; null where it cannot work (a box-pulled live shows no picture on this device).
-  final VoidCallback? onClap;
-
-  @override
-  Widget build(BuildContext context) {
-    final lang = appLangOf(context);
-    final text = Theme.of(context).textTheme;
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: SurauColors.paperDeep,
-        borderRadius: BorderRadius.circular(SurauTheme.radiusControl),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(liveAudioOffsetTitle(lang), style: text.titleSmall),
-          Text(liveAudioOffsetHelp(lang), style: text.bodySmall!.copyWith(color: SurauColors.muted)),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              IconButton.outlined(
-                key: const ValueKey('audio-offset-minus'),
-                tooltip: 'Kurangkan',
-                onPressed: ms <= 0 ? null : () => onStep(-50),
-                icon: const Icon(Icons.remove_rounded),
-              ),
-              Expanded(
-                child: Text(
-                  liveAudioOffsetValue(lang, ms),
-                  key: const ValueKey('audio-offset-value'),
-                  textAlign: TextAlign.center,
-                  style: text.titleMedium!.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
-                ),
-              ),
-              IconButton.outlined(
-                key: const ValueKey('audio-offset-plus'),
-                tooltip: 'Tambah',
-                onPressed: ms >= 2000 ? null : () => onStep(50),
-                icon: const Icon(Icons.add_rounded),
-              ),
-            ],
-          ),
-          if (onClap != null) const SizedBox(height: 8),
-          if (onClap != null)
-          OutlinedButton.icon(
-            key: const ValueKey('audio-clap'),
-            onPressed: onClap,
-            icon: const Icon(Icons.sync_rounded, size: 18),
-            label: Text(liveAudioClapTest(lang)),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// "Uji tepukan" on Android: record about five seconds of picture and sound,
-/// replay them in a loop while the stepper moves the offset, "Simpan" keeps it.
-/// On the iPad the same stepper runs against the box's live preview (no
-/// recording step).
-class ClapSheet extends StatefulWidget {
-  const ClapSheet({
-    super.key,
-    required this.initialMs,
-    required this.control,
-    required this.clap,
-    required this.onSave,
-    required this.onOffset,
-  });
-
-  final int initialMs;
-
-  /// Android: the engine's clap test; null on the iPad.
-  final LiveSourceControl? control;
-
-  /// The engine's clap phase while recording and replaying.
-  final Stream<ClapPhase> clap;
-  final Future<void> Function(int ms) onSave;
-
-  /// The stepper moved (iPad: against the preview; Android: the replay).
-  final void Function(int ms) onOffset;
-
-  @override
-  State<ClapSheet> createState() => _ClapSheetState();
-}
-
-class _ClapSheetState extends State<ClapSheet> {
-  late int _ms = widget.initialMs;
-  ClapPhase _phase = ClapPhase.idle;
-  StreamSubscription<ClapPhase>? _sub;
-  bool _saving = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _sub = widget.clap.listen((p) {
-      if (!mounted) return;
-      final wasCapturing = _phase == ClapPhase.capturing;
-      setState(() => _phase = p);
-      if (wasCapturing && p == ClapPhase.ready) unawaited(widget.control?.clapReplay(_ms));
-    });
-  }
-
-  @override
-  void dispose() {
-    _sub?.cancel();
-    unawaited(widget.control?.clapStop());
-    super.dispose();
-  }
-
-  void _step(int d) {
-    final next = (_ms + d).clamp(0, 2000);
-    setState(() => _ms = next);
-    widget.onOffset(next);
-    if (_phase == ClapPhase.replaying) unawaited(widget.control?.clapOffset(next));
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final lang = appLangOf(context);
-    final text = Theme.of(context).textTheme;
-    final android = widget.control != null;
-    final busy = _phase == ClapPhase.capturing;
-    final replaying = _phase == ClapPhase.replaying || _phase == ClapPhase.ready;
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 16),
-        child: Column(
-          key: const ValueKey('clap-sheet'),
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(liveAudioClapTest(lang), style: text.titleLarge),
-            const SizedBox(height: 6),
-            Text(android ? liveAudioClapIntro(lang) : liveAudioClapIpadIntro(lang),
-                style: text.bodyMedium!.copyWith(color: SurauColors.muted)),
-            const SizedBox(height: 14),
-            if (android && !replaying)
-              FilledButton.icon(
-                key: const ValueKey('clap-record'),
-                onPressed: busy ? null : () => widget.control!.clapCapture(),
-                icon: Icon(busy ? Icons.hourglass_top_rounded : Icons.fiber_manual_record_rounded),
-                label: Text(busy ? liveAudioClapRecording(lang) : liveAudioClapRecord(lang)),
-              ),
-            if (_phase == ClapPhase.failed)
-              Padding(
-                padding: const EdgeInsetsDirectional.only(top: 8),
-                child: Text(liveAudioClapFailed(lang), style: text.bodyMedium!.copyWith(color: SurauColors.dangerInk)),
-              ),
-            if (!android || replaying) ...[
-              OffsetBlockStepper(ms: _ms, onStep: _step),
-              const SizedBox(height: 12),
-              FilledButton(
-                key: const ValueKey('clap-save'),
-                onPressed: _saving
-                    ? null
-                    : () async {
-                        setState(() => _saving = true);
-                        try {
-                          await widget.onSave(_ms);
-                          if (context.mounted) Navigator.pop(context, _ms);
-                        } finally {
-                          if (mounted) setState(() => _saving = false);
-                        }
-                      },
-                child: Text(liveAudioClapSave(lang)),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Just the stepper of [OffsetBlock].
-class OffsetBlockStepper extends StatelessWidget {
-  const OffsetBlockStepper({super.key, required this.ms, required this.onStep});
-
-  final int ms;
-  final void Function(int delta) onStep;
-
-  @override
-  Widget build(BuildContext context) {
-    final lang = appLangOf(context);
-    final text = Theme.of(context).textTheme;
-    return Row(
-      children: [
-        IconButton.outlined(
-          key: const ValueKey('clap-minus'),
-          tooltip: 'Kurangkan',
-          onPressed: ms <= 0 ? null : () => onStep(-50),
-          icon: const Icon(Icons.remove_rounded),
-        ),
-        Expanded(
-          child: Text(
-            liveAudioOffsetValue(lang, ms),
-            key: const ValueKey('clap-value'),
-            textAlign: TextAlign.center,
-            style: text.titleMedium!.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
-          ),
-        ),
-        IconButton.outlined(
-          key: const ValueKey('clap-plus'),
-          tooltip: 'Tambah',
-          onPressed: ms >= 2000 ? null : () => onStep(50),
-          icon: const Icon(Icons.add_rounded),
-        ),
-      ],
     );
   }
 }
@@ -1383,117 +1034,508 @@ class _CameraControlRowState extends State<CameraControlRow> {
   }
 }
 
-/// How the box microphone is lined up with the camera picture (U4): measured by the box, being measured, or set by
-/// hand.
-enum BoxSyncMode { auto, busy, manual }
+// ---- "Gambar utama": the main picture among the saved sources (2026.12.1, mockups 3A, 3B, 4F, 5B) ----
 
-/// "Segerak bunyi dan gambar": the three states of the box microphone's sync. The microphone is on air in every one
-/// of them; the stepper (0 to 2000 ms, steps of 50) appears in the manual state.
-class BoxSyncBlock extends StatelessWidget {
-  const BoxSyncBlock({
+IconData _kindIcon(vsg.VideoSourceKind kind) => switch (kind) {
+  vsg.VideoSourceKind.laptop => Icons.laptop_rounded,
+  _ => Icons.videocam_rounded,
+};
+
+/// The icon of a saved source's kind, for the two-picture card.
+IconData sourceKindIcon(vsg.VideoSourceKind kind) => _kindIcon(kind);
+
+/// The ink of a state word, for the two-picture card.
+Color toneInkOf(RowTone t) => _toneInk(t);
+
+/// The state of a saved source as a dot and a word: Sedia, Tidak dapat dihubungi, waiting for the laptop or the camera, or
+/// "Belum diuji" while the box has not tried it.
+(RowTone, String) sourceStateLine(AppLang lang, vsg.VideoSource s) => switch (s.state) {
+  vsg.VideoSourceState.ready => (RowTone.ok, srcStateReady(lang)),
+  vsg.VideoSourceState.unreachable => (RowTone.off, srcStateUnreachable(lang)),
+  vsg.VideoSourceState.waiting => (
+    RowTone.warn,
+    s.kind == vsg.VideoSourceKind.laptop ? srcStateWaitingLaptop(lang) : srcStateWaitingCamera(lang),
+  ),
+  vsg.VideoSourceState.unknown => (RowTone.idle, liveSourceCameraUntested(lang)),
+};
+
+/// "Kamera Mimbar, sedia": the folded line of the "Gambar utama" row.
+String mainSummaryText(AppLang lang, LiveSourceState s) {
+  final src = s.mainSource;
+  if (src == null) return picPhoneOrIpad(lang, ipad: false);
+  final word = sourceStateLine(lang, src).$2;
+  final lower = word.isEmpty ? word : '${word[0].toLowerCase()}${word.substring(1)}';
+  return '${src.name}${lang == AppLang.ar ? '،' : ','} $lower';
+}
+
+/// The phone camera's name in the list (the iPad's own camera on an iPad).
+String picPhoneOrIpad(AppLang lang, {required bool ipad}) => ipad ? liveSourceIpadCamera(lang) : picPhone(lang);
+
+RowTone mainSummaryTone(LiveSourceState s) {
+  final src = s.mainSource;
+  if (src == null) return RowTone.ok;
+  return sourceStateLine(AppLang.ms, src).$1;
+}
+
+/// One choice of a list of main pictures: radio, icon, name, and a dot with the state (or a plain line).
+class MainPickRow extends StatelessWidget {
+  const MainPickRow({
     super.key,
-    required this.mode,
-    required this.ms,
-    required this.onManual,
-    required this.onAuto,
-    required this.onStep,
-    this.enabled = true,
-    this.saved = false,
+    required this.selected,
+    required this.icon,
+    required this.title,
+    this.sub,
+    this.state,
+    this.note,
+    this.onTap,
+    this.disabled = false,
   });
 
-  /// The step is kept for the next live too (the person holds `live:settings`); the range line says so only then.
-  final bool saved;
+  final bool selected;
+  final IconData icon;
+  final String title;
 
-  final BoxSyncMode mode;
+  /// A plain grey line under the name (the phone camera).
+  final String? sub;
 
-  /// The delay in force (measured, last good, or set by hand).
-  final int ms;
-  final VoidCallback onManual;
-  final VoidCallback onAuto;
-  final void Function(int delta) onStep;
-  final bool enabled;
+  /// The dot and word of a saved source.
+  final (RowTone, String)? state;
+
+  /// An extra grey line (a reason the row cannot be picked, "Sedang digunakan").
+  final String? note;
+  final VoidCallback? onTap;
+  final bool disabled;
 
   @override
   Widget build(BuildContext context) {
-    final s = S.of(context);
     final text = Theme.of(context).textTheme;
-    final (icon, title, body, ink) = switch (mode) {
-      BoxSyncMode.auto => (Icons.check_circle_outline_rounded, s.liveSyncAuto, s.liveSyncAutoBody, LiveColors.healthyInk),
-      BoxSyncMode.busy => (Icons.sync_rounded, s.liveSyncBusy, s.liveSyncBusyBody(ms), LiveColors.waitingInk),
-      BoxSyncMode.manual => (Icons.tune_rounded, s.liveSyncManual, s.liveSyncManualBody, SurauColors.ink),
-    };
-    return Padding(
-      key: const ValueKey('live-box-sync'),
-      padding: const EdgeInsetsDirectional.fromSTEB(20, 12, 16, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(child: Text(s.liveSyncTitle, style: text.titleSmall)),
-              if (mode != BoxSyncMode.manual)
-                Text(
-                  '+$ms ms',
-                  key: const ValueKey('live-box-sync-ms'),
-                  style: text.labelMedium!.copyWith(color: SurauColors.muted),
-                ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Row(
-            key: ValueKey('live-box-sync-state-${mode.name}'),
-            children: [
-              Icon(icon, size: 20, color: ink),
-              const SizedBox(width: 8),
-              Expanded(child: Text(title, style: text.titleSmall!.copyWith(color: ink))),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(body, style: text.bodySmall!.copyWith(color: SurauColors.muted)),
-          if (mode == BoxSyncMode.manual) ...[
-            const SizedBox(height: 8),
-            Row(
+    final st = state;
+    return Semantics(
+      selected: selected,
+      enabled: !disabled,
+      child: InkWell(
+        onTap: disabled ? null : onTap,
+        child: Opacity(
+          opacity: disabled ? 0.55 : 1,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 56),
+            padding: const EdgeInsetsDirectional.fromSTEB(16, 10, 16, 10),
+            decoration: BoxDecoration(
+              color: selected ? SurauColors.tealSoft.withValues(alpha: 0.5) : null,
+              border: BorderDirectional(start: BorderSide(color: selected ? SurauColors.teal : Colors.transparent, width: 3)),
+            ),
+            child: Row(
               children: [
-                IconButton.outlined(
-                  key: const ValueKey('live-box-sync-minus'),
-                  tooltip: s.liveSyncLess,
-                  onPressed: !enabled || ms <= 0 ? null : () => onStep(-50),
-                  icon: const Icon(Icons.remove_rounded),
+                Icon(
+                  selected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+                  color: selected ? SurauColors.teal : SurauColors.outline,
                 ),
+                const SizedBox(width: 12),
+                Icon(icon, color: SurauColors.teal),
+                const SizedBox(width: 12),
                 Expanded(
-                  child: Text(
-                    '+$ms ms',
-                    key: const ValueKey('live-box-sync-value'),
-                    textAlign: TextAlign.center,
-                    style: text.titleMedium!.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title, style: text.titleSmall),
+                      if (sub != null) Text(sub!, style: text.bodySmall!.copyWith(color: SurauColors.muted)),
+                      if (st != null)
+                        Padding(
+                          padding: const EdgeInsetsDirectional.only(top: 2),
+                          child: Row(
+                            children: [
+                              ToneDot(st.$1),
+                              const SizedBox(width: 6),
+                              Flexible(child: Text(st.$2, style: text.bodySmall!.copyWith(color: _toneInk(st.$1)))),
+                            ],
+                          ),
+                        ),
+                      if (note != null) Text(note!, style: text.bodySmall!.copyWith(color: SurauColors.muted)),
+                    ],
                   ),
-                ),
-                IconButton.outlined(
-                  key: const ValueKey('live-box-sync-plus'),
-                  tooltip: s.liveSyncMore,
-                  onPressed: !enabled || ms >= 2000 ? null : () => onStep(50),
-                  icon: const Icon(Icons.add_rounded),
                 ),
               ],
             ),
-            Text(saved ? s.liveSyncRangeSaved : s.liveSyncRange, key: const ValueKey('live-box-sync-range'), style: text.bodySmall!.copyWith(color: SurauColors.muted)),
-            TextButton.icon(
-              key: const ValueKey('live-box-sync-auto'),
-              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-              onPressed: enabled ? onAuto : null,
-              icon: const Icon(Icons.sync_rounded, size: 18),
-              label: Text(s.liveSyncBack),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The path choice of an RTSP main picture on an Android phone: "Video diambil oleh" this phone or the MAXCOM box.
+class VideoPathChoice extends StatelessWidget {
+  const VideoPathChoice({super.key, required this.source, required this.readOnly, required this.onPath});
+
+  final LiveSourceState source;
+  final bool readOnly;
+  final void Function(String path) onPath;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final s = S.of(context);
+    return Padding(
+      key: const ValueKey('video-path'),
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(s.liveVideoPathLabel, style: text.labelLarge!.copyWith(color: SurauColors.muted)),
+          const SizedBox(height: 8),
+          SegmentedButton<String>(
+            key: const ValueKey('video-path-choice'),
+            segments: [
+              ButtonSegment(value: videoPathDevice, label: Text(s.liveVideoPathDevice, textAlign: TextAlign.center)),
+              ButtonSegment(value: videoPathBox, label: Text(s.liveVideoPathBox, textAlign: TextAlign.center)),
+            ],
+            selected: {source.videoPath == videoPathBox ? videoPathBox : videoPathDevice},
+            showSelectedIcon: false,
+            onSelectionChanged: readOnly
+                ? null
+                : (sel) {
+                    if (sel.isNotEmpty) onPath(sel.first);
+                  },
+          ),
+          if (source.boxPull) ...[
+            const SizedBox(height: 8),
+            Text(
+              s.liveVideoPathBoxNote,
+              key: const ValueKey('video-path-box-note'),
+              style: text.bodySmall!.copyWith(color: SurauColors.muted),
             ),
-          ] else
-            TextButton.icon(
-              key: const ValueKey('live-box-sync-manual'),
-              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-              onPressed: enabled ? onManual : null,
-              icon: const Icon(Icons.tune_rounded, size: 18),
-              label: Text(s.liveSyncManual),
-            ),
+          ],
         ],
       ),
     );
   }
+}
+
+/// Before the start (mockup 3B): "Kamera telefon" and every offered saved source with its state; "Tambah sumber" is behind
+/// the gear (S4), this list only chooses. A source that is not offered is not in the list. An unreachable one can be picked (the start
+/// then answers as a camera refusal does today) and says so.
+class MainPicturePicker extends StatelessWidget {
+  const MainPicturePicker({
+    super.key,
+    required this.source,
+    required this.ipad,
+    required this.readOnly,
+    required this.onPick,
+    this.onPath,
+  });
+
+  final LiveSourceState source;
+  final bool ipad;
+  final bool readOnly;
+  final void Function(String ref) onPick;
+
+  /// "Video diambil oleh", under an RTSP main picture on an Android phone only.
+  final void Function(String path)? onPath;
+
+  @override
+  Widget build(BuildContext context) {
+    final lang = appLangOf(context);
+    final text = Theme.of(context).textTheme;
+    final main = source.mainRef;
+    final src = source.mainSource;
+    final children = <Widget>[
+      MainPickRow(
+        key: const ValueKey('main-pick-phone'),
+        selected: main == phoneRef,
+        icon: Icons.smartphone_rounded,
+        title: picPhoneOrIpad(lang, ipad: ipad),
+        sub: ipad ? liveSourceIpadCameraHint(lang) : picPhoneSub(lang),
+        disabled: readOnly,
+        onTap: () => onPick(phoneRef),
+      ),
+      for (final s in source.offeredSources)
+        MainPickRow(
+          key: ValueKey('main-pick-${s.id}'),
+          selected: main == s.id,
+          icon: _kindIcon(s.kind),
+          title: s.name,
+          state: sourceStateLine(lang, s),
+          disabled: readOnly,
+          onTap: () => onPick(s.id),
+        ),
+    ];
+    final pickPath = onPath;
+    if (src != null && src.type == 'rtsp' && !ipad && pickPath != null) {
+      children.add(VideoPathChoice(source: source, readOnly: readOnly, onPath: pickPath));
+    }
+    if (src != null && src.state == vsg.VideoSourceState.unreachable) {
+      children.add(
+        Container(
+          key: const ValueKey('video-unreachable-note'),
+          padding: const EdgeInsets.all(14),
+          color: SurauColors.goldSoft,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(Icons.warning_amber_rounded, color: SurauColors.ink),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  liveSourceCameraUnreachableNote(lang, src.name),
+                  style: text.bodyMedium!.copyWith(color: SurauColors.ink),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
+  }
+}
+
+/// During a live (mockup 5B): the main picture by name, whether it is received, and "Pilih" when this device may change
+/// it. [onChoose] null hides the link (another device's live this member may not steer, or a live that does not allow it).
+class MainPictureCard extends StatelessWidget {
+  const MainPictureCard({super.key, required this.name, required this.lost, required this.phone, this.onChoose});
+
+  final String name;
+  final bool lost;
+  final bool phone;
+  final VoidCallback? onChoose;
+
+  @override
+  Widget build(BuildContext context) {
+    final lang = appLangOf(context);
+    final text = Theme.of(context).textTheme;
+    final tone = lost ? RowTone.off : RowTone.ok;
+    return Card(
+      key: const ValueKey('live-main-card'),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 72),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 10, 8, 10),
+          child: Row(
+            children: [
+              Icon(phone ? Icons.smartphone_rounded : Icons.videocam_rounded, color: SurauColors.teal, size: 26),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(picMain(lang), style: text.bodySmall!.copyWith(color: SurauColors.muted)),
+                    Text(name, key: const ValueKey('live-main-name'), style: text.titleSmall),
+                    Row(
+                      children: [
+                        ToneDot(tone),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            lost ? picLost(lang) : picReceived(lang),
+                            key: const ValueKey('live-main-state'),
+                            style: text.bodySmall!.copyWith(color: _toneInk(tone)),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              if (onChoose != null)
+                TextButton(
+                  key: const ValueKey('live-main-choose'),
+                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                  onPressed: onChoose,
+                  child: Text(picChoose(lang)),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Sheet 4F: choose another main picture without stopping the live. The list is every offered saved source and, when this
+/// device can send its own camera, the phone. The one on air is marked "Sedang digunakan"; a source that is not ready is
+/// shown with its state and cannot be picked. "Tukar gambar" asks [onChange] and closes the sheet when the box took it; a
+/// refusal is worded under the list and the old choice stays.
+class MainPictureSheet extends StatefulWidget {
+  const MainPictureSheet({
+    super.key,
+    required this.sources,
+    required this.currentRef,
+    required this.phoneAllowed,
+    required this.ipad,
+    required this.soundFollows,
+    required this.onChange,
+    this.smallRef,
+  });
+
+  /// The small picture of a two-picture live: it cannot also be the main one, so its row is grey (`picture_same`).
+  final String? smallRef;
+
+  final List<vsg.VideoSource> sources;
+  final String currentRef;
+  final bool phoneAllowed;
+  final bool ipad;
+
+  /// The camera's own sound is on air in a one-picture live: it moves with the main picture, and the sheet says so.
+  final bool soundFollows;
+  final Future<PictureChange> Function(String ref) onChange;
+
+  @override
+  State<MainPictureSheet> createState() => _MainPictureSheetState();
+}
+
+class _MainPictureSheetState extends State<MainPictureSheet> {
+  late String _pick = widget.currentRef;
+  bool _busy = false;
+  String? _error;
+
+  Future<void> _apply() async {
+    if (_busy || _pick == widget.currentRef) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final r = await widget.onChange(_pick);
+    if (!mounted) return;
+    if (r.ok) {
+      Navigator.of(context).pop(true);
+      return;
+    }
+    setState(() {
+      _busy = false;
+      _pick = widget.currentRef;
+      _error = picRefusal(appLangOf(context), r.code, r.message);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final lang = appLangOf(context);
+    final text = Theme.of(context).textTheme;
+    final s = S.of(context);
+    String? pickedName;
+    for (final x in widget.sources) {
+      if (x.id == _pick) pickedName = x.name;
+    }
+    final showSound = widget.soundFollows && _pick != widget.currentRef && _pick != phoneRef && pickedName != null;
+    return SafeArea(
+      child: SingleChildScrollView(
+        child: Column(
+          key: const ValueKey('main-sheet'),
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(20, 4, 20, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Semantics(header: true, child: Text(picChooseMainTitle(lang), style: text.titleLarge)),
+                  const SizedBox(height: 4),
+                  Text(
+                    // the camera's own sound moves with the picture: the body then says only that the TV and YouTube change
+                    widget.soundFollows ? picChooseMainBodyTogether(lang) : picChooseMainBody(lang),
+                    key: const ValueKey('main-sheet-body'),
+                    style: text.bodySmall!.copyWith(color: SurauColors.muted),
+                  ),
+                ],
+              ),
+            ),
+            for (final x in widget.sources)
+              _sheetRow(
+                lang,
+                ref: x.id,
+                icon: _kindIcon(x.kind),
+                title: x.name,
+                state: widget.currentRef == x.id
+                    ? (RowTone.ok, picInUse(lang))
+                    : widget.smallRef == x.id
+                    ? (RowTone.idle, picInUseAsSmall(lang))
+                    : sourceStateLine(lang, x),
+                disabled:
+                    widget.smallRef == x.id ||
+                    (widget.currentRef != x.id && (x.state == vsg.VideoSourceState.unreachable || x.state == vsg.VideoSourceState.waiting)),
+              ),
+            if (widget.phoneAllowed)
+              _sheetRow(
+                lang,
+                ref: phoneRef,
+                icon: Icons.smartphone_rounded,
+                title: picPhoneOrIpad(lang, ipad: widget.ipad),
+                sub: widget.currentRef == phoneRef
+                    ? picInUse(lang)
+                    : widget.smallRef == phoneRef
+                    ? picInUseAsSmall(lang)
+                    : (widget.ipad ? liveSourceIpadCameraHint(lang) : picPhoneSub(lang)),
+                disabled: widget.smallRef == phoneRef,
+              ),
+            if (showSound)
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(20, 8, 20, 0),
+                child: Row(
+                  key: const ValueKey('main-sheet-note'),
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(Icons.volume_up_rounded, size: 20, color: SurauColors.muted),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(picMainSoundNote(lang, pickedName), style: text.bodySmall!.copyWith(color: SurauColors.ink))),
+                  ],
+                ),
+              ),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(20, 8, 20, 0),
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    _error!,
+                    key: const ValueKey('main-sheet-error'),
+                    style: text.bodyMedium!.copyWith(color: SurauColors.dangerInk),
+                  ),
+                ),
+              ),
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(20, 12, 20, 12),
+              child: Row(
+                children: [
+                  TextButton(
+                    key: const ValueKey('main-sheet-close'),
+                    onPressed: _busy ? null : () => Navigator.of(context).pop(false),
+                    child: Text(s.actionClose),
+                  ),
+                  const Spacer(),
+                  FilledButton(
+                    key: const ValueKey('main-sheet-apply'),
+                    onPressed: _busy || _pick == widget.currentRef ? null : _apply,
+                    child: Text(picChangeBtn(lang)),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _sheetRow(
+    AppLang lang, {
+    required String ref,
+    required IconData icon,
+    required String title,
+    String? sub,
+    (RowTone, String)? state,
+    bool disabled = false,
+  }) => MainPickRow(
+    key: ValueKey('main-sheet-pick-$ref'),
+    selected: _pick == ref,
+    icon: icon,
+    title: title,
+    sub: sub,
+    state: state,
+    disabled: disabled || _busy,
+    onTap: () => setState(() {
+      _pick = ref;
+      _error = null;
+    }),
+  );
 }

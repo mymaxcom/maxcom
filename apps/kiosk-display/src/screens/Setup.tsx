@@ -1,3 +1,4 @@
+import type { ComponentChildren } from 'preact';
 import { fingerprintGroups, parseBoxQr } from '@surau/core';
 import type { BoxStateView } from '@surau/core';
 import type { KioskView } from '../data/kiosk.ts';
@@ -6,12 +7,13 @@ import { tb, tbx, tl } from '../i18n-box.ts';
 import type { BoxLang } from '../i18n-box.ts';
 import type { Lang } from '../i18n.ts';
 import { QrCard } from '../ui/QrCard.tsx';
+import { MxText } from '../ui/MxText.tsx';
 import { BoxClock, BoxHead, textAttrs } from './BoxChrome.tsx';
 import type { BoxLangProps } from './BoxChrome.tsx';
 import { SetupLinkBlock } from './Link.tsx';
 
-/** Largest edge of the code: 7 device pixels a module on a 1080p panel for the usual payload. */
-const QR_REM = 42;
+/** Largest edge of the code: 4 device pixels a module at 1280x720, 6 at 1920x1080, for the usual payload. */
+const QR_REM = 33;
 
 export interface BoxScreenProps extends BoxLangProps {
   box: BoxStateView;
@@ -51,7 +53,7 @@ export function nameOriginOf(localName: string | null | undefined, origin: strin
 }
 
 /** One label and value with a status dot. */
-export function StatusItem({ state, label, value }: { state: 'ok' | 'bad' | 'off'; label: string; value: string }) {
+export function StatusItem({ state, label, value }: { state: 'ok' | 'bad' | 'off'; label: ComponentChildren; value: ComponentChildren }) {
   return (
     <div class="netitem">
       <i class={`dot dot--${state}`} aria-hidden="true" />
@@ -95,27 +97,30 @@ export function Setup({ box, view, lang, onLang, focus, onNetCheck, link, linkOf
   const nameOrigin = nameOriginOf(box.localName, origin);
   const noCert = origin === '' || (origin === null && !box.https);
   const txt = textAttrs(lang);
+  const linkBlock = <SetupLinkBlock qr={link?.qr ?? null} offsetMs={linkOffsetMs ?? 0} lang={lang} />;
 
   return (
     <div class="screen screen--setup box-screen" data-screen="setup" data-lang={lang}>
-      <div class="box-main">
-        <BoxHead
-          lang={lang}
-          onLang={onLang}
-          focus={focus}
-          title={<span class="box-brandrow__sub">{tb('setupSub', lang)}</span>}
-          end={<BoxClock now={now} timeFormat={timeFormat} showSeconds={false} lang={lang} variant="compact" />}
-        />
+      <BoxHead
+        lang={lang}
+        onLang={onLang}
+        focus={focus}
+        title={<span class="box-brandrow__sub">{tb('setupSub', lang)}</span>}
+        end={<BoxClock now={now} timeFormat={timeFormat} showSeconds={false} lang={lang} variant="compact" />}
+      />
+      <div class="setup-mid" data-cards={link?.qr ? 2 : 1}>
         <div class="box-body" {...txt}>
-          <h1 class="box-title">{tb('setupTitle', lang)}</h1>
+          <h1 class="box-title">
+            <MxText text={tb('setupTitle', lang)} />
+          </h1>
           <p class="box-lead">
-            <b>{tb('setupLead', lang)}</b> {tb('setupLead2', lang)}
+            <b>{tb('setupLead', lang)}</b> <MxText text={tb('setupLead2', lang)} />
           </p>
           <ol class="box-steps">
             {(['setupStep1', 'setupStep2', 'setupStep3'] as const).map((k, i) => (
               <li key={k}>
                 <i aria-hidden="true">{i + 1}</i>
-                {tb(k, lang)}
+                <MxText text={tb(k, lang)} />
               </li>
             ))}
           </ol>
@@ -146,36 +151,40 @@ export function Setup({ box, view, lang, onLang, focus, onNetCheck, link, linkOf
               </>
             ) : null}
           </dl>
-          {noCert ? <p class="box-warn">{tb('setupNoHttps', lang)}</p> : null}
+          {noCert ? <p class="box-warn">
+              <MxText text={tb('setupNoHttps', lang)} />
+            </p> : null}
           <p class="box-note">{tb('setupNeedsCamera', lang)}</p>
           {box.appDownloadUrl !== '' ? <p class="box-note">{tbx('setupApp', lang, { url: box.appDownloadUrl })}</p> : null}
-          <SetupLinkBlock qr={link?.qr ?? null} offsetMs={linkOffsetMs ?? 0} lang={lang} />
+          {link?.qr ? null : linkBlock}
         </div>
-        <footer class="box-foot glass" {...txt}>
-          <div class="netitems">
-            <StatusItem
-              state={box.https ? 'ok' : 'bad'}
-              label={tb('netServer', lang)}
-              value={tb(box.https ? 'setupHttpsOn' : 'netServerOff', lang)}
-            />
-            <StatusItem
-              state={box.linked ? 'ok' : 'off'}
-              label={tb('netCloud', lang)}
-              value={tb(box.linked ? 'netLinkedShort' : 'netUnlinked', lang)}
-            />
-          </div>
-          <NetCheckButton lang={lang} onNetCheck={onNetCheck} focused={focus === undefined || focus === 'net'} />
-        </footer>
+        <QrCard
+          payload={box.qr?.payload}
+          expiresAt={box.qr?.expiresAt}
+          caption={tb('setupCodeOnce', lang)}
+          rem={QR_REM}
+          keyFp={box.keyFp}
+          hint={link?.qr ? tl('setupNewSurau', lang) : undefined}
+          level="L"
+          lang={lang}
+        />
+        {link?.qr ? linkBlock : null}
       </div>
-      <QrCard
-        payload={box.qr?.payload}
-        expiresAt={box.qr?.expiresAt}
-        caption={tb('setupCodeOnce', lang)}
-        rem={QR_REM}
-        keyFp={box.keyFp}
-        hint={link?.qr ? tl('setupNewSurau', lang) : undefined}
-        lang={lang}
-      />
+      <footer class="box-foot glass" {...txt}>
+        <div class="netitems">
+          <StatusItem
+            state={box.https ? 'ok' : 'bad'}
+            label={<MxText text={tb('netServer', lang)} />}
+            value={tb(box.https ? 'setupHttpsOn' : 'netServerOff', lang)}
+          />
+          <StatusItem
+            state={box.linked ? 'ok' : 'off'}
+            label={<MxText text={tb('netCloud', lang)} />}
+            value={tb(box.linked ? 'netLinkedShort' : 'netUnlinked', lang)}
+          />
+        </div>
+        <NetCheckButton lang={lang} onNetCheck={onNetCheck} focused={focus === undefined || focus === 'net'} />
+      </footer>
     </div>
   );
 }

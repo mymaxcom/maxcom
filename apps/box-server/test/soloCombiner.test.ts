@@ -95,6 +95,21 @@ describe('joinArgs', () => {
     ]);
   });
 
+  it('without picturePath the arguments are unchanged; with it the PICTURE input (still last) is that path and the sound stays surau-snd', () => {
+    const plain = joinArgs({ unit: 'camera', delayMs: 400, yt: false, rtspUser: USER, rtspPass: PASS });
+    expect(joinArgs({ unit: 'camera', delayMs: 400, yt: false, rtspUser: USER, rtspPass: PASS, picturePath: undefined })).toEqual(plain);
+    expect(joinArgs({ unit: 'camera', delayMs: 400, yt: false, rtspUser: USER, rtspPass: PASS, picturePath: 'surau-pip' })).toEqual([
+      '-copyts', '-hide_banner', '-loglevel', 'warning', '-y', '-nostdin',
+      '-itsoffset', '0.400', '-rtsp_transport', 'tcp', '-i', url('surau-snd'),
+      '-rtsp_transport', 'tcp', '-i', url('surau-pip'),
+      '-map', '1:v', '-map', '0:a', '-c', 'copy', '-f', 'rtsp', '-rtsp_transport', 'tcp', url('surau'),
+    ]);
+    const yt = joinArgs({ unit: 'camera', delayMs: 400, yt: true, rtspUser: USER, rtspPass: PASS, picturePath: 'surau-pip' });
+    expect(yt.filter((x) => x.includes('surau-cam'))).toEqual([]);
+    expect(yt.filter((x) => x === url('surau-pip'))).toHaveLength(1);
+    expect(() => joinArgs({ unit: 'camera', delayMs: 0, yt: false, picturePath: 'Bad Path' })).toThrow(RangeError);
+  });
+
   it('delay 0 is -itsoffset 0.000; 2001, a fraction or a negative delay throws', () => {
     expect(joinArgs({ unit: 'camera', delayMs: 0, yt: false })).toContain('0.000');
     expect(() => joinArgs({ unit: 'camera', delayMs: 2001, yt: false })).toThrow(RangeError);
@@ -188,6 +203,19 @@ describe('SoloCombiner', () => {
     expect(procs[1]!.args).toContain('0.400');
     expect(c.status().state).toBe('running');
     expect(c.status().channels).toEqual(['unit', 'deviceMic']);
+    await c.stop();
+  });
+
+  it('two pictures: a start with picturePath joins from that path, and the sound process still reads the phone microphone', async () => {
+    const { spawnFn, procs } = fakeSpawn();
+    const { api } = fakeApi();
+    const c = new SoloCombiner({ ...base, spawnFn, api });
+    c.start(cfg({ picturePath: 'surau-pip' }));
+    await until(() => procs.length === 2);
+    const join = procs[1]!.args.filter((x) => x.startsWith('rtsp://'));
+    expect(join.some((x) => x.endsWith('/surau-pip'))).toBe(true);
+    expect(join.some((x) => x.endsWith('/surau-cam'))).toBe(false);
+    expect(procs[0]!.args.some((x) => x.endsWith('/surau-mic'))).toBe(true);
     await c.stop();
   });
 

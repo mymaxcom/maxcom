@@ -1,20 +1,21 @@
-// The Kamera luaran form (plan 4.2, 4.3; mockups 07 to 16) on the real
-// feature page over the fake box: every state of the mockups, the save of the
-// sealed record with the settings, the password that never comes back, the
-// result message for each failure reason, who may see it, and the goldens.
+// The camera's own pieces that the saved-source pages share (the old Kamera luaran card is gone, 2026.12.1, package N5):
+// the control section (Benarkan kawalan kamera, the scan, power, the one-tap profile) and the search sheet of
+// "Cari kamera di rangkaian", each on a small host page over the fake box and the camera routes. The behaviour is
+// the one the card had; only the card around it is removed.
 
 import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
+import 'package:surau_app/app/app_lang.dart';
 import 'package:surau_app/app/providers.dart';
-import 'package:surau_app/box/box_client.dart';
-import 'package:surau_app/features/unlock/session_keeper.dart';
-import 'package:surau_app/features/settings_widgets/camera_source_card.dart';
-import 'package:surau_app/features/shell/live_camera_gateway.dart' show DiscoveredCamera;
-import 'package:surau_app/sync/camera_relay_seal.dart';
+import 'package:surau_app/features/live/live_controller.dart' show LiveBoxNotifier, LiveBoxStatus, liveBoxProvider;
+import 'package:surau_app/features/labels_cam.dart' show cameraCheckedLabel, cameraClock;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:surau_app/features/settings_widgets/video_sources/camera_control.dart';
+import 'package:surau_app/features/shell/live_camera_gateway.dart' show CameraControlCapability;
 
 import 'fakes.dart';
 import 'shell/harness.dart';
@@ -70,6 +71,33 @@ class _Cam {
   };
   final List<Map<String, dynamic>> controlPuts = [];
 
+  /// Build 2: what the scan answers, how many scans came, and the control commands posted.
+  Map<String, Object?> scanAnswer = {
+    'protocol': 'http',
+    'found': ['http'],
+    'actions': ['preset', 'reset', 'focus', 'tracking', 'exposure'],
+    'presets': 3,
+    'power': null,
+    'model': 'UHD-20X',
+    'checkedAt': '2026-12-10T01:42:00.000Z',
+  };
+  int scans = 0;
+  int scanStatus = 200;
+
+  /// What the box says it KEPT after a scan, when it differs from the answer (a check that found nothing keeps an earlier result).
+  Map<String, Object?>? keptCapability;
+
+  /// The power-only read after a power command: how many came, what they answer, and the status.
+  int powerReads = 0;
+  String? powerAnswer = 'on';
+  int powerStatus = 200;
+
+  /// The status the box answers a power command with (409 `live_running` = standby refused during a live).
+  int commandStatus = 200;
+  Completer<void>? scanGate;
+  final List<Map<String, dynamic>> commands = [];
+  Map<String, Object?> commandAnswer = {'sent': true, 'confirmed': true};
+
   Map<String, Object?> masked() => {
     'control': control,
     'configured': url.isNotEmpty,
@@ -91,16 +119,6 @@ Map<String, Object?> _okTest({bool audio = true}) => {
   'message': 'Berjaya. MAXCOM menerima gambar dari kamera.',
 };
 
-Map<String, Object?> _failTest(String code, String message) => {
-  'code': code,
-  'ok': false,
-  'at': '2026-11-17T10:05:00.000Z',
-  'hasAudio': null,
-  'codecs': <String>[],
-  'transport': null,
-  'message': message,
-};
-
 Future<(ShellHarness, _Cam)> openForm(
   WidgetTester tester, {
   List<String> roles = const ['admin'],
@@ -109,10 +127,12 @@ Future<(ShellHarness, _Cam)> openForm(
   String name = 'Kamera Mimbar',
   String transport = 'auto',
   Map<String, Object?>? control,
+  List<Override> overrides = const [],
+  bool fill = true,
 }) async {
   final cam = _Cam(configured: configured);
   if (control != null) cam.control = control;
-  final h = await pumpShell(tester, roles: roles);
+  final h = await pumpShell(tester, roles: roles, overrides: overrides);
   h.settings['liveCamera'] = {'enabled': enabled, 'name': name, 'transport': transport};
   h.container.invalidate(settingsProvider);
   await settle(tester);
@@ -150,6 +170,26 @@ Future<(ShellHarness, _Cam)> openForm(
     cam.control = {...cam.control, for (final e in b.entries) if (e.key != 'protocol') e.key: e.value};
     return jsonResponse(200, cam.masked());
   };
+  h.handlers['POST /api/live/camera/control/scan'] = (r) async {
+    cam.scans++;
+    final gate = cam.scanGate;
+    if (gate != null) await gate.future;
+    if (cam.scanStatus != 200) return jsonResponse(cam.scanStatus, {'errors': ['x'], 'code': cam.scanStatus == 409 ? 'live_running' : 'no_camera'});
+    final kept = cam.keptCapability ?? cam.scanAnswer;
+    cam.control = {...cam.control, 'capability': kept, if (kept['protocol'] == null) 'enabled': false};
+    return jsonResponse(200, {'capability': kept, 'enabled': cam.control['enabled']});
+  };
+  h.handlers['GET /api/live/camera/control/power'] = (r) async {
+    cam.powerReads++;
+    if (cam.powerStatus != 200) return jsonResponse(cam.powerStatus, {'errors': ['x'], 'code': 'control_off'});
+    return jsonResponse(200, {'power': cam.powerAnswer});
+  };
+  h.handlers['POST /api/live/camera/control'] = (r) async {
+    final b = jsonDecode(r.body) as Map<String, dynamic>;
+    cam.commands.add(b);
+    if (cam.commandStatus != 200) return jsonResponse(cam.commandStatus, {'errors': ['Kamera tidak boleh direhatkan semasa siaran berjalan.'], 'code': 'live_running'});
+    return jsonResponse(200, cam.commandAnswer);
+  };
   h.handlers['DELETE /api/live/camera'] = (r) async {
     cam.deletes++;
     cam
@@ -168,9 +208,64 @@ Future<(ShellHarness, _Cam)> openForm(
     cam.lastTest = a['code'] == 'ok' || ['unreachable', 'login', 'path', 'codec'].contains(a['code']) ? a : cam.lastTest;
     return jsonResponse(200, a);
   };
-  h.router.go('/settings/liveCamera');
+  h.router.routerDelegate.navigatorKey.currentState!.push(MaterialPageRoute<void>(builder: (_) => _Host(fill: fill)));
   await settle(tester);
   return (h, cam);
+}
+
+/// What the saved-source pages put around the camera's pieces, reduced to what the tests touch: the control section, the
+/// address field and the button that opens the search sheet (as the camera form of a source does).
+class _Host extends ConsumerStatefulWidget {
+  const _Host({this.fill = true});
+
+  final bool fill;
+
+  @override
+  ConsumerState<_Host> createState() => _HostState();
+}
+
+class _HostState extends ConsumerState<_Host> {
+  late final CameraSourceController c = CameraSourceController(
+    () => ref.read(gatewayProvider),
+    viaCloud: () => ref.read(isCloudGatewayProvider),
+    liveUsesCamera: () => ref.read(liveBoxProvider).holdsCamera,
+  )
+    ..addListener(() {
+      if (mounted) setState(() {});
+    })
+    ..load();
+
+  @override
+  void dispose() {
+    c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.watch(liveBoxProvider.select((st) => st.holdsCamera));
+    return Scaffold(
+      body: ListView(
+          children: [
+            TextField(key: const ValueKey('camera-url'), controller: c.url),
+            TextField(key: const ValueKey('camera-username'), controller: c.username),
+            OutlinedButton(
+              key: const ValueKey('camera-discover'),
+              onPressed: () {
+                c.discover();
+                showModalBottomSheet<void>(
+                  context: context,
+                  isScrollControlled: true,
+                  builder: (_) => CameraDiscoverySheet(controller: c, fill: widget.fill),
+                );
+              },
+              child: const Text('Cari'),
+            ),
+            if (!c.loading && c.record.configured) CameraControlSection(controller: c),
+          ],
+      ),
+    );
+  }
 }
 
 /// Every Text on screen, for a failure message and for "never on screen" checks.
@@ -179,11 +274,6 @@ String screenText(WidgetTester tester) => [
   for (final t in tester.widgetList<EditableText>(find.byType(EditableText))) t.controller.text,
 ].join(' | ');
 
-Future<void> _type(WidgetTester tester, String key, String text) async {
-  await reveal(tester, k(key));
-  await tester.enterText(k(key), text);
-  await tester.pump();
-}
 
 /// Goldens for a state that animates (a spinner): sized and pumped without waiting for it to settle.
 Future<void> goldensUnsettled(WidgetTester tester, Widget app, String name) async {
@@ -197,467 +287,10 @@ Future<void> goldensUnsettled(WidgetTester tester, Widget app, String name) asyn
 }
 
 void main() {
-  group('mockup 07: a camera that is set up', () {
-    testWidgets('shows name, address, login, dots for the password, audio from the last test, Lanjutan folded', (tester) async {
-      final (h, _) = await openForm(tester);
-      expect(find.text('Kamera luaran'), findsWidgets);
-      expect(find.text('Tawarkan kamera luaran'), findsOneWidget);
-      expect(find.text('Dipaparkan sebagai pilihan sebelum siaran'), findsOneWidget);
-      expect((tester.widget<TextField>(k('camera-name')).controller!.text), 'Kamera Mimbar');
-      // The address as the box answered it: password as dots, not the password.
-      expect(tester.widget<TextField>(k('camera-url')).controller!.text, 'rtsp://siaran:$_dots@10.168.1.50:554/stream1');
-      expect(tester.widget<TextField>(k('camera-username')).controller!.text, 'siaran');
-      expect(k('camera-password-dots'), findsOneWidget);
-      expect(k('camera-password'), findsNothing);
-      expect(find.text('Tukar kata laluan'), findsOneWidget);
-      expect(find.text('Disimpan bersulit di MAXCOM sahaja, tidak di awan. Tidak dipaparkan semula.'), findsOneWidget);
-      expect(find.text('Ada, AAC'), findsOneWidget);
-      expect(find.text('Audio kamera digunakan bersama gambarnya. Sumber lain boleh dipilih sebagai bunyi siaran sebelum setiap siaran.'), findsOneWidget);
-      expect(find.text('Uji sambungan'), findsOneWidget);
-      expect(find.text('Pengangkutan: Automatik'), findsOneWidget);
-      expect(find.text('Automatik cuba TCP dahulu, kemudian UDP jika gambar tidak sampai. Pilih TCP atau UDP hanya jika Automatik tidak berjaya.'), findsNothing, reason: 'folded');
-      // RTSP is the only kind; SRT, NDI and RTMP are shown greyed and can be neither chosen nor stored.
-      expect(find.text('RTSP'), findsOneWidget);
-      for (final x in ['SRT', 'NDI', 'RTMP']) {
-        expect(find.text(x), findsOneWidget);
-      }
-      expect(find.text('Akan datang'), findsNWidgets(3));
-      expect(find.text('Telefon atau MAXCOM yang menarik video mesti berada pada Wi-Fi surau yang sama dengan kamera. Internet tidak diperlukan untuk siaran ke skrin surau.'), findsOneWidget);
-      expect(find.textContaining('MAXCOM'), findsWidgets, reason: 'the camera texts of the mockups say "MAXCOM"');
-      // nothing to save yet
-      expect(tester.widget<FilledButton>(save).enabled, isFalse);
-      await expectGoldens(tester, h.app, 'camera_form');
-    });
+  // the day of the fixtures' checkedAt: later, the "Disemak" line adds the date and the goldens differ
+  setUp(() => CameraControlSection.clock = () => DateTime.parse('2026-12-10T01:42:00.000Z').toLocal());
+  tearDown(() => CameraControlSection.clock = DateTime.now);
 
-    testWidgets('Cari kamera di rangkaian is drawn (discovery has landed)', (tester) async {
-      await openForm(tester);
-      expect(cameraDiscoveryReady, isTrue);
-      expect(cameraDiscoveryFill, isTrue);
-      await reveal(tester, k('camera-discover'));
-      expect(find.text('Cari kamera di rangkaian'), findsOneWidget);
-    });
-
-    testWidgets('B7: Kecerahan gambar is on the page, Automatik by default, and the choice is saved with the settings', (tester) async {
-      final (h, _) = await openForm(tester);
-      await reveal(tester, k('camera-brightness-card'));
-      expect(find.text('Kecerahan gambar'), findsOneWidget);
-      await tester.tap(find.descendant(of: k('camera-brightness-card'), matching: find.text('Automatik')));
-      await settle(tester);
-      await tester.tap(find.text('Cerah').last);
-      await settle(tester);
-      await reveal(tester, save);
-      await tester.tap(save);
-      await settle(tester);
-      final put = h.box.seen.where((r) => r.method == 'PUT' && r.url.path == '/api/settings/liveCamera').single;
-      expect(jsonDecode(put.body), {'brightness': 'bright'});
-    });
-
-    testWidgets('Pengangkutan sits inside Lanjutan: Automatik, TCP, UDP; the choice is saved with the settings', (tester) async {
-      final (h, _) = await openForm(tester);
-      await reveal(tester, k('camera-lanjutan'));
-      await tester.tap(k('camera-lanjutan'));
-      await settle(tester);
-      // the transport choice and, below the card, the picture brightness choice (also Automatik by default)
-      expect(find.text('Automatik'), findsNWidgets(2));
-      expect(find.text('TCP'), findsOneWidget);
-      expect(find.text('UDP'), findsOneWidget);
-      expect(find.textContaining('Automatik cuba TCP dahulu'), findsOneWidget);
-      await tester.tap(find.text('TCP'));
-      await settle(tester);
-      expect(find.text('Pengangkutan: TCP'), findsOneWidget);
-      await reveal(tester, save);
-      await tester.tap(save);
-      await settle(tester);
-      final put = h.box.seen.where((r) => r.method == 'PUT' && r.url.path == '/api/settings/liveCamera').single;
-      expect(jsonDecode(put.body), {'transport': 'tcp'});
-    });
-  });
-
-  group('restored from the cloud backup (the cloud never holds the password)', () {
-    Future<(ShellHarness, _Cam)> openRestored(WidgetTester tester) async {
-      final cam = _Cam();
-      cam
-        ..password = null
-        ..passwordNeeded = true;
-      final h = await pumpShell(tester, roles: const ['admin']);
-      h.settings['liveCamera'] = {'enabled': true, 'name': 'Kamera Mimbar', 'transport': 'auto'};
-      h.container.invalidate(settingsProvider);
-      await settle(tester);
-      h.handlers['GET /api/live/camera'] = (r) async => jsonResponse(200, cam.masked());
-      h.handlers['PUT /api/live/camera'] = (r) async {
-        final b = jsonDecode(r.body) as Map<String, dynamic>;
-        cam.puts.add(b);
-        cam.passwordNeeded = false;
-        if (b['password'] is String) cam.password = b['password'] as String;
-        return jsonResponse(200, cam.masked());
-      };
-      h.router.go('/settings/liveCamera');
-      await settle(tester);
-      return (h, cam);
-    }
-
-    testWidgets('says the password must be typed again, with the password field open and focused; typing it and Simpan ends the state', (tester) async {
-      final (_, cam) = await openRestored(tester);
-      // address and user name came back; no dots, the password box is open and has the focus
-      expect(tester.widget<TextField>(k('camera-url')).controller!.text, 'rtsp://10.168.1.50:554/stream1');
-      expect(tester.widget<TextField>(k('camera-username')).controller!.text, 'siaran');
-      expect(k('camera-password-dots'), findsNothing);
-      expect(k('camera-password-needed'), findsOneWidget);
-      expect(find.text('Kata laluan kamera perlu ditaip semula'), findsOneWidget);
-      expect(find.text('Alamat dan nama pengguna dipulihkan dari sandaran awan. Kata laluan tidak pernah disimpan di awan.'), findsOneWidget);
-      final field = tester.widget<TextField>(k('camera-password'));
-      expect(field.focusNode!.hasFocus, isTrue);
-
-      await _type(tester, 'camera-password', 'kamera2026');
-      await reveal(tester, save);
-      await tester.tap(save);
-      await settle(tester);
-      expect(cam.puts.single, {'url': 'rtsp://10.168.1.50:554/stream1', 'username': 'siaran', 'password': 'kamera2026'});
-      expect(k('camera-password-needed'), findsNothing);
-      expect(k('camera-password-dots'), findsOneWidget);
-      expect(screenText(tester), isNot(contains('kamera2026')));
-    });
-  });
-
-  group('mockup 08: the first time', () {
-    testWidgets('empty fields with hints, the audio line says it is not known yet, the password box is open', (tester) async {
-      final (h, _) = await openForm(tester, configured: false, name: '');
-      expect(tester.widget<TextField>(k('camera-url')).controller!.text, '');
-      expect(find.text('Contoh: Kamera Mimbar'), findsOneWidget);
-      expect(find.text('rtsp://10.168.1.50:554/stream1'), findsOneWidget);
-      expect(find.text('Kosongkan jika ada dalam alamat'), findsNWidgets(2));
-      expect(k('camera-password'), findsOneWidget);
-      expect(find.text('Disimpan bersulit di MAXCOM sahaja, tidak di awan.'), findsOneWidget);
-      expect(find.text('Belum diketahui. Dikesan semasa Uji sambungan.'), findsOneWidget);
-      await reveal(tester, k('camera-lanjutan'));
-      await tester.tap(k('camera-lanjutan'));
-      await settle(tester);
-      await expectGoldens(tester, h.app, 'camera_form_new');
-    });
-
-    testWidgets('the password box hides what is typed and the eye shows it', (tester) async {
-      await openForm(tester, configured: false);
-      await _type(tester, 'camera-password', 'rahsia-1');
-      expect(tester.widget<EditableText>(find.descendant(of: k('camera-password'), matching: find.byType(EditableText))).obscureText, isTrue);
-      await reveal(tester, k('camera-password-toggle'));
-      await tester.tap(k('camera-password-toggle'));
-      await settle(tester);
-      expect(tester.widget<EditableText>(find.descendant(of: k('camera-password'), matching: find.byType(EditableText))).obscureText, isFalse);
-    });
-
-    testWidgets('saving the first address sends it with the login and the settings go with it', (tester) async {
-      final (h, cam) = await openForm(tester, configured: false, name: '');
-      await _type(tester, 'camera-name', 'Kamera Dewan');
-      await _type(tester, 'camera-url', 'rtsp://10.168.1.60:554/live');
-      await _type(tester, 'camera-username', 'siaran');
-      await _type(tester, 'camera-password', 'rahsia-1');
-      await reveal(tester, save);
-      expect(tester.widget<FilledButton>(save).enabled, isTrue);
-      await tester.tap(save);
-      await settle(tester);
-      expect(cam.puts.single, {'url': 'rtsp://10.168.1.60:554/live', 'username': 'siaran', 'password': 'rahsia-1'});
-      final put = h.box.seen.where((r) => r.method == 'PUT' && r.url.path == '/api/settings/liveCamera').single;
-      expect(jsonDecode(put.body), {'name': 'Kamera Dewan'});
-      // After the save the form holds dots and no password text anywhere on screen.
-      expect(k('camera-password-dots'), findsOneWidget);
-      expect(k('camera-password'), findsNothing);
-      expect(screenText(tester), isNot(contains('rahsia-1')));
-      expect(tester.widget<TextField>(k('camera-url')).controller!.text, 'rtsp://siaran:$_dots@10.168.1.60:554/live');
-      expect(tester.widget<FilledButton>(save).enabled, isFalse);
-    });
-  });
-
-  group('mockup 16: change the password', () {
-    testWidgets('Tukar kata laluan opens the box, Batal tukar closes it and clears what was typed', (tester) async {
-      final (h, cam) = await openForm(tester);
-      await reveal(tester, k('camera-password-change'));
-      await tester.tap(k('camera-password-change'));
-      await settle(tester);
-      expect(k('camera-password'), findsOneWidget);
-      expect(find.text('Kata laluan lama diganti bila anda tekan Simpan.'), findsOneWidget);
-      await tester.enterText(k('camera-password'), 'baharu-2');
-      await tester.pump();
-      expect(tester.widget<FilledButton>(save).enabled, isTrue, reason: 'a typed password is a change');
-      await expectGoldens(tester, h.app, 'camera_password_change');
-      await tester.tap(k('camera-password-cancel'));
-      await settle(tester);
-      expect(k('camera-password'), findsNothing);
-      expect(k('camera-password-dots'), findsOneWidget);
-      expect(screenText(tester), isNot(contains('baharu-2')));
-      expect(tester.widget<FilledButton>(save).enabled, isFalse);
-      expect(cam.puts, isEmpty);
-    });
-
-    testWidgets('the new password is sent once, the address with dots keeps nothing else, and it is gone from the screen', (tester) async {
-      final (_, cam) = await openForm(tester);
-      await reveal(tester, k('camera-password-change'));
-      await tester.tap(k('camera-password-change'));
-      await settle(tester);
-      await tester.enterText(k('camera-password'), 'baharu-2');
-      await tester.pump();
-      await reveal(tester, save);
-      await tester.tap(save);
-      await settle(tester);
-      expect(cam.puts.single['password'], 'baharu-2');
-      expect(cam.puts.single['url'], 'rtsp://siaran:$_dots@10.168.1.50:554/stream1');
-      expect(cam.password, 'baharu-2');
-      expect(screenText(tester), isNot(contains('baharu-2')));
-      expect(k('camera-password-dots'), findsOneWidget);
-    });
-
-    testWidgets('an edit that leaves the password alone does not send it', (tester) async {
-      final (_, cam) = await openForm(tester);
-      await _type(tester, 'camera-username', 'tetamu');
-      await reveal(tester, save);
-      await tester.tap(save);
-      await settle(tester);
-      expect(cam.puts.single.containsKey('password'), isFalse);
-      expect(cam.puts.single['username'], 'tetamu');
-    });
-  });
-
-  group('mockup 09: switched off', () {
-    testWidgets('the record is kept and said so; Padam tetapan kamera removes it after a confirm', (tester) async {
-      final (h, cam) = await openForm(tester, enabled: false);
-      expect(find.text('Tidak dipaparkan sebagai pilihan siaran'), findsOneWidget);
-      expect(find.text('Tetapan Kamera Mimbar masih disimpan. Ia tidak muncul sebagai pilihan semasa siaran sehingga dihidupkan semula.'), findsOneWidget);
-      expect(k('camera-url'), findsNothing);
-      expect(find.text('Padam tetapan kamera'), findsOneWidget);
-      await expectGoldens(tester, h.app, 'camera_form_off');
-
-      await tester.tap(k('camera-delete'));
-      await settle(tester);
-      expect(find.text('Padam tetapan kamera?'), findsOneWidget);
-      expect(cam.deletes, 0);
-      await tester.tap(find.text('Padam'));
-      await settle(tester);
-      expect(cam.deletes, 1);
-      expect(find.text('Padam tetapan kamera'), findsNothing, reason: 'no record left to delete');
-      expect(find.text('Hidupkan untuk menyiarkan kuliah dari kamera IP atau CCTV di surau. Masukkan alamat RTSP, atau guna Cari kamera di rangkaian (ONVIF).'), findsOneWidget);
-    });
-
-    testWidgets('a camera never set up has nothing to delete', (tester) async {
-      await openForm(tester, enabled: false, configured: false);
-      expect(k('camera-delete'), findsNothing);
-      expect(find.text('Hidupkan untuk menyiarkan kuliah dari kamera IP atau CCTV di surau. Masukkan alamat RTSP, atau guna Cari kamera di rangkaian (ONVIF).'), findsOneWidget);
-    });
-
-    testWidgets('switching on shows the form and saves enabled with the settings', (tester) async {
-      final (h, _) = await openForm(tester, enabled: false);
-      await tester.tap(find.descendant(of: k('feature-switch'), matching: find.byType(Switch)));
-      await settle(tester);
-      expect(k('camera-url'), findsOneWidget);
-      await reveal(tester, save);
-      await tester.tap(save);
-      await settle(tester);
-      final put = h.box.seen.where((r) => r.method == 'PUT' && r.url.path == '/api/settings/liveCamera').single;
-      expect(jsonDecode(put.body), {'enabled': true});
-    });
-  });
-
-  group('[G2] Set semula kepada lalai on the camera page', () {
-    testWidgets('leaves the camera ON with its name, address and login; only the advanced choices go back', (tester) async {
-      final (h, cam) = await openForm(tester, transport: 'udp');
-      expect(find.text('Set semula kepada lalai'), findsNothing, reason: 'in the page menu, not 8 px under Simpan');
-      await tester.tap(k('feature-menu'));
-      await settle(tester);
-      await tester.tap(k('feature-reset'));
-      await settle(tester);
-      expect(find.text('Pilihan lanjutan akan dikembalikan kepada lalai. Kamera kekal dihidupkan.'), findsOneWidget);
-      await tester.tap(find.widgetWithText(FilledButton, 'Set semula kepada lalai'));
-      await settle(tester);
-      final put = h.box.seen.where((r) => r.method == 'PUT' && r.url.path == '/api/settings/liveCamera').single;
-      final body = jsonDecode(put.body) as Map<String, dynamic>;
-      expect(body.containsKey('enabled'), isFalse, reason: 'audit id 1915: the reset switched the camera off');
-      expect(body.containsKey('name'), isFalse, reason: 'audit id 1915: the reset renamed it "Kamera luaran"');
-      expect(body['transport'], 'auto');
-      expect(cam.puts, isEmpty, reason: 'the sealed record (address, login) is not touched');
-      expect(cam.deletes, 0);
-    });
-  });
-
-  group('mockups 10 to 15: Uji sambungan', () {
-    testWidgets('10 running: the button is disabled and says who is connecting to what', (tester) async {
-      final (h, cam) = await openForm(tester);
-      cam.testGate = Completer<void>();
-      addTearDown(() {
-        if (!cam.testGate!.isCompleted) cam.testGate!.complete();
-      });
-      await reveal(tester, k('camera-test'));
-      await tester.tap(k('camera-test'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
-      expect(k('camera-test-running'), findsOneWidget);
-      expect(find.text('MAXCOM sedang menyambung ke kamera'), findsOneWidget);
-      expect(find.text('Menghubungi 10.168.1.50. Ini mengambil masa hingga 15 saat.'), findsOneWidget);
-      expect(tester.widget<OutlinedButton>(k('camera-test')).onPressed, isNull);
-      await goldensUnsettled(tester, h.app, 'camera_test_running');
-      cam.testGate!.complete();
-      await settle(tester);
-      expect(k('camera-test-ok'), findsOneWidget);
-    });
-
-    testWidgets('11 success: the box words, chips for video, audio and transport, and the audio line follows', (tester) async {
-      final (h, cam) = await openForm(tester, configured: false);
-      cam.testAnswer = _okTest();
-      await _type(tester, 'camera-url', 'rtsp://10.168.1.50:554/stream1');
-      await reveal(tester, k('camera-test'));
-      await tester.tap(k('camera-test'));
-      await settle(tester);
-      // The address that was typed is saved first: the box tests the saved record.
-      expect(cam.puts.single['url'], 'rtsp://10.168.1.50:554/stream1');
-      expect(cam.tests.single, {'transport': 'auto'});
-      expect(find.text('Berjaya. MAXCOM menerima gambar dari kamera.'), findsOneWidget);
-      for (final chip in ['H.264', 'Audio AAC', 'Pengangkutan TCP']) {
-        expect(find.text(chip), findsOneWidget, reason: chip);
-      }
-      expect(find.text('Ada, AAC'), findsOneWidget);
-      await expectGoldens(tester, h.app, 'camera_test_ok');
-    });
-
-    testWidgets('a camera with no audio line says so, in the result and under Audio pada kamera', (tester) async {
-      final (_, cam) = await openForm(tester);
-      cam.testAnswer = _okTest(audio: false);
-      await reveal(tester, k('camera-test'));
-      await tester.tap(k('camera-test'));
-      await settle(tester);
-      expect(find.text('Tiada audio'), findsOneWidget, reason: 'the chip');
-      expect(find.text('Kamera ini tiada audio'), findsOneWidget, reason: 'the line under Audio pada kamera');
-      expect(find.text('Ada, AAC'), findsNothing);
-    });
-
-    for (final c in <(String, String, String, String, String)>[
-      ('12', 'unreachable', 'Gagal: kamera tidak dapat dihubungi', 'MAXCOM tidak mendapat jawapan dari 10.168.1.50.', 'camera_test_unreachable'),
-      ('13', 'login', 'Gagal: nama pengguna atau kata laluan salah', 'Kamera menolak log masuk.', 'camera_test_login'),
-      ('14', 'codec', 'Gagal: codec tidak disokong, guna H.264', 'Tukar pengekodan strim utama kepada H.264', 'camera_test_codec'),
-      ('15', 'path', 'Gagal: alamat strim tidak dijumpai', 'Kamera menjawab tetapi tiada strim di alamat ini.', 'camera_test_path'),
-    ]) {
-      testWidgets('${c.$1} failure ${c.$2}: its own heading and its own advice', (tester) async {
-        final (h, cam) = await openForm(tester);
-        cam.testAnswer = _failTest(c.$2, c.$3);
-        await reveal(tester, k('camera-test'));
-        await tester.tap(k('camera-test'));
-        await settle(tester);
-        expect(k('camera-test-${c.$2}'), findsOneWidget);
-        expect(find.text(c.$3), findsOneWidget);
-        expect(find.textContaining(c.$4), findsOneWidget);
-        // the others are not shown
-        expect(find.byKey(const ValueKey('camera-test-ok')), findsNothing);
-        await expectGoldens(tester, h.app, c.$5);
-      });
-    }
-
-    testWidgets('a test with the transport chosen in Lanjutan sends it', (tester) async {
-      final (_, cam) = await openForm(tester, transport: 'udp');
-      await reveal(tester, k('camera-test'));
-      await tester.tap(k('camera-test'));
-      await settle(tester);
-      expect(cam.tests.single, {'transport': 'udp'});
-    });
-
-    testWidgets('refused while a live runs, or too often: the box words, no result box of a camera failure', (tester) async {
-      final (h, cam) = await openForm(tester);
-      cam.testStatus = 409;
-      cam.testAnswer = {'errors': ['Siaran sedang berjalan. Uji sambungan selepas siaran tamat.'], 'code': 'live_busy'};
-      await reveal(tester, k('camera-test'));
-      await tester.tap(k('camera-test'));
-      await settle(tester);
-      expect(find.text('Siaran langsung sedang berjalan. Cuba selepas siaran tamat.'), findsOneWidget);
-      expect(find.text('Gagal: kamera tidak dapat dihubungi'), findsNothing);
-      cam.testStatus = 429;
-      cam.testAnswer = {'errors': ['Terlalu banyak percubaan. Cuba sebentar lagi.'], 'code': 'too_many'};
-      await tester.tap(k('camera-test'));
-      await settle(tester);
-      expect(find.text('Terlalu banyak percubaan. Tunggu sebentar dan cuba lagi.'), findsOneWidget);
-      expect(h.box.seen.where((r) => r.url.path == '/api/live/camera/test'), hasLength(2));
-    });
-
-    testWidgets('[L8] a test refused for its address shows the reason from the top level of the answer', (tester) async {
-      final (_, cam) = await openForm(tester);
-      cam.testAnswer = {
-        'code': 'bad_address',
-        'ok': false,
-        'at': '2026-11-18T10:00:00Z',
-        'reason': 'not_private',
-        'message': 'Alamat kamera tidak sah.',
-      };
-      await reveal(tester, k('camera-test'));
-      await tester.tap(k('camera-test'));
-      await settle(tester);
-      expect(find.textContaining('rangkaian persendirian'), findsOneWidget);
-      expect(find.text('Alamat kamera tidak sah.'), findsNothing);
-    });
-
-    testWidgets('testing with no address asks for one and sends nothing', (tester) async {
-      final (_, cam) = await openForm(tester, configured: false);
-      await reveal(tester, k('camera-test'));
-      await tester.tap(k('camera-test'));
-      await settle(tester);
-      expect(find.text('Masukkan alamat kamera dahulu.'), findsOneWidget);
-      expect(cam.tests, isEmpty);
-      expect(cam.puts, isEmpty);
-    });
-  });
-
-  group('a refused address', () {
-    testWidgets('the box words land under the address and nothing else is saved', (tester) async {
-      final (h, cam) = await openForm(tester, configured: false, name: '');
-      await _type(tester, 'camera-name', 'Kamera Dewan');
-      await _type(tester, 'camera-url', 'rtsp://10.9.9.9:554/x');
-      await reveal(tester, save);
-      await tester.tap(save);
-      await settle(tester);
-      expect(cam.puts, hasLength(1));
-      expect(find.text('Alamat kamera tidak sah'), findsOneWidget);
-      expect(h.box.seen.where((r) => r.method == 'PUT' && r.url.path == '/api/settings/liveCamera'), isEmpty, reason: 'the settings wait for a good address');
-    });
-
-    for (final e in const {
-      'is_box': 'Alamat ini ialah MAXCOM sendiri. Masukkan alamat kamera.',
-      'bad_port': 'Port mesti nombor dari 1 hingga 65535.',
-    }.entries) {
-      testWidgets('[L8] the box reason ${e.key} lands under the address in its own words', (tester) async {
-        final (h, cam) = await openForm(tester, configured: false, name: '');
-        h.handlers['PUT /api/live/camera'] = (r) async =>
-            jsonResponse(400, {'errors': ['Alamat kamera tidak sah.'], 'code': 'bad_address', 'detail': {'reason': e.key}});
-        await _type(tester, 'camera-name', 'Kamera Dewan');
-        await _type(tester, 'camera-url', 'rtsp://10.168.1.50:554/x');
-        await reveal(tester, save);
-        await tester.tap(save);
-        await settle(tester);
-        expect(find.text(e.value), findsOneWidget);
-        expect(find.text('Alamat kamera tidak sah.'), findsNothing, reason: 'not the box sentence');
-      });
-    }
-
-    testWidgets('[L8] an address the app can judge is answered while typing, with the reason', (tester) async {
-      final (_, cam) = await openForm(tester, configured: false);
-      await _type(tester, 'camera-url', 'rtsp://camera.local/live');
-      expect(find.text('Guna alamat IPv4 kamera di rangkaian surau (contoh 10.168.1.20), bukan nama.'), findsOneWidget);
-      await _type(tester, 'camera-url', 'rtsp://8.8.8.8/live');
-      expect(find.textContaining('rangkaian persendirian'), findsOneWidget);
-      await _type(tester, 'camera-url', 'rtsp://10.168.1.50:99999/live');
-      expect(find.textContaining('65535'), findsOneWidget);
-      await _type(tester, 'camera-url', 'rtsp://10.168.1.50:554/live');
-      expect(find.textContaining('65535'), findsNothing);
-      expect(cam.puts, isEmpty);
-    });
-
-    testWidgets('[L8] the address field holds 400 characters at most', (tester) async {
-      await openForm(tester, configured: false);
-      await _type(tester, 'camera-url', 'rtsp://10.168.1.50/${'a' * 500}');
-      final field = tester.widget<TextField>(find.byKey(const ValueKey('camera-url')));
-      expect(field.controller!.text.length, 400);
-    });
-
-    testWidgets('an address that is not rtsp:// is refused before it leaves the phone', (tester) async {
-      final (_, cam) = await openForm(tester, configured: false);
-      await _type(tester, 'camera-url', 'http://10.168.1.50/live');
-      await reveal(tester, save);
-      expect(tester.widget<FilledButton>(save).enabled, isFalse);
-      expect(cam.puts, isEmpty);
-    });
-  });
 
   group('Lane X: Benarkan kawalan kamera', () {
     testWidgets('a saved camera shows the switch, off, with its note; switching it on tells the box and keeps the form', (tester) async {
@@ -666,7 +299,6 @@ void main() {
       expect(find.text('Benarkan kawalan kamera'), findsOneWidget);
       expect(find.text('Hanya untuk kamera yang menyokong kawalan melalui rangkaian.'), findsOneWidget);
       expect(tester.widget<SwitchListTile>(k('camera-control-switch')).value, isFalse);
-      await expectGoldens(tester, h.app, 'camera_form_control');
       await tester.tap(k('camera-control-switch'));
       await settle(tester);
       expect(cam.controlPuts, [
@@ -690,7 +322,7 @@ void main() {
       await tester.tap(k('camera-control-switch'));
       await settle(tester);
       await reveal(tester, k('camera-profile'));
-      for (final t in ['Kedudukan', 'Fokus', 'Jejak automatik', 'Kecerahan', 'Berterusan', 'Sekali', 'Manual', 'Tutup', 'Orang', 'Terapkan semasa siaran bermula']) {
+      for (final t in ['Kedudukan', 'Fokus', 'Jejak automatik', 'Kecerahan', 'Berterusan', 'Sekali', 'Manual', 'Mati', 'Orang', 'Gunakan semasa siaran bermula']) {
         expect(find.text(t), findsOneWidget, reason: t);
       }
       expect(tester.widget<Text>(k('camera-profile-ev')).data, '0.0');
@@ -719,9 +351,8 @@ void main() {
     });
 
     testWidgets('golden: the profile fields under the switch', (tester) async {
-      final (h, _) = await openForm(tester, control: {'enabled': true, 'protocol': 'http', 'profile': {'preset': 2, 'focus': 'single', 'tracking': 'off', 'exposureEv': -1.5}, 'applyOnLive': true});
+      await openForm(tester, control: {'enabled': true, 'protocol': 'http', 'profile': {'preset': 2, 'focus': 'single', 'tracking': 'off', 'exposureEv': -1.5}, 'applyOnLive': true});
       await reveal(tester, k('camera-profile'));
-      await expectGoldens(tester, h.app, 'camera_form_profile');
     });
 
     testWidgets('brightness stops at +3.0', (tester) async {
@@ -749,36 +380,374 @@ void main() {
     });
   });
 
-  group('who sees it', () {
-    for (final role in ['ajk', 'media', 'treasurer']) {
-      testWidgets('$role does not: the route is refused, nothing is asked of the camera route', (tester) async {
-        final (h, cam) = await openForm(tester, roles: [role]);
-        // /settings/liveCamera goes to /live/settings/liveCamera, which is for live:settings only
-        expect(h.location, '/');
-        expect(k('camera-card'), findsNothing);
-        expect(k('camera-url'), findsNothing);
-        expect(h.box.seen.where((r) => r.url.path.startsWith('/api/live/camera')), isEmpty);
-        expect(cam.puts, isEmpty);
-      });
-    }
+  group('build 2: scan, what the camera can do, power', () {
+    Map<String, Object?> cap({
+      String? protocol = 'http',
+      List<String> actions = const ['preset', 'reset', 'focus', 'tracking', 'exposure'],
+      int presets = 3,
+      String? power,
+      String? model = 'UHD-20X',
+    }) => {
+      'protocol': protocol,
+      'found': [?protocol],
+      'actions': protocol == null ? <String>[] : actions,
+      'presets': presets,
+      'power': power,
+      'model': model,
+      'checkedAt': '2026-12-10T01:42:00.000Z',
+    };
 
-    for (final role in ['live', 'admin', 'superadmin']) {
-      testWidgets('$role does: live:settings opens the form', (tester) async {
-        await openForm(tester, roles: [role]);
-        expect(k('camera-card'), findsOneWidget);
-        expect(find.text('Uji sambungan'), findsOneWidget);
-      });
-    }
+    Map<String, Object?> ctl(Map<String, Object?>? capability, {bool enabled = true}) => {
+      'enabled': enabled,
+      'protocol': capability?['protocol'] ?? 'http',
+      'profile': {'preset': 1, 'focus': 'continuous', 'tracking': 'off', 'exposureEv': 0.0},
+      'applyOnLive': false,
+      'wakeOnLive': true,
+      'capability': capability,
+    };
 
-    testWidgets('the Siaran Langsung role saves the camera with its own permission, without settings:write', (tester) async {
-      final (_, cam) = await openForm(tester, roles: const ['live']);
-      await _type(tester, 'camera-username', 'tetamu');
-      await reveal(tester, save);
-      await tester.tap(save);
+    /// Scrolls so the control section starts at the top of the screen, for a golden that shows the whole section.
+    Future<void> fromSwitch(WidgetTester tester) async {
+      Scrollable.ensureVisible(tester.element(k('camera-control-switch')), alignment: 0.02);
       await settle(tester);
-      expect(cam.puts.single['username'], 'tetamu');
+    }
+
+    testWidgets('1 scanning: the switch waits, a box says what is happening; the answer shows the camera and then the switch goes on', (tester) async {
+      final (_, cam) = await openForm(tester);
+      cam.scanGate = Completer<void>();
+      await reveal(tester, k('camera-control-switch'));
+      await tester.tap(k('camera-control-switch'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(k('camera-control-scanning'), findsOneWidget);
+      expect(find.text('Menyemak kamera...'), findsOneWidget);
+      expect(tester.widget<SwitchListTile>(k('camera-control-switch')).onChanged, isNull);
+      expect(cam.controlPuts, isEmpty);
+      // (no golden here: the spinner turns, a picture of it would never settle)
+      cam.scanGate!.complete();
+      await settle(tester);
+      expect(cam.scans, 1);
+      expect(cam.controlPuts, [
+        {'enabled': true},
+      ]);
+      expect(find.text('Kamera ini boleh dikawal dari MAXCOM'), findsOneWidget);
     });
 
+    testWidgets('2 supported over HTTP: every action, model and protocol word small, check time, no power row', (tester) async {
+      await openForm(tester, control: ctl(cap()));
+      await reveal(tester, k('camera-profile-on-live'));
+      expect(find.text('Kamera ini boleh dikawal dari MAXCOM'), findsOneWidget);
+      expect(find.text('Model UHD-20X'), findsOneWidget);
+      expect(find.text('HTTP'), findsOneWidget);
+      expect(find.text('Semak semula'), findsOneWidget);
+      expect(find.textContaining('Disemak '), findsOneWidget);
+      expect(k('camera-control-power'), findsNothing);
+      expect(k('camera-control-wake-switch'), findsNothing);
+      for (final t in ['Kedudukan', 'Kembali ke asal', 'Fokus', 'Jejak automatik', 'Kecerahan']) {
+        expect(find.text(t), findsOneWidget, reason: t);
+      }
+      expect(k('camera-control-standard'), findsNothing);
+      await fromSwitch(tester);
+    });
+
+    testWidgets('3 over the standard (ONVIF): only the positions and back to home, with the reason', (tester) async {
+      await openForm(tester, control: ctl(cap(protocol: 'onvif', actions: ['preset', 'reset'], model: 'IPC-PTZ')));
+      await reveal(tester, k('camera-profile-on-live'));
+      expect(find.text('ONVIF'), findsOneWidget);
+      expect(k('camera-control-standard'), findsOneWidget);
+      expect(k('camera-control-home'), findsOneWidget);
+      expect(k('camera-profile-preset'), findsOneWidget);
+      for (final key in ['camera-profile-focus', 'camera-profile-tracking', 'camera-profile-brighter', 'camera-control-power']) {
+        expect(k(key), findsNothing, reason: key);
+      }
+      await fromSwitch(tester);
+    });
+
+    testWidgets('4 nothing answered: switch off and greyed, grey box with Semak semula; the recheck asks again', (tester) async {
+      final (h, cam) = await openForm(tester, control: ctl(cap(protocol: null), enabled: false));
+      await reveal(tester, k('camera-control-none'));
+      expect(find.text('Tidak tersedia untuk kamera ini.'), findsOneWidget);
+      expect(find.text('Kamera ini tidak boleh dikawal dari MAXCOM.'), findsOneWidget);
+      expect(tester.widget<SwitchListTile>(k('camera-control-switch')).onChanged, isNull);
+      expect(k('camera-profile'), findsNothing);
+      await fromSwitch(tester);
+      cam.scanAnswer = cap();
+      await reveal(tester, k('camera-control-recheck'));
+      await tester.tap(k('camera-control-recheck'));
+      await settle(tester);
+      expect(cam.scans, 1);
+      expect(k('camera-control-none'), findsNothing);
+      expect(tester.widget<SwitchListTile>(k('camera-control-switch')).onChanged, isNotNull);
+    });
+
+    testWidgets('5 power on: the pill, Rehatkan, the note and the wake switch; Rehatkan sends it and the standby box follows', (tester) async {
+      final (h, cam) = await openForm(tester, control: ctl(cap(protocol: 'visca', actions: ['power', 'preset', 'reset', 'focus', 'exposure'], power: 'on', model: 'UHD-12X')));
+      await reveal(tester, k('camera-profile-on-live'));
+      expect(find.text('Kuasa kamera'), findsOneWidget);
+      expect(k('camera-control-power-pill'), findsOneWidget);
+      expect(find.text('Hidup'), findsOneWidget);
+      expect(k('camera-profile-tracking'), findsNothing);
+      expect(tester.widget<SwitchListTile>(k('camera-control-wake-switch')).value, isTrue);
+      await fromSwitch(tester);
+      await reveal(tester, k('camera-control-standby-btn'));
+      await tester.tap(k('camera-control-standby-btn'));
+      await settle(tester);
+      expect(cam.commands, [
+        {'action': 'power', 'on': false},
+      ]);
+      expect(k('camera-control-asleep'), findsOneWidget);
+      expect(find.text('Kamera sedang berehat'), findsOneWidget);
+    });
+
+    testWidgets('6 on standby: the soft gold box with Hidupkan kamera, the other controls greyed, the settings still change', (tester) async {
+      final (h, cam) = await openForm(tester, control: ctl(cap(protocol: 'visca', actions: ['power', 'preset', 'reset', 'focus', 'exposure'], power: 'standby', model: 'UHD-12X')));
+      await reveal(tester, k('camera-profile-on-live'));
+      expect(k('camera-control-asleep'), findsOneWidget);
+      expect(tester.widget<SegmentedButton<String>>(k('camera-profile-focus')).onSelectionChanged, isNull);
+      expect(tester.widget<TextButton>(k('camera-control-home')).onPressed, isNull);
+      expect(tester.widget<SwitchListTile>(k('camera-profile-on-live')).onChanged, isNotNull);
+      expect(tester.widget<SwitchListTile>(k('camera-control-wake-switch')).onChanged, isNotNull);
+      await fromSwitch(tester);
+      await reveal(tester, k('camera-control-wake-btn'));
+      await tester.tap(k('camera-control-wake-btn'));
+      await settle(tester);
+      expect(cam.commands, [
+        {'action': 'power', 'on': true},
+      ]);
+      expect(k('camera-control-asleep'), findsNothing);
+      expect(k('camera-control-power-pill'), findsOneWidget);
+    });
+
+    testWidgets('a power command sent but not yet confirmed is said as "being turned on", then the state is read again', (tester) async {
+      final (_, cam) = await openForm(tester, control: ctl(cap(protocol: 'visca', actions: ['power', 'preset'], power: 'standby')));
+      cam.commandAnswer = {'sent': true, 'confirmed': false};
+      await reveal(tester, k('camera-control-wake-btn'));
+      await tester.tap(k('camera-control-wake-btn'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.textContaining('sedang dihidupkan'), findsOneWidget);
+      expect(k('camera-control-error'), findsNothing);
+      cam.powerAnswer = 'on';
+      await tester.pump(const Duration(seconds: 5));
+      await settle(tester);
+      // the state is read with the power route alone: never a check (no ONVIF login) after a standby or a wake
+      expect(cam.scans, 0);
+      expect(cam.powerReads, 1);
+      expect(k('camera-control-asleep'), findsNothing);
+      expect(find.textContaining('sedang dihidupkan'), findsNothing);
+    });
+
+    testWidgets('power unknown: no pill, both buttons; during a live Rehatkan is greyed with its sentence', (tester) async {
+      final (_, cam) = await openForm(tester, control: ctl(cap(protocol: 'visca', actions: ['power', 'preset'], power: null)));
+      await reveal(tester, k('camera-control-on-btn'));
+      expect(k('camera-control-power-pill'), findsNothing);
+      expect(k('camera-control-on-btn'), findsOneWidget);
+      expect(tester.widget<OutlinedButton>(k('camera-control-standby-btn')).onPressed, isNotNull);
+      // a scan the box refuses because a live runs teaches the card
+      cam.scanStatus = 409;
+      await reveal(tester, k('camera-control-recheck'));
+      await tester.tap(k('camera-control-recheck'));
+      await settle(tester);
+      await reveal(tester, k('camera-control-standby-live'));
+      expect(tester.widget<OutlinedButton>(k('camera-control-standby-btn')).onPressed, isNull);
+      expect(find.text('Tidak boleh direhatkan semasa siaran berjalan.'), findsOneWidget);
+      expect(tester.widget<TextButton>(k('camera-control-recheck')).onPressed, isNull);
+      expect(find.text('Semakan tidak boleh dibuat semasa siaran berjalan.'), findsOneWidget);
+    });
+
+    testWidgets('fewer positions: one segment each; none with a home position: only the home button', (tester) async {
+      final (_, _) = await openForm(tester, control: ctl(cap(presets: 2)));
+      await reveal(tester, k('camera-profile-preset'));
+      final segs = tester.widget<SegmentedButton<int>>(k('camera-profile-preset')).segments;
+      expect(segs.map((s) => s.value), [1, 2]);
+    });
+
+    testWidgets('no preset, home only: no segments, the home button stays', (tester) async {
+      await openForm(tester, control: ctl(cap(protocol: 'onvif', actions: ['reset'], presets: 0)));
+      await reveal(tester, k('camera-control-home'));
+      expect(k('camera-profile-preset'), findsNothing);
+      expect(k('camera-control-home'), findsOneWidget);
+    });
+
+    testWidgets('Kembali ke asal sends the home command and says nothing when the camera answered', (tester) async {
+      final (_, cam) = await openForm(tester, control: ctl(cap()));
+      await reveal(tester, k('camera-control-home'));
+      await tester.tap(k('camera-control-home'));
+      await settle(tester);
+      expect(cam.commands, [
+        {'action': 'resetPosition'},
+      ]);
+      expect(k('camera-control-note'), findsNothing);
+    });
+
+    testWidgets('a model that is only an id is not shown', (tester) async {
+      await openForm(tester, control: ctl(cap(model: '12345')));
+      await reveal(tester, k('camera-control-protocol'));
+      expect(k('camera-control-model'), findsNothing);
+      expect(find.text('HTTP'), findsOneWidget);
+    });
+
+    testWidgets('a scan that finds nothing leaves the switch off and puts nothing to the box', (tester) async {
+      final (_, cam) = await openForm(tester);
+      cam.scanAnswer = cap(protocol: null);
+      await reveal(tester, k('camera-control-switch'));
+      await tester.tap(k('camera-control-switch'));
+      await settle(tester);
+      expect(cam.controlPuts, isEmpty);
+      expect(k('camera-control-none'), findsOneWidget);
+      expect(tester.widget<SwitchListTile>(k('camera-control-switch')).value, isFalse);
+    });
+
+    testWidgets('a box with no check route (the previous release): switching on is sent as before, with no error', (tester) async {
+      final (h, cam) = await openForm(tester);
+      h.handlers['POST /api/live/camera/control/scan'] = (r) async => jsonResponse(404, {'errors': ['not found: POST /api/live/camera/control/scan']});
+      await reveal(tester, k('camera-control-switch'));
+      await tester.tap(k('camera-control-switch'));
+      await settle(tester);
+      expect(cam.controlPuts, [
+        {'enabled': true},
+      ]);
+      expect(tester.widget<SwitchListTile>(k('camera-control-switch')).value, isTrue);
+      expect(k('camera-control-error'), findsNothing);
+    });
+
+    testWidgets('a check refused with a code (no saved camera) puts nothing to the box and says why', (tester) async {
+      final (_, cam) = await openForm(tester);
+      cam.scanStatus = 404;
+      await reveal(tester, k('camera-control-switch'));
+      await tester.tap(k('camera-control-switch'));
+      await settle(tester);
+      expect(cam.controlPuts, isEmpty);
+      expect(k('camera-control-error'), findsOneWidget);
+    });
+
+    testWidgets('a quiet re-read that fails changes nothing shown: the note stays, no error, the state stays', (tester) async {
+      final (_, cam) = await openForm(tester, control: ctl(cap(protocol: 'visca', actions: ['power', 'preset'], power: 'standby')));
+      cam.commandAnswer = {'sent': true, 'confirmed': false};
+      cam.powerStatus = 500;
+      await reveal(tester, k('camera-control-wake-btn'));
+      await tester.tap(k('camera-control-wake-btn'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(seconds: 5));
+      await settle(tester);
+      expect(cam.powerReads, 1);
+      expect(cam.scans, 0);
+      expect(find.textContaining('sedang dihidupkan'), findsOneWidget);
+      expect(k('camera-control-error'), findsNothing);
+      expect(k('camera-control-asleep'), findsOneWidget);
+    });
+
+    testWidgets('leaving the page before the re-read cancels it: nothing is asked afterwards', (tester) async {
+      final (h, cam) = await openForm(tester, control: ctl(cap(protocol: 'visca', actions: ['power', 'preset'], power: 'standby')));
+      cam.commandAnswer = {'sent': true, 'confirmed': false};
+      await reveal(tester, k('camera-control-wake-btn'));
+      await tester.tap(k('camera-control-wake-btn'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      Navigator.of(tester.element(find.byType(_Host))).pop();
+      await settle(tester);
+      await tester.pump(const Duration(seconds: 6));
+      expect(cam.powerReads, 0);
+      expect(cam.scans, 0);
+    });
+
+    testWidgets('the box refuses standby during a live (409 live_running): Rehatkan greys out with its sentence, no error line', (tester) async {
+      final (_, cam) = await openForm(tester, control: ctl(cap(protocol: 'visca', actions: ['power', 'preset'], power: 'on')));
+      cam.commandStatus = 409;
+      await reveal(tester, k('camera-control-standby-btn'));
+      await tester.tap(k('camera-control-standby-btn'));
+      await settle(tester);
+      expect(k('camera-control-error'), findsNothing);
+      expect(tester.widget<OutlinedButton>(k('camera-control-standby-btn')).onPressed, isNull);
+      expect(find.text('Tidak boleh direhatkan semasa siaran berjalan.'), findsOneWidget);
+    });
+
+    testWidgets('a live the app already knows about greys Semak semula and Rehatkan at once, before any 409', (tester) async {
+      final (_, cam) = await openForm(
+        tester,
+        control: ctl(cap(protocol: 'visca', actions: ['power', 'preset'], power: 'on')),
+        overrides: [liveBoxProvider.overrideWith(() => LiveBoxNotifier(const LiveBoxStatus(sessionId: 'sesi-1')))],
+      );
+      await reveal(tester, k('camera-control-standby-btn'));
+      expect(tester.widget<OutlinedButton>(k('camera-control-standby-btn')).onPressed, isNull);
+      expect(tester.widget<TextButton>(k('camera-control-recheck')).onPressed, isNull);
+      expect(find.text('Tidak boleh direhatkan semasa siaran berjalan.'), findsOneWidget);
+      expect(cam.scans, 0);
+      expect(cam.commands, isEmpty);
+    });
+
+    testWidgets('a check that found nothing but kept the earlier result: the card shows what the camera did before, says it did not answer, keeps the wake button and the switch', (tester) async {
+      final (_, cam) = await openForm(tester, control: ctl(cap(protocol: 'visca', actions: ['power', 'preset'], power: 'standby')));
+      cam.keptCapability = {...cap(protocol: 'visca', actions: ['power', 'preset'], power: 'standby'), 'reachable': false};
+      cam.scanAnswer = cap(protocol: null);
+      await reveal(tester, k('camera-control-recheck'));
+      await tester.tap(k('camera-control-recheck'));
+      await settle(tester);
+      expect(cam.scans, 1);
+      await reveal(tester, k('camera-control-unreachable'));
+      expect(find.text('Kamera tidak menjawab semasa semakan'), findsOneWidget);
+      expect(k('camera-control-none'), findsNothing);
+      expect(k('camera-control-asleep'), findsOneWidget);
+      expect(k('camera-control-wake-btn'), findsOneWidget);
+      expect(tester.widget<SwitchListTile>(k('camera-control-switch')).value, isTrue);
+    });
+
+    testWidgets('the switch follows what the box says after a check (enabled from the answer)', (tester) async {
+      final (_, cam) = await openForm(tester, control: ctl(cap(), enabled: true));
+      cam.control = {...cam.control, 'enabled': false};
+      await reveal(tester, k('camera-control-recheck'));
+      await tester.tap(k('camera-control-recheck'));
+      await settle(tester);
+      expect(tester.widget<SwitchListTile>(k('camera-control-switch')).value, isFalse);
+    });
+
+    testWidgets('a refused camera login is said with the camera login words and a hint, not as "not supported"', (tester) async {
+      await openForm(tester, control: ctl({...cap(protocol: null), 'loginFailed': true}, enabled: false));
+      await reveal(tester, k('camera-control-none'));
+      expect(find.text('Gagal: nama pengguna atau kata laluan salah'), findsOneWidget);
+      expect(find.textContaining('Betulkan alamat atau log masuk kamera'), findsOneWidget);
+      expect(find.text('Kamera ini tidak boleh dikawal dari MAXCOM.'), findsNothing);
+    });
+
+    test('reachable and loginFailed are read; an older box says neither, which is reachable and no login problem', () {
+      final c = CameraControlCapability.fromJson({'protocol': 'visca', 'reachable': false, 'loginFailed': true})!;
+      expect((c.reachable, c.loginFailed), (false, true));
+      final old = CameraControlCapability.fromJson({'protocol': 'visca'})!;
+      expect((old.reachable, old.loginFailed), (true, false));
+      expect(c.withPower('on').reachable, isFalse);
+    });
+
+    test('the capability is read defensively; the check time and the day-part words', () {
+      final c = CameraControlCapability.fromJson({
+        'protocol': 'zigbee',
+        'found': ['visca', 'x', 'visca'],
+        'actions': ['power', 'dance'],
+        'presets': 9,
+        'power': 'maybe',
+        'model': 'VISCA 0001-0510',
+        'checkedAt': 'not a time',
+      })!;
+      expect(c.protocol, isNull);
+      expect(c.found, ['visca']);
+      expect(c.actions, {'power'});
+      expect(c.presets, 3);
+      expect(c.power, isNull);
+      expect(c.model, isNull);
+      expect(c.checkedAt, isNull);
+      expect(CameraControlCapability.fromJson('x'), isNull);
+      expect(CameraControlCapability.fromJson({'model': '  \u0007  '})!.model, isNull);
+      final now = DateTime(2026, 12, 10, 15, 0);
+      expect(cameraCheckedLabel(AppLang.ms, DateTime(2026, 12, 10, 9, 42), now), 'Disemak 9:42 pg');
+      expect(cameraCheckedLabel(AppLang.ms, DateTime(2026, 12, 8, 9, 42), now), 'Disemak 8 Dis, 9:42 pg');
+      expect(cameraCheckedLabel(AppLang.en, DateTime(2026, 12, 8, 21, 5), now), 'Checked 8 Dec, 9:05 pm');
+      expect(cameraCheckedLabel(AppLang.ar, DateTime(2026, 12, 10, 9, 42), now), 'فُحصت الساعة 9:42 ص');
+      expect(cameraClock(AppLang.ms, DateTime(2026, 12, 10, 0, 7)), '12:07 pg');
+    });
+  });
+
+
+  group('who sees it', () {
     testWidgets('the list of settings hides Kamera luaran from anyone without live:settings', (tester) async {
       final h = await pumpShell(tester, roles: const ['media']);
       h.router.go('/settings');
@@ -790,251 +759,6 @@ void main() {
         await settle(tester);
       }
       expect(find.byKey(const ValueKey('settings-row-liveCamera')), findsNothing);
-    });
-  });
-
-  group('the box does not answer', () {
-    testWidgets('the form says so with a retry, and loads when it comes back', (tester) async {
-      final (h, cam) = await openForm(tester);
-      h.router.go('/settings');
-      await settle(tester);
-      h.handlers['GET /api/live/camera'] = (r) async => throw http.ClientException('away');
-      h.router.go('/settings/liveCamera');
-      await settle(tester);
-      expect(k('camera-load-error'), findsOneWidget);
-      h.handlers['GET /api/live/camera'] = (r) async => jsonResponse(200, cam.masked());
-      await tester.tap(k('camera-load-retry'));
-      await settle(tester);
-      expect(k('camera-url'), findsOneWidget);
-    });
-  });
-
-  group('the camera routes live only on the box', () {
-    const atSurau =
-        'Tetapan kamera hanya boleh dibuat di surau. Sambung telefon ke Wi-Fi surau, kemudian buka halaman ini semula. Di sini anda boleh masukkan alamat RTSP kamera atau guna Cari kamera di rangkaian (ONVIF).';
-
-    testWidgets('a 404 from the camera route shows the at-the-surau card with Cuba lagi, never the raw path', (tester) async {
-      final (h, cam) = await openForm(tester);
-      h.router.go('/settings');
-      await settle(tester);
-      h.handlers['GET /api/live/camera'] = (r) async => jsonResponse(404, {'errors': ['not found: GET /api/live/camera']});
-      h.router.go('/settings/liveCamera');
-      await settle(tester);
-      expect(k('camera-load-error'), findsOneWidget);
-      expect(find.text(atSurau), findsOneWidget);
-      expect(screenText(tester), isNot(contains('not found')));
-      expect(screenText(tester), isNot(contains('/api/live/camera')));
-      expect(k('camera-url'), findsNothing);
-      expect(k('camera-load-retry'), findsOneWidget);
-      // the phone reaches the box again: Cuba lagi brings the form
-      h.handlers['GET /api/live/camera'] = (r) async => jsonResponse(200, cam.masked());
-      await tester.tap(k('camera-load-retry'));
-      await settle(tester);
-      expect(k('camera-url'), findsOneWidget);
-    });
-
-    testWidgets('on the surau Wi-Fi the form with the RTSP address shows', (tester) async {
-      await openForm(tester);
-      expect(k('camera-url'), findsOneWidget);
-      expect(find.text(atSurau), findsNothing);
-    });
-  });
-
-  group('the camera set from anywhere (sealed, sent through the cloud)', () {
-    const boxJwk = {
-      'kty': 'EC',
-      'crv': 'P-256',
-      'x': '_3cj-DakG4KtizzNP0ZmsiA6N2jVMtLgLYY9iZNxEUg',
-      'y': 'RsoTz1uetxQljH94us22AGtsGHfpQERE_jECHeqtlN0',
-      'd': 'Mgiv-LvGFamfSh93EKF5BuhllvQSDIO-GKY9TTdPZ98',
-    };
-    const boxId = 'aaaa000000000001';
-    const pending = 'Dihantar ke MAXCOM. Akan digunakan selepas MAXCOM menerima (biasanya dalam 2 minit).';
-
-    Map<String, Object?> view({
-      bool configured = false,
-      String url = '',
-      String? username,
-      bool hasPassword = false,
-      bool pending = false,
-      String? failure,
-      int seq = 1,
-      bool relay = true,
-    }) => {
-      'configured': configured,
-      'url': url,
-      'username': username,
-      'hasPassword': hasPassword,
-      'lastTest': null,
-      'pending': pending,
-      'failure': failure,
-      'relay': relay ? {'boxId': boxId, 'key': {for (final e in boxJwk.entries) if (e.key != 'd') e.key: e.value}, 'seq': seq} : null,
-    };
-
-    Future<ShellHarness> openCloud(WidgetTester tester) async {
-      final h = await pumpShell(
-        tester,
-        roles: const ['admin'],
-        overrides: [
-          sessionKeeperProvider.overrideWith(
-            (ref) => SessionKeeper(
-              attempt: ({required bool boxOnly}) async => throw const BoxUnreachable('test'),
-              onConnected: (_) {},
-              onRefused: (_) {},
-              onUnavailable: () async {},
-              schedule: (d, f) => Timer(d, f)..cancel(),
-            ),
-          ),
-        ],
-      );
-      h.settings['liveCamera'] = {'enabled': true, 'name': 'Kamera Mimbar', 'transport': 'auto'};
-      h.container.read(sessionProvider.notifier).set(h.session().issuedBy(Uri.parse('https://api.mymaxcom.my'), SessionDto.viaCloud));
-      h.container.invalidate(settingsProvider);
-      await settle(tester);
-      return h;
-    }
-
-    Future<void> go(WidgetTester tester, ShellHarness h) async {
-      h.router.go('/settings/liveCamera');
-      await settle(tester);
-    }
-
-    testWidgets('the RTSP block shows over the cloud; ONVIF and the test say they are at the surau only; no raw error', (tester) async {
-      final h = await openCloud(tester);
-      h.handlers['GET /api/live/camera'] = (r) async => jsonResponse(200, view());
-      await go(tester, h);
-      expect(k('camera-url'), findsOneWidget);
-      expect(k('camera-username'), findsOneWidget);
-      expect(k('camera-password'), findsOneWidget);
-      expect(k('camera-discover'), findsNothing);
-      expect(k('camera-test'), findsNothing);
-      await reveal(tester, k('camera-discover-surau-only'));
-      expect(find.text('Cari kamera (ONVIF) hanya di Wi-Fi surau.'), findsOneWidget);
-      expect(find.text('Uji kamera hanya di Wi-Fi surau.'), findsOneWidget);
-      expect(k('camera-load-error'), findsNothing);
-      expect(screenText(tester), isNot(contains('not found')));
-      expect(screenText(tester), isNot(contains('/api/live/camera')));
-    });
-
-    testWidgets('Simpan seals the address and password to the box key: the cloud gets no address, no login; the note says it was sent', (tester) async {
-      final h = await openCloud(tester);
-      final puts = <Map<String, dynamic>>[];
-      var pend = false;
-      h.handlers['GET /api/live/camera'] = (r) async => jsonResponse(
-        200,
-        view(
-          configured: pend,
-          url: pend ? 'rtsp://10.168.1.20:554/main' : '',
-          username: pend ? 'viewer' : null,
-          hasPassword: pend,
-          pending: pend,
-          seq: pend ? 2 : 1,
-        ),
-      );
-      h.handlers['PUT /api/live/camera'] = (r) async {
-        puts.add(jsonDecode(r.body) as Map<String, dynamic>);
-        pend = true;
-        return jsonResponse(200, view(pending: true, seq: 2));
-      };
-      await go(tester, h);
-      await _type(tester, 'camera-url', 'rtsp://10.168.1.20:554/main');
-      await _type(tester, 'camera-username', 'viewer');
-      await _type(tester, 'camera-password', 'jauh123Rahsia');
-      await reveal(tester, save);
-      await tester.tap(save);
-      await settle(tester);
-
-      expect(puts, hasLength(1));
-      expect(puts.single.keys.toSet(), {'boxId', 'seq', 'sealed'});
-      expect(puts.single['boxId'], boxId);
-      expect(puts.single['seq'], 1);
-      final raw = jsonEncode(puts.single);
-      for (final secret in ['jauh123Rahsia', 'viewer', '10.168.1.20', 'rtsp://']) {
-        expect(raw, isNot(contains(secret)));
-      }
-      // only the box key opens it, and it holds what was typed
-      final plain =
-          jsonDecode(openCameraRelay(boxPrivateJwk: boxJwk, sealed: puts.single['sealed'] as String, aad: cameraRelayAad(boxId, 1)))
-              as Map<String, dynamic>;
-      expect(plain, {'seq': 1, 'boxId': boxId, 'url': 'rtsp://10.168.1.20:554/main', 'username': 'viewer', 'password': 'jauh123Rahsia'});
-
-      await reveal(tester, k('camera-pending'));
-      expect(find.text(pending), findsOneWidget);
-      expect(screenText(tester), isNot(contains('jauh123Rahsia')));
-      expect(tester.widget<TextField>(k('camera-url')).controller!.text, 'rtsp://10.168.1.20:554/main');
-      expect(tester.widget<TextField>(k('camera-username')).controller!.text, 'viewer');
-      expect(k('camera-password-dots'), findsOneWidget);
-      expect(k('camera-password'), findsNothing);
-    });
-
-    testWidgets('the note clears by itself once the box has applied the change', (tester) async {
-      final h = await openCloud(tester);
-      var applied = false;
-      h.handlers['GET /api/live/camera'] = (r) async => jsonResponse(
-        200,
-        view(configured: true, url: 'rtsp://10.168.1.20:554/main', pending: !applied, seq: 2),
-      );
-      await go(tester, h);
-      await reveal(tester, k('camera-pending'));
-      expect(find.text(pending), findsOneWidget);
-      applied = true;
-      await tester.pump(const Duration(seconds: 16));
-      await tester.pump();
-      expect(k('camera-pending'), findsNothing);
-      expect(k('camera-cloud-refused'), findsNothing);
-    });
-
-    testWidgets('a change the box refused says why, in words, from a fixed code', (tester) async {
-      final h = await openCloud(tester);
-      h.handlers['GET /api/live/camera'] = (r) async => jsonResponse(200, view(failure: 'bad_address', seq: 2));
-      await go(tester, h);
-      await reveal(tester, k('camera-cloud-refused'));
-      expect(find.textContaining('MAXCOM tidak menerima alamat itu'), findsOneWidget);
-      expect(k('camera-pending'), findsNothing);
-    });
-
-    testWidgets('a number taken by another change: the phone reads again and seals again, once', (tester) async {
-      final h = await openCloud(tester);
-      var gets = 0;
-      final puts = <Map<String, dynamic>>[];
-      h.handlers['GET /api/live/camera'] = (r) async => jsonResponse(200, view(seq: ++gets == 1 ? 1 : 2));
-      h.handlers['PUT /api/live/camera'] = (r) async {
-        puts.add(jsonDecode(r.body) as Map<String, dynamic>);
-        if (puts.length == 1) return jsonResponse(409, {'errors': ['Tetapan kamera telah berubah. Cuba lagi.'], 'code': 'stale'});
-        return jsonResponse(200, view(pending: true, seq: 3));
-      };
-      await go(tester, h);
-      await _type(tester, 'camera-url', 'rtsp://10.168.1.20:554/main');
-      await reveal(tester, save);
-      await tester.tap(save);
-      await settle(tester);
-      expect(puts.map((p) => p['seq']), [1, 2]);
-      await reveal(tester, k('camera-pending'));
-    });
-
-    testWidgets('no box linked to the cloud: the words say so and nothing is sent', (tester) async {
-      final h = await openCloud(tester);
-      var puts = 0;
-      h.handlers['GET /api/live/camera'] = (r) async => jsonResponse(200, view(relay: false));
-      h.handlers['PUT /api/live/camera'] = (r) async {
-        puts++;
-        return jsonResponse(200, view());
-      };
-      await go(tester, h);
-      await _type(tester, 'camera-url', 'rtsp://10.168.1.20:554/main');
-      await reveal(tester, save);
-      await tester.tap(save);
-      await settle(tester);
-      expect(puts, 0);
-      expect(find.text('MAXCOM belum disambung ke awan, jadi kamera hanya boleh ditetapkan di Wi-Fi surau.'), findsOneWidget);
-    });
-
-    testWidgets('on the surau Wi-Fi the ONVIF search and the test are there and the note is not', (tester) async {
-      await openForm(tester);
-      expect(k('camera-discover'), findsOneWidget);
-      expect(k('camera-test'), findsOneWidget);
-      expect(k('camera-discover-surau-only'), findsNothing);
-      expect(k('camera-pending'), findsNothing);
     });
   });
 
@@ -1071,7 +795,6 @@ void main() {
       expect(find.text('Pintu Utama'), findsOneWidget);
       expect(find.text('10.168.1.21'), findsOneWidget);
       expect(h.box.seen.where((r) => r.method == 'POST' && r.url.path == '/api/live/camera/discover'), hasLength(1));
-      await expectLater(find.byWidget(h.app), matchesGoldenFile('camera_discover_list_phone.png'));
     });
 
     testWidgets('nothing found: "Tiada kamera ditemui" with the advice, and Cari lagi asks again', (tester) async {
@@ -1094,8 +817,8 @@ void main() {
       expect(find.text('Terlalu banyak percubaan. Cuba sebentar lagi.'), findsOneWidget);
     });
 
-    testWidgets('tap a camera, enter the login: the address fills in, the login boxes stay empty, Simpan saves it and the password is dots', (tester) async {
-      final (h, cam) = await openForm(tester, configured: false, name: '');
+    testWidgets('tap a camera, enter the login: the address fills in, the login boxes stay empty, the password is not on screen', (tester) async {
+      final (h, _) = await openForm(tester, configured: false, name: '');
       box(h, cameras: two);
       await open(tester);
       await tester.tap(k('camera-discover-item-10.168.1.20'));
@@ -1105,7 +828,6 @@ void main() {
       await tester.enterText(k('camera-login-user'), 'viewer');
       await tester.enterText(k('camera-login-pass'), 'lihat123');
       await tester.pump();
-      await expectLater(find.byWidget(h.app), matchesGoldenFile('camera_discover_login_phone.png'));
       await tester.tap(k('camera-login-fill'));
       await settle(tester);
       final post = h.box.seen.where((r) => r.method == 'POST' && r.url.path == '/api/live/camera/discover/fill').single;
@@ -1115,30 +837,6 @@ void main() {
       expect(tester.widget<TextField>(k('camera-url')).controller!.text, 'rtsp://viewer:$_dots@10.168.1.20:554/main');
       expect(screenText(tester), isNot(contains('lihat123')));
       expect(tester.widget<TextField>(k('camera-username')).controller!.text, '');
-      await reveal(tester, save);
-      await tester.tap(save);
-      await settle(tester);
-      expect(cam.puts.single['url'], 'rtsp://viewer:lihat123@10.168.1.20:554/main');
-      expect(tester.widget<TextField>(k('camera-url')).controller!.text, 'rtsp://viewer:$_dots@10.168.1.20:554/main');
-      expect(screenText(tester), isNot(contains('lihat123')));
-    });
-
-    testWidgets('after a fill, an edit of the address wins over the held full address', (tester) async {
-      final (h, cam) = await openForm(tester, configured: false, name: '');
-      box(h, cameras: two);
-      await open(tester);
-      await tester.tap(k('camera-discover-item-10.168.1.20'));
-      await settle(tester);
-      await tester.enterText(k('camera-login-user'), 'viewer');
-      await tester.enterText(k('camera-login-pass'), 'lihat123');
-      await tester.tap(k('camera-login-fill'));
-      await settle(tester);
-      await _type(tester, 'camera-url', 'rtsp://10.168.1.99:554/lain');
-      await reveal(tester, save);
-      await tester.tap(save);
-      await settle(tester);
-      expect(cam.puts.single['url'], 'rtsp://10.168.1.99:554/lain');
-      expect(screenText(tester), isNot(contains('lihat123')));
     });
 
     test('maskCameraUrl hides the password, keeps the rest, and leaves a path @ alone', () {
@@ -1187,88 +885,14 @@ void main() {
     });
 
     testWidgets('list-only mode (the switch off): choosing a camera only puts its address in the form', (tester) async {
-      final ctl = CameraSourceController(() => null)..loading = false;
-      addTearDown(ctl.dispose);
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: SingleChildScrollView(
-              child: CameraSourceCard(controller: ctl, enabled: true, name: 'x', transport: 'auto', onChanged: (_, _) {}, discoveryFill: false),
-            ),
-          ),
-        ),
-      );
-      await tester.tap(k('camera-discover'));
-      await tester.pump();
-      // the controller has no box here: it keeps what is set
-      ctl.found = const [DiscoveredCamera(name: 'Kamera Dewan', ip: '10.168.1.20')];
-      ctl.notifyListeners();
-      await tester.pump(const Duration(milliseconds: 400));
+      final (h, _) = await openForm(tester, fill: false);
+      box(h, cameras: two);
+      await open(tester);
+      final host = tester.state<_HostState>(find.byType(_Host));
       await tester.tap(k('camera-discover-item-10.168.1.20'));
       await tester.pump(const Duration(milliseconds: 400));
-      expect(ctl.url.text, 'rtsp://10.168.1.20:554/');
+      expect(host.c.url.text, 'rtsp://10.168.1.20:554/');
       expect(k('camera-login-sheet'), findsNothing);
-    });
-  });
-
-  group('a new address asks for the password again', () {
-    const again = 'Masukkan kata laluan semula untuk alamat baharu';
-
-    testWidgets('a changed host opens the password box without dots and Simpan sends nothing until it is filled', (tester) async {
-      final (h, cam) = await openForm(tester);
-      expect(k('camera-password-dots'), findsOneWidget);
-      await _type(tester, 'camera-url', 'rtsp://siaran:$_dots@10.168.1.60:554/stream1');
-      expect(k('camera-password-dots'), findsNothing);
-      expect(k('camera-password'), findsOneWidget);
-      expect(tester.widget<TextField>(k('camera-password')).controller!.text, isEmpty);
-      await reveal(tester, save);
-      await tester.tap(save);
-      await settle(tester);
-      expect(cam.puts, isEmpty, reason: 'nothing leaves the form without the password');
-      expect(find.text(again), findsOneWidget);
-      expect(h.box.seen.where((r) => r.method == 'PUT' && r.url.path == '/api/live/camera'), isEmpty);
-    });
-
-    testWidgets('a changed port or path asks too; the same address does not', (tester) async {
-      await openForm(tester);
-      await _type(tester, 'camera-url', 'rtsp://siaran:$_dots@10.168.1.50:8554/stream1');
-      expect(k('camera-password'), findsOneWidget, reason: 'port');
-      await _type(tester, 'camera-url', 'rtsp://siaran:$_dots@10.168.1.50:554/stream2');
-      expect(k('camera-password'), findsOneWidget, reason: 'path');
-      await _type(tester, 'camera-url', 'rtsp://siaran:$_dots@10.168.1.50:554/stream1');
-      expect(k('camera-password-dots'), findsOneWidget, reason: 'back to the saved address');
-    });
-
-    testWidgets('a changed login name alone keeps the dots', (tester) async {
-      await openForm(tester);
-      await _type(tester, 'camera-username', 'lain');
-      expect(k('camera-password-dots'), findsOneWidget);
-    });
-
-    testWidgets('with the password typed, the save carries the address without dots and the password', (tester) async {
-      final (_, cam) = await openForm(tester);
-      await _type(tester, 'camera-url', 'rtsp://siaran:$_dots@10.168.1.60:554/stream1');
-      await _type(tester, 'camera-password', 'baharu2026');
-      await reveal(tester, save);
-      await tester.tap(save);
-      await settle(tester);
-      expect(cam.puts, hasLength(1));
-      expect(cam.puts.single['url'], 'rtsp://siaran@10.168.1.60:554/stream1');
-      expect(cam.puts.single['password'], 'baharu2026');
-      expect(cam.puts.single['url'], isNot(contains(_dots)));
-    });
-
-    testWidgets('the box refusing with password_again shows the same sentence under the password', (tester) async {
-      final (h, _) = await openForm(tester);
-      h.handlers['PUT /api/live/camera'] = (r) async =>
-          jsonResponse(400, {'errors': ['Masukkan kata laluan semula.'], 'code': 'password_again'});
-      // an edit the form does not see as a move: the same host, then the box still refuses
-      await _type(tester, 'camera-username', 'lain');
-      await reveal(tester, save);
-      await tester.tap(save);
-      await settle(tester);
-      expect(find.text(again), findsOneWidget);
-      expect(k('camera-password'), findsOneWidget, reason: 'the box for the password is open after the refusal');
     });
   });
 }

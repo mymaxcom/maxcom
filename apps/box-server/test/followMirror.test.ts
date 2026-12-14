@@ -242,7 +242,8 @@ describe('mirror: syncing from the master', () => {
       expect({ ...c, serverTime: 0 }).toEqual({ ...masterC, serverTime: 0 });
       expect(mirror.state()).toMatchObject({ connected: true, masterVersion: own.version, needsUpdate: false, removed: false });
       expect(mirror.state().lastOkAt).not.toBeNull();
-      for (const call of master.calls) expect(call.headers.cookie).toBe(`surau_kiosk=${TOKEN}`);
+      // the identity check of the address asks the public info route and sends no token
+      for (const call of master.calls) expect(call.headers.cookie).toBe(call.path === '/api/box/info' ? undefined : `surau_kiosk=${TOKEN}`);
       expect(master.calls.every((x) => x.origin === A1)).toBe(true);
     } finally {
       await app.close();

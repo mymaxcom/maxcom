@@ -249,7 +249,7 @@ void main() {
     expect(find.textContaining('Memuat naik ke MAXCOM... 40%'), findsOneWidget);
     await reveal(tester, save);
     expect(saveOn(tester), isFalse);
-    expect(find.text('Tunggu muat naik selesai sebelum Simpan.'), findsOneWidget);
+    expect(find.text('Tunggu muat naik selesai sebelum menekan Simpan.'), findsOneWidget);
     svc.release.complete(const UploadedVideo(id: _asset, bytes: 40 * 1024 * 1024, durationSec: 95));
     await settle(tester);
     expect(find.byKey(const ValueKey('video-uploaded')), findsOneWidget);

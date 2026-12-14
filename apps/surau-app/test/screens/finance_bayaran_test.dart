@@ -26,7 +26,7 @@ void main() {
   });
   tearDown(() => f.dispose());
 
-  testWidgets('the picker groups the lectures and greys the coming one', (
+  testWidgets('the picker groups the lectures and offers the coming one too', (
     tester,
   ) async {
     await pumpFinance(tester, f, route: '/finance/bayaran');
@@ -45,12 +45,9 @@ void main() {
     expect(y('Malam ini'), lessThan(y('Belum dibayar')));
     expect(y('Belum dibayar'), lessThan(y('Dibayar')));
     expect(y('Dibayar'), lessThan(y('Akan datang')));
-    // A coming lecture cannot be picked.
+    // A coming lecture can be picked too.
     final future = tester.widget<ListTile>(find.byKey(const Key('fin-kuliah-k4')));
-    expect(future.enabled, isFalse);
-    await tester.tap(find.byKey(const Key('fin-kuliah-k4')), warnIfMissed: false);
-    await settle(tester);
-    expect(find.byKey(const Key('fin-kuliah-sheet')), findsOneWidget);
+    expect(future.enabled, isTrue);
     // A past one can.
     final past = tester.widget<ListTile>(find.byKey(const Key('fin-kuliah-k2')));
     expect(past.enabled, isTrue);
@@ -187,7 +184,7 @@ void main() {
     expect(text('fin-note').length, 200);
   });
 
-  testWidgets('[F4] a kuliah of a closed month is posted today, with the notice', (
+  testWidgets('a kuliah of a closed month keeps its own day, with the late note', (
     tester,
   ) async {
     await f.store.putDoc(Collections.content('kuliah'), 'k6', {
@@ -211,7 +208,32 @@ void main() {
     await tapAt(tester, find.byKey(_review));
     await tapAt(tester, find.byKey(const Key('fin-confirm-save')));
     final p = (await f.ops()).single.payload as Map;
+    expect(p['entryDate'], '2026-10-28');
+  });
+
+  testWidgets('a coming kuliah can be paid, dated today, with a note', (tester) async {
+    await pumpFinance(tester, f, route: '/finance/bayaran');
+    await _openPicker(tester);
+    await tapAt(tester, find.byKey(const Key('fin-kuliah-k4')));
+    expect(find.byKey(const Key('fin-kuliah-coming')), findsOneWidget);
+    await typeAt(tester, find.byKey(const Key('fin-amount')), '100');
+    await tapAt(tester, find.byKey(_review));
+    await tapAt(tester, find.byKey(const Key('fin-confirm-save')));
+    final p = (await f.ops()).single.payload as Map;
     expect(p['entryDate'], '2026-11-04');
+    expect(p['kuliahId'], 'k4');
+  });
+
+  testWidgets('a penceramah payment needs no kuliah', (tester) async {
+    await pumpFinance(tester, f, route: '/finance/bayaran');
+    await typeAt(tester, find.byKey(const Key('fin-amount')), '100');
+    expect(await buttonEnabled(tester, find.byKey(_review)), isTrue);
+    await typeAt(tester, find.byKey(const Key('fin-payee')), 'Ustaz Ali');
+    await tapAt(tester, find.byKey(_review));
+    await tapAt(tester, find.byKey(const Key('fin-confirm-save')));
+    final p = (await f.ops()).single.payload as Map;
+    expect(p.containsKey('kuliahId'), isFalse);
+    expect(p['payee'], 'Ustaz Ali');
   });
 
   testWidgets('a cancelled and an already paid kuliah show their warning', (

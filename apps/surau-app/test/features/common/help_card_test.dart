@@ -41,7 +41,7 @@ void main() {
       app(HelpCard(contact: full, openUrl: opener.call)),
       GoldenSize.phone,
     );
-    expect(find.text('Perlukan bantuan?'), findsOneWidget);
+    expect(find.text('Perlu bantuan?'), findsOneWidget);
     expect(find.text('Hubungi Encik Hafiz'), findsOneWidget);
     expect(find.text(ltr('012-345 6789')), findsOneWidget);
 
@@ -130,7 +130,7 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.text('Bandingkan dengan cetakan pentadbir sebelum teruskan.'),
+      find.text('Bandingkan dengan cetakan pentadbir sebelum meneruskan.'),
       findsOneWidget,
     );
   });

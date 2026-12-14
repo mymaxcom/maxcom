@@ -68,7 +68,7 @@ describe('migrate-data.ps1 static checks', () => {
   it('keeps the messages in Bahasa Malaysia and failures start with GAGAL', () => {
     expect(src).toContain('GAGAL:');
     expect(src).toContain('Henti proses ini? (y/t)');
-    expect(src).toContain('jangan hidupkan kotak lama lagi');
+    expect(src).toContain('jangan hidupkan MAXCOM lama lagi');
   });
 });
 
@@ -229,7 +229,7 @@ describe.skipIf(process.platform !== 'win32')('migrate-data.ps1 (real box, temp 
     expect(r.status, r.out).toBe(0);
     expect(r.out).toContain(`BOXID ${sourceBoxId}`);
     expect(r.out).toMatch(/integrity_check ok/);
-    expect(r.out).toContain('jangan hidupkan kotak lama lagi');
+    expect(r.out).toContain('jangan hidupkan MAXCOM lama lagi');
 
     // old log is skipped in the new data folder only
     expect(hashList(join(base, 'data'))).toEqual(hashList(source, ['box-run.log']));
@@ -357,7 +357,7 @@ describe.skipIf(process.platform !== 'win32')('migrate-data.ps1 (real box, temp 
     mkdirSync(base);
     const r = run(baseArgs(source, base, port, ['-Yes', '-StopPid', String(other.pid)]));
     expect(r.status).toBe(1);
-    expect(r.out).toMatch(/GAGAL: .*bukan kotak MAXCOM tangan/);
+    expect(r.out).toMatch(/GAGAL: .*bukan MAXCOM yang dijalankan secara manual/);
     expect(r.out).toContain(`PID ${other.pid}`);
     expect(alive(other.pid!)).toBe(true);
     expect(existsSync(join(base, 'data'))).toBe(false);

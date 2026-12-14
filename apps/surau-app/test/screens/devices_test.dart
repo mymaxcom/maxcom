@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:surau_app/app/app_lang.dart';
+import 'package:surau_app/app/providers.dart' show isCloudGatewayProvider;
 import 'package:surau_app/app/theme.dart';
 import 'package:surau_app/features/live/fake_publisher.dart';
 import 'package:surau_app/features/live/live_screen.dart' show livePublisherProvider;
@@ -242,7 +243,7 @@ void main() {
     expect(find.descendant(of: row('dev-4'), matching: find.textContaining('Dipadam automatik')), findsNothing);
 
     final card = find.byKey(const ValueKey('devices-unused-card'));
-    expect(find.descendant(of: card, matching: find.text('3 peranti tidak digunakan lebih 60 hari')), findsOneWidget);
+    expect(find.descendant(of: card, matching: find.text('3 peranti tidak digunakan lebih daripada 60 hari')), findsOneWidget);
     expect(
       find.descendant(
         of: card,
@@ -324,7 +325,7 @@ void main() {
       find.descendant(
         of: sheet,
         matching: find.text(
-          'Peranti ini tidak lagi boleh membuka aplikasi. Untuk guna semula, daftar dengan kod QR baharu.',
+          'Peranti ini tidak lagi boleh membuka aplikasi. Untuk menggunakannya semula, daftar dengan kod QR baharu.',
         ),
       ),
       findsOneWidget,
@@ -407,6 +408,15 @@ void main() {
     expect(find.text('Status aktif ditunjukkan apabila anda di Wi-Fi surau.'), findsOneWidget);
     expect(find.text('Tidak aktif'), findsNothing);
     expect(find.byKey(const ValueKey('devices-unused-card')), findsNothing);
+  });
+
+  testWidgets('M9: a cloud session with a sync that has not moved yet is away too: enrolling is off', (tester) async {
+    await open(tester, overrides: [isCloudGatewayProvider.overrideWithValue(true)]);
+    final enrol = tester.widget<ButtonStyleButton>(
+      find.ancestor(of: find.text('Daftar peranti baharu'), matching: find.bySubtype<ButtonStyleButton>()),
+    );
+    expect(enrol.onPressed, isNull);
+    expect(find.text('Anda di luar rangkaian surau. Kod QR hanya boleh dibuat di Wi-Fi surau.'), findsOneWidget);
   });
 
   testWidgets('[PP-A3] search by device name, owner name or ID; two "Telefon" differ by ID', (tester) async {

@@ -6,7 +6,9 @@ import { CameraStore } from '../src/live/camera.ts';
 import { openFromCloud, relayAad, sealToBox } from '../src/sync/cameraRelayCrypto.ts';
 import { CameraSecretSync } from '../src/sync/cameraSecretBox.ts';
 import { generateSyncKeyPair, loadSyncKey, saveSyncKey } from '../src/sync/syncKey.ts';
+import { jwkThumbprint, relaySigMessage } from '../src/sync/relaySignature.ts';
 import { loginAs } from './authHelpers.ts';
+import type { Login } from './authHelpers.ts';
 import { buildCloud, CLOUD_URL } from './support/fakeCloud.ts';
 import type { TestCloud } from './support/fakeCloud.ts';
 import { startLiveHarness } from './support/liveHarness.ts';
@@ -34,6 +36,8 @@ interface Rig {
   publicJwk: Record<string, unknown>;
   logs: string[];
   admin: { authorization: string };
+  /** The phone on the box that signs the relayed changes (live:settings). */
+  dev: Login;
 }
 
 async function rig(): Promise<Rig> {
@@ -52,7 +56,14 @@ async function rig(): Promise<Rig> {
   cloud.app.surau.db.prepare('UPDATE sites SET public_jwk = ? WHERE box_id = ?').run(JSON.stringify(pair.publicJwk), BOX_ID);
   const sync = new CameraSecretSync({ db: h.app.surau.db, dataDir: h.dataDir, now: clock.now, boxIps: ['10.168.1.40'], fetchImpl: cloud.fetch, boxId: BOX_ID, auto: false });
   const admin = await loginAs(cloud.app, 'live');
-  return { cloud, h, site, sync, publicJwk: pair.publicJwk as Record<string, unknown>, logs, admin: admin.headers };
+  const dev = await loginAs(h.app, 'live');
+  return { cloud, h, site, sync, publicJwk: pair.publicJwk as Record<string, unknown>, logs, admin: admin.headers, dev };
+}
+
+/** The plaintext a phone seals: the change signed with its device key (`relaySignature.ts`). */
+async function signedPlain(r: Rig, change: Record<string, unknown>): Promise<string> {
+  const body = JSON.stringify({ ...change, boxKey: jwkThumbprint(r.publicJwk as never), deviceId: r.dev.deviceId });
+  return JSON.stringify({ v: 2, body, sig: await r.dev.sign(relaySigMessage('camera', body)) });
 }
 
 const cloudDb = (r: Rig) => r.cloud.app.surau.db;
@@ -65,7 +76,7 @@ async function phoneSave(r: Rig, record: Record<string, unknown>, over: { boxId?
   const view = (await get(r)).json() as { relay: { boxId: string; key: Record<string, string>; seq: number } };
   const seq = over.seq ?? view.relay.seq;
   const boxId = over.boxId ?? view.relay.boxId;
-  const sealed = sealToBox(view.relay.key, JSON.stringify({ seq, boxId, ...record }), relayAad(boxId, seq));
+  const sealed = sealToBox(view.relay.key, await signedPlain(r, { seq, boxId, op: 'put', ...record }), relayAad(boxId, seq));
   return { res: await put(r, { boxId, seq, sealed }), sealed, seq };
 }
 
@@ -210,17 +221,43 @@ describe('camera set from anywhere (sealed relay)', () => {
     expect(await r.sync.relayPoll()).toBe('applied');
   });
 
-  it('clearing over the cloud queues a removal the box applies', async () => {
+  it('clearing over the cloud queues a signed, sealed removal the box applies', async () => {
     const r = await rig();
     await phoneSave(r, { url: ADDRESS, username: 'viewer', password: PASSWORD });
     await r.sync.relayPoll();
-    const del = await r.cloud.app.inject({ method: 'DELETE', url: ROUTE, headers: r.admin });
+    const view = (await get(r)).json() as { relay: { boxId: string; key: Record<string, string>; seq: number } };
+    const { seq, boxId } = view.relay;
+    const sealed = sealToBox(view.relay.key, await signedPlain(r, { seq, boxId, op: 'delete' }), relayAad(boxId, seq));
+    const del = await r.cloud.app.inject({ method: 'DELETE', url: ROUTE, headers: r.admin, payload: { boxId, seq, sealed } });
     expect(del.statusCode).toBe(200);
     expect(del.json()).toMatchObject({ pending: true });
+    // the cloud keeps and relays the sealed value, never anything readable
+    expect(cloudDb(r).prepare('SELECT op, sealed FROM camera_relay').get()).toEqual({ op: 'delete', sealed });
     expect(await r.sync.relayPoll()).toBe('applied');
     expect(storeOf(r)).toBeNull();
     expect(await r.sync.push()).toBe('removed');
     expect((await get(r)).json()).toMatchObject({ configured: false, pending: false });
+  });
+
+  it('a clear with no seal is refused by the cloud; an unsigned sealed clear is refused by the box; a stale one is refused', async () => {
+    const r = await rig();
+    await phoneSave(r, { url: ADDRESS });
+    await r.sync.relayPoll();
+    // an older app sends no body
+    const bare = await r.cloud.app.inject({ method: 'DELETE', url: ROUTE, headers: r.admin });
+    expect(bare.statusCode).toBe(400);
+    expect(bare.json()).toMatchObject({ code: 'invalid' });
+    const view = (await get(r)).json() as { relay: { boxId: string; key: Record<string, string>; seq: number } };
+    const { seq, boxId } = view.relay;
+    // numbered before the last change: stale, as for a save
+    const old = sealToBox(view.relay.key, await signedPlain(r, { seq: seq - 1, boxId, op: 'delete' }), relayAad(boxId, seq - 1));
+    expect((await r.cloud.app.inject({ method: 'DELETE', url: ROUTE, headers: r.admin, payload: { boxId, seq: seq - 1, sealed: old } })).statusCode).toBe(409);
+    // sealed but not signed: the cloud cannot tell, the box refuses it
+    const v1 = sealToBox(view.relay.key, JSON.stringify({ seq, boxId, op: 'delete' }), relayAad(boxId, seq));
+    expect((await r.cloud.app.inject({ method: 'DELETE', url: ROUTE, headers: r.admin, payload: { boxId, seq, sealed: v1 } })).statusCode).toBe(200);
+    expect(await r.sync.relayPoll()).toBe('refused');
+    expect(storeOf(r)?.url).toBe(ADDRESS);
+    expect((await get(r)).json()).toMatchObject({ configured: true, pending: false, failure: 'unsigned' });
   });
 
   it('keeps the stored password when the phone sends the dots, and the test says it is at the surau only', async () => {

@@ -18,6 +18,7 @@ vi.mock('../src/data/pairing.ts', async (orig) => ({
 
 import { App } from '../src/app.tsx';
 import { Pair } from '../src/screens/Pair.tsx';
+import { altText, findByAltText } from './mxHelpers.ts';
 
 const settings = resolveSettings({});
 const NOT_PAIRED = new NotPairedError().message;
@@ -124,7 +125,7 @@ describe('Pair screen', () => {
   it('shows a calm error when the box is unreachable and says it keeps retrying', () => {
     pairing({ error: 'HTTP 503' });
     const r = render(<Pair lang="ms" settings={settings} reload={() => {}} />);
-    expect(r.getByText('Tidak dapat menghubungi MAXCOM')).toBeTruthy();
+    expect(findByAltText(r.container, 'Tidak dapat menghubungi MAXCOM')).not.toBeNull();
     expect(r.getByText('Mencuba semula secara automatik')).toBeTruthy();
     expect(r.container.querySelector('[data-code]')).toBeNull();
     expect(r.container.querySelector('.screen--pair')!.getAttribute('data-state')).toBe('error');

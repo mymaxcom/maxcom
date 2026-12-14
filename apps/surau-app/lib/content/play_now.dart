@@ -2,8 +2,9 @@
 // `POST /api/content/video/<id>/play-now`). The box refuses in prayer phases (409 `prayer_phase`)
 // and while a live is on the TV (409 `live_running`); the refusal is shown in plain words.
 //
-// There is no cloud relay for content actions: the button is offered only when the app talks to the
-// box on the surau Wi-Fi, and only for a box that lists `videoPlayNow`.
+// There is no cloud relay for content actions: the button works only when the app talks to the
+// box on the surau Wi-Fi, and only for a box that lists `videoPlayNow`. Through the cloud it stays,
+// greyed, with the words "Perlukan rangkaian surau", so it does not vanish without a reason (O4).
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -59,8 +60,34 @@ class _PlayNowButtonState extends ConsumerState<PlayNowButton> {
 
   @override
   Widget build(BuildContext context) {
-    if (!ref.watch(playNowAvailableProvider)) return const SizedBox.shrink();
     final s = S.of(context);
+    if (ref.watch(isCloudGatewayProvider)) {
+      if (widget.compact) {
+        return IconButton(
+          key: ValueKey('play-now-${widget.itemId}'),
+          tooltip: '${s.videoPlayNow}: ${s.devicesNeedLan}',
+          icon: const Icon(Icons.play_circle_outline_rounded),
+          onPressed: null,
+        );
+      }
+      return Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            OutlinedButton.icon(
+              key: const ValueKey('video-play-now'),
+              onPressed: null,
+              icon: const Icon(Icons.play_circle_outline_rounded),
+              label: Text(s.videoPlayNow),
+            ),
+            const SizedBox(height: 4),
+            Text(s.devicesNeedLan, key: const ValueKey('play-now-needs-surau'), style: Theme.of(context).textTheme.bodySmall),
+          ],
+        ),
+      );
+    }
+    if (!ref.watch(playNowAvailableProvider)) return const SizedBox.shrink();
     if (widget.compact) {
       return IconButton(
         key: ValueKey('play-now-${widget.itemId}'),

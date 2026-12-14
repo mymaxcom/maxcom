@@ -1,0 +1,54 @@
+# MAXCOM bench: MediaMTX for scripts/test/bench-pip.mjs (plan 2026.12.1, Task 3). Test ports only, loopback only.
+# Same shape as apps/box-server/src/live/mediamtx.template.yml: every path listed, no catch-all, one internal user "box".
+# Paths of the bench: the main camera pulled into surau-cam, the small one into surau-cam2, the compositor output surau-pip,
+# the microphone surau-mic, the sound process surau-snd, and two joins: surau (picture straight from the camera) and
+# surau-pj (picture from the compositor).
+
+logLevel: info
+logDestinations: [stdout]
+writeQueueSize: 16384
+
+api: yes
+apiAddress: 127.0.0.1:29998
+
+rtsp: yes
+rtspAddress: 127.0.0.1:28555
+rtspTransports: [tcp]
+
+rtmp: no
+hls: no
+playback: no
+metrics: no
+pprof: no
+moq: no
+webrtc: no
+srt: no
+
+authMethod: internal
+authInternalUsers:
+  - user: box
+    pass: sha256:BENCH_BOX_HASH
+    ips: ['127.0.0.1', '::1']
+    permissions:
+      - action: publish
+      - action: read
+      - action: api
+
+pathDefaults:
+  record: no
+
+paths:
+  surau-cam:
+    source: publisher
+  surau-cam2:
+    source: publisher
+  surau-pip:
+    source: publisher
+  surau-mic:
+    source: publisher
+  surau-snd:
+    source: publisher
+  surau:
+    source: publisher
+  surau-pj:
+    source: publisher

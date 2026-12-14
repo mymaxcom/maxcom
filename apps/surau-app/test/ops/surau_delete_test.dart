@@ -67,12 +67,12 @@ void main() {
 
     test('the new words exist in both languages', () {
       expect(FleetT.ms.deleteSurau, 'Padam surau kosong');
-      expect(FleetT.en.deleteSurau, 'Delete empty surau');
+      expect(FleetT.en.deleteSurau, 'Delete empty musalla');
       expect(FleetT.ms.stateEmpty, 'Kosong');
       expect(FleetT.en.stateEmpty, 'Empty');
       expect(FleetT.ms.pendingHeldOther, 'Tertahan');
       expect(FleetT.en.pendingHeldOther, 'Held');
-      expect(FleetT.ms.pendingNote, startsWith('Kotak memaut sendiri secara automatik.'));
+      expect(FleetT.ms.pendingNote, startsWith('Box memaut sendiri secara automatik.'));
       expect(FleetT.en.pendingNote, startsWith('Boxes link themselves automatically.'));
     });
   });
@@ -195,7 +195,7 @@ void main() {
       await settle(tester);
       expect(
         find.text(
-          'Kotak memaut sendiri secara automatik. Hanya kotak yang tertahan muncul di sini; ia akan memaut sendiri apabila had harian dibuka semula. Luluskan hanya jika perlu segera.',
+          'Box memaut sendiri secara automatik. Hanya Box yang tertahan muncul di sini; ia akan memaut sendiri apabila had harian dibuka semula. Luluskan hanya jika perlu segera.',
         ),
         findsOneWidget,
       );

@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/decode_size.dart';
 import '../../app/theme.dart';
 import '../../l10n/generated/s.dart';
 import '../../screens/widgets/pieces.dart' show SectionLabel;
@@ -415,6 +416,8 @@ class _KiPickBodyState extends ConsumerState<KiPickBody> {
                         key: const ValueKey('kimp-preview'),
                         fit: BoxFit.contain,
                         gaplessPlayback: true,
+                        // Contain never draws taller than the box, so its height is enough to stay sharp.
+                        cacheHeight: decodePx(context, 360),
                         errorBuilder: (_, _, _) => const SizedBox(height: 120),
                       ),
                     ),

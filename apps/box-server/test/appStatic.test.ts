@@ -152,9 +152,13 @@ describe('scripts/build-app.ps1 (static checks)', () => {
   it('builds the web app for /app/ offline and the APK per ABI', () => {
     expect(text).toContain('--no-web-resources-cdn');
     expect(text).toContain('--base-href /app/');
-    // Flutter's own service worker is off; the app shell is cached by web/maxcom_sw.js (precache list injected here).
+    // Flutter's own service worker is off; the app shell is cached by web/maxcom_sw.js (precache list and .br/.gz copies made
+    // by scripts/app-shell.mjs, before the sums so the copies are listed in sha256sums.txt like every file).
     expect(text).toContain('--pwa-strategy none');
-    expect(text).toContain('__MAXCOM_FILES__');
+    expect(text).toContain("'app-shell.mjs'");
+    expect(text).not.toContain('__MAXCOM_FILES__');
+    expect(text.indexOf("Join-Path $outDir 'sha256sums.txt'")).toBeGreaterThan(text.indexOf("'app-shell.mjs'"));
+    expect(text.indexOf("'app-shell.mjs'")).toBeGreaterThan(text.indexOf('Copy-Item -Path (Join-Path $built'));
     expect(text).toContain('split-per-abi');
     expect(text).toContain('5173');
     expect(text).toContain('8787');

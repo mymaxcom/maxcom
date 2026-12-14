@@ -423,11 +423,15 @@ describe('wake and dirty flag', () => {
     const setState = (k: string, v: string): void => void p.box.surau.db.prepare('INSERT OR REPLACE INTO sync_state (key, value) VALUES (?, ?)').run(k, v);
     setState('camera_relay_seq', '7');
     setState('camera_relay_result', '{"seq":7,"ok":true}');
+    // and so do the video source ones (relay numbers, the unsent mark, "already in step with this cloud")
+    const sourceKeys = ['source_relay_seq', 'source_relay_result', 'source_secret_pending', 'source_secret_synced'];
+    for (const k of sourceKeys) setState(k, '1');
     const exit = await runCloudLink(['--data', p.boxDir, '--db', join(p.boxDir, 'box.db'), 'unlink'], { out: () => undefined, err: () => undefined });
     expect(exit).toBe(0);
     expect(stateOf(p, 'last_ok')).toBeNull();
     expect(stateOf(p, 'camera_relay_seq')).toBeNull();
     expect(stateOf(p, 'camera_relay_result')).toBeNull();
+    for (const k of sourceKeys) expect(stateOf(p, k), k).toBeNull();
   });
 
   it('a raised dirty flag pulls and clears with the head the pull received, not the seq read earlier; a later change stays flagged', async () => {

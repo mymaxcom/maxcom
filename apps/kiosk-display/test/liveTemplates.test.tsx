@@ -32,14 +32,33 @@ const ON_AIR: LiveView = {
   volume: 50,
   playable: true,
 };
-const viewFor = (id: string, hhmm: string, sec = 0) =>
+const viewFor = (id: string, hhmm: string, sec = 0, extra: Record<string, unknown> = {}) =>
   makeView('2026-11-05', hhmm, {
-    settings: { liveOnKiosk: { enabled: true }, kioskTemplate: { templateId: id } },
+    settings: { liveOnKiosk: { enabled: true }, kioskTemplate: { templateId: id }, ...extra },
     logo: null,
     at: new Date(instantOf('2026-11-05', hhmm, 'Asia/Kuala_Lumpur').getTime() + sec * 1000),
   });
 
 afterEach(() => cleanup());
+
+describe('the surau own picture and a live', () => {
+  const backgrounds = { backgrounds: { images: ['d'.repeat(64)] } };
+  it('under a full-screen live no picture is behind the text, so the stage wears no picture tone (the plates keep their own colours)', () => {
+    for (const id of KIOSK_TEMPLATE_IDS) {
+      holder.live = ON_AIR;
+      holder.view = viewFor(id, '15:50', 0, backgrounds);
+      const stage = renderLive(<App />).container.querySelector('.stage')!;
+      expect(stage.getAttribute('data-screen'), id).toBe('live');
+      expect(stage.getAttribute('data-picture'), id).toBeNull();
+      expect(stage.getAttribute('data-pic'), id).toBeNull();
+      cleanup();
+      holder.live = { ...ON_AIR, live: false };
+      holder.view = viewFor(id, '15:50', 0, backgrounds);
+      expect(renderLive(<App />).container.querySelector('.stage')!.getAttribute('data-picture'), id).toBe('on');
+      cleanup();
+    }
+  });
+});
 
 describe('every template: the live screen gives the main area to the video', () => {
   for (const id of KIOSK_TEMPLATE_IDS) {
@@ -51,7 +70,7 @@ describe('every template: the live screen gives the main area to the video', () 
       expect(stage.getAttribute('data-template')).toBe(id);
       expect(stage.getAttribute('data-screen')).toBe('live');
       expect(stage.getAttribute('data-kind')).toBe('live');
-      expect(stage.getAttribute('data-live-layout')).toBe(id === 'default' || id === 'creative' ? 'full' : 'framed');
+      expect(stage.getAttribute('data-live-layout')).toBe('full');
       const screen = r.container.querySelector('.screen--live')!;
       expect(screen).toBeTruthy();
       // the four pieces, each a direct child in its own grid area

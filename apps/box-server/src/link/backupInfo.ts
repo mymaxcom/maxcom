@@ -49,7 +49,7 @@ export function dropBackup(dataDir: string, linkId: string): void {
 
 /**
  * A sign-out removes the secret from every backup folder (the data kept at an unlink included) and rewrites each
- * manifest. `youtube`: the token, the live state and the open-broadcast record; `camera`: the camera record.
+ * manifest. `youtube`: the token, the live state and the open-broadcast record; `camera`: the camera record and the list of saved video sources.
  * Returns how many files were removed.
  */
 export function removeSecretFromBackups(dataDir: string, which: 'youtube' | 'camera'): number {

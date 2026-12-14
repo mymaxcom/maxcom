@@ -204,9 +204,6 @@ class PublisherAudio {
   }
 }
 
-/// The "Uji tepukan" clip (a camera with no audio track only).
-enum ClapPhase { idle, capturing, ready, replaying, failed }
-
 /// Why the engine ended a live by itself: the lost camera ran out its 10
 /// minutes ("Siaran dihentikan kerana kamera terputus lebih 10 minit.").
 const String endedCameraLost = 'camera_lost';
@@ -257,7 +254,6 @@ class PublisherState {
     this.camera,
     this.audio,
     this.endReason,
-    this.clap = ClapPhase.idle,
     this.micRoute,
     this.micUnavailable,
   });
@@ -289,9 +285,6 @@ class PublisherState {
   /// Set when the engine ended the live itself (see [endedCameraLost]).
   final String? endReason;
 
-  /// The "Uji tepukan" clip.
-  final ClapPhase clap;
-
   /// Android: the microphone the system really routed the recording to (id, name, kind); null until known.
   final MicRouteInfo? micRoute;
 
@@ -316,7 +309,6 @@ class PublisherState {
     CameraStatus? camera,
     PublisherAudio? audio,
     String? endReason,
-    ClapPhase? clap,
     MicRouteInfo? micRoute,
     bool clearMicRoute = false,
     String? micUnavailable,
@@ -337,7 +329,6 @@ class PublisherState {
     camera: clearExternal ? null : (camera ?? this.camera),
     audio: clearExternal ? null : (audio ?? this.audio),
     endReason: clearEndReason ? null : (endReason ?? this.endReason),
-    clap: clap ?? this.clap,
     micRoute: clearMicRoute ? null : (micRoute ?? this.micRoute),
     micUnavailable: clearMicUnavailable ? null : (micUnavailable ?? this.micUnavailable),
   );
@@ -409,7 +400,11 @@ class PublisherTargets {
     this.ingestUrl,
     this.youtubeUrl,
     this.sessionId,
+    this.pictureUrl,
   });
+
+  /// The second WHIP path of a phone that is the small picture (`/api/live/whip?track=picture`); web only.
+  final String? pictureUrl;
 
   final LiveOutputs outputs;
 
@@ -473,6 +468,17 @@ abstract class LivePublisher {
   Widget preview(BuildContext context);
 }
 
+/// The phone as the small picture (2026.12.1): while the Box's status says `picture.phoneTrack` the phone publishes its
+/// picture on a second WHIP besides its sound path; it stops when the flag goes. A publisher that cannot does not implement this.
+abstract interface class LivePictureTrackControl {
+  /// Opens the second WHIP; false when it could not be opened (the controller asks again at the next status).
+  Future<bool> openPictureTrack();
+
+  Future<void> closePictureTrack();
+
+  bool get pictureTrackOpen;
+}
+
 /// Local recording switched on or off DURING a live (Rakam in "Destinasi siaran"). Off ends the running piece and
 /// keeps the file so far; on starts a new piece. A publisher that cannot do it does not implement this.
 abstract interface class LiveRecordingControl {
@@ -523,20 +529,6 @@ abstract interface class LiveSourceControl {
 
   /// "Imbangan masa audio", used only while the camera has no audio track.
   Future<void> setAvOffset(int ms);
-
-  /// "Uji tepukan" (a camera with no audio track, before the live): records
-  /// about five seconds of picture and microphone; [PublisherState.clap]
-  /// follows.
-  Future<void> clapCapture();
-
-  /// Replays the clip in a loop with the sound [offsetMs] after the picture.
-  Future<void> clapReplay(int offsetMs);
-
-  /// The stepper moved during a replay.
-  Future<void> clapOffset(int offsetMs);
-
-  /// Ends the replay and gives the live preview back.
-  Future<void> clapStop();
 }
 
 /// What a publisher can do when the person plugs a microphone into the
@@ -605,6 +597,16 @@ abstract interface class LivePreparedRelease {
   /// Closes the prepared camera or pull and goes back to idle. Does nothing
   /// during a live, a start or a stop. Never throws.
   Future<void> releasePrepared();
+}
+
+/// The engine keeps the recording names of every live the app has not filed yet, by the box's session id (audit 2
+/// H4: a live ended by the notification, the unattended rule, the lost camera or a dead process). Android only.
+abstract interface class LiveRecordingClaims {
+  /// Session id to the names its live wrote, for every ended live not filed yet. Empty when none (or on a failure).
+  Future<Map<String, List<String>>> pendingRecordings();
+
+  /// The app has filed the names of [sessionId]: the engine forgets them. Never throws.
+  Future<void> claimRecordings(String sessionId);
 }
 
 /// A publisher whose engine outlives the screen (the Android one: the

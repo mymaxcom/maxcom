@@ -110,6 +110,49 @@ describe('U6: the upload names its live session', () => {
     expect((await begin(r, user.headers, { sessionId: 'live-2026-11-05-a', part: { index: 2, count: 2 } })).statusCode).toBe(200);
   });
 
+  it('a live this box has on record: only its own broadcast is replaced; the recording is uploaded all the same', async () => {
+    const r = await rig();
+    const { db } = r.app.surau;
+    const user = await loginAs(r.app, 'live');
+    const store = createLiveSessionStore(db);
+    const row = (id: string) => store.begin({ id, surauId: 'sdm', boxId: 'boxid0001', ownerDeviceId: 'd', startedBy: 'u', kuliahId: null, source: 'web', video: 'phone', videoPath: 'device', outputs: { kiosk: true, youtube: true }, youtubeVia: 'box', youtubeChannelId: null, startedAt: r.clock.now().toISOString() });
+    const made = (id: string, sessionId: string) => logChange(db, 'system:live', 'youtube/broadcast', id, null, { sessionId, broadcastId: id }, undefined, 'sdm');
+    for (const id of ['liveA', 'liveB', 'liveC', 'liveD']) row(id);
+    made('bcLiveA0001', 'liveA');
+    store.addBroadcast('liveA', 'bcLiveA0001');
+    made('bcLiveB0001', 'liveB');
+    store.addBroadcast('liveB', 'bcLiveB0001');
+    // C carried on with the broadcast of B (the grace window); the record of D misses its broadcast, the history has it
+    store.addBroadcast('liveC', 'bcLiveB0001');
+    made('bcLiveD0001', 'liveD');
+
+    const replaceOf = async (sessionId: string | undefined, video: string): Promise<unknown> => {
+      const b = await begin(r, user.headers, { ...(sessionId !== undefined ? { sessionId } : {}), replaceLiveVideoId: video });
+      expect(b.statusCode).toBe(200);
+      const id = b.json().uploadId as string;
+      const kept = uploadRow(r, id).replace_video_id;
+      db.prepare("UPDATE uploads SET state = 'abandoned' WHERE id = ?").run(id);
+      return kept;
+    };
+    expect(await replaceOf('liveB', 'bcLiveB0001')).toBe('bcLiveB0001');
+    expect(await replaceOf('liveC', 'bcLiveB0001')).toBe('bcLiveB0001');
+    expect(await replaceOf('liveD', 'bcLiveD0001')).toBe('bcLiveD0001');
+    // the link of the live before it: that video stays as it is
+    expect(await replaceOf('liveB', 'bcLiveA0001')).toBeNull();
+    expect(await replaceOf('liveD', 'bcLiveA0001')).toBeNull();
+    // no session id (an older app), or a session this box has no record of: as before
+    expect(await replaceOf(undefined, 'bcLiveA0001')).toBe('bcLiveA0001');
+    expect(await replaceOf('s1a2b3c4', 'bcLiveA0001')).toBe('bcLiveA0001');
+    // never a broadcast of this surau: refused as before
+    expect((await begin(r, user.headers, { sessionId: 'liveB', replaceLiveVideoId: 'someOtherVid1' })).json()).toMatchObject({ code: 'unknown_live_video' });
+
+    // through to the end: nothing is made private
+    const b = await begin(r, user.headers, { sessionId: 'liveB', replaceLiveVideoId: 'bcLiveA0001' });
+    const d = await done(r, user.headers, b.json().uploadId as string, 'NEWvideo123');
+    expect(d.json()).toMatchObject({ state: 'done', replaced: false });
+    expect(r.up.updates).toHaveLength(0);
+  });
+
   it('a second device that begins for the same live is refused with already_uploading and the first upload state', async () => {
     const r = await rig();
     const one = await loginAs(r.app, 'live');

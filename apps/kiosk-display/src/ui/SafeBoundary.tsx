@@ -3,6 +3,7 @@ import type { ComponentChildren, ErrorInfo } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { tzOf } from '@surau/core';
 import type { PrayerDay, PrayerName, Settings } from '@surau/core';
+import { kioskNowMs } from '../data/boxTime.ts';
 import { fmtClock, fmtGregorian, fmtPrayerTime, prayerLabel } from '../format.ts';
 import { surauNameOf, t } from '../i18n.ts';
 import type { Lang } from '../i18n.ts';
@@ -25,13 +26,13 @@ interface SafeBoundaryState {
 
 /**
  * Calm minimal screen shown while the real screen tree is broken: surau name, the clock
- * (ticked from Date directly, nothing shared with the crashed tree), today's date and the
+ * (ticked on its own timer, nothing shared with the crashed tree), today's date and the
  * seven prayer times when they are usable. Never blank.
  */
 export function SafeScreen({ today, settings, lang }: Omit<SafeBoundaryProps, 'children'>) {
-  const [now, setNow] = useState(() => new Date());
+  const [now, setNow] = useState(() => new Date(kioskNowMs()));
   useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), 1000);
+    const id = setInterval(() => setNow(new Date(kioskNowMs())), 1000);
     return () => clearInterval(id);
   }, []);
 

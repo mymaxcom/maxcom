@@ -102,6 +102,9 @@ class _HadisListScreenState extends ConsumerState<HadisListScreen> {
     final online = ref.watch(
       hadisSearchProvider.select((x) => !x.statusLoaded || x.status.online),
     );
+    final canBrowse = ref.watch(
+      hadisSearchProvider.select((x) => !x.statusLoaded || x.status.canBrowse),
+    );
     // A save in the own-list editor, or a change from another device: the
     // shared list read refreshes, so this list does too.
     ref.listen(boxJsonProvider(contentPath('hadis')), (prev, next) {
@@ -148,7 +151,7 @@ class _HadisListScreenState extends ConsumerState<HadisListScreen> {
     } else {
       body = LayoutBuilder(
         builder: (context, c) {
-          final left = _leftColumn(s, state, online, canWrite);
+          final left = _leftColumn(s, state, online, canBrowse, canWrite);
           final twoColumns = c.maxWidth >= hadisTwoColumnsFrom;
           final right = _rightColumn(s, state, canWrite, twoColumns);
           if (twoColumns) {
@@ -187,7 +190,7 @@ class _HadisListScreenState extends ConsumerState<HadisListScreen> {
     );
   }
 
-  List<Widget> _leftColumn(S s, HadisListState state, bool online, bool canWrite) {
+  List<Widget> _leftColumn(S s, HadisListState state, bool online, bool canBrowse, bool canWrite) {
     final text = Theme.of(context).textTheme;
     return [
       Padding(
@@ -224,7 +227,7 @@ class _HadisListScreenState extends ConsumerState<HadisListScreen> {
             Expanded(
               child: FilledButton.icon(
                 key: const ValueKey('hadis-cari'),
-                onPressed: online ? () => context.go(AppRoutes.hadisCari) : null,
+                onPressed: canBrowse ? () => context.go(AppRoutes.hadisCari) : null,
                 style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12)),
                 icon: const Icon(Icons.search_rounded),
                 label: Text(s.hadisFind, maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -242,7 +245,7 @@ class _HadisListScreenState extends ConsumerState<HadisListScreen> {
             ),
           ],
         ),
-        if (!online)
+        if (!canBrowse)
           Padding(
             padding: const EdgeInsets.fromLTRB(2, 6, 2, 0),
             child: Text(s.hadisFindNeedsInternet, style: text.bodySmall),

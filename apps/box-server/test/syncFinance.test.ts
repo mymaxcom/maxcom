@@ -125,13 +125,15 @@ describe('finance ops: who may send what', () => {
     expect(rows(r.app)).toBe(1);
   });
 
-  it('an entry in a closed month is refused month_closed with a fixed log code; a correction dated today is accepted', async () => {
+  it('an entry in a closed month is applied and noted; a correction dated today is accepted too', async () => {
     const r = await rig();
     await send(r, r.treasurer, { kind: 'finance.append', entity: 'finance:entry', entityId: 'e1', payload: cash(r, 100, { entryDate: '2026-10-30' }) });
     expect((await send(r, r.admin, { kind: 'finance.month.put', entity: 'finance:month', entityId: '2026-10', payload: { status: 'closed' } })).result.status).toBe('applied');
     const late = await send(r, r.treasurer, { kind: 'finance.append', entity: 'finance:entry', entityId: 'e2', payload: cash(r, 100, { entryDate: '2026-10-31' }) });
-    expect(late.result).toMatchObject({ status: 'refused', reason: 'month_closed' });
-    expect(refusals(r.app, 'apply_finance_month_closed')).toBe(1);
+    expect(late.result.status).toBe('applied');
+    expect(refusals(r.app, 'apply_finance_month_closed')).toBe(0);
+    expect(r.app.surau.db.prepare("SELECT amount_sen FROM finance_entries WHERE id = 'e2'").get()!.amount_sen).toBe(100);
+    expect(listMonths(r.app.surau.db, 'sdm').find((m) => m.ym === '2026-10')!.lateEntries).toEqual(['e2']);
     const fix = await send(r, r.treasurer, {
       kind: 'finance.append', entity: 'finance:entry', entityId: 'c1',
       payload: { kind: 'adjust', entryDate: TODAY, fundId: r.fundA, correctsId: 'e1', correctionKind: 'amount', amountSen: 90, reason: 'Salah taip jumlah: 90' },

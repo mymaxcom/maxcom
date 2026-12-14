@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import type { FastifyInstance } from 'fastify';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FeedEntry } from '@surau/core';
 import { buildApp } from '../src/app.ts';
 import { ContentError, getItem, putItem, putProviderItem } from '../src/content/store.ts';
@@ -110,8 +110,8 @@ describe('group 5: over-long attribution or grade is a typed BM error', () => {
 
   it('add answers 400 field_too_long in Malay (not the English schema text), and saves nothing', async () => {
     const c = await setup();
-    c.fake.one.set('70001', { ...fixture('one-66512'), id: '70001', attribution: 'ر'.repeat(201) });
-    c.fake.one.set('70002', { ...fixture('one-66512'), id: '70002', grade: 'ص'.repeat(61) });
+    c.fake.one.set('70001', { ...fixture('one-66512'), id: '70001', attribution: 'ر'.repeat(201), attribution_ar: 'ر'.repeat(201) });
+    c.fake.one.set('70002', { ...fixture('one-66512'), id: '70002', grade: 'ص'.repeat(61), grade_ar: 'ص'.repeat(61) });
     for (const id of ['70001', '70002']) {
       const r = await add(c, id);
       expect(r.statusCode, id).toBe(400);
@@ -120,7 +120,7 @@ describe('group 5: over-long attribution or grade is a typed BM error', () => {
       expect(r.body).not.toMatch(/must be|at most|characters/i);
       expect(getItem(c.app.surau.db, 'hadis', `hadeethenc-${id}`, 'sdm')).toBeNull();
     }
-    c.fake.one.set('70003', { ...fixture('one-66512'), id: '70003', attribution: 'ر'.repeat(200) });
+    c.fake.one.set('70003', { ...fixture('one-66512'), id: '70003', attribution: 'ر'.repeat(200), attribution_ar: 'ر'.repeat(200) });
     expect((await add(c, '70003')).statusCode).toBe(201);
   });
 
@@ -141,6 +141,14 @@ describe('group 5: over-long attribution or grade is a typed BM error', () => {
 });
 
 describe('group 5: a toggle sent as {shown, order} replays after the text changed', () => {
+  // the stored revisions are stamped with the clock: a fixed clock before the ops' edit times (2026-12-01)
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-30T10:00:00.000Z'));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   const NOW = new Date('2026-12-31T10:00:00.000Z');
   const ctx = (dir: string): ApplyCtx => ({ surauId: 'sdm', now: NOW, origin: 'app', actor: 'user:u1', dataDir: dir });
   let n = 0;

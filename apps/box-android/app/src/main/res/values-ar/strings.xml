@@ -31,9 +31,9 @@
     <string name="maint_ca_file">مفتاح شهادة الجذر محفوظ في ملف خاص بالتطبيق.</string>
     <string name="maint_check_ok">نجاح: نجحت جميع الفحوص.</string>
     <string name="maint_check_fail">فشل: بعض الفحوص لم تنجح.</string>
-    <string name="maint_pin_locked">فشل: مقفل لمدة %1$d ثانية أخرى.</string>
-    <string name="maint_pin_toomany">فشل: محاولات كثيرة جدا. حاول مرة أخرى بعد 5 دقائق.</string>
-    <string name="maint_wifi">إعدادات الواي فاي</string>
+    <string name="maint_pin_locked">فشل: مقفل. الثواني المتبقية: %1$d.</string>
+    <string name="maint_pin_toomany">فشل: محاولات كثيرة جداً. حاول مرة أخرى بعد 5 دقائق.</string>
+    <string name="maint_wifi">إعدادات Wi-Fi</string>
     <string name="maint_pin_change">تغيير رمز PIN للصيانة أو إزالته</string>
     <string name="maint_pin_new">تعيين رمز PIN للصيانة</string>
     <string name="maint_rekey">التحويل إلى الاسم boxN-surau.local (شهادة جذر جديدة)</string>
@@ -44,7 +44,7 @@
     <string name="maint_mode_follower">الوضع: %1$s تابع</string>
     <string name="maint_unlink">إزالة من المصلى</string>
     <string name="leave_intro">سيتوقف %1$s هذا عن متابعة %1$s الرئيسي ولن يعرض محتواه بعد الآن.</string>
-    <string name="leave_data">إذا كانت في %1$s هذا بيانات قبل الربط فسيعود إليها. اكتب رمز الاسترداد الذي كان قبل الربط بجهاز التحكم (16 حرفاً أو رقماً، مع الشرطات أو بدونها).</string>
+    <string name="leave_data">إذا كانت في %1$s هذا بيانات قبل الربط فسيعود إليها. اكتب بجهاز التحكم عن بُعد رمز الاسترداد الذي كان قبل الربط (16 حرفاً أو رقماً، مع الشرطات أو بدونها).</string>
     <string name="leave_code_hint">رمز الاسترداد</string>
     <string name="leave_go">العودة إلى البيانات التي كانت قبل الربط</string>
     <string name="leave_no_code">بلا رمز: كان %1$s هذا جديداً</string>
@@ -55,7 +55,7 @@
     <string name="leave_code_short">يجب أن يكون الرمز 16 حرفاً أو رقماً.</string>
     <string name="leave_done">سيعاد تشغيل %1$s. انتظر قليلاً.</string>
     <string name="leave_err_wrong_code">فشل: رمز الاسترداد خاطئ.</string>
-    <string name="leave_err_locked">فشل: رموز خاطئة كثيرة. حاول مجدداً بعد %1$d دقيقة.</string>
+    <string name="leave_err_locked">فشل: رموز خاطئة كثيرة. حاول مجدداً لاحقاً. الدقائق المتبقية: %1$d.</string>
     <string name="leave_err_no_backup">لا توجد في %1$s هذا بيانات قبل الربط لأنه كان جديداً. اختر الخيار بلا رمز.</string>
     <string name="leave_err_has_backup">فشل: في %1$s هذا بيانات قبل الربط. أدخل رمز الاسترداد.</string>
     <string name="leave_err_not_local">فشل: لا يمكن ذلك إلا على %1$s هذا نفسه.</string>

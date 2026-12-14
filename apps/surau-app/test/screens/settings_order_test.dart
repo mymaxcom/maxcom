@@ -249,7 +249,7 @@ void main() {
       await tester.tap(k('settings-group-kandungan'));
       await settle(tester);
       await reveal(tester, k('settings-order'));
-      expect(find.text('Seret untuk tukar giliran ${orderedFeatures.length} kad.'), findsOneWidget);
+      expect(find.text('Seret untuk menukar giliran ${orderedFeatures.length} kad.'), findsOneWidget);
 
       await reveal(tester, k('settings-row-kuliahCard'));
       expect(tester.getRect(k('settings-order')).top, lessThan(tester.getRect(k('settings-row-kuliahCard')).top));
@@ -266,7 +266,7 @@ void main() {
       expect(k('superadmin-device-lock'), findsNothing);
       final h = await open(tester, '/settings/appLock', superadmin);
       expect(k('superadmin-device-lock'), findsOneWidget);
-      expect(find.text('Kunci peranti ini'), findsOneWidget);
+      expect(find.text('Kunci di peranti ini'), findsOneWidget);
       await expectGoldens(tester, h.app, 'settings_applock_superadmin');
     }, skip: !kOpsBuild);
 

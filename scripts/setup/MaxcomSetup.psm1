@@ -180,6 +180,47 @@ function Test-MaxcomElevated {
   return ([Security.Principal.WindowsPrincipal]$id).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 }
 
+$script:SidApi = $null
+
+function Get-MaxcomSidType([System.Security.Principal.SecurityIdentifier]$Sid) {
+  # SID_NAME_USE of LookupAccountSid (1 = a user; groups are 2, 4 or 5), 0 when Windows cannot say. The call is declared
+  # in memory: no compiler and no temporary file in an elevated run.
+  try {
+    if ($null -eq $script:SidApi) {
+      $asm = [AppDomain]::CurrentDomain.DefineDynamicAssembly((New-Object System.Reflection.AssemblyName 'MaxcomSidApi'), [System.Reflection.Emit.AssemblyBuilderAccess]::Run)
+      $tb = $asm.DefineDynamicModule('MaxcomSidApi').DefineType('MaxcomSidApi', 'Public')
+      $types = [type[]]@([string], [byte[]], [System.Text.StringBuilder], [int].MakeByRefType(), [System.Text.StringBuilder], [int].MakeByRefType(), [int].MakeByRefType())
+      $m = $tb.DefinePInvokeMethod('LookupAccountSidW', 'advapi32.dll', 'Public,Static,PinvokeImpl', 'Standard', [bool], $types, 'Winapi', 'Unicode')
+      $m.SetImplementationFlags('PreserveSig')
+      $script:SidApi = $tb.CreateType()
+    }
+    # ::new, not New-Object: a PSObject wrapper is not accepted by Invoke
+    $bytes = [byte[]]::new($Sid.BinaryLength)
+    $Sid.GetBinaryForm($bytes, 0)
+    $a = [object[]]@($null, $bytes, [System.Text.StringBuilder]::new(512), 512, [System.Text.StringBuilder]::new(512), 512, 0)
+    if ($script:SidApi.GetMethod('LookupAccountSidW').Invoke($null, $a)) { return [int]$a[6] }
+  } catch { }
+  return 0
+}
+
+function Get-MaxcomKioskAccountProblem([string]$Name) {
+  <# Can this account show the kiosk screen? '' = yes, 'tiada' = no such account, 'bukan' = not a person's account
+     (SYSTEM and the service accounts, well-known SIDs, any group). Members of Administrators are users and pass. #>
+  if ($Name -match '^(NT AUTHORITY\\)?(SYSTEM|LOCAL SERVICE|NETWORK SERVICE)$') { return 'bukan' }
+  # a bare name is a local account first (a user may be called the same as the computer)
+  $try = @($Name)
+  if ($Name -notmatch '\\') { $try = @("$env:COMPUTERNAME\$Name", $Name) }
+  $sid = $null
+  foreach ($n in $try) {
+    try { $sid = (New-Object System.Security.Principal.NTAccount($n)).Translate([System.Security.Principal.SecurityIdentifier]); break } catch { }
+  }
+  if ($null -eq $sid) { return 'tiada' }
+  # only local or domain accounts (S-1-5-21) and Entra ID accounts (S-1-12-1) can be a person
+  if ($sid.Value -notmatch '^S-1-(5-21|12-1)-') { return 'bukan' }
+  if (@(0, 1) -notcontains (Get-MaxcomSidType $sid)) { return 'bukan' }
+  return ''
+}
+
 function Resolve-SetupScript {
   <# Finds a sibling script: the module's folder first, then its parent (scripts\setup, scripts, bundle, <root>\bin). #>
   param([Parameter(Mandatory, Position = 0)][string]$Name)
@@ -515,7 +556,7 @@ function Set-MaxcomDataAcl {
   $d = ConvertTo-FullPath $Data
   $grants = @("*$($script:SidSystem):(OI)(CI)F", "*$($script:SidAdmins):(OI)(CI)F", "*${ServiceSid}:(OI)(CI)M")
   if ($DryRun) {
-    Write-Host "DRYRUN acl data: icacls `"$d`" /inheritance:r /grant:r $($grants -join ' ') ; reset anak ; secret dan pki ikut kontrak (akaun kotak tiada DELETE pada folder itu sendiri)"
+    Write-Host "DRYRUN acl data: icacls `"$d`" /inheritance:r /grant:r $($grants -join ' ') ; reset anak ; secret dan pki ikut kontrak (akaun MAXCOM tiada DELETE pada folder itu sendiri)"
     return $false
   }
   if (-not (Test-Path -LiteralPath $d -PathType Container)) { throw "GAGAL: folder data tiada: $d" }
@@ -1037,7 +1078,8 @@ function Switch-Current {
 # ---------------------------------------------------------------------------------------------
 
 function Get-PrivateIPv4 {
-  <# Private IPv4 addresses of adapters that are up; the one with a default gateway comes first. #>
+  <# Private IPv4 addresses of adapters that are up; the one with a default gateway comes first. -GatewayOnly: only those with a default gateway. #>
+  param([switch]$GatewayOnly)
   $withGw = @()
   $without = @()
   foreach ($nic in [System.Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces()) {
@@ -1057,6 +1099,7 @@ function Get-PrivateIPv4 {
       if ($hasGw) { $withGw += $ip } else { $without += $ip }
     }
   }
+  if ($GatewayOnly) { return @($withGw) }
   return @($withGw) + @($without)
 }
 
@@ -1236,7 +1279,7 @@ function Set-MaxcomMicAccess {
   $machine = 'HKLM\' + $cap
   $now = & $Provider.Get $machine 'Value'
   if ($now -eq 'Deny') {
-    [void]$changes.Add('NOTA: Windows menyekat mikrofon untuk seluruh PC ini (Deny peringkat mesin), jadi Mic-in kotak akan senyap. MAXCOM tidak mengubahnya. Buka Windows Settings, Privacy, Microphone dan hidupkan "Microphone access" dan "Let desktop apps access your microphone".')
+    [void]$changes.Add('NOTA: Windows menyekat mikrofon untuk seluruh PC ini (Deny peringkat mesin), jadi Mic-in MAXCOM akan senyap. MAXCOM tidak mengubahnya. Buka Windows Settings, Privacy, Microphone dan hidupkan "Microphone access" dan "Let desktop apps access your microphone".')
   }
 
   $hive = 'HKU\S-1-5-19'
@@ -1617,8 +1660,211 @@ function Show-MaxcomArWindow {
   return $answer
 }
 
+# ---------------------------------------------------------------------------------------------
+# Box capability level (design-box-capability.md): setup measures once at the end, the doctor only reads
+# ---------------------------------------------------------------------------------------------
+
+function Get-MaxcomCapabilityLimitSec {
+  <# The hard outer limit around the capability command: 60 s to measure (the command ends by itself within 55 s), 15 s to show. #>
+  param([Parameter(Mandatory)][ValidateSet('measure', 'show')][string]$Mode)
+  if ($Mode -eq 'measure') { return 60 }
+  return 15
+}
+
+function ConvertTo-MaxcomLogLine {
+  <# One line of command output for a log: ASCII only, at most 200 characters, never starting like a wizard marker. #>
+  param([string]$Text)
+  $t = ($Text -replace '[^\x20-\x7E]', '?').Trim()
+  if ($t.Length -gt 200) { $t = $t.Substring(0, 200) }
+  if ($t.StartsWith('@@')) { $t = '> ' + $t }
+  return $t
+}
+
+function Stop-MaxcomProcessTree {
+  <# Ends a process and everything it started (the command starts ffmpeg). Never throws. #>
+  param([System.Diagnostics.Process]$Process)
+  try { & (Get-SystemTool 'taskkill.exe') /PID $Process.Id /T /F 2>&1 | Out-Null } catch { }
+  try { if (-not $Process.HasExited) { $Process.Kill() } } catch { }
+}
+
+function Remove-MaxcomTrialTemp {
+  <# After a command had to be killed: its trial working folder (maxcom-trial-*, made in the temp folder since -Since) is removed, so nothing of the trial stays outside the data folder. Never throws. #>
+  param([Parameter(Mandatory)][DateTime]$Since)
+  try {
+    $tmp = ConvertTo-FullPath ([System.IO.Path]::GetTempPath())
+    foreach ($d in @(Get-ChildItem -LiteralPath $tmp -Directory -Filter 'maxcom-trial-*' -ErrorAction SilentlyContinue)) {
+      if ($d.CreationTimeUtc -ge $Since) { [void](Remove-TreeSafe $d.FullName -Under $tmp) }
+    }
+  } catch { }
+}
+
+function Invoke-MaxcomCapability {
+  <#
+    Runs the Box capability command (cli\capability.ts) the way the installed product runs its own commands (launcher.mjs):
+    the installed node.exe, the current release as the working folder, a clean environment with the data folder, the live tools
+    folder and the port. -Mode measure runs the trial and must run while the Box is not running (the command cannot see a live
+    of a running server); -Mode show only reads the stored result. It never asks anything (stdin is closed), opens no window,
+    ends the command (and what it started) at the limit and NEVER throws: the answer is an object
+    { Ran, Why, Level, Measured, ExitCode, TimedOut, Lines, Seconds }. Why is empty or one of android, bad_port, bad_path, no_node,
+    no_cli, start_failed, timeout, exit_<n>, error. Level is basic, reencode or pip, or empty. Measured is true only when the
+    trial finished. Lines are log lines (ConvertTo-MaxcomLogLine), at most 60. The caller decides what to show; none of this
+    may change the exit code of an installation.
+  #>
+  param(
+    [Parameter(Mandatory)][ValidateSet('measure', 'show')][string]$Mode,
+    [Parameter(Mandatory)]$Paths,
+    [int]$Port = 8787,
+    [switch]$Android,
+    [int]$TimeoutSec = 0,
+    [string]$NodeExe = '',
+    [string]$CliScript = ''
+  )
+  $res = [ordered]@{ Ran = $false; Why = ''; Level = ''; Measured = $false; ExitCode = -1; TimedOut = $false; Lines = @(); Seconds = 0 }
+  $sw = [System.Diagnostics.Stopwatch]::StartNew()
+  $started = [DateTime]::UtcNow
+  $p = $null
+  try {
+    if ($Android) {
+      $res.Why = 'android'
+      $res.Lines = @('Box Android: tiada ukuran semasa pemasangan; Box menilai sendiri apabila dimulakan')
+      return [pscustomobject]$res
+    }
+    if ($Port -lt 1 -or $Port -gt 65535) { $res.Why = 'bad_port'; return [pscustomobject]$res }
+    if ($TimeoutSec -le 0) { $TimeoutSec = Get-MaxcomCapabilityLimitSec $Mode }
+    if ($NodeExe -eq '') { $NodeExe = [string]$Paths.NodeExe }
+    if ($CliScript -eq '') { $CliScript = Join-Path ([string]$Paths.Current) 'apps\box-server\src\cli\capability.ts' }
+    if (-not (Test-Path -LiteralPath $NodeExe -PathType Leaf)) { $res.Why = 'no_node'; return [pscustomobject]$res }
+    if (-not (Test-Path -LiteralPath $CliScript -PathType Leaf)) { $res.Why = 'no_cli'; return [pscustomobject]$res }
+    $argv = @($CliScript, "--$Mode", '--data', [string]$Paths.DataDir, '--tools', [string]$Paths.LiveTools, '--port', [string]$Port)
+    foreach ($a in $argv) { if ($a.Contains('"') -or $a.EndsWith('\')) { $res.Why = 'bad_path'; return [pscustomobject]$res } }
+
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $NodeExe
+    $psi.Arguments = (($argv | ForEach-Object { '"' + $_ + '"' }) -join ' ')
+    $psi.WorkingDirectory = [string]$Paths.Current
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    $psi.RedirectStandardInput = $true
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    $psi.StandardOutputEncoding = New-Object System.Text.UTF8Encoding($false)
+    $psi.StandardErrorEncoding = New-Object System.Text.UTF8Encoding($false)
+    # the same environment the launcher gives the Box: the Windows base variables and the SURAU_* ones, nothing else
+    $psi.EnvironmentVariables.Clear()
+    foreach ($k in @('SystemRoot', 'windir', 'SystemDrive', 'TEMP', 'TMP', 'ProgramData', 'ALLUSERSPROFILE', 'LOCALAPPDATA', 'APPDATA', 'USERPROFILE', 'COMPUTERNAME', 'USERNAME', 'NUMBER_OF_PROCESSORS', 'PROCESSOR_ARCHITECTURE', 'OS', 'PATHEXT', 'ComSpec')) {
+      $v = [System.Environment]::GetEnvironmentVariable($k)
+      if ($v) { $psi.EnvironmentVariables[$k] = $v }
+    }
+    $sysRoot = $env:SystemRoot
+    if (-not $sysRoot) { $sysRoot = 'C:\Windows' }
+    $psi.EnvironmentVariables['SURAU_INSTALL_ROOT'] = [string]$Paths.InstallRoot
+    $psi.EnvironmentVariables['SURAU_DB'] = [string]$Paths.Db
+    $psi.EnvironmentVariables['SURAU_DATA_DIR'] = [string]$Paths.DataDir
+    $psi.EnvironmentVariables['SURAU_LIVE_TOOLS'] = [string]$Paths.LiveTools
+    $psi.EnvironmentVariables['SURAU_PORT'] = [string]$Port
+    $psi.EnvironmentVariables['PATH'] = "$sysRoot\System32;$sysRoot;$sysRoot\System32\WindowsPowerShell\v1.0"
+
+    try { $p = [System.Diagnostics.Process]::Start($psi) } catch { $res.Why = 'start_failed'; $res.Lines = @(ConvertTo-MaxcomLogLine $_.Exception.Message); return [pscustomobject]$res }
+    $res.Ran = $true
+    try { $p.StandardInput.Close() } catch { }
+    # both streams are drained in small pieces so that the limit is kept even when the command hangs with its pipes open
+    $streams = @()
+    foreach ($r in @($p.StandardOutput, $p.StandardError)) {
+      $s = @{ R = $r; Buf = (New-Object 'char[]' 4096); Sb = (New-Object System.Text.StringBuilder); Done = $false; T = $null }
+      $s.T = $s.R.ReadAsync($s.Buf, 0, $s.Buf.Length)
+      $streams += , $s
+    }
+    $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSec)
+    $killed = $false
+    $graceEnd = [DateTime]::MaxValue
+    $exitSeen = [DateTime]::MaxValue
+    while ($true) {
+      foreach ($s in $streams) {
+        if (-not $s.Done -and $s.T.IsCompleted) {
+          $n = 0
+          if ($s.T.Status -eq 'RanToCompletion') { $n = [int]$s.T.Result }
+          if ($n -gt 0) {
+            if ($s.Sb.Length -lt 65536) { [void]$s.Sb.Append($s.Buf, 0, $n) }
+            $s.T = $s.R.ReadAsync($s.Buf, 0, $s.Buf.Length)
+          } else { $s.Done = $true }
+        }
+      }
+      $now = [DateTime]::UtcNow
+      if ($p.HasExited) {
+        if ($streams[0].Done -and $streams[1].Done) { break }
+        # the command is gone but something it started still holds the pipes: do not wait for it for ever
+        if ($exitSeen -eq [DateTime]::MaxValue) { $exitSeen = $now.AddSeconds(2) }
+        if ($now -ge $exitSeen) { break }
+      }
+      if (-not $killed -and $now -ge $deadline) {
+        $killed = $true
+        $res.TimedOut = $true
+        Stop-MaxcomProcessTree $p
+        $graceEnd = $now.AddSeconds(3)
+      }
+      if ($killed -and $now -ge $graceEnd) { break }
+      Start-Sleep -Milliseconds 40
+    }
+    if (-not $p.HasExited) { Stop-MaxcomProcessTree $p; [void]$p.WaitForExit(3000) }
+    $code = -1
+    try { if ($p.HasExited) { $code = [int]$p.ExitCode } } catch { }
+    $res.ExitCode = $code
+
+    $raw = @()
+    foreach ($s in $streams) { $raw += @(($s.Sb.ToString()) -split '\r?\n') }
+    $lines = @()
+    $level = ''
+    $unfinished = $false
+    foreach ($l in $raw) {
+      if ($l -match '^level: (\S+)\s*$') { $level = $Matches[1] }
+      if ($l -match '^trial: not_measured') { $unfinished = $true }
+      $t = ConvertTo-MaxcomLogLine $l
+      if ($t -ne '' -and $lines.Count -lt 60) { $lines += $t }
+    }
+    $res.Lines = $lines
+    if ($res.TimedOut) { $res.Why = 'timeout' }
+    elseif ($code -ne 0) { $res.Why = "exit_$code" }
+    elseif (@('basic', 'reencode', 'pip') -contains $level) {
+      $res.Level = $level
+      $res.Measured = (-not $unfinished)
+    }
+  } catch {
+    $res.Why = 'error'
+    $res.Lines = @(ConvertTo-MaxcomLogLine $_.Exception.Message)
+  } finally {
+    if ($null -ne $p) {
+      try { if (-not $p.HasExited) { Stop-MaxcomProcessTree $p } } catch { }
+      try { $p.Dispose() } catch { }
+    }
+    if ($res.TimedOut) { Remove-MaxcomTrialTemp $started }
+    $res.Seconds = [math]::Round($sw.Elapsed.TotalSeconds, 1)
+  }
+  return [pscustomobject]$res
+}
+
+function Get-MaxcomCapabilityText {
+  <#
+    The one line a person reads about the Box level, in ms, en or ar (Arabic from lang-ar.json through -Ar; English when
+    there is none). -Level basic, reencode or pip; anything else (empty included) is "not measured yet". The level words are the
+    ones the app shows: Asas, Kod semula, Dua gambar.
+  #>
+  param([Parameter(Mandatory)][string]$Lang, [string]$Level = '', $Ar = $null)
+  $t = @{
+    'cap_line'     = @('Tahap keupayaan MAXCOM: {0}.', 'MAXCOM capability level: {0}.')
+    'cap_none'     = @('Tahap keupayaan MAXCOM: belum diukur.', 'MAXCOM capability level: not measured yet.')
+    'cap_basic'    = @('Asas', 'Basic')
+    'cap_reencode' = @('Kod semula', 'Re-encode')
+    'cap_pip'      = @('Dua gambar', 'Two pictures')
+  }
+  if (@('basic', 'reencode', 'pip') -notcontains $Level) { return (Get-MaxcomMessage -Table $t -Ar $Ar -Lang $Lang -Key 'cap_none') }
+  $word = Get-MaxcomMessage -Table $t -Ar $Ar -Lang $Lang -Key ('cap_' + $Level)
+  # the format is read without values: the Arabic helper would wrap a string value in direction marks, and a plain word needs none
+  $fmt = Get-MaxcomMessage -Table $t -Ar $Ar -Lang $Lang -Key 'cap_line'
+  return ([string]::Format($fmt, $word))
+}
+
 Export-ModuleMember -Function @(
-  'Get-MaxcomPaths', 'Test-MaxcomElevated', 'Resolve-SetupScript', 'Write-Step', 'Invoke-Step',
+  'Get-MaxcomPaths', 'Test-MaxcomElevated', 'Get-MaxcomKioskAccountProblem', 'Resolve-SetupScript','Write-Step', 'Invoke-Step',
   'Get-LastStepFailure', 'Test-MaxcomLang', 'Get-MaxcomStartNames', 'Remove-MaxcomOtherLangShortcuts',
   'Get-UntrustedWriters', 'Test-SafeInstallRoot', 'Get-InstallRootProblem',
   'Set-MaxcomRootAcl', 'Set-MaxcomDataAcl', 'Get-MaxcomAclContract', 'Get-MaxcomDataAclProblem', 'Test-MaxcomDataAcl',
@@ -1628,5 +1874,6 @@ Export-ModuleMember -Function @(
   'Get-PrivateIPv4', 'Get-PortOwner', 'Read-InstallState', 'Write-InstallState',
   'ConvertTo-FullPath', 'Test-IsReparsePoint', 'Get-LinkTarget',
   'Get-MaxcomRegistryProvider', 'Set-MaxcomMicAccess', 'Invoke-MaxcomReg',
-  'Resolve-MaxcomToolLang', 'Test-MaxcomInteractive', 'Import-MaxcomArData', 'Get-MaxcomMessage', 'Get-MaxcomShortcutText', 'Show-MaxcomArWindow'
+  'Resolve-MaxcomToolLang', 'Test-MaxcomInteractive', 'Import-MaxcomArData', 'Get-MaxcomMessage', 'Get-MaxcomShortcutText', 'Show-MaxcomArWindow',
+  'Invoke-MaxcomCapability', 'Get-MaxcomCapabilityText', 'Get-MaxcomCapabilityLimitSec'
 )

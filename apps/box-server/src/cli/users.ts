@@ -1,6 +1,7 @@
 import { LOCAL_SURAU_ID } from '../tenant.ts';
 import { dirname, join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { realpathSync } from 'node:fs';
 import type { DatabaseSync } from 'node:sqlite';
 import { appLockEnabled } from '../auth/appLock.ts';
 import { AuthError, activeAdminCount, createUserIn, deactivateUser, getAuthUser, getUserRow, isStarUser, listUsers, logChange, promoteSuperadmin, restoreUser, revokeDeviceRow, setRoles, setUserPhone, setUsersRole, superadminRowCount, tx, userSurau } from '../auth/users.ts';
@@ -32,24 +33,24 @@ const USAGE = [
   '  revoke-device <id>     batalkan peranti dan sesinya',
   '  reset-pin <userId>     padam PIN (PIN baharu diperlukan) dan semua sesi pengguna; senaraikan peranti aktif [--revoke-device <id>] (boleh diulang)',
   '  unlock-user <userId>   buka kunci pengguna yang dikunci kerana PIN salah',
-  '  cloud-code --box-id <id> --name "<nama surau>" (--new-surau | --surau <id>)   (awan) kod sekali guna 15 minit untuk memautkan kotak ke surau itu',
-  '  cloud-revoke-site <boxId>   (awan) batalkan kunci tapak kotak (dan kelulusan pautan automatiknya)',
-  '  cloud-pending          (awan) senarai kotak yang mendaftar sendiri dan belum dipautkan (termasuk yang tertahan oleh had harian)',
-  '  cloud-approve --box-id <id> (--new-surau [--name "<nama surau>"] | --surau <id>) [--code <8 heks>]   (awan) masukkan kotak itu ke surau baharu atau surau sedia ada (tanpa kotak aktif); ia memautkan dirinya sendiri (--code: kod tuntutan pada kotak, mesti sepadan)',
-  '  cloud-revoke --box-id <id>   (awan) batalkan kotak: kuncinya mati serta-merta; surau, datanya dan telefonnya kekal; kotak itu tidak boleh memaut semula sendiri',
-  '  cloud-unrevoke --box-id <id>   (awan) benarkan kotak yang dibatalkan memaut semula sendiri (sekali) ke suraunya',
-  '  cloud-suraus           (awan) senarai surau dengan status, had storan dan kotaknya',
-  '  surau-suspend --surau <id> --reason "<sebab>"   (awan) gantung surau: tapak dan telefonnya ditolak oleh awan (kotak terus berfungsi setempat)',
+  '  cloud-code --box-id <id> --name "<nama surau>" (--new-surau | --surau <id>)   (awan) kod sekali guna 15 minit untuk memautkan Box ke surau itu',
+  '  cloud-revoke-site <boxId>   (awan) batalkan kunci tapak Box (dan kelulusan pautan automatiknya)',
+  '  cloud-pending          (awan) senarai Box yang mendaftar sendiri dan belum dipautkan (termasuk yang tertahan oleh had harian)',
+  '  cloud-approve --box-id <id> (--new-surau [--name "<nama surau>"] | --surau <id>) [--code <8 heks>]   (awan) masukkan Box itu ke surau baharu atau surau sedia ada (tanpa Box aktif); ia memautkan dirinya sendiri (--code: kod tuntutan pada Box, mesti sepadan)',
+  '  cloud-revoke --box-id <id>   (awan) batalkan Box: kuncinya mati serta-merta; surau, datanya dan telefonnya kekal; Box itu tidak boleh memaut semula sendiri',
+  '  cloud-unrevoke --box-id <id>   (awan) benarkan Box yang dibatalkan memaut semula sendiri (sekali) ke suraunya',
+  '  cloud-suraus           (awan) senarai surau dengan status, had storan dan Box surau itu',
+  '  surau-suspend --surau <id> --reason "<sebab>"   (awan) gantung surau: tapak dan telefonnya ditolak oleh awan (Box terus berfungsi setempat)',
   '  surau-unsuspend --surau <id>   (awan) tamatkan penggantungan surau',
-  '  surau-wake --surau <id>   (awan) bangunkan surau yang dibekukan kerana kotaknya dipautkan kepada kotak lain',
+  '  surau-wake --surau <id>   (awan) bangunkan surau yang dibekukan kerana Box surau itu dipautkan kepada Box lain',
   '  surau-limit --surau <id> --gb <n>   (awan) tetapkan had storan awan surau itu (lalai 2 GB)',
-  '  surau-delete --surau <id>   (awan) padam surau yang kosong (tiada kandungan, pengguna, peranti atau kotak aktif); yang tidak kosong ditolak',
+  '  surau-delete --surau <id>   (awan) padam surau yang kosong (tiada kandungan, pengguna, peranti atau Box aktif); yang tidak kosong ditolak',
   '  surau-prune [--older-hours <n>] [--apply]   (awan) senarai surau kosong yang lebih tua daripada n jam (lalai 24); tanpa --apply hanya senarai, dengan --apply sandaran pangkalan data ditulis dahulu (disulitkan dengan kunci awam age: backups/pre-prune-<UTC>.db.age; tanpa kunci yang sah ia ditolak dan tiada apa dipadam, kecuali MAXCOM_PRUNE_PLAIN_BACKUP=1 membenarkan salinan biasa) kemudian ia dipadam',
   '  promote-superadmin --name "<nama tepat>" [--rename "MAXCOM SuperAdmin"]   (awan) jadikan pengguna Pentadbir MAXCOM pertama (kekal Pentadbir); pengguna mesti sudah diselaraskan ke awan',
   '  enrol <userId>         keluarkan kod pendaftaran sekali guna baharu [--box https://<ip>:8443] [--data <folder>]',
   '  box-name "<nama>"      tetapkan nama MAXCOM ini (untuk pembangunan) [--data <folder>]',
   '  recovery-code          jana kod pemulihan baharu (ditunjukkan sekali; yang lama tamat)',
-  '  state                  papar keadaan kotak: setup, active, recovery atau locked',
+  '  state                  papar keadaan Box: setup, active, recovery atau locked',
   '  ops-enrol --name "<nama tepat>" [--device-name "<nama>"]   (awan) kod sekali guna 10 minit untuk peranti MAXCOM Ops',
   '  ops-devices            (awan) senarai peranti MAXCOM Ops, dan peranti awam pengguna Ops',
   '  support-add --name "<nama>" [--device-name "<nama>"]   (awan) cipta pengguna Sokongan MAXCOM dan keluarkan kod peranti Ops (ditunjukkan sekali)',
@@ -249,7 +250,7 @@ ${USAGE}`);
         return 0;
       }
       case 'cloud-revoke-site': {
-        if (id === undefined) throw new AuthError(400, 'bad_args', 'ID kotak diperlukan');
+        if (id === undefined) throw new AuthError(400, 'bad_args', 'ID Box diperlukan');
         out(revokeSite({ db, now: () => new Date() }, id, ACTOR) ? `Tapak ${id} dibatalkan` : `Tapak ${id} tiada atau sudah dibatalkan`);
         return 0;
       }
@@ -261,11 +262,11 @@ ${USAGE}`);
         try {
           if (command === 'cloud-pending') {
             const regs = await listRegistrations(config);
-            if (regs.length === 0) out('Tiada kotak menunggu kelulusan');
+            if (regs.length === 0) out('Tiada Box menunggu kelulusan');
             for (const r of regs.sort((a, b) => a.at.localeCompare(b.at))) {
               // the full claimHash: its first 8 characters are the claim code the box shows
               const extra = [
-                r.boxName !== undefined && shown(r.boxName, 60) !== '' ? `kotak "${shown(r.boxName, 60)}"` : '',
+                r.boxName !== undefined && shown(r.boxName, 60) !== '' ? `Box "${shown(r.boxName, 60)}"` : '',
                 r.platform !== undefined ? shown(r.platform, 10) : '',
                 r.version !== undefined ? `versi ${shown(r.version, 16)}` : '',
               ].filter((x) => x !== '');
@@ -285,18 +286,18 @@ ${USAGE}`);
           // an unknown target is refused before the Worker is asked (approveSite checks it again in its transaction)
           if (args.surau !== undefined && getSurau(db, args.surau) === null) throw new AuthError(404, 'surau_not_found', 'Surau tidak dijumpai');
           const codeArg = args.code;
-          if (codeArg !== undefined && !/^[0-9a-fA-F]{8}$/.test(codeArg)) throw new AuthError(400, 'bad_args', 'Kod tuntutan mesti 8 aksara heks (seperti yang ditunjukkan kotak)');
+          if (codeArg !== undefined && !/^[0-9a-fA-F]{8}$/.test(codeArg)) throw new AuthError(400, 'bad_args', 'Kod tuntutan mesti 8 aksara heks (seperti yang ditunjukkan Box)');
           const reg = await getRegistration(config, boxArg);
-          if (reg === null) throw new AuthError(404, 'not_registered', 'Kotak ini belum mendaftar (atau pendaftarannya sudah tamat)');
+          if (reg === null) throw new AuthError(404, 'not_registered', 'Box ini belum mendaftar (atau pendaftarannya sudah tamat)');
           // the code the surau reads off its box must match this registration, else it is someone else's: store nothing
           if (codeArg !== undefined && codeArg.toLowerCase() !== reg.claimHash.slice(0, 8)) {
-            throw new AuthError(409, 'code_mismatch', 'Kod tuntutan tidak sepadan dengan pendaftaran kotak ini; tiada apa-apa diluluskan');
+            throw new AuthError(409, 'code_mismatch', 'Kod tuntutan tidak sepadan dengan pendaftaran Box ini; tiada apa-apa diluluskan');
           }
           const name = shown(args.name ?? reg.name);
           if (name === '') throw new AuthError(400, 'bad_args', 'Nama diperlukan: --name "<nama surau>"');
           const target = newSurau ? { newSurau: { name } } : { surauId: args.surau! };
           const done = approveSite({ db, now: () => new Date() }, { boxId: reg.boxId, name, claimHash: reg.claimHash, target }, ACTOR);
-          out(`Kotak ${reg.boxId} diluluskan ke surau ${done.surauId}${done.created ? ' (baharu)' : ''} (${name}); ia akan dipautkan sendiri bila awan hidup`);
+          out(`Box ${reg.boxId} diluluskan ke surau ${done.surauId}${done.created ? ' (baharu)' : ''} (${name}); ia akan dipautkan sendiri apabila awan hidup`);
           return 0;
         } catch (e) {
           if (e instanceof RegError) throw new AuthError(409, 'worker', `Worker tidak dapat dihubungi atau menolak (${e.reason})`);
@@ -311,10 +312,10 @@ ${USAGE}`);
         const boxArg = args['box-id'];
         if (boxArg === undefined) throw new AuthError(400, 'bad_args', 'Guna: cloud-revoke --box-id <id>');
         if (!/^[0-9a-f]{16}$/.test(boxArg) || db.prepare('SELECT 1 AS x FROM sites WHERE box_id = ?').get(boxArg) === undefined) {
-          throw new AuthError(404, 'not_found', 'Kotak tidak dijumpai');
+          throw new AuthError(404, 'not_found', 'Box tidak dijumpai');
         }
-        if (!revokeSite({ db, now: () => new Date() }, boxArg, ACTOR)) throw new AuthError(409, 'not_linked', `Kotak ${boxArg} sudah dibatalkan`);
-        out(`Kotak ${boxArg} dibatalkan; surau, datanya dan telefonnya kekal`);
+        if (!revokeSite({ db, now: () => new Date() }, boxArg, ACTOR)) throw new AuthError(409, 'not_linked', `Box ${boxArg} sudah dibatalkan`);
+        out(`Box ${boxArg} dibatalkan; surau, datanya dan telefonnya kekal`);
         return 0;
       }
       case 'cloud-unrevoke': {
@@ -322,7 +323,7 @@ ${USAGE}`);
         if (boxArg === undefined) throw new AuthError(400, 'bad_args', 'Guna: cloud-unrevoke --box-id <id>');
         try {
           const done = unrevokeSite({ db, now: () => new Date() }, boxArg, ACTOR);
-          out(`Kotak ${boxArg} boleh dipautkan semula ke surau ${done.surauId} (sekali, oleh kotak itu sendiri)`);
+          out(`Box ${boxArg} boleh dipautkan semula ke surau ${done.surauId} (sekali, oleh Box itu sendiri)`);
         } catch (e) {
           if (e instanceof ApprovalError) throw new AuthError(e.code === 'not_found' ? 404 : 409, e.code, e.message);
           throw e;
@@ -338,7 +339,7 @@ ${USAGE}`);
           const why = d.suspendedReason !== null ? ` (${shown(d.suspendedReason, 200)})` : '';
           out(`${d.id}  ${shown(d.name)}  ${d.status}${why}  storan ${gb(d.storageUsedBytes)} / ${gb(d.storageLimitBytes)}`);
           for (const b of d.boxes) {
-            out(`  kotak ${b.boxId}  ${shown(b.name)}  ${shown(b.role, 20)}  ${b.revoked ? 'dibatalkan' : 'aktif'}  kali terakhir ${b.lastSeenAt ?? '-'}`);
+            out(`  Box ${b.boxId}  ${shown(b.name)}  ${shown(b.role, 20)}  ${b.revoked ? 'dibatalkan' : 'aktif'}  kali terakhir ${b.lastSeenAt ?? '-'}`);
           }
         }
         return 0;
@@ -572,7 +573,17 @@ ${USAGE}`);
   }
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+/** True when this file is the one node was started with. Node resolves links (the `current` junction) for the main module, so canonical paths are compared. */
+export function isEntryModule(invoked: string | undefined, selfUrl: string): boolean {
+  if (invoked === undefined) return false;
+  try {
+    return realpathSync(resolve(invoked)) === realpathSync(fileURLToPath(selfUrl));
+  } catch {
+    return selfUrl === pathToFileURL(invoked).href;
+  }
+}
+
+if (isEntryModule(process.argv[1], import.meta.url)) {
   void run(process.argv.slice(2)).then((code) => {
     process.exitCode = code;
   });

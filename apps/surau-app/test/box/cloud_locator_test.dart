@@ -10,6 +10,7 @@ import 'package:surau_app/box/box_client.dart';
 import 'package:surau_app/box/locator.dart';
 import 'package:surau_app/features/enrol/enrol_flow.dart';
 import 'package:surau_app/sync/sync_engine.dart';
+import 'package:surau_app/sync/sync_providers.dart' show refusalConcernsSession;
 import 'package:surau_app/sync/transport.dart';
 
 import '../features/fakes.dart';
@@ -147,6 +148,28 @@ void main() {
       'down or waking', () {
     final l = CloudLocator(clientFor: (c) async => throw StateError('x'));
     expect(l.timeout, const Duration(seconds: 12));
+  });
+
+  group('M12: a refusal from the other base is not the end of the session', () {
+    final user = SessionUser(id: 'u1', name: 'Ustaz Ali', roles: const ['admin']);
+    SessionDto at(String via) =>
+        SessionDto(token: 't', expiresAt: 'x', user: user).issuedBy(via == 'cloud' ? _cloudUri : _boxUri, via);
+
+    test('a box session refused by the cloud concerns the cloud token only', () {
+      expect(refusalConcernsSession(at('box'), 'cloud'), isFalse);
+      expect(refusalConcernsSession(at('box'), 'box'), isTrue);
+      expect(refusalConcernsSession(at('cloud'), 'cloud'), isTrue);
+      expect(refusalConcernsSession(SessionDto.offline(user), 'cloud'), isTrue);
+    });
+
+    test('one base token is dropped, the other stays', () {
+      final tokens = SessionTokens()
+        ..set(_boxUri, 'tok-box')
+        ..set(_cloudUri, 'tok-cloud');
+      tokens.remove(_cloudUri);
+      expect(tokens.get(_cloudUri), isNull);
+      expect(tokens.get(_boxUri), 'tok-box');
+    });
   });
 
   group('unlock goes to the located base', () {

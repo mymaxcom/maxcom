@@ -363,7 +363,7 @@ void main() {
         throwsA(
           isA<SettingsSaveError>()
               .having((e) => e.msg, 'msg', SettingsMsg.tvLangArNeedsUpdate)
-              .having((e) => e.message, 'bm', 'Kemas kini MAXCOM untuk Bahasa Arab')
+              .having((e) => e.message, 'bm', 'Kemas kini MAXCOM untuk bahasa Arab')
               .having((e) => e.text(lookupS(const Locale('en'))), 'en', 'Update MAXCOM to use Arabic')
               .having((e) => e.text(lookupS(const Locale('ar'))), 'ar', contains('MAXCOM')),
         ),

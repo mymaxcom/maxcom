@@ -106,7 +106,7 @@ const typeName = (n: string): string => {
 
 function newerMessage(file: string, line: number, what: string): { ms: string; en: string } {
   return {
-    ms: `Kotak T95 (Chrome 91). ${file} baris ${line} guna ${what}. Gaya ini tidak akan kelihatan pada kotak ini. Waktu solat dan jam tidak terjejas.`,
+    ms: `Box T95 (Chrome 91). ${file} baris ${line} guna ${what}. Gaya ini tidak akan kelihatan pada Box ini. Waktu solat dan jam tidak terjejas.`,
     en: `T95 box (Chrome 91). ${file} line ${line} uses ${what}. This style will not show on that box. Prayer times and the clock are not affected.`,
   };
 }
@@ -202,7 +202,7 @@ export function checkCss(css: string, ctx: CssCheckContext): { errors: ThemeIssu
   const scriptErr = (line: number): void => push(errors, issue('css_script', f, line,
     `${f} baris ${line}: skrip tidak dibenarkan dalam tema.`, `${f} line ${line}: scripts are not allowed in a theme.`));
   const boxErr = (line: number): void => push(errors, issue('css_box_screen', f, line,
-    `${f} baris ${line}: skrin tetapan kotak MAXCOM tidak boleh digayakan.`, `${f} line ${line}: the MAXCOM box's own screens cannot be styled.`));
+    `${f} baris ${line}: skrin tetapan MAXCOM tidak boleh digayakan.`, `${f} line ${line}: the MAXCOM box's own screens cannot be styled.`));
   const fontErr = (line: number): void => push(errors, issue('css_font', f, line,
     `${f} baris ${line}: @font-face tidak dibenarkan dalam tema (MAXCOM versi ini). Fon dipilih dalam menu Ubah suai.`,
     `${f} line ${line}: @font-face is not allowed in a theme (this MAXCOM version). The font is chosen in the Customise menu.`));

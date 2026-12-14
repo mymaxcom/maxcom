@@ -1,6 +1,7 @@
 // Templat paparan: the built-in themes with their English names, the active one on top with a live
 // preview, Guna tema ini, the count of customised screens, an older box, a read-only role. Golden: theme_gallery.
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -10,6 +11,7 @@ import 'package:surau_app/features/registry.g.dart' show builtInThemeIds;
 import 'package:surau_app/screens/theme/theme_gallery_screen.dart' show themeBandColours;
 
 import 'package:surau_app/features/theme/theme_api.dart' show themeSupportFullProvider;
+import 'package:surau_app/features/theme/theme_providers.dart' show themeSupportProvider;
 
 import '../features/fakes.dart' show jsonResponse;
 import '../features/shell/harness.dart';
@@ -58,7 +60,7 @@ void main() {
     expect(find.text('Aktif'), findsOneWidget);
     expect(find.text('Semua tema (5)'), findsOneWidget);
     await reveal(tester, k('theme-card-minimal'));
-    expect(find.text('Bawaan MAXCOM'), findsNWidgets(5));
+    expect(find.text('Terbina dalam MAXCOM'), findsNWidgets(5));
     // The active theme is previewed live, on the Biasa screen, with the surau's own values.
     final req = h.previewRequests.last;
     expect(req.theme!.theme, 'creative');
@@ -113,7 +115,7 @@ void main() {
     }
     expect(find.text('Bar'), findsOneWidget);
     expect(find.text('Flipboard'), findsOneWidget);
-    expect(find.text('Bawaan MAXCOM'), findsNWidgets(8));
+    expect(find.text('Terbina dalam MAXCOM'), findsNWidgets(8));
     await expectGoldens(tester, h.app, 'theme_gallery_eight');
   });
 
@@ -130,6 +132,35 @@ void main() {
     await settle(tester);
     expect(k('theme-card-bar'), findsNothing);
     expect(k('theme-card-flipboard'), findsNothing);
+  });
+
+  testWidgets('M1: a failed support read is asked again when the gallery is opened again', (tester) async {
+    final h = await open(tester);
+    h.handlers['GET /api/themes/support'] = (r) async => jsonResponse(500, {'error': 'x'});
+    h.container.invalidate(themeSupportFullProvider);
+    await settle(tester);
+    expect(k('theme-card-bar'), findsNothing);
+    h.handlers['GET /api/themes/support'] = (r) async => jsonResponse(200, support([eight, eight]));
+    h.router.go('/settings');
+    await settle(tester);
+    h.router.go('/settings/templat');
+    await settle(tester);
+    await reveal(tester, k('theme-card-flipboard'));
+    expect(k('theme-card-bar'), findsOneWidget);
+    expect(k('theme-card-flipboard'), findsOneWidget);
+  });
+
+  testWidgets('M3: while the box answer is still loading the gallery does not say to update MAXCOM', (tester) async {
+    final h = await pumpShell(
+      tester,
+      roles: const ['admin'],
+      health: themedHealth,
+      overrides: [themeSupportProvider.overrideWith((ref) => Completer<Never>().future)],
+    );
+    h.router.go('/settings/templat');
+    await settle(tester);
+    expect(k('theme-needs-update'), findsNothing);
+    expect(find.text('Ubah suai'), findsNothing);
   });
 
   testWidgets('an active bar stays listed on an older box set', (tester) async {
@@ -227,7 +258,7 @@ void main() {
     await reveal(tester, k('theme-card-minimal'));
     await tester.tap(k('theme-card-minimal'));
     await settle(tester);
-    expect(find.text('Guna tema ini'), findsNothing);
+    expect(find.text('Gunakan tema ini'), findsNothing);
   });
 
   testWidgets('Tetapan does not list Gaya tema; Templat paparan opens the gallery', (tester) async {

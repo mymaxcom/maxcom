@@ -3,9 +3,11 @@ import { basename, dirname, join, resolve } from 'node:path';
 import Fastify from 'fastify';
 import type { FastifyInstance, FastifyRequest, FastifyServerFactory } from 'fastify';
 import fastifyStatic from '@fastify/static';
-import { KIOSK_TEMPLATE_IDS, SERVER_FEATURES, THEME_CONTRACT, applyTvProfileToContent, dateOf, hasOfficialSource, isFeatureKey, kioskSettingsForTv, parseJakimCsv, patchNeedsSystemWrite, tvProfileFor, tzOf, validateFeatureSettings } from '@surau/core';
+import { KIOSK_TEMPLATE_IDS, MAIN_BOX_FEATURES, SERVER_FEATURES, THEME_CONTRACT, applyTvProfileToContent, dateOf, hasOfficialSource, isFeatureKey, kioskSettingsForTv, parseJakimCsv, patchNeedsSystemWrite, tvProfileFor, tzOf, validateFeatureSettings } from '@surau/core';
 import type { ImageRef } from '@surau/core';
 import type { KioskLive, PrayerDay } from '@surau/core';
+import type { MaskedVideoSource, VideoSourceState } from '@surau/core';
+import type { BoxCapabilityStatus } from '@surau/core';
 import { actorOf, deviceOf } from './actor.ts';
 import { isAppPath, registerAppStatic } from './appStatic.ts';
 import { registerAssetRoutes } from './assets/routes.ts';
@@ -41,20 +43,27 @@ import { followSurauName } from './setup/boxNaming.ts';
 import type { TlsMaterial } from './tls.ts';
 import { hkdfSync, randomBytes } from 'node:crypto';
 import type { FirewallState } from './live/firewall.ts';
-import { createLiveRuntime } from './live/mediamtx.ts';
+import { createLiveRuntime, ensureBoxPassword, mediaBindHost } from './live/mediamtx.ts';
+import { sourceLookup } from './live/sourceSelect.ts';
 import type { LiveToolsOption } from './live/mediamtx.ts';
-import { CameraStore, CameraTester, fileLogTail } from './live/camera.ts';
+import { CameraTester, VIDEO_TRACK, cameraPullUrl, fileLogTail } from './live/camera.ts';
+import { SourceStore } from './live/sourceStore.ts';
+import { SourceIngest } from './live/sourceIngest.ts';
+import { SourceTester } from './live/sourceTest.ts';
+import { registerSourceRoutes } from './live/sourceRoutes.ts';
 import { localAddresses } from './live/onvif.ts';
 import { AudioInputs, registerAudioInputRoutes } from './live/audioInputs.ts';
 import { registerCameraRoutes } from './live/cameraRoutes.ts';
 import { registerLiveRoutes } from './live/routes.ts';
+import { AudioMeasurer, registerAudioMeasureRoute } from './live/audioMeasure.ts';
+import type { AudioMeasurerOptions } from './live/audioMeasure.ts';
 import { LiveLog } from './live/liveLog.ts';
 import { LiveSessions } from './live/sessions.ts';
 import { createLiveSessionStore } from './live/sessionStore.ts';
 import { Recordings, registerRecordingRoutes } from './live/recordings.ts';
 import type { RecordingOptions } from './live/recordings.ts';
 import type { RelayOptions } from './live/relay.ts';
-import type { LiveSessionsDeps, YoutubeLeg } from './live/sessions.ts';
+import type { LiveSessionsDeps, PipDeps, YoutubeLeg } from './live/sessions.ts';
 import { createWebrtcProxy } from './live/webrtcProxy.ts';
 import { createYoutubeService } from './live/youtube/api.ts';
 import { registerYoutubeCloudRoutes } from './sync/youtubeCloud.ts';
@@ -64,6 +73,8 @@ import { registerLiveNoticeCloudRoutes } from './sync/liveNoticeCloud.ts';
 import { sweepQuarantine } from './live/youtube/quarantine.ts';
 import { registerCameraSecretCloudRoutes } from './sync/cameraSecretCloud.ts';
 import { registerCameraRelayCloudRoutes } from './sync/cameraRelayCloud.ts';
+import { registerSourceRelayCloudRoutes, surauBoxLevel, surauHasSourceBox } from './sync/sourceRelayCloud.ts';
+import { makeCameraMirror, registerSourceSecretCloudRoutes } from './sync/sourceSecretCloud.ts';
 import { attachCameraSecretSync } from './sync/cameraSecretBox.ts';
 import { YoutubeBoxLink } from './sync/youtubeBoxLink.ts';
 import { LiveNoticeBoxLink } from './sync/liveNoticeBoxLink.ts';
@@ -101,13 +112,19 @@ import { registerIosProfileRoutes, DEFAULT_CLOUD_ORIGIN } from './iosProfile.ts'
 import { registerSurauLogoRoutes, kioskLogoAssetId, surauLogoUrl } from './surauLogo.ts';
 import { deriveImage, ImageAdjustError } from './imageAdjust.ts';
 import { AssetError, getAssetPath } from './assets/store.ts';
-import { SyncAgent, cloudFetch } from './sync/agent.ts';
+import { SyncAgent, cloudFetch, setBoxLevelFeature, setBoxMainFeatures } from './sync/agent.ts';
+import { CapabilityService } from './live/capability.ts';
+import { autoFrameFeatures } from './live/framing/framingCapability.ts';
+import type { CapabilityServiceDeps } from './live/capability.ts';
+import { registerCapabilityRoutes } from './live/capabilityRoutes.ts';
+import { sharedLoopDelay } from './live/loopDelay.ts';
+import { RequestTimingLog, registerRequestTiming } from './requestTiming.ts';
 import { registerCors } from './sync/cors.ts';
 import { registerSyncRoutes, syncStatus } from './sync/routes.ts';
 import { registerSurauSleepRoutes } from './sync/surauSleep.ts';
 import { ephemeralIdentity, loadIdentity } from './setup/identity.ts';
 import { registerJoinRoutes } from './setup/joinRoutes.ts';
-import { boxOrigin, registerCloudInfoRoute, registerStateRoutes } from './setup/stateRoutes.ts';
+import { boxOrigins, registerCloudInfoRoute, registerStateRoutes } from './setup/stateRoutes.ts';
 import type { FollowerView } from './setup/stateRoutes.ts';
 import { createFollowStore } from './follow/store.ts';
 import { createMovesStore, movesFromDb, registerMoveRoutes } from './follow/moves.ts';
@@ -247,9 +264,16 @@ export interface AppOptions {
   /** The media-ports firewall check (main.ts supplies the real one on Windows); left out, the state is unknown. */
   /** Test hooks of the recording merge (free space, the join runner, the ffmpeg path, limits, the keep time). */
   liveRecordings?: Partial<Omit<RecordingOptions, 'dataDir'>>;
-  liveFirewall?: { check(): Promise<FirewallState>; state(): FirewallState } | null;
+  /** Test hooks of the Box's sound-delay measure (the camera host, the microphone, the capture). */
+  liveAudioMeasure?: Partial<AudioMeasurerOptions>;
+  liveFirewall?: { check(): Promise<FirewallState>; state(): FirewallState; checkRtmp?(): Promise<FirewallState> } | null;
   /** Live session tuning and the YouTube leg (Task 4 supplies `youtube`); tests shorten the timers. */
-  live?: { monitorMs?: number; noVideoMs?: number; idleTimeoutMs?: number; orphanMs?: number; waitingMs?: number; cleanupWaitMs?: number; youtubeGraceMs?: number; reprovisionMs?: number; youtube?: YoutubeLeg | null; relay?: Partial<RelayOptions>; frame?: LiveSessionsDeps['frameOptions']; encoderProbe?: (ffmpegPath: string) => Promise<boolean | null> };
+  /**
+   * 2026.12.1 Box capability: test hooks of the service (the trial runner, the facts, the timings). Given, the service
+   * runs on a box without live tools too; left out, it runs only where the live tools run.
+   */
+  capability?: Partial<Pick<CapabilityServiceDeps, 'runTrial' | 'gather' | 'startQuietMs' | 'tickMs' | 'healthUrl' | 'ffmpegPath'>>;
+  live?: { monitorMs?: number; noVideoMs?: number; idleTimeoutMs?: number; orphanMs?: number; waitingMs?: number; cleanupWaitMs?: number; youtubeGraceMs?: number; reprovisionMs?: number; youtube?: YoutubeLeg | null; relay?: Partial<RelayOptions>; frame?: LiveSessionsDeps['frameOptions']; encoderProbe?: (ffmpegPath: string) => Promise<boolean | null>; pip?: PipDeps };
 }
 
 declare module 'fastify' {
@@ -459,6 +483,16 @@ export function buildApp(dbPath: string, opts: AppOptions = {}): FastifyInstance
   app.decorate('kioskToken', kioskToken);
   hardenServer(app.server);
   registerSecurityHeaders(app);
+  // 2026.12.1: the per-request timing log of a box (route pattern, status, ms, event-loop delay; nothing of the request)
+  if (role === 'box' && realDataDir) {
+    try {
+      const timing = new RequestTimingLog({ dataDir, loopDelay: sharedLoopDelay() });
+      registerRequestTiming(app, timing);
+      app.addHook('onClose', async () => timing.close());
+    } catch {
+      console.warn('The request timing log could not be started');
+    }
+  }
   const hostSet = (extra: readonly string[]): Set<string> =>
     new Set([...LOOPBACK_NAMES, ...extra.map((h) => h.trim().toLowerCase()).filter((h) => h !== '')]);
   let allowedHosts = hostSet(opts.allowedHosts ?? []);
@@ -569,16 +603,60 @@ export function buildApp(dbPath: string, opts: AppOptions = {}): FastifyInstance
   const audioInputs = new AudioInputs({
     ffmpegPath: () => live?.runtime.tools.ffmpeg ?? null,
     ...(dbPath === ':memory:' && opts.dataDir === undefined ? {} : { dataDir }),
-    isLive: () => liveSessions.status().session !== null,
+    isLive: () => liveSessions.hasSession(),
   });
+  app.addHook('onClose', async () => audioInputs.stopLiveRefresh());
   if (live) app.addHook('onReady', async () => void audioInputs.list().catch(() => undefined));
+  // 2026.12.1 Box capability (design-box-capability.md): the measured level of a box that runs live tools. The heavy
+  // work it must not run beside (an upload join, a store move) is told to it below, once those exist.
+  const capabilityBusy: Array<() => string | null> = [];
+  let capability: CapabilityService | null = null;
+  if (role === 'box' && !followerAtStart && (live !== null || opts.capability !== undefined)) {
+    try {
+      capability = new CapabilityService({
+        dataDir: realDataDir ? dataDir : null,
+        ffmpegPath: () => live?.runtime.tools.ffmpeg ?? null,
+        now,
+        isLive: () => liveSessions.hasSession(),
+        busy: () => {
+          for (const b of capabilityBusy) {
+            const code = b();
+            if (code !== null) return code;
+          }
+          return null;
+        },
+        healthUrl: () => {
+          const a = app.server.address();
+          return a !== null && typeof a === 'object' ? `http://127.0.0.1:${a.port}/api/health` : null;
+        },
+        // the level goes to the cloud with the features (best effort: read with the next request the box makes)
+        onLevel: (level) => setBoxLevelFeature(level),
+        log: (line) => console.warn(line),
+        ...(opts.capability ?? {}),
+      });
+      const svc = capability;
+      app.addHook('onReady', async () => svc.start());
+      app.addHook('onClose', async () => {
+        await svc.stop();
+        setBoxLevelFeature(null);
+      });
+    } catch {
+      console.warn('capability: the service could not be started; the box runs as before');
+      capability = null;
+    }
+  }
   // the record of this box's lives (table `live_sessions`): written by the sessions, read by the YouTube and upload routes
   const liveSessionStore = createLiveSessionStore(db);
   // the camera's profile at the start of a live (set where the camera routes are made; null on a box with no camera store)
-  let applyCameraOnLive: (() => Promise<void>) | null = null;
+  let applyCameraOnLive: ((sourceId: string) => Promise<void>) | null = null;
+  // a saved pull source that delivered a picture in a live counts as tested (set where the source store is made)
+  let markSourceWorked: ((sourceId: string) => void) | null = null;
+  // N6: the Box's own sound-delay measure (made with the camera tester below); its state shows in the live status
+  let audioMeasurer: AudioMeasurer | null = null;
   const liveSessions = new LiveSessions({
     db,
-    onExternalCameraLive: () => void applyCameraOnLive?.().catch(() => undefined),
+    onExternalCameraLive: (sourceId) => void applyCameraOnLive?.(sourceId).catch(() => undefined),
+    onSourceLiveReady: (sourceId) => markSourceWorked?.(sourceId),
     now,
     store: liveSessionStore,
     boxId,
@@ -592,6 +670,7 @@ export function buildApp(dbPath: string, opts: AppOptions = {}): FastifyInstance
     firewall: opts.liveFirewall ?? null,
     boxInput: () => audioInputs.boxInput(),
     audioIdle: () => audioInputs.idle(),
+    audioMeasure: () => audioMeasurer?.status() ?? null,
     boxName: () => boxName(db, boxId),
     // C2: the live log (`<dataDir>/live/live.log`), one for the box; without a data folder (unit tests) nothing is written
     ...(realDataDir ? { liveLog: new LiveLog({ dir: join(dataDir, 'live') }) } : {}),
@@ -601,6 +680,8 @@ export function buildApp(dbPath: string, opts: AppOptions = {}): FastifyInstance
     ...(opts.live?.relay !== undefined ? { relayOptions: opts.live.relay } : {}),
     ...(opts.live?.frame !== undefined ? { frameOptions: opts.live.frame } : {}),
     ...(opts.live?.encoderProbe !== undefined ? { encoderProbe: opts.live.encoderProbe } : {}),
+    // two pictures: only a box with the live tools runs the trial; one that fails it behaves as before
+    ...(live ? { pip: opts.live?.pip ?? {} } : {}),
     ...(opts.live?.monitorMs !== undefined ? { monitorMs: opts.live.monitorMs } : {}),
     ...(opts.live?.idleTimeoutMs !== undefined ? { idleTimeoutMs: opts.live.idleTimeoutMs } : {}),
     ...(opts.live?.orphanMs !== undefined ? { orphanMs: opts.live.orphanMs } : {}),
@@ -608,6 +689,8 @@ export function buildApp(dbPath: string, opts: AppOptions = {}): FastifyInstance
     ...(opts.live?.cleanupWaitMs !== undefined ? { cleanupWaitMs: opts.live.cleanupWaitMs } : {}),
     ...(opts.live?.youtubeGraceMs !== undefined ? { youtubeGraceMs: opts.live.youtubeGraceMs } : {}),
     ...(opts.live?.reprovisionMs !== undefined ? { reprovisionMs: opts.live.reprovisionMs } : {}),
+    capability,
+    loopDelay: role === 'box' ? sharedLoopDelay() : null,
   });
   // D1: the YouTube health poll writes its gaps into the same record
   youtubeService?.setSessionStore(liveSessionStore);
@@ -1039,6 +1122,8 @@ data: ${JSON.stringify({ itemId })}
   });
 
   const tlsNow = (): TlsMaterial | null => (opts.tlsNow !== undefined ? opts.tlsNow() : (opts.tls ?? null));
+  // 2026.12.1: set once the box has registered the routes of the saved video sources (a box with a data folder that does not follow another)
+  let sourceRoutesOn = false;
   app.get('/api/health', async (request) => {
     // Anonymous callers (and the kiosk) learn only that the box is up.
     // A linked box also names its cloud origin (`cloud`, the same one the enrolment payload carries), so the app can
@@ -1049,8 +1134,23 @@ data: ${JSON.stringify({ itemId })}
     // The cloud lists `tvLangAr` for a surau only when its linked box has reported it too (an older box would refuse the value).
     // `videoAfterPrayer` is the same: an older box would refuse a video item carrying `afterPrayer`.
     // `videoPlayNow` too: an older box has no play-now route.
-    const featuresFor = (sid: string | null): string[] => SERVER_FEATURES.filter((f) => role === 'box' || (f !== 'tvLangAr' && f !== 'videoAfterPrayer' && f !== 'videoPlayNow') || (sid !== null && surauBoxesHave(db, sid, f)));
+    // The main-box features (`videoSources`) are not in SERVER_FEATURES, which the box sends to the cloud (a separate list): a box lists them when it serves their routes, the cloud for a surau whose linked box reported them.
+    // The cloud lists them for one surau only when the linked box that would apply a change has reported them (the rule of the relay's `boxHasSources`), so the phone on a cloud session shows the same page.
+    const mainBoxFeatures = (sid: string | null): string[] => (role === 'box' ? (sourceRoutesOn ? autoFrameFeatures([...MAIN_BOX_FEATURES, ...(liveSessions.pipOffered() ? ['videoPip'] : [])], liveSessions.autoFrameDecision()) : []) : sid !== null && surauHasSourceBox(db, sid) ? [...MAIN_BOX_FEATURES] : []);
+    const featuresFor = (sid: string | null): string[] => [...SERVER_FEATURES.filter((f) => role === 'box' || (f !== 'tvLangAr' && f !== 'videoAfterPrayer' && f !== 'videoPlayNow') || (sid !== null && surauBoxesHave(db, sid, f))), ...mainBoxFeatures(sid)];
     const withCloud = <T extends object>(o: T): T & { cloud?: string } => (cloudOrigin === undefined ? o : { ...o, cloud: cloudOrigin });
+    const capabilityField = (sid: string | null): { capability?: BoxCapabilityStatus } => {
+      try {
+        if (role === 'box') {
+          const st = capability?.status() ?? null;
+          return st === null ? {} : { capability: st };
+        }
+        const level = sid === null ? null : surauBoxLevel(db, sid);
+        return level === null ? {} : { capability: { level, refused: [], measuredAt: null, limit: null, unreliable: false, measuring: null, numbers: null, facts: null, reported: true } };
+      } catch {
+        return {};
+      }
+    };
     // the numbered local name (public: it is a certificate DNS name), null on a legacy root; not on the cloud
     const localName = role === 'box' ? boxNameOf(tlsNow()) : null;
     // The theme state is for the box's own machine (the setup doctor reads it on loopback) and for an admin; a caller across the network learns nothing about the theme.
@@ -1094,6 +1194,11 @@ data: ${JSON.stringify({ itemId })}
       assetsBytes: role === 'cloud' && own ? count('SELECT COALESCE(SUM(bytes), 0) AS n FROM surau_assets WHERE surau_id = ?', surauId) : assetsTotalBytes(db),
       appLock: appLockEnabled(db, surauId),
       live: liveSessions.healthBlock(),
+      // 2026.12.1: the measured level of the box (absent while it is not known, and on a box that measures nothing); on
+      // the cloud the level the surau's box reported, without its numbers
+      ...capabilityField(scope.all ? null : surauId),
+      // 2026.12.1: the row of the automatic framing: usable or grey (with the reason), and whether it shows on
+      ...(role === 'box' && sourceRoutesOn ? { autoFrame: liveSessions.autoFrameSwitch() } : {}),
       // the sync facts (was `cloud` before the origin took that name)
       sync: role === 'cloud' ? { role: 'cloud', sites: listSites(db, scope.all ? undefined : surauId), workerOutbox: outboxStatus(db) } : syncAgent !== null ? syncAgent.status() : { ...syncStatus(db, 'box'), state: 'idle' },
     });
@@ -1160,8 +1265,7 @@ data: ${JSON.stringify({ itemId })}
     registerMoveRoutes(app, { boxId, identity, follow, moves, now });
     const linkOrigins = (): string[] => {
       if (opts.link?.origin !== undefined) return [opts.link.origin];
-      const first = boxOrigin(tlsNow(), opts.httpsPort ?? 8443);
-      return first === '' ? [] : [first];
+      return boxOrigins(tlsNow(), opts.httpsPort ?? 8443);
     };
     const linkCa = (): string | null => opts.link?.caSha256 ?? (tlsNow() === null || !realDataDir ? null : rootCaFingerprint(dataDir));
     let linkWork: LinkWork | null = null;
@@ -1229,6 +1333,7 @@ data: ${JSON.stringify({ itemId })}
     linkSessions.recover();
     linkGate.sessions = linkSessions;
     linkGate.follow = follow;
+    capabilityBusy.push(() => (linkSessions.current() !== null ? 'store_move' : null));
     const unlinkSessions = createUnlinks({
       db, boxId, identity, surauId: LOCAL_SURAU_ID, dataDir: realDataDir ? dataDir : null, now,
       busy: () => (liveSessions.current() !== null ? 'live_on' : linkSessions.current() !== null ? 'linking' : null),
@@ -1344,6 +1449,7 @@ data: ${JSON.stringify({ itemId })}
             leavingPct = null;
             // the master's order may be asked for and taken again (a passing fault of the copy)
             forgetting = false;
+            m.resume();
             console.log('follow: the copy could not be taken; this box keeps its data from before as its way back');
           });
           return true;
@@ -1501,12 +1607,16 @@ data: ${JSON.stringify({ itemId })}
     clearInterval(trimTimer);
     clearTimeout(trimFirst);
   });
-  registerLiveRoutes(app, { sessions: liveSessions, proxy: webrtcProxy, lanIps, now, youtube: youtubeService, cloud: role === 'cloud', announceSettings: (surauId) => bus.emit(getVersion(db, surauId), surauId) });
+  // the offered saved sources for `GET /api/live/picture/sources`; set below once the source store exists (box with a data folder)
+  let pictureSources: (() => Promise<readonly MaskedVideoSource[] | null>) | null = null;
+  registerLiveRoutes(app, { sessions: liveSessions, proxy: webrtcProxy, lanIps, now, pictureSources: async () => (pictureSources === null ? null : pictureSources()), youtube: youtubeService, cloud: role === 'cloud', announceSettings: (surauId) => bus.emit(getVersion(db, surauId), surauId) });
   if (role === 'box') registerAudioInputRoutes(app, { db, inputs: audioInputs });
   // the recording of a live, joined on the box (pieces from the web and iPad app); 7 days at most, swept at start and hourly
   if (role === 'box') {
     const recordings = new Recordings({ dataDir, ffmpegPath: () => live?.runtime.tools.ffmpeg ?? null, now, log: (m) => app.log.warn(m), ...(opts.liveRecordings ?? {}) });
     registerRecordingRoutes(app, { db, recordings });
+    capabilityBusy.push(() => (recordings.busy() ? 'recording_join' : null));
+    registerCapabilityRoutes(app, { db, boxId, capability });
     if (realDataDir) {
       const sweep = (): void => {
         try { recordings.sweep(); } catch { /* a sweep that cannot run is not a reason to stop */ }
@@ -1521,10 +1631,70 @@ data: ${JSON.stringify({ itemId })}
   if (role === 'box' && realDataDir && !followerAtStart) {
     // every address of every local interface is the box itself (the certificate list alone misses some)
     const selfIps = [...new Set([...lanIps, ...localAddresses()])];
-    const cameraStore = new CameraStore(dataDir, { boxIps: selfIps, now });
+    // 2026.12.1: the saved video sources; the single camera of earlier builds is source `external`, kept as a mirror file the old routes still use
+    const sourceStore = new SourceStore(dataDir, { boxIps: selfIps, now, legacyEnabled: () => getSettings(db, LOCAL_SURAU_ID).liveCamera.enabled, setLegacyEnabled: (on) => void putFeature(db, 'liveCamera', { enabled: on }, 'live-sources', undefined, LOCAL_SURAU_ID), legacyName: () => getSettings(db, LOCAL_SURAU_ID).liveCamera.name, setLegacyName: (name) => void putFeature(db, 'liveCamera', { name }, 'live-sources', undefined, LOCAL_SURAU_ID) });
+    sourceStore.adoptLegacyName();
+    const cameraStore = sourceStore.legacy();
+    const sourceIngest = new SourceIngest({
+      api: () => live?.runtime.api ?? null,
+      store: sourceStore,
+      lanHost: () => mediaBindHost(lanIps),
+      liveOpen: () => liveSessions.current() !== null,
+      redact: (values) => live?.runtime.secrets.add(...values),
+      log: (line) => app.log.warn(line),
+    });
+    if (live) {
+      // MediaMTX forgets its users, passphrases and listener on every start: they are set again
+      const onSpawn = (): void => void sourceIngest.reconcile();
+      const onLine = (line: string): void => sourceIngest.noteLogLines([line]);
+      live.runtime.spawnListeners.add(onSpawn);
+      live.runtime.lineListeners?.add(onLine);
+      app.addHook('onClose', async () => {
+        live.runtime.spawnListeners.delete(onSpawn);
+        live.runtime.lineListeners?.delete(onLine);
+      });
+    }
+    app.addHook('onReady', async () => void sourceIngest.reconcile());
+    app.addHook('onClose', async () => sourceIngest.close());
     liveSessions.attachCamera(cameraStore); // the box pulls the saved camera for an iPad or web live
+    liveSessions.attachSources(sourceLookup(sourceStore, () => ({ user: 'box', pass: ensureBoxPassword(dataDir) }))); // any saved source may be the main picture
     const cameraTester = live ? new CameraTester({ api: () => live.runtime.api, log: fileLogTail(dataDir), secrets: live.runtime.secrets, now }) : null;
-    liveSessions.attachCameraBusy(cameraTester !== null ? () => cameraTester.busy : null);
+    const sourceTester = live ? new SourceTester({ api: () => live.runtime.api, log: fileLogTail(dataDir), secrets: live.runtime.secrets, now }) : null;
+    // both testers drive the same spare path: a live does not start under either
+    liveSessions.attachCameraBusy(cameraTester !== null ? () => cameraTester.busy || (sourceTester?.busy ?? false) : null);
+    // N6: the Box measures the delay of its microphone against the camera sound (never during a live)
+    if (live) {
+      audioMeasurer = new AudioMeasurer({
+        platform: audioInputs.platform,
+        ffmpegPath: () => live.runtime.tools.ffmpeg ?? null,
+        boxInput: () => audioInputs.boxInput(),
+        isLive: () => liveSessions.hasSession(),
+        defaultSource: () => {
+          const picture = liveSessions.nextLive().picture;
+          return picture === 'phone' ? 'external' : picture;
+        },
+        camera: {
+          async withCamera(sourceId, fn) {
+            const rec = sourceStore.get(sourceId);
+            if (rec === null) return { ok: false, code: 'source_not_found' };
+            // a push source or an srt source has no pull to measure: only a saved rtsp camera is held on the spare path
+            if (rec.camera === undefined || rec.type !== 'rtsp' || cameraTester === null) return { ok: false, code: 'measure_camera_unreachable' };
+            if (sourceTester?.busy === true) return { ok: false, code: 'measure_busy' };
+            const login = { user: 'box', pass: ensureBoxPassword(dataDir) };
+            const url = `rtsp://${encodeURIComponent(login.user)}:${encodeURIComponent(login.pass)}@127.0.0.1:8554/surau-uji`;
+            live.runtime.secrets.add(login.pass, encodeURIComponent(login.pass));
+            const mode = getSettings(db, LOCAL_SURAU_ID).liveCamera.transport;
+            const out = await cameraTester.withPulled(rec.camera, mode === 'tcp' || mode === 'udp' ? mode : 'auto', selfIps, (tracks) => fn(url, tracks.some((t) => !VIDEO_TRACK.test(t))));
+            if (out.ok) return out;
+            return { ok: false, code: out.code === 'busy' ? 'measure_busy' : 'measure_camera_unreachable' };
+          },
+        },
+        ...(opts.liveAudioMeasure ?? {}),
+      });
+      registerAudioMeasureRoute(app, audioMeasurer);
+    }
+    // a saved source is in use while a live holds it as the main picture or for its sound
+    const sourceInUse = (id: string): boolean => liveSessions.sourcesInUse().includes(id);
     const cameraRoutes = registerCameraRoutes(app, {
       db,
       store: cameraStore,
@@ -1533,9 +1703,47 @@ data: ${JSON.stringify({ itemId })}
       limiters,
       boxIps: selfIps,
       onCameraRemoved: () => dropFromBackup('camera'),
+      inUse: sourceInUse,
+      onChanged: () => void sourceIngest.reconcile(),
+      spareBusy: () => sourceTester?.busy ?? false,
+      sources: sourceStore,
     });
-    applyCameraOnLive = () => cameraRoutes.applyOnLive();
-    const cameraSync = attachCameraSecretSync(app, { db, dataDir, now, boxIps: selfIps, boxId, fetchImpl: opts.sync?.fetchImpl, cloudUrl: opts.cloud?.url, wake: hasAgent ? wakeAgent : undefined, auto: opts.sync?.auto });
+    // the state of a source as `GET /api/live/sources` words it: a push source by what MediaMTX says, a pull source by its last test
+    pictureSources = async () => {
+      const states = new Map<string, VideoSourceState>();
+      await Promise.all(
+        sourceStore.list().map(async (s) => {
+          if (s.mode === 'push') states.set(s.id, await sourceIngest.stateOf(s.id).catch((): VideoSourceState => 'unknown'));
+          else states.set(s.id, s.lastTest === null ? 'unknown' : s.lastTest.ok ? 'ready' : 'unreachable');
+        }),
+      );
+      return sourceStore.listMasked((id) => states.get(id) ?? 'unknown');
+    };
+    registerSourceRoutes(app, {
+      db,
+      store: sourceStore,
+      ingest: sourceIngest,
+      tester: cameraTester,
+      sourceTester,
+      inUse: sourceInUse,
+      sessions: liveSessions,
+      limiters,
+      boxIps: selfIps,
+      onCameraRemoved: () => dropFromBackup('camera'),
+      listenerChangeOwed: () => sourceIngest.listenerChangeOwed(),
+      ...(opts.liveFirewall?.checkRtmp !== undefined ? { rtmpRule: () => opts.liveFirewall!.checkRtmp!() } : {}),
+    });
+    sourceRoutesOn = true;
+    applyCameraOnLive = (sourceId) => cameraRoutes.applyOnLive(sourceId);
+    markSourceWorked = (sourceId) => {
+      const rec = sourceStore.get(sourceId);
+      if (rec === null || rec.mode !== 'pull' || rec.camera === undefined) return;
+      const url = cameraPullUrl(rec.camera);
+      // a result of the Test action for this address (it knows the sound and the codecs) stays when it said ok
+      if (rec.lastTest?.ok === true) return;
+      sourceStore.setLastTest(sourceId, { code: 'ok', ok: true, at: now().toISOString(), hasAudio: null, codecs: [], transport: null }, url);
+    };
+    const cameraSync = attachCameraSecretSync(app, { db, dataDir, now, boxIps: selfIps, boxId, fetchImpl: opts.sync?.fetchImpl, cloudUrl: opts.cloud?.url, wake: hasAgent ? wakeAgent : undefined, auto: opts.sync?.auto, sourceStore, sourceInUse, onSourcesChanged: (slot) => void (slot === undefined ? sourceIngest.reconcile() : sourceIngest.removed(slot)) });
     // a camera change sent through the cloud is looked for on every sync check (the YouTube retry rides the same hook)
     // YouTube held by the box (2026.11.13): the OAuth client and the flag
     if (youtubeService !== null) {
@@ -1562,6 +1770,8 @@ data: ${JSON.stringify({ itemId })}
       void youtubeBoxLink?.cycle();
     }));
   }
+  // what the box tells the cloud it has: the video source routes only when it really serves them (as its own health answer)
+  if (role === 'box') setBoxMainFeatures(sourceRoutesOn);
   app.decorate('youtubeBoxLink', youtubeBoxLink);
   app.decorate('liveNoticeLink', liveNoticeLink);
   // the catch-up upload sessions (served by the box that holds the grant; the cloud answers `youtube_at_box`), and the
@@ -1574,9 +1784,13 @@ data: ${JSON.stringify({ itemId })}
   // 2026.11.16: the notice of a running live, pushed by the box so a phone away from the surau sees it (cloud routes; 404 on a box)
   registerLiveNoticeCloudRoutes(app, { role, db, now });
   // the sealed backup of the camera address: cloud routes (404 on a box), and the box's push and restore (B5)
-  registerCameraSecretCloudRoutes(app, { role, db, now, masterKey: role === 'cloud' && realDataDir ? loadBoxKey(dataDir) : null });
+  const cloudMaster = role === 'cloud' && realDataDir ? loadBoxKey(dataDir) : null;
+  registerCameraSecretCloudRoutes(app, { role, db, now, masterKey: cloudMaster, mirror: cloudMaster === null ? undefined : makeCameraMirror(db, cloudMaster, now) });
   // set the camera from anywhere: the sealed change the cloud relays to the box (cloud routes; a box answers its own camera routes)
   registerCameraRelayCloudRoutes(app, { role, db, now, masterKey: role === 'cloud' && realDataDir ? loadBoxKey(dataDir) : null });
+  // 2026.12.1: the same two for the other saved video sources (one source per message; the saved camera keeps the two above)
+  registerSourceSecretCloudRoutes(app, { role, db, now, masterKey: role === 'cloud' && realDataDir ? loadBoxKey(dataDir) : null });
+  registerSourceRelayCloudRoutes(app, { role, db, now, masterKey: role === 'cloud' && realDataDir ? loadBoxKey(dataDir) : null });
   registerPrayerRoutes(app, prayerDeps);
   registerContentRoutes(app, { db, bus, dataDir, actorOf });
   // the lecture timetable import: the routes on both roles (a box relays them to its cloud), the job machine on the cloud only
@@ -1626,6 +1840,10 @@ data: ${JSON.stringify({ itemId })}
         'INSERT INTO change_log (at, actor, entity, entity_id, before_json, after_json) VALUES (?, ?, ?, ?, NULL, ?)',
       ).run(now().toISOString(), actor, 'islamic', action, JSON.stringify({ detail }));
     },
+    // the same switch as the hadis timers: a box that runs timers, never a follower (it reads the main Box's text)
+    ...(opts.hadisTimers && role === 'box' && !followerAtStart
+      ? { autoQuran: { isLive: () => liveSessions.hasSession(), ...(opts.hadisTimers.firstMs !== undefined ? { firstMs: opts.hadisTimers.firstMs } : {}) } }
+      : {}),
   });
 
   // HadeethEnc through the box (Plan 14): every request goes through `fetchImpl` (guardedFetch in production)

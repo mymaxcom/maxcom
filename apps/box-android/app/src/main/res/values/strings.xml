@@ -16,7 +16,7 @@
     <string name="maint_title">Penyelenggaraan MAXCOM</string>
     <string name="maint_title_word">Penyelenggaraan</string>
     <string name="maint_check">Semak MAXCOM</string>
-    <string name="maint_restart">Mula semula MAXCOM</string>
+    <string name="maint_restart">Mulakan semula MAXCOM</string>
     <string name="maint_exit_android">Keluar ke Android</string>
     <string name="maint_android_settings">Tetapan Android</string>
     <string name="maint_change_home">Tukar aplikasi utama</string>
@@ -29,8 +29,8 @@
     <string name="maint_pin_enter">Masukkan PIN penyelenggaraan</string>
     <string name="maint_pin_wrong">GAGAL: PIN salah.</string>
     <string name="maint_pin_invalid">GAGAL: PIN mesti 6 hingga 8 digit.</string>
-    <string name="maint_ca_keystore">Kunci pensijil akar disimpan dalam Android Keystore.</string>
-    <string name="maint_ca_file">Kunci pensijil akar disimpan dalam fail peribadi aplikasi.</string>
+    <string name="maint_ca_keystore">Kunci sijil akar disimpan dalam Android Keystore.</string>
+    <string name="maint_ca_file">Kunci sijil akar disimpan dalam fail peribadi aplikasi.</string>
     <string name="maint_check_ok">LULUS: semua semakan berjaya.</string>
     <string name="maint_check_fail">GAGAL: ada semakan yang tidak berjaya.</string>
     <string name="maint_pin_locked">GAGAL: dikunci %1$d saat lagi.</string>
@@ -60,7 +60,7 @@
     <string name="leave_done">%1$s akan dimulakan semula. Tunggu sebentar.</string>
     <string name="leave_err_wrong_code">GAGAL: kod pemulihan salah.</string>
     <string name="leave_err_locked">GAGAL: terlalu banyak kod salah. Cuba lagi selepas %1$d minit.</string>
-    <string name="leave_err_no_backup">%1$s ini tiada data sebelum pautan, kerana dahulunya baharu. Pilih pilihan tanpa kod.</string>
+    <string name="leave_err_no_backup">%1$s ini tidak mempunyai data sebelum pautan kerana dahulunya baharu. Pilih pilihan tanpa kod.</string>
     <string name="leave_err_has_backup">GAGAL: %1$s ini mempunyai data sebelum pautan. Masukkan kod pemulihan.</string>
     <string name="leave_err_not_local">GAGAL: ini hanya boleh dibuat pada %1$s ini sendiri.</string>
     <string name="leave_err_generic">GAGAL: tidak berjaya (%1$s).</string>

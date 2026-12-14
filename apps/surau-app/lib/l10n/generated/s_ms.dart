@@ -10,7 +10,7 @@ class SMs extends S {
   SMs([String locale = 'ms']) : super(locale);
 
   @override
-  String get appTitle => 'Surau';
+  String get appTitle => 'MAX Admin Client';
 
   @override
   String get actionSave => 'Simpan perubahan';
@@ -79,7 +79,7 @@ class SMs extends S {
   String get navDevices => 'Peranti';
 
   @override
-  String get navPairing => 'Pasangan kiosk';
+  String get navPairing => 'Padanan skrin TV';
 
   @override
   String get navAudit => 'Log perubahan';
@@ -139,7 +139,7 @@ class SMs extends S {
   String get pinMismatch => 'PIN tidak sepadan';
 
   @override
-  String get biometricUse => 'Guna cap jari';
+  String get biometricUse => 'Gunakan cap jari';
 
   @override
   String get unlockButton => 'Buka kunci';
@@ -192,14 +192,14 @@ class SMs extends S {
   String get featureLocked => 'Sentiasa hidup';
 
   @override
-  String get deviceLockAlwaysOn => 'Kunci peranti ini';
+  String get deviceLockAlwaysOn => 'Kunci di peranti ini';
 
   @override
   String get roleSuperadmin => 'Pentadbir MAXCOM';
 
   @override
   String get roleSuperadminHint =>
-      'Semua yang Pentadbir boleh, ditambah tetapan sistem MAXCOM (Lanjutan). Urus melalui awan MAXCOM sahaja';
+      'Semua kuasa Pentadbir, serta tetapan sistem MAXCOM (Lanjutan). Diurus melalui awan MAXCOM sahaja';
 
   @override
   String get superadminBadgeTooltip => 'Anda Pentadbir MAXCOM';
@@ -252,7 +252,7 @@ class SMs extends S {
 
   @override
   String get enrolCaCompare =>
-      'Bandingkan dengan cetakan pentadbir sebelum teruskan.';
+      'Bandingkan dengan cetakan pentadbir sebelum meneruskan.';
 
   @override
   String get enrolCaNone => 'Tiada sijil (sambungan ujian setempat)';
@@ -302,7 +302,7 @@ class SMs extends S {
 
   @override
   String get enrolPinKnownSet =>
-      'Guna PIN yang sama seperti di peranti anda yang lain';
+      'Gunakan PIN yang sama seperti di peranti anda yang lain';
 
   @override
   String get enrolPinKnownNew => 'Cipta PIN 6 digit untuk akaun anda';
@@ -313,14 +313,14 @@ class SMs extends S {
 
   @override
   String get enrolPinPending =>
-      'PIN belum ditetapkan. Anda akan diminta tetapkan PIN baharu semasa buka kunci.';
+      'PIN belum ditetapkan. Anda akan diminta menetapkan PIN baharu semasa membuka kunci.';
 
   @override
   String get enrolAnother => 'Imbas kod lain';
 
   @override
   String get pinTooWeak =>
-      'PIN terlalu mudah. Pilih 6 digit yang bukan sama dan bukan turutan.';
+      'PIN terlalu mudah. Elakkan digit yang sama atau berturutan.';
 
   @override
   String get pinNewTitle => 'Tetapkan PIN baharu';
@@ -336,7 +336,7 @@ class SMs extends S {
   String get pinDeleteDigit => 'Padam digit';
 
   @override
-  String get unlockHint => 'Masukkan PIN untuk teruskan';
+  String get unlockHint => 'Masukkan PIN untuk meneruskan';
 
   @override
   String get unlockChecking => 'Menyemak';
@@ -353,7 +353,7 @@ class SMs extends S {
   String get biometricFailed => 'Cap jari tidak dikenali. Masukkan PIN.';
 
   @override
-  String get biometricLocked => 'Cap jari dikunci sementara. Guna PIN.';
+  String get biometricLocked => 'Cap jari dikunci sementara. Gunakan PIN.';
 
   @override
   String get unlockNotVerified =>
@@ -396,14 +396,14 @@ class SMs extends S {
 
   @override
   String get enrolReviewHint =>
-      'Semak nama anda dan surau ini sebelum teruskan.';
+      'Semak nama anda dan surau ini sebelum meneruskan.';
 
   @override
   String get enrolDoneHint =>
       'Lain kali, buka aplikasi ini dan masukkan PIN anda.';
 
   @override
-  String get helpTitle => 'Perlukan bantuan?';
+  String get helpTitle => 'Perlu bantuan?';
 
   @override
   String helpContact(String name) {
@@ -433,7 +433,7 @@ class SMs extends S {
 
   @override
   String get unlockForgotPinBody =>
-      'Pentadbir boleh tetapkan semula PIN anda. Selepas itu, buka aplikasi ini dan tetapkan PIN baharu.';
+      'Pentadbir boleh menetapkan semula PIN anda. Selepas itu, buka aplikasi ini dan tetapkan PIN baharu.';
 
   @override
   String get unlockNotYou => 'Bukan anda? Daftar peranti ini semula';
@@ -443,7 +443,7 @@ class SMs extends S {
 
   @override
   String get unlockNotYouBody =>
-      'Anda perlukan kod QR baharu daripada pentadbir. Pendaftaran semasa di peranti ini akan diganti.';
+      'Anda memerlukan kod QR baharu daripada pentadbir. Pendaftaran semasa di peranti ini akan diganti.';
 
   @override
   String get unlockLockedTitle => 'PIN dikunci sementara';
@@ -459,7 +459,8 @@ class SMs extends S {
   }
 
   @override
-  String get errorUnreachableHint => 'Pastikan anda di rangkaian WiFi surau.';
+  String get errorUnreachableHint =>
+      'Pastikan anda berada di rangkaian Wi-Fi surau.';
 
   @override
   String get navPeople => 'Pengguna & peranti';
@@ -510,7 +511,7 @@ class SMs extends S {
 
   @override
   String techCheckLine(String contact) {
-    return 'MAXCOM perlukan semakan teknikal. Hubungi $contact.';
+    return 'MAXCOM memerlukan semakan teknikal. Hubungi $contact.';
   }
 
   @override
@@ -606,7 +607,7 @@ class SMs extends S {
 
   @override
   String get comingUsers =>
-      'Tambah AJK, tetapkan peranan mereka, set semula PIN dan urus peranti serta pasangan kiosk.';
+      'Tambah AJK, tetapkan peranan mereka, set semula PIN dan urus peranti serta padanan skrin TV.';
 
   @override
   String get comingDevices =>
@@ -614,7 +615,7 @@ class SMs extends S {
 
   @override
   String get comingPairing =>
-      'Luluskan TV baharu yang meminta dipasangkan dengan MAXCOM.';
+      'Luluskan TV baharu yang meminta dipadankan dengan MAXCOM.';
 
   @override
   String get comingAudit => 'Lihat siapa mengubah apa dan bila.';
@@ -779,7 +780,7 @@ class SMs extends S {
   String get finDenomOpen => 'Kira mengikut pecahan wang (pilihan)';
 
   @override
-  String get finDenomClose => 'Sembunyi pecahan wang';
+  String get finDenomClose => 'Sembunyikan pecahan wang';
 
   @override
   String get finDenomCoins => 'Syiling (RM)';
@@ -820,7 +821,8 @@ class SMs extends S {
       'Saksi tidak diperlukan untuk wang yang masuk terus ke akaun bank surau.';
 
   @override
-  String get finReferenceShort => 'Nombor rujukan sekurang-kurangnya 3 aksara.';
+  String get finReferenceShort =>
+      'Nombor rujukan mesti sekurang-kurangnya 3 aksara.';
 
   @override
   String get finPhotoCount => 'Foto helaian kiraan';
@@ -904,7 +906,7 @@ class SMs extends S {
 
   @override
   String get finSavedWaiting =>
-      'Menunggu penyelarasan. Akan dihantar sendiri bila MAXCOM di surau atau awan dapat dihubungi.';
+      'Menunggu penyelarasan. Akan dihantar sendiri apabila MAXCOM di surau atau awan dapat dihubungi.';
 
   @override
   String get finNotOnTv => 'Belum di skrin TV';
@@ -932,7 +934,7 @@ class SMs extends S {
   String get finPayOther => 'Perbelanjaan lain';
 
   @override
-  String get finKuliahLabel => 'Kuliah dari kalendar';
+  String get finKuliahLabel => 'Kuliah dari takwim';
 
   @override
   String get finKuliahPick => 'Pilih kuliah';
@@ -965,7 +967,7 @@ class SMs extends S {
 
   @override
   String get finKuliahAlreadyPaid =>
-      'Kuliah ini sudah dibayar. Bayaran kedua perlu sebab yang jelas dalam catatan.';
+      'Kuliah ini sudah dibayar. Bayaran kedua memerlukan sebab yang jelas dalam catatan.';
 
   @override
   String get finPenceramahName => 'Penceramah';
@@ -1146,7 +1148,7 @@ class SMs extends S {
 
   @override
   String get finHistLocked =>
-      'Tiada padam dan tiada ubah di tempat. Sejarah ini sama di telefon, MAXCOM di surau dan awan.';
+      'Tidak boleh dipadam atau diubah. Sejarah ini sama di telefon, MAXCOM di surau dan awan.';
 
   @override
   String get finUnknownUser => 'Pengguna tidak dikenali';
@@ -1256,15 +1258,14 @@ class SMs extends S {
 
   @override
   String get roleLiveHint =>
-      'Membuka menu Siaran langsung dan tetapannya: kamera luaran, sumber audio, skrin, YouTube dan rakaman';
+      'Membuka menu Siaran langsung dan tetapannya: kamera luaran, sumber bunyi, TV surau, YouTube dan rakaman';
 
   @override
   String get usersMediaNoLiveHint =>
       'Peranan Media tidak lagi boleh membuat siaran langsung. Beri peranan Siaran Langsung kepada pengguna yang perlu.';
 
   @override
-  String get roleAjkHint =>
-      'Melihat tetapan dan kandungan sahaja, dan Kewangan (lihat sahaja)';
+  String get roleAjkHint => 'Lihat sahaja: tetapan, kandungan dan Kewangan';
 
   @override
   String userCreated(String name) {
@@ -1290,7 +1291,7 @@ class SMs extends S {
 
   @override
   String userResetPinHint(String name) {
-    return '$name akan tetapkan PIN baharu semasa buka kunci seterusnya.';
+    return '$name akan menetapkan PIN baharu semasa membuka kunci seterusnya.';
   }
 
   @override
@@ -1303,7 +1304,7 @@ class SMs extends S {
 
   @override
   String get userResetPinLostHint =>
-      'Tandakan peranti yang hilang. Peranti itu dibatalkan serentak dan tidak boleh tetapkan PIN baharu.';
+      'Tandakan peranti yang hilang. Peranti itu dibatalkan serentak dan tidak boleh menetapkan PIN baharu.';
 
   @override
   String userResetPinNoDevices(String name) {
@@ -1363,7 +1364,7 @@ class SMs extends S {
 
   @override
   String enrolQrScanHint(String name) {
-    return 'Minta $name buka aplikasi MAXCOM di peranti mereka dan imbas kod ini.';
+    return 'Minta $name membuka MAX Admin Client di peranti mereka dan mengimbas kod ini.';
   }
 
   @override
@@ -1406,7 +1407,7 @@ class SMs extends S {
 
   @override
   String get devicesRevokeBody =>
-      'Peranti ini tidak lagi boleh buka kunci. Untuk guna semula, daftar dengan kod QR baharu.';
+      'Peranti ini tidak lagi boleh membuka kunci. Untuk menggunakannya semula, daftar dengan kod QR baharu.';
 
   @override
   String get devicesRevoked => 'Dipadam';
@@ -1605,7 +1606,7 @@ class SMs extends S {
 
   @override
   String get thisDeviceBiometricHint =>
-      'Buka kunci dengan cap jari, tanpa taip PIN.';
+      'Buka kunci dengan cap jari, tanpa menaip PIN.';
 
   @override
   String get thisDeviceBiometricOnTitle => 'Masukkan PIN anda';
@@ -1629,7 +1630,7 @@ class SMs extends S {
 
   @override
   String get thisDeviceForgetHint =>
-      'Padam kunci dan pendaftaran di peranti ini. Anda perlukan kod QR baharu untuk guna semula.';
+      'Padam kunci dan pendaftaran di peranti ini. Anda memerlukan kod QR baharu untuk menggunakannya semula.';
 
   @override
   String get thisDeviceForgetTitle => 'Lupakan peranti ini?';
@@ -1665,10 +1666,10 @@ class SMs extends S {
 
   @override
   String get settingsChangedElsewhere =>
-      'Tetapan ini telah diubah di peranti lain. Simpan akan menggantikannya.';
+      'Tetapan ini telah diubah di peranti lain. Menyimpan sekarang akan menggantikannya.';
 
   @override
-  String get settingsReset => 'Set semula kepada lalai';
+  String get settingsReset => 'Set semula kepada tetapan asal';
 
   @override
   String settingsResetTitle(String feature) {
@@ -1697,7 +1698,8 @@ class SMs extends S {
   String get settingsShortNameHint => 'cth. SDM';
 
   @override
-  String get settingsShortNameHelper => 'Kosongkan untuk guna nama surau.';
+  String get settingsShortNameHelper =>
+      'Kosongkan untuk menggunakan nama surau.';
 
   @override
   String get settingsDecrease => 'Kurang';
@@ -1787,7 +1789,7 @@ class SMs extends S {
 
   @override
   String get contentZikirSettingsHint =>
-      'Bila zikir bermula, tempoh setiap zikir, jam dan rupa skrin';
+      'Masa zikir bermula, tempoh setiap zikir, jam dan rupa skrin';
 
   @override
   String get contentNoMatch => 'Tiada padanan.';
@@ -1819,7 +1821,7 @@ class SMs extends S {
 
   @override
   String get contentDeleteBody =>
-      'Ia dikeluarkan daripada TV serta-merta dan tidak boleh dikembalikan.';
+      'Ia akan dibuang dari TV serta-merta dan tidak boleh dipulihkan.';
 
   @override
   String contentDeleted(String kind) {
@@ -2078,11 +2080,11 @@ class SMs extends S {
 
   @override
   String get previewIntro =>
-      'Paparan sebenar skrin TV surau. Pilih keadaan untuk melihat rupanya; paparan ini dibaca sahaja dan tidak mengubah apa-apa di MAXCOM.';
+      'Paparan sebenar skrin TV surau. Pilih keadaan untuk melihat rupanya; pratonton ini tidak mengubah apa-apa di MAXCOM.';
 
   @override
   String get previewPhaseNeedsData =>
-      'Butang keadaan perlukan data waktu solat dari MAXCOM.';
+      'Butang keadaan memerlukan data waktu solat dari MAXCOM.';
 
   @override
   String get previewLive => 'Masa sebenar';
@@ -2110,7 +2112,7 @@ class SMs extends S {
   String get previewTlsExpected => 'Sijil dijangka (SHA-256)';
 
   @override
-  String get previewTlsPresented => 'Sijil dipaparkan (SHA-256)';
+  String get previewTlsPresented => 'Sijil yang diberikan (SHA-256)';
 
   @override
   String get posterPreviewButton => 'Pratonton di TV';
@@ -2163,6 +2165,11 @@ class SMs extends S {
   @override
   String islamicQuranDetail(int ayat, String version) {
     return '$ayat ayat, versi $version';
+  }
+
+  @override
+  String islamicQuranCount(int ayat) {
+    return '$ayat ayat';
   }
 
   @override
@@ -2225,7 +2232,8 @@ class SMs extends S {
   String get islamicJobFailed => 'Muat turun gagal';
 
   @override
-  String get islamicReadOnly => 'Hanya pentadbir boleh memuat turun kandungan.';
+  String get islamicReadOnly =>
+      'Hanya pentadbir yang boleh memuat turun kandungan.';
 
   @override
   String get prayerDataDaysAhead => 'hari data waktu solat ke hadapan';
@@ -2297,7 +2305,7 @@ class SMs extends S {
 
   @override
   String get prayerDataFetchHint =>
-      'MAXCOM memuat turun terus dari e-Solat JAKIM. Perlukan internet di surau.';
+      'MAXCOM memuat turun terus dari e-Solat JAKIM. Perlu internet di surau.';
 
   @override
   String get prayerDataUploadCsv => 'Muat naik CSV';
@@ -2347,22 +2355,22 @@ class SMs extends S {
 
   @override
   String get liveStopConfirmBody =>
-      'Skrin surau dan YouTube akan berhenti menerima siaran ini.';
+      'TV surau dan YouTube akan berhenti menerima siaran ini.';
 
   @override
   String get liveStopConfirmAction => 'Hentikan';
 
   @override
-  String get liveStarting => 'Memulakan siaran';
+  String get liveStarting => 'Sedang bermula';
 
   @override
-  String get liveStopping => 'Menghentikan siaran';
+  String get liveStopping => 'Sedang berhenti';
 
   @override
   String get livePreparing => 'Menyediakan kamera';
 
   @override
-  String get liveKiosk => 'Skrin surau';
+  String get liveKiosk => 'TV surau';
 
   @override
   String get liveKioskHint => 'Melalui Wi-Fi surau';
@@ -2397,14 +2405,14 @@ class SMs extends S {
   String get liveNotUsed => 'Tidak digunakan';
 
   @override
-  String get liveConnecting => 'Menyambung';
+  String get liveConnecting => 'Sedang bermula';
 
   @override
   String get liveOn => 'Bersiaran';
 
   @override
   String liveRetry(int n) {
-    return 'Cuba lagi dalam $n s';
+    return 'Menyambung semula dalam $n s';
   }
 
   @override
@@ -2563,8 +2571,7 @@ class SMs extends S {
   String get liveDestOff => 'YouTube: Tidak';
 
   @override
-  String get liveDestSkip =>
-      'YouTube tidak dipilih: siaran hanya ke skrin surau.';
+  String get liveDestSkip => 'YouTube tidak dipilih: siaran hanya ke TV surau.';
 
   @override
   String get liveDestNone => 'YouTube belum disambungkan';
@@ -2583,7 +2590,7 @@ class SMs extends S {
 
   @override
   String liveYoutubeAskBody(String reason) {
-    return 'YouTube tidak dapat digunakan sekarang: $reason. Mulakan siaran ke skrin surau sahaja?';
+    return 'YouTube tidak dapat digunakan sekarang: $reason. Mulakan siaran ke TV surau sahaja?';
   }
 
   @override
@@ -2609,10 +2616,10 @@ class SMs extends S {
   }
 
   @override
-  String get tvLangArNeedsUpdate => 'Kemas kini MAXCOM untuk Bahasa Arab';
+  String get tvLangArNeedsUpdate => 'Kemas kini MAXCOM untuk bahasa Arab';
 
   @override
-  String get tvLangArAskTitle => 'Tukar bahasa skrin TV ke Bahasa Arab?';
+  String get tvLangArAskTitle => 'Tukar bahasa skrin TV kepada bahasa Arab?';
 
   @override
   String get tvLangArAskBody =>
@@ -2641,10 +2648,10 @@ class SMs extends S {
   String get liveDestLink => 'Sambung';
 
   @override
-  String get liveDestLive2 => 'Ke skrin surau dan YouTube';
+  String get liveDestLive2 => 'Ke TV surau dan YouTube';
 
   @override
-  String get liveDestLive1 => 'Ke skrin surau sahaja';
+  String get liveDestLive1 => 'Ke TV surau sahaja';
 
   @override
   String get liveDestRec => 'Rakaman: Ya';
@@ -2713,15 +2720,15 @@ class SMs extends S {
 
   @override
   String get liveBoxUnreachable =>
-      'MAXCOM tidak dapat dihubungi. Siaran ke skrin surau tidak boleh dimulakan.';
+      'MAXCOM tidak dapat dihubungi. Siaran ke TV surau tidak boleh dimulakan.';
 
   @override
   String get liveMediaPortsBlocked =>
-      'Port media disekat oleh firewall komputer MAXCOM. Video tidak sampai ke kiosk atau YouTube. Jalankan pemasangan sebagai pentadbir.';
+      'Port media disekat oleh tembok api komputer MAXCOM. Video tidak sampai ke TV surau atau YouTube. Jalankan pemasangan sebagai pentadbir.';
 
   @override
   String get liveNoVideo =>
-      'Video belum sampai ke MAXCOM. Semak Wi-Fi telefon dan komputer MAXCOM berada pada rangkaian yang sama.';
+      'Video belum sampai ke MAXCOM. Pastikan telefon dan komputer MAXCOM berada pada rangkaian Wi-Fi yang sama.';
 
   @override
   String liveBusy(String device) {
@@ -2746,7 +2753,7 @@ class SMs extends S {
   String get appLockOnTitle => 'Hidupkan kunci aplikasi?';
 
   @override
-  String get appLockOnBody => 'Setiap pengguna akan diminta tetapkan PIN.';
+  String get appLockOnBody => 'Setiap pengguna akan diminta menetapkan PIN.';
 
   @override
   String get appLockOnConfirm => 'Hidupkan';
@@ -2759,7 +2766,7 @@ class SMs extends S {
 
   @override
   String get enrolDoneHintNoLock =>
-      'Lain kali, buka aplikasi ini dan ia terbuka terus tanpa PIN.';
+      'Lain kali, aplikasi ini terus terbuka tanpa PIN.';
 
   @override
   String get unlockAuto => 'Membuka kunci';
@@ -2900,7 +2907,7 @@ class SMs extends S {
 
   @override
   String get conflictsIntro =>
-      'Perubahan di bawah tidak digunakan. Guna versi anda semula, atau buang.';
+      'Perubahan di bawah tidak digunakan. Gunakan versi anda semula, atau buang.';
 
   @override
   String conflictMine(String time) {
@@ -2919,7 +2926,7 @@ class SMs extends S {
   String get conflictRefusedForbidden => 'Ditolak: tiada kebenaran';
 
   @override
-  String get conflictRefusedLiveOnly => 'Ditolak: perlukan sambungan';
+  String get conflictRefusedLiveOnly => 'Ditolak: perlu sambungan';
 
   @override
   String get conflictRefusedTooLarge => 'Ditolak: fail terlalu besar';
@@ -2931,7 +2938,7 @@ class SMs extends S {
   String get conflictRefusedOther => 'Ditolak oleh pelayan';
 
   @override
-  String get conflictReapply => 'Guna versi saya semula';
+  String get conflictReapply => 'Gunakan versi saya semula';
 
   @override
   String get conflictDiscard => 'Buang';
@@ -2961,16 +2968,15 @@ class SMs extends S {
   String get conflictsEmptyHint => 'Semua perubahan anda telah diterima.';
 
   @override
-  String get liveOnlyTitle => 'Perlukan sambungan';
+  String get liveOnlyTitle => 'Perlu sambungan';
 
   @override
   String liveOnlyBody(String action) {
-    return 'Tindakan ini perlu sambungan ke MAXCOM di surau atau awan: $action. Cuba lagi apabila ada rangkaian.';
+    return 'Tindakan ini memerlukan sambungan ke MAXCOM di surau atau awan: $action. Cuba lagi apabila ada rangkaian.';
   }
 
   @override
-  String get liveOnlyNeedsConnection =>
-      'Perlukan sambungan ke MAXCOM atau awan';
+  String get liveOnlyNeedsConnection => 'Perlu sambungan ke MAXCOM atau awan';
 
   @override
   String get liveOnlyOk => 'Faham';
@@ -3121,7 +3127,7 @@ class SMs extends S {
   String get uploadRetry => 'Cuba lagi';
 
   @override
-  String get uploadAllowMobile => 'Guna data mudah alih';
+  String get uploadAllowMobile => 'Gunakan data mudah alih';
 
   @override
   String uploadFileSize(int mb) {
@@ -3239,7 +3245,7 @@ class SMs extends S {
       'terlalu panjang untuk YouTube, akan dipotong';
 
   @override
-  String get settingsTapToAdd => 'Ketik untuk tambah:';
+  String get settingsTapToAdd => 'Ketik untuk menambah:';
 
   @override
   String get settingsTemplatePreview => 'Pratonton, kuliah malam ini';
@@ -3285,7 +3291,7 @@ class SMs extends S {
 
   @override
   String get settingsLanjutanDimmed =>
-      'Tidak digunakan bila Telefon terus dipilih';
+      'Tidak digunakan apabila Telefon terus dipilih';
 
   @override
   String get settingsReencodeUnsupported =>
@@ -3302,7 +3308,7 @@ class SMs extends S {
 
   @override
   String get settingsColourAutoHelp =>
-      'Auto: MAXCOM pilih putih atau gelap ikut kecerahan setiap gambar latar.';
+      'Auto: MAXCOM memilih putih atau gelap mengikut kecerahan setiap gambar latar.';
 
   @override
   String get settingsColourFixedHelp =>
@@ -3483,12 +3489,12 @@ class SMs extends S {
 
   @override
   String settingsOrderRowHint(int n) {
-    return 'Seret untuk tukar giliran $n kad.';
+    return 'Seret untuk menukar giliran $n kad.';
   }
 
   @override
   String get settingsOrderIntro =>
-      'Seret kad untuk tukar giliran di skrin TV. Kad yang dimatikan dilangkau.';
+      'Seret kad untuk menukar giliran di skrin TV. Kad yang dimatikan dilangkau.';
 
   @override
   String settingsOrderSeconds(int n) {
@@ -3520,11 +3526,11 @@ class SMs extends S {
   String get settingsDeviceLockSection => 'Peranti ini';
 
   @override
-  String get settingsDeviceLockTitle => 'Kunci peranti ini';
+  String get settingsDeviceLockTitle => 'Kunci di peranti ini';
 
   @override
   String get settingsDeviceLockBody =>
-      'Tidak boleh dimatikan. Akaun Pentadbir MAXCOM boleh mengubah tetapan sistem, jadi PIN atau cap jari sentiasa diperlukan bila MAXCOM dibuka di peranti ini. Pengguna lain tidak terjejas.';
+      'Tidak boleh dimatikan. Akaun Pentadbir MAXCOM boleh mengubah tetapan sistem, jadi PIN atau cap jari sentiasa diperlukan apabila MAXCOM dibuka di peranti ini. Pengguna lain tidak terjejas.';
 
   @override
   String get syncSettingsUrlFixed =>
@@ -3535,7 +3541,7 @@ class SMs extends S {
 
   @override
   String get enrolTtlHelp =>
-      '10 minit ialah lalai. Pilih lebih lama jika peranti belum ada di tangan, contohnya dihantar kepada AJK yang belum sampai.';
+      '10 minit ialah tetapan asal. Pilih lebih lama jika peranti belum ada di tangan, contohnya dihantar kepada AJK yang belum sampai.';
 
   @override
   String enrolTtlMinutes(int n) {
@@ -3588,7 +3594,7 @@ class SMs extends S {
   String get setupBoxNameHint => 'Contoh: MAXCOM Dewan Utama';
 
   @override
-  String get setupFieldRequired => 'Ruangan ini diperlukan';
+  String get setupFieldRequired => 'Ruangan ini wajib diisi';
 
   @override
   String get setupConfirmTitle => 'Semak sebelum menyediakan';
@@ -3609,7 +3615,7 @@ class SMs extends S {
 
   @override
   String get setupOnlyFirst =>
-      'Hanya telefon pertama boleh menyediakan MAXCOM ini. Yang lain menyertai dengan kod daripada Pentadbir.';
+      'Hanya telefon pertama yang boleh menyediakan MAXCOM ini. Yang lain menyertai dengan kod daripada Pentadbir.';
 
   @override
   String get setupSubmit => 'Sediakan MAXCOM';
@@ -3785,7 +3791,7 @@ class SMs extends S {
 
   @override
   String get errUnreachableBody =>
-      'Telefon tidak sampai ke MAXCOM ini. Cuba langkah berikut.';
+      'Telefon tidak dapat menghubungi MAXCOM ini. Cuba langkah berikut.';
 
   @override
   String get errTryFirst1 =>
@@ -3827,15 +3833,15 @@ class SMs extends S {
       'Anda di luar rangkaian surau. Perubahan sampai ke MAXCOM pada penyelarasan seterusnya.';
 
   @override
-  String get devicesNeedLan => 'Perlukan rangkaian surau';
+  String get devicesNeedLan => 'Perlu rangkaian surau';
 
   @override
   String get devicesNeedLanBody =>
-      'Memadankan skrin TV perlu dibuat di Wi-Fi surau. Sambung ke Wi-Fi surau dahulu.';
+      'Skrin TV hanya boleh dipadankan melalui Wi-Fi surau. Sambung ke Wi-Fi surau dahulu.';
 
   @override
   String devicesPairedMirrors(String screen, String box) {
-    return 'Skrin $screen dipasangkan. Ia kini mencerminkan $box.';
+    return 'Skrin $screen dipadankan. Ia kini mencerminkan $box.';
   }
 
   @override
@@ -3843,7 +3849,7 @@ class SMs extends S {
 
   @override
   String leaveBody(String surau) {
-    return 'Telefon ini akan dikeluarkan daripada $surau. Kunci dan data di telefon ini dipadam. Anda perlukan kod QR baharu untuk menyertai semula.';
+    return 'Telefon ini akan dikeluarkan daripada $surau. Kunci dan data di telefon ini dipadam. Anda memerlukan kod QR baharu untuk menyertai semula.';
   }
 
   @override
@@ -3993,7 +3999,7 @@ class SMs extends S {
 
   @override
   String get hadisReorderNeedsConnection =>
-      'Susun semula perlukan sambungan ke MAXCOM';
+      'Susun semula memerlukan sambungan ke MAXCOM';
 
   @override
   String get hadisTitle => 'Hadis';
@@ -4032,7 +4038,7 @@ class SMs extends S {
 
   @override
   String get hadisFindNeedsInternet =>
-      'Cari hadis perlukan internet melalui MAXCOM. Tambah sendiri tetap boleh.';
+      'Cari hadis memerlukan internet melalui MAXCOM. Tambah sendiri tetap boleh.';
 
   @override
   String get hadisOrderTitle => 'Susunan di TV';
@@ -4068,7 +4074,7 @@ class SMs extends S {
 
   @override
   String get hadisListHelp =>
-      'Susunan ini ialah susunan giliran di TV bila sumber Kedua-dua. Tetapan sumber dan giliran di Konfigurasi, Hadis. Suis menyembunyikan hadis dari TV tetapi kekal tersimpan; Buang memadamnya dari senarai MAXCOM.';
+      'Susunan ini ialah susunan giliran di TV apabila sumber Kedua-dua. Tetapan sumber dan giliran di Konfigurasi, Hadis. Suis menyembunyikan hadis dari TV tetapi kekal tersimpan; Buang memadamnya dari senarai MAXCOM.';
 
   @override
   String hadisNearFull(int n, int max) {
@@ -4126,11 +4132,11 @@ class SMs extends S {
 
   @override
   String get hadisRemoveOwnBody =>
-      'Hadis senarai sendiri ini dipadam dari MAXCOM dan tiada salinan lain. Untuk menyembunyikan sahaja dari TV, guna suis.';
+      'Hadis senarai sendiri ini dipadam dari MAXCOM dan tiada salinan lain. Untuk menyembunyikan sahaja dari TV, gunakan suis.';
 
   @override
   String get hadisRemoveProviderBody =>
-      'Hadis ini dipadam dari senarai MAXCOM dan tidak lagi dipaparkan di TV. Ia boleh ditambah semula dari Cari hadis bila MAXCOM ada internet. Untuk menyembunyikan sahaja, guna suis.';
+      'Hadis ini dipadam dari senarai MAXCOM dan tidak lagi dipaparkan di TV. Ia boleh ditambah semula dari Cari hadis apabila MAXCOM ada internet. Untuk menyembunyikan sahaja, gunakan suis.';
 
   @override
   String get hadisRemoveOwnConfirm => 'Buang kekal';
@@ -4157,10 +4163,10 @@ class SMs extends S {
   String get hadisUpdateNewText => 'Teks baharu';
 
   @override
-  String get hadisUpdateKeep => 'Kekal teks lama';
+  String get hadisUpdateKeep => 'Kekalkan teks lama';
 
   @override
-  String get hadisUpdateUse => 'Guna teks baharu';
+  String get hadisUpdateUse => 'Gunakan teks baharu';
 
   @override
   String get hadisUpdateDone =>
@@ -4168,7 +4174,7 @@ class SMs extends S {
 
   @override
   String get hadisUpdateGradeBlocked =>
-      'Teks baharu digunakan, tetapi darjat barunya tidak dibenarkan. Hadis ini disembunyikan dari TV.';
+      'Teks baharu digunakan, tetapi darjat baharunya tidak dibenarkan. Hadis ini disembunyikan dari TV.';
 
   @override
   String get hadisUpdateNote =>
@@ -4194,7 +4200,7 @@ class SMs extends S {
       'Pilih hadis dari senarai untuk melihat butiran.';
 
   @override
-  String get hadisOfflineTitle => 'Carian perlukan internet';
+  String get hadisOfflineTitle => 'Carian memerlukan internet';
 
   @override
   String get hadisOfflineBody =>
@@ -4207,6 +4213,21 @@ class SMs extends S {
 
   @override
   String get hadisOfflineSavedTail => 'dan terus dipaparkan di TV.';
+
+  @override
+  String hadisOfflineCatalogNote(int n) {
+    return 'MAXCOM tiada internet. Senarai dan carian menggunakan salinan senarai HadeethEnc di MAXCOM ($n hadis).';
+  }
+
+  @override
+  String get hadisSourceGone => 'Hadis ini sudah dibuang daripada HadeethEnc.';
+
+  @override
+  String get hadisGoneNote =>
+      'Hadis ini sudah dibuang daripada HadeethEnc. TV masih memaparkan teks yang disimpan. Pentadbir menentukan sama ada hadis ini dibuang daripada TV.';
+
+  @override
+  String get hadisTagGone => 'Dibuang di HadeethEnc';
 
   @override
   String get hadisManageSaved => 'Urus hadis tersimpan';
@@ -4300,7 +4321,7 @@ class SMs extends S {
   }
 
   @override
-  String get hadisTranslation => 'Terjemahan Bahasa Melayu';
+  String get hadisTranslation => 'Terjemahan bahasa Melayu';
 
   @override
   String get hadisArabicText => 'Teks Arab';
@@ -4335,17 +4356,17 @@ class SMs extends S {
   }
 
   @override
-  String get hadisAddKiosk => 'Tambah ke kiosk';
+  String get hadisAddKiosk => 'Tambah ke skrin TV';
 
   @override
-  String get hadisAlreadyKiosk => 'Sudah di kiosk';
+  String get hadisAlreadyKiosk => 'Sudah di skrin TV';
 
   @override
   String get hadisAddNeedsInternet =>
-      'Tambah perlukan internet melalui MAXCOM.';
+      'Tambah memerlukan internet melalui MAXCOM.';
 
   @override
-  String get hadisAdded => 'Hadis ditambah ke kiosk';
+  String get hadisAdded => 'Hadis ditambah ke skrin TV';
 
   @override
   String get hadisAddGradeBlocked => 'Darjat hadis ini tidak dibenarkan di TV';
@@ -4476,7 +4497,7 @@ class SMs extends S {
   String get hadisFieldArabicHelp => 'Teks asal hadis, kanan ke kiri';
 
   @override
-  String get hadisFieldMalay => 'Terjemahan Bahasa Melayu';
+  String get hadisFieldMalay => 'Terjemahan bahasa Melayu';
 
   @override
   String get hadisFieldMalayHelp => 'Teks utama kad';
@@ -4529,7 +4550,7 @@ class SMs extends S {
 
   @override
   String get hadisPreviewHelp =>
-      'Pratonton guna hadis pertama hari ini dan tetapan di atas.';
+      'Pratonton menggunakan hadis pertama hari ini dan tetapan di atas.';
 
   @override
   String get hadisPreviewSample =>
@@ -4668,7 +4689,7 @@ class SMs extends S {
 
   @override
   String get locSearchHelp =>
-      'Carian dihantar sekali bila Cari ditekan. Perlukan internet.';
+      'Carian dihantar sekali apabila Cari ditekan. Perlu internet.';
 
   @override
   String locResultsTitle(int n, String q) {
@@ -4699,7 +4720,8 @@ class SMs extends S {
   String get locCity => 'Nama bandar untuk paparan';
 
   @override
-  String get locCityHelp => 'Ditunjuk pada kaki skrin TV bila waktu dikira.';
+  String get locCityHelp =>
+      'Ditunjukkan pada kaki skrin TV apabila waktu dikira.';
 
   @override
   String get locLatitude => 'Latitud';
@@ -4726,7 +4748,7 @@ class SMs extends S {
 
   @override
   String locSuggestUse(String code) {
-    return 'Guna $code';
+    return 'Gunakan $code';
   }
 
   @override
@@ -4748,7 +4770,7 @@ class SMs extends S {
 
   @override
   String get locNeedCoordinates =>
-      'Lokasi perlukan koordinat kerana waktu solat dikira';
+      'Lokasi memerlukan koordinat kerana waktu solat dikira';
 
   @override
   String get locSave => 'Simpan lokasi';
@@ -4789,7 +4811,7 @@ class SMs extends S {
   }
 
   @override
-  String get zonUse => 'Guna';
+  String get zonUse => 'Gunakan';
 
   @override
   String get zonSave => 'Simpan zon';
@@ -4818,12 +4840,12 @@ class SMs extends S {
 
   @override
   String zonListCount(int n) {
-    return '$n zon dari e-Solat. Salinan dalam MAXCOM digunakan bila luar talian.';
+    return '$n zon dari e-Solat. Salinan dalam MAXCOM digunakan apabila luar talian.';
   }
 
   @override
   String zonListMeta(int n, String when) {
-    return '$n zon dari e-Solat, dikemas kini $when. Salinan dalam MAXCOM digunakan bila luar talian.';
+    return '$n zon dari e-Solat, dikemas kini $when. Salinan dalam MAXCOM digunakan apabila luar talian.';
   }
 
   @override
@@ -4986,7 +5008,7 @@ class SMs extends S {
   String get srcCrossTitle => 'Semak silang';
 
   @override
-  String get srcCrossToggle => 'Tanda hari yang berbeza lebih 2 minit';
+  String get srcCrossToggle => 'Tanda hari yang berbeza lebih daripada 2 minit';
 
   @override
   String get srcCrossHelp =>
@@ -5007,7 +5029,7 @@ class SMs extends S {
   String get srcCrossOk => 'Kiraan sepadan dalam 2 minit untuk semua hari.';
 
   @override
-  String get srcUseSuggestion => 'Guna cadangan laras';
+  String get srcUseSuggestion => 'Gunakan cadangan laras';
 
   @override
   String get srcSuggestionNote =>
@@ -5054,7 +5076,7 @@ class SMs extends S {
   String get pdAdjustLink => 'Laras kiraan';
 
   @override
-  String get pdPrevMonth => 'Bulan sebelum';
+  String get pdPrevMonth => 'Bulan sebelumnya';
 
   @override
   String get pdNextMonth => 'Bulan seterusnya';
@@ -5064,7 +5086,7 @@ class SMs extends S {
 
   @override
   String get pdTapHint =>
-      'Ketik satu hari untuk lihat sumber dan buat pembetulan.';
+      'Ketik satu hari untuk melihat sumber dan membuat pembetulan.';
 
   @override
   String get pdLinkImport => 'Import fail waktu solat';
@@ -5088,7 +5110,7 @@ class SMs extends S {
   String get pdLegendCorrection => 'Pembetulan manual';
 
   @override
-  String get pdLegendFlag => 'Beza lebih 2 minit dengan kiraan';
+  String get pdLegendFlag => 'Beza lebih daripada 2 minit dengan kiraan';
 
   @override
   String get pdEmergency => 'Kiraan sementara';
@@ -5142,7 +5164,7 @@ class SMs extends S {
   String get pdTimeInvalid => 'Waktu mesti dalam format 24 jam, contoh 13:05';
 
   @override
-  String get pdReasonNeeded => 'Sebab perlu sekurang-kurangnya 3 aksara';
+  String get pdReasonNeeded => 'Sebab mesti sekurang-kurangnya 3 aksara';
 
   @override
   String get impTitle => 'Import waktu solat';
@@ -5183,7 +5205,7 @@ class SMs extends S {
 
   @override
   String get impTemplateExcelNone =>
-      'Templat Excel belum boleh dimuat turun di peranti ini. Guna templat CSV.';
+      'Templat Excel belum boleh dimuat turun di peranti ini. Gunakan templat CSV.';
 
   @override
   String get impColumnsTitle => 'Lajur templat';
@@ -5262,7 +5284,7 @@ class SMs extends S {
 
   @override
   String get impOverlapReplaceNote =>
-      'Fail baharu ganti hari yang sudah ada dari fail lama.';
+      'Fail baharu menggantikan hari yang sudah ada dari fail lama.';
 
   @override
   String get impOverlapKeep => 'Simpan yang sedia ada';
@@ -5279,7 +5301,7 @@ class SMs extends S {
 
   @override
   String impWouldWrite(int total, int inserted, int replaced, int skipped) {
-    return 'Disimpan: $total hari. Ditambah $inserted, diganti $replaced, dilangkau $skipped.';
+    return 'Akan disimpan: $total hari. Ditambah $inserted, diganti $replaced, dilangkau $skipped.';
   }
 
   @override
@@ -5417,7 +5439,7 @@ class SMs extends S {
 
   @override
   String finrStatusOpenMonthSub(String date) {
-    return 'Laporan ini draf setakat $date.';
+    return 'Laporan ini ialah draf setakat $date.';
   }
 
   @override
@@ -5647,7 +5669,7 @@ class SMs extends S {
 
   @override
   String get finrFundsIntro =>
-      'Hanya Pentadbir. Tabung tidak boleh dipadam; tabung yang tidak digunakan lagi diarkibkan.';
+      'Untuk Pentadbir sahaja. Tabung tidak boleh dipadam; tabung yang tidak digunakan lagi diarkibkan.';
 
   @override
   String get finrFundsSection => 'Tabung';
@@ -5672,9 +5694,6 @@ class SMs extends S {
   String get finrArchive => 'Arkibkan';
 
   @override
-  String get finrArchiveNeedsZero => 'Baki mesti RM 0.00';
-
-  @override
   String finrArchiveTitle(String name) {
     return 'Arkibkan $name?';
   }
@@ -5684,8 +5703,31 @@ class SMs extends S {
       'Tabung ini disembunyikan daripada pilihan baharu. Sejarah dan laporan lama kekal, dan tabung boleh dipulihkan.';
 
   @override
-  String finrArchivedOn(String date) {
-    return 'Diarkibkan $date, baki RM 0.00';
+  String finrArchiveBalanceStays(String amount) {
+    return 'Baki $amount kekal pada tabung ini.';
+  }
+
+  @override
+  String get finArchivedFundsTitle => 'Tabung diarkibkan (baki masih dikira)';
+
+  @override
+  String get finFundsArchivedGroup => 'Tabung diarkibkan';
+
+  @override
+  String get finClosedMonthLateNote =>
+      'Bulan ini sudah dimuktamadkan. Catatan ini disimpan dan ditanda sebagai ditambah selepas ditutup. Laporan yang disimpan tidak berubah.';
+
+  @override
+  String get finKuliahComingNote =>
+      'Kuliah ini belum berlangsung. Bayaran dicatat pada tarikh hari ini.';
+
+  @override
+  String get finNoKuliahHelp =>
+      'Jika tiada kuliah, tulis nama penerima di sini.';
+
+  @override
+  String finrArchivedOn(String date, String balance) {
+    return 'Diarkibkan $date, baki $balance';
   }
 
   @override
@@ -5781,7 +5823,7 @@ class SMs extends S {
 
   @override
   String get finrModuleHelp =>
-      'Mematikan menyembunyikan menu Kewangan. Data tidak dipadam.';
+      'Mematikan modul ini menyembunyikan menu Kewangan. Data tidak dipadam.';
 
   @override
   String get finrModuleOffTitle => 'Matikan Kewangan?';
@@ -5855,7 +5897,7 @@ class SMs extends S {
   String get themeActive => 'Aktif';
 
   @override
-  String get themeBuiltIn => 'Bawaan MAXCOM';
+  String get themeBuiltIn => 'Terbina dalam MAXCOM';
 
   @override
   String get themeNewBadge => 'BAHARU';
@@ -5936,7 +5978,7 @@ class SMs extends S {
 
   @override
   String get themeTarjamahNote =>
-      'Tetapan menentukan sama ada terjemahan dipapar. Di sini hanya kedudukannya.';
+      'Konfigurasi menentukan sama ada terjemahan dipaparkan. Di sini anda pilih kedudukannya sahaja.';
 
   @override
   String themeAll(int n) {
@@ -5947,7 +5989,7 @@ class SMs extends S {
   String get themeCustomise => 'Ubah suai';
 
   @override
-  String get themeUse => 'Guna tema ini';
+  String get themeUse => 'Gunakan tema ini';
 
   @override
   String themeChangedScreens(int n) {
@@ -5959,7 +6001,7 @@ class SMs extends S {
       'Kemas kini MAXCOM di surau untuk mengubah suai tema.';
 
   @override
-  String get themeGalleryHint => 'Tekan tema untuk lihat dan pilih.';
+  String get themeGalleryHint => 'Tekan tema untuk melihat dan memilihnya.';
 
   @override
   String get themeChosen => 'Tema ditukar';
@@ -6097,7 +6139,7 @@ class SMs extends S {
       'Ikut tema: gambar latar di Konfigurasi digunakan (atau gambar tema yang dimuat naik).';
 
   @override
-  String get themeAlign => 'Susunan kandungan';
+  String get themeAlign => 'Penjajaran kandungan';
 
   @override
   String get themeGoldOutline => 'Garis emas pada tajuk';
@@ -6115,7 +6157,7 @@ class SMs extends S {
   String get themeReset => 'Set semula';
 
   @override
-  String get themeApplyAll => 'Guna untuk semua skrin';
+  String get themeApplyAll => 'Gunakan untuk semua skrin';
 
   @override
   String themeEditTitle(String title) {
@@ -6132,12 +6174,12 @@ class SMs extends S {
 
   @override
   String themeApplyAllConfirm(String title) {
-    return 'Guna rupa skrin ini untuk semua skrin tema $title?';
+    return 'Gunakan rupa skrin ini untuk semua skrin tema $title?';
   }
 
   @override
   String themeApplyAllReplaces(String title, int n) {
-    return 'Guna rupa skrin ini untuk semua skrin tema $title? Pilihan sendiri bagi $n skrin lain akan dipadam dan diganti dengan nilai skrin ini.';
+    return 'Gunakan rupa skrin ini untuk semua skrin tema $title? Pilihan sendiri bagi $n skrin lain akan dipadam dan diganti dengan nilai skrin ini.';
   }
 
   @override
@@ -6167,7 +6209,7 @@ class SMs extends S {
   String get themeDiscard => 'Buang';
 
   @override
-  String get themeKeepEditing => 'Terus sunting';
+  String get themeKeepEditing => 'Teruskan menyunting';
 
   @override
   String get themeSaved => 'Gaya tema disimpan';
@@ -6197,7 +6239,7 @@ class SMs extends S {
 
   @override
   String get themeUploadChecksNote =>
-      'MAXCOM di surau akan menyemak fail ini: saiz, kandungan, gaya CSS dan versi. Tiada apa dipasang sebelum anda tekan Pasang.';
+      'MAXCOM di surau akan menyemak fail ini: saiz, kandungan, gaya CSS dan versi. Tiada apa-apa dipasang sebelum anda menekan Pasang.';
 
   @override
   String get themeUploadCancel => 'Batal';
@@ -6284,7 +6326,7 @@ class SMs extends S {
   String get themeUploadBack => 'Kembali ke galeri';
 
   @override
-  String get themeUploadUseNow => 'Guna sekarang';
+  String get themeUploadUseNow => 'Gunakan sekarang';
 
   @override
   String get themeUploadTooBig => 'Fail melebihi 15 MB.';
@@ -6349,7 +6391,7 @@ class SMs extends S {
 
   @override
   String get themeNameBad =>
-      'Nama tidak sah. Guna huruf kecil, nombor dan sempang (paling panjang 32 aksara).';
+      'Nama tidak sah. Gunakan huruf kecil, nombor dan tanda sempang (paling panjang 32 aksara).';
 
   @override
   String get themeDownloaded => 'Fail tema disimpan';
@@ -6370,7 +6412,8 @@ class SMs extends S {
       'Tema ini sedang digunakan. Pilih tema lain dahulu.';
 
   @override
-  String get themeDeleteBuiltIn => 'Tema bawaan MAXCOM tidak boleh dipadam.';
+  String get themeDeleteBuiltIn =>
+      'Tema terbina dalam MAXCOM tidak boleh dipadam.';
 
   @override
   String get themeDeleted => 'Tema dipadam';
@@ -6469,7 +6512,7 @@ class SMs extends S {
 
   @override
   String valDecimal(int min, int max) {
-    return 'Mesti nombor $min hingga $max dengan paling banyak 4 titik perpuluhan, atau kosong';
+    return 'Mesti nombor $min hingga $max dengan paling banyak 4 tempat perpuluhan, atau kosong';
   }
 
   @override
@@ -6610,11 +6653,11 @@ class SMs extends S {
 
   @override
   String get prayerErrRateLimited =>
-      'Terlalu banyak carian. Cuba lagi sebentar lagi';
+      'Terlalu banyak carian. Cuba sebentar lagi';
 
   @override
   String get prayerErrOffline =>
-      'Carian lokasi perlukan sambungan internet pada MAXCOM';
+      'Carian lokasi memerlukan sambungan internet pada MAXCOM';
 
   @override
   String get prayerErrUpstream =>
@@ -6652,11 +6695,11 @@ class SMs extends S {
 
   @override
   String get liveRateText =>
-      'Terlalu banyak cubaan mula siaran. Cuba lagi sebentar lagi.';
+      'Terlalu banyak cubaan memulakan siaran. Cuba sebentar lagi.';
 
   @override
   String get liveWarnYoutubeNotSignedIn =>
-      'YouTube belum dilog masuk di MAXCOM. Siaran ke skrin surau berjalan.';
+      'YouTube belum dilog masuk di MAXCOM. Siaran ke TV surau tetap berjalan.';
 
   @override
   String get liveWarnYoutubeOff => 'YouTube dimatikan oleh pentadbir';
@@ -6685,12 +6728,12 @@ class SMs extends S {
 
   @override
   String liveExtBoxPullNote(String camera) {
-    return 'Di iPad, MAXCOM yang menarik gambar dan audio dari $camera dan menghantar pratonton ke iPad ini. Siaran yang digabungkan di MAXCOM sampai ke skrin surau dan YouTube 1 hingga 2 saat lewat.';
+    return 'Di iPad, MAXCOM yang menarik gambar dan bunyi dari $camera dan menghantar pratonton ke iPad ini. Siaran yang digabungkan di MAXCOM sampai ke TV surau dan YouTube 1 hingga 2 saat lewat.';
   }
 
   @override
   String get liveExtControllerOnly =>
-      'Audio kamera sahaja. iPad ini mengawal siaran dan memaparkan pratonton; ia tidak menghantar bunyi.';
+      'Bunyi kamera sahaja. iPad ini mengawal siaran dan memaparkan pratonton; ia tidak menghantar bunyi.';
 
   @override
   String get liveExtScreenLock =>
@@ -6705,7 +6748,7 @@ class SMs extends S {
 
   @override
   String liveExtMicLostCamera(String source) {
-    return '$source terputus. Siaran diteruskan dengan audio kamera.';
+    return '$source terputus. Siaran diteruskan dengan bunyi kamera.';
   }
 
   @override
@@ -6719,17 +6762,17 @@ class SMs extends S {
 
   @override
   String get liveExtMicRefused =>
-      'Mikrofon iPad tidak dapat dibuka. Siaran diteruskan dengan audio kamera.';
+      'Mikrofon iPad tidak dapat dibuka. Siaran diteruskan dengan bunyi kamera.';
 
   @override
   String get liveExtMicRefusedSilent =>
-      'Mikrofon iPad tidak dapat dibuka dan kamera tiada audio. Siaran diteruskan tanpa bunyi.';
+      'Mikrofon iPad tidak dapat dibuka dan kamera tiada bunyi. Siaran diteruskan tanpa bunyi.';
 
   @override
-  String get liveExtChipRealign => 'Diselaraskan semula bila kembali';
+  String get liveExtChipRealign => 'Diselaraskan semula apabila kembali';
 
   @override
-  String get liveExtChipOnStart => 'Diselaraskan bila siaran bermula';
+  String get liveExtChipOnStart => 'Diselaraskan apabila siaran bermula';
 
   @override
   String get liveExtChipAligned => 'Selaras';
@@ -6738,14 +6781,14 @@ class SMs extends S {
   String get liveExtChipNotAligned => 'Belum selaras';
 
   @override
-  String get liveExtChipManual => 'Imbangan masa audio';
+  String get liveExtChipManual => 'Imbangan masa bunyi';
 
   @override
   String get liveExtChipAligning => 'Sedang diselaraskan';
 
   @override
   String liveExtAlignFailedCamera(String source) {
-    return 'Penyelarasan automatik belum berjaya, jadi bunyi $source mungkin tidak selari dengan gambar. Pastikan ada suara di dalam surau dan kamera boleh mendengarnya.';
+    return 'Penyelarasan automatik belum berjaya, jadi bunyi $source mungkin tidak selari dengan gambar. Pastikan ada bunyi di dalam surau dan kamera boleh mendengarnya.';
   }
 
   @override
@@ -6754,21 +6797,21 @@ class SMs extends S {
 
   @override
   String liveExtUseMicOnly(String source) {
-    return 'Guna $source sahaja';
+    return 'Gunakan $source sahaja';
   }
 
   @override
   String liveExtCameraNoAudioMic(String source) {
-    return 'Kamera ini tiada audio. $source digunakan bersendirian. Tetapkan \'Imbangan masa audio\' dengan \'Uji tepukan\'.';
+    return 'Kamera ini tiada bunyi. $source digunakan bersendirian, jadi tiada bunyi yang perlu diselaraskan dengan gambar.';
   }
 
   @override
   String get liveExtCameraNoAudioAlone =>
-      'Kamera ini tiada audio. Tekan \'Tambah audio\' untuk memilih mikrofon, atau siaran tiada bunyi.';
+      'Kamera ini tiada bunyi. Tekan \'Tambah bunyi\' untuk memilih mikrofon, atau siaran tiada bunyi.';
 
   @override
   String get liveExtAllMuted =>
-      'Semua sumber audio disenyapkan. Siaran tiada bunyi.';
+      'Semua sumber bunyi disenyapkan. Siaran tiada bunyi.';
 
   @override
   String get liveExtPreviewRetry => 'Pratonton terputus. Menyambung semula...';
@@ -6781,7 +6824,7 @@ class SMs extends S {
 
   @override
   String get liveOnlyRevokeWhy =>
-      'Pentadbir mesti nampak peranti berjaya dipadam';
+      'Pentadbir mesti melihat bahawa peranti berjaya dipadam';
 
   @override
   String get liveOnlyAddUser => 'Tambah pengguna';
@@ -6793,7 +6836,7 @@ class SMs extends S {
   String get liveOnlyAppLock => 'Kunci aplikasi';
 
   @override
-  String get liveOnlyPairDisplay => 'Luluskan pasangan paparan';
+  String get liveOnlyPairDisplay => 'Luluskan padanan paparan';
 
   @override
   String get liveOnlyYoutubeSign => 'Log masuk dan log keluar YouTube';
@@ -6808,7 +6851,7 @@ class SMs extends S {
   String get liveOnlyPrayerData => 'Data waktu solat';
 
   @override
-  String get liveOnlyIslamic => 'Kandungan Islam';
+  String get liveOnlyIslamic => 'Kandungan Islamik';
 
   @override
   String get liveOnlyAnalyse => 'Analisis gambar';
@@ -6851,7 +6894,7 @@ class SMs extends S {
 
   @override
   String get valWhatThemeName =>
-      'nama tema (a-z, 0-9, sempang, paling banyak 32 aksara)';
+      'nama tema (a-z, 0-9, tanda sempang, paling banyak 32 aksara)';
 
   @override
   String get valWhatReciter => 'nama folder qari';
@@ -7020,10 +7063,10 @@ class SMs extends S {
 
   @override
   String get errcPairGone =>
-      'Pasangan skrin ini sudah tamat atau telah digunakan';
+      'Padanan skrin ini sudah tamat atau telah digunakan';
 
   @override
-  String get errcBadPairCode => 'Kod pasangan tidak betul';
+  String get errcBadPairCode => 'Kod padanan tidak betul';
 
   @override
   String get errcKuliahNotFound => 'Kuliah tidak ditemui';
@@ -7085,6 +7128,17 @@ class SMs extends S {
       'Siaran langsung sedang berjalan. Cuba selepas siaran tamat.';
 
   @override
+  String get errcControlUnsupported =>
+      'Kamera ini tidak boleh dikawal dari MAXCOM, jadi kawalan tidak dapat dihidupkan.';
+
+  @override
+  String get errcCameraActionNotSupported =>
+      'Kamera ini tidak menyokong arahan itu.';
+
+  @override
+  String get errcNoCamera => 'Belum ada kamera yang disimpan.';
+
+  @override
   String get errcBadAddress => 'Alamat kamera tidak sah';
 
   @override
@@ -7115,7 +7169,7 @@ class SMs extends S {
 
   @override
   String get ra4CamNotIpv4 =>
-      'Guna alamat IPv4 kamera di rangkaian surau (contoh 10.168.1.20), bukan nama.';
+      'Gunakan alamat IPv4 kamera di rangkaian surau (contoh 10.168.1.20), bukan nama.';
 
   @override
   String get ra4CamNotPrivate =>
@@ -7134,14 +7188,14 @@ class SMs extends S {
 
   @override
   String get ra4CamBadPath =>
-      'Laluan alamat ada aksara yang tidak dibenarkan (ruang, tanda petik atau #).';
+      'Laluan alamat ada aksara yang tidak dibenarkan (ruang, tanda petikan atau #).';
 
   @override
   String get ra4CamTooLong =>
       'Alamat terlalu panjang (paling banyak 400 aksara).';
 
   @override
-  String get errcUnusable => 'Input audio ini tidak boleh digunakan';
+  String get errcUnusable => 'Input bunyi ini tidak boleh digunakan';
 
   @override
   String get errcCameraError => 'Kamera tidak dapat diproses';
@@ -7214,7 +7268,8 @@ class SMs extends S {
       'Tema ini sedang digunakan. Pilih tema lain dahulu.';
 
   @override
-  String get errcThemeBuiltIn => 'Tema bawaan MAXCOM tidak boleh dipadam';
+  String get errcThemeBuiltIn =>
+      'Tema terbina dalam MAXCOM tidak boleh dipadam';
 
   @override
   String get errcImportLimitDay =>
@@ -7230,7 +7285,7 @@ class SMs extends S {
 
   @override
   String get errcImportReaderFailed =>
-      'Bacaan jadual gagal. Cuba lagi sebentar lagi. Jika masih gagal, pilih gambar lain.';
+      'Bacaan jadual gagal. Cuba sebentar lagi. Jika masih gagal, pilih gambar lain.';
 
   @override
   String get errcImportReaderStopped =>
@@ -7245,11 +7300,11 @@ class SMs extends S {
       'Bacaan jadual terhenti kerana fail ini tidak dapat dibaca dengan jelas. Pilih gambar yang lebih jelas dan cuba lagi.';
 
   @override
-  String get errcServerBusy => 'Pelayan sedang sibuk. Cuba lagi sebentar lagi.';
+  String get errcServerBusy => 'Pelayan sedang sibuk. Cuba sebentar lagi.';
 
   @override
   String errcContentInUse(int count) {
-    return 'Masih digunakan oleh $count kuliah akan datang';
+    return 'Masih digunakan oleh $count kuliah yang akan datang';
   }
 
   @override
@@ -7319,7 +7374,7 @@ class SMs extends S {
 
   @override
   String get errcAlreadyLinked =>
-      'MAXCOM ini sudah dipautkan atau diluluskan. Guna Batalkan, bukan Tolak.';
+      'MAXCOM ini sudah dipautkan atau diluluskan. Gunakan Batalkan, bukan Tolak.';
 
   @override
   String errcEsolatNoRecord(int year, String zone) {
@@ -7540,7 +7595,7 @@ class SMs extends S {
       'Lokasi surau belum ditetapkan; waktu solat tidak dapat dikira';
 
   @override
-  String get ra2WarnEmergencyToday => 'Hari ini guna kiraan sementara';
+  String get ra2WarnEmergencyToday => 'Hari ini menggunakan kiraan sementara';
 
   @override
   String get ra2WarnZoneNoDataFetch =>
@@ -7583,7 +7638,7 @@ class SMs extends S {
 
   @override
   String get ra2RowBeforeMidnight =>
-      'Imsak terbitan jatuh sebelum tengah malam';
+      'Imsak yang dikira jatuh sebelum tengah malam';
 
   @override
   String get ra2RowOrder => 'Waktu tidak mengikut turutan';
@@ -7595,7 +7650,7 @@ class SMs extends S {
   String get ra2RowTooMany => 'Terlalu banyak baris dalam fail';
 
   @override
-  String get ra2RowGap => 'Ada tarikh yang tiada sebelum baris ini';
+  String get ra2RowGap => 'Ada tarikh yang tertinggal sebelum baris ini';
 
   @override
   String get ra2CsvRecorded =>
@@ -7603,7 +7658,7 @@ class SMs extends S {
 
   @override
   String get ra2NoOfficialCard =>
-      'Negara ini tiada sumber rasmi. Muat naik fail atau guna kiraan.';
+      'Negara ini tiada sumber rasmi. Muat naik fail atau gunakan kiraan.';
 
   @override
   String valRange(int min, int max) {
@@ -7624,11 +7679,11 @@ class SMs extends S {
   String get errcAlreadyVoided => 'Catatan ini sudah dibatalkan';
 
   @override
-  String get errcOpeningExists => 'Baki awal tabung ini sudah ada';
+  String get errcOpeningExists => 'Baki pembukaan tabung ini sudah ada';
 
   @override
   String get errcOpeningFundFixed =>
-      'Baki awal tidak boleh dipindahkan ke tabung lain';
+      'Baki pembukaan tidak boleh dipindahkan ke tabung lain';
 
   @override
   String get ra3MonthNames =>
@@ -7641,14 +7696,6 @@ class SMs extends S {
 
   @override
   String get ra3AskAdminClose => 'Minta Pentadbir menutup bulan ini';
-
-  @override
-  String get ra3ClosedMonthToday =>
-      'Bulan kuliah ini sudah ditutup. Bayaran dicatat pada tarikh hari ini.';
-
-  @override
-  String get ra3DateClosedNote =>
-      'Bulan yang sudah ditutup tidak boleh dipilih.';
 
   @override
   String get ra3LateEntriesShow => 'Lihat rekod';
@@ -7703,7 +7750,7 @@ class SMs extends S {
   String get ra6RefusedAlreadyVoided => 'Ditolak: catatan sudah dibatalkan';
 
   @override
-  String get ra6RefusedOpeningExists => 'Ditolak: baki permulaan sudah ada';
+  String get ra6RefusedOpeningExists => 'Ditolak: baki pembukaan sudah ada';
 
   @override
   String get ra6RefusedBlobMissing => 'Gambar tidak lagi ada pada peranti ini';
@@ -7737,7 +7784,7 @@ class SMs extends S {
       'Disimpan di peranti ini, menunggu penyelarasan';
 
   @override
-  String get ra6AppLockNeedsBox => 'Perlukan sambungan ke MAXCOM';
+  String get ra6AppLockNeedsBox => 'Perlu sambungan ke MAXCOM';
 
   @override
   String ra6RangeTo(String min, String max) {
@@ -7746,7 +7793,7 @@ class SMs extends S {
 
   @override
   String ra6FeatureNeeds(String name) {
-    return 'Perlu $name dihidupkan dahulu';
+    return '$name perlu dihidupkan dahulu';
   }
 
   @override
@@ -7810,7 +7857,7 @@ class SMs extends S {
   String get liveNoticeShareGo => 'Kongsi';
 
   @override
-  String get liveNoticeCardBadge => 'SIARAN LANGSUNG';
+  String get liveNoticeCardBadge => 'LIVE';
 
   @override
   String get liveNoticePictureFailed =>
@@ -7926,7 +7973,7 @@ class SMs extends S {
 
   @override
   String usersNoDeviceYet(int n) {
-    return 'Ditambah $n hari lalu, belum daftar telefon';
+    return 'Ditambah $n hari lalu, belum mendaftar telefon';
   }
 
   @override
@@ -7947,7 +7994,7 @@ class SMs extends S {
 
   @override
   String usersSuggestDeactivate(String name) {
-    return '$name tidak menggunakan aplikasi lebih 90 hari. Nyahaktifkan?';
+    return '$name tidak menggunakan aplikasi lebih daripada 90 hari. Nyahaktifkan?';
   }
 
   @override
@@ -7957,7 +8004,7 @@ class SMs extends S {
 
   @override
   String get usersDeactivatedHint =>
-      'Tidak boleh buka kunci. Nama kekal dalam rekod lama.';
+      'Tidak boleh membuka kunci. Nama kekal dalam rekod lama.';
 
   @override
   String usersDeactivatedOn(String date) {
@@ -7992,7 +8039,7 @@ class SMs extends S {
       'Untuk masuk semula jika semua telefon Pentadbir hilang';
 
   @override
-  String get usersRolesFold => 'Apa setiap peranan boleh buat';
+  String get usersRolesFold => 'Apa yang boleh dilakukan setiap peranan';
 
   @override
   String get usersHintDismiss => 'Tutup';
@@ -8064,11 +8111,11 @@ class SMs extends S {
 
   @override
   String get deviceRemoveHint =>
-      'Peranti ini tidak lagi boleh membuka aplikasi. Untuk guna semula, daftar dengan kod QR baharu.';
+      'Peranti ini tidak lagi boleh membuka aplikasi. Untuk menggunakannya semula, daftar dengan kod QR baharu.';
 
   @override
   String devicesUnusedCard(int n) {
-    return '$n peranti tidak digunakan lebih 60 hari';
+    return '$n peranti tidak digunakan lebih daripada 60 hari';
   }
 
   @override
@@ -8182,10 +8229,11 @@ class SMs extends S {
   }
 
   @override
-  String get addWhatRole => 'Apa yang dia akan buat?';
+  String get addWhatRole => 'Apa yang akan dia buat?';
 
   @override
-  String get addNameHint => 'Nama yang AJK lain kenal. Boleh ditukar kemudian.';
+  String get addNameHint =>
+      'Nama yang dikenali oleh AJK lain. Boleh ditukar kemudian.';
 
   @override
   String get addRoleAjk => 'Melihat sahaja: waktu solat, kandungan, kewangan';
@@ -8225,7 +8273,7 @@ class SMs extends S {
 
   @override
   String addScanTitle(String name) {
-    return '$name imbas kod ini dengan aplikasi MAXCOM';
+    return '$name mengimbas kod ini dengan MAX Admin Client';
   }
 
   @override
@@ -8243,7 +8291,7 @@ class SMs extends S {
 
   @override
   String addShareText(String name, String surau, int n) {
-    return 'Jemputan MAXCOM untuk $name di $surau. Sah $n minit dan sekali guna. Di Wi-Fi surau, buka aplikasi MAXCOM, pilih \"Masukkan kod secara manual\" dan tampal teks di bawah. Jangan kongsi dengan orang lain.';
+    return 'Jemputan MAXCOM untuk $name di $surau. Sah $n minit dan sekali guna. Di Wi-Fi surau, buka MAX Admin Client, pilih \"Masukkan kod secara manual\" dan tampal teks di bawah. Jangan kongsi dengan orang lain.';
   }
 
   @override
@@ -8256,7 +8304,7 @@ class SMs extends S {
 
   @override
   String get addLockOffHint =>
-      'Kunci aplikasi dimatikan. Hidupkan di Konfigurasi untuk keselamatan lebih.';
+      'Kunci aplikasi dimatikan. Hidupkan di Konfigurasi untuk keselamatan yang lebih baik.';
 
   @override
   String addWaiting(String name) {
@@ -8273,7 +8321,7 @@ class SMs extends S {
 
   @override
   String addDoneBody(String roles) {
-    return 'Dia boleh guna aplikasi sebagai $roles mulai sekarang.';
+    return 'Dia boleh menggunakan aplikasi sebagai $roles mulai sekarang.';
   }
 
   @override
@@ -8360,7 +8408,7 @@ class SMs extends S {
 
   @override
   String userRestored(String name) {
-    return '$name dipulihkan sebagai dinyahaktifkan. Aktifkan semula dan daftar telefon dengan kod QR baharu.';
+    return '$name dipulihkan dalam keadaan tidak aktif. Aktifkan semula dan daftar telefon dengan kod QR baharu.';
   }
 
   @override
@@ -8419,7 +8467,7 @@ class SMs extends S {
 
   @override
   String get phonePrivate =>
-      'Hanya Pentadbir dan orang itu sendiri boleh melihat nombor ini.';
+      'Hanya Pentadbir dan orang itu sendiri yang boleh melihat nombor ini.';
 
   @override
   String waTo(String name) {
@@ -8427,7 +8475,7 @@ class SMs extends S {
   }
 
   @override
-  String get waUnavailable => 'WhatsApp tidak dapat dibuka. Guna Kongsi.';
+  String get waUnavailable => 'WhatsApp tidak dapat dibuka. Gunakan Kongsi.';
 
   @override
   String get waUnavailablePage => 'WhatsApp tidak tersedia pada telefon ini.';
@@ -8442,7 +8490,7 @@ class SMs extends S {
 
   @override
   String userRestoreBody(String name, String ref) {
-    return '$name ($ref) kembali ke senarai sebagai dinyahaktifkan, tanpa peranti. Aktifkan semula dan daftar telefon dengan kod QR baharu.';
+    return '$name ($ref) kembali ke senarai dalam keadaan tidak aktif, tanpa peranti. Aktifkan semula dan daftar telefon dengan kod QR baharu.';
   }
 
   @override
@@ -8497,7 +8545,7 @@ class SMs extends S {
   String get videoSourceRakaman => 'Rakaman';
 
   @override
-  String get videoAfterPrayerLabel => 'Main selepas zikir solat';
+  String get videoAfterPrayerLabel => 'Mainkan selepas zikir solat';
 
   @override
   String get videoAfterPrayerNone => 'Tidak';
@@ -8572,7 +8620,7 @@ class SMs extends S {
 
   @override
   String get videoRakamanNote =>
-      'Petikan daripada rakaman kuliah surau di YouTube. Tetapkan bila ia bermula dan berhenti.';
+      'Petikan daripada rakaman kuliah surau di YouTube. Tetapkan masa ia bermula dan berhenti.';
 
   @override
   String get videoClipStart => 'Mula (mm:ss)';
@@ -8590,7 +8638,8 @@ class SMs extends S {
   String get videoNeedsFile => 'Pilih video dan tunggu ia selesai dimuat naik.';
 
   @override
-  String get videoWaitUpload => 'Tunggu muat naik selesai sebelum Simpan.';
+  String get videoWaitUpload =>
+      'Tunggu muat naik selesai sebelum menekan Simpan.';
 
   @override
   String get videoEstimate => 'Anggaran tempoh (minit)';
@@ -8640,19 +8689,19 @@ class SMs extends S {
   String get videoFetching => 'Mengambil tajuk daripada YouTube...';
 
   @override
-  String get errcNoMicDevice => 'Tiada Mic-in dikesan pada MAXCOM.';
+  String get errcNoMicDevice => 'Tiada input mikrofon dikesan pada MAXCOM.';
 
   @override
   String get errcMicAccessDenied =>
-      'Windows tidak membenarkan MAXCOM menggunakan Mic-in. Jalankan Semak MAXCOM.';
+      'Windows tidak membenarkan MAXCOM menggunakan input mikrofon. Jalankan Semak MAXCOM.';
 
   @override
   String get errcMicListFailed =>
-      'Senarai Mic-in tidak dapat dibaca. Cuba semula sebentar lagi.';
+      'Senarai input mikrofon tidak dapat dibaca. Cuba semula sebentar lagi.';
 
   @override
   String get errcMicNoTool =>
-      'Alat bunyi MAXCOM tiada, jadi Mic-in tidak boleh digunakan.';
+      'Alat bunyi MAXCOM tiada, jadi input mikrofon tidak boleh digunakan.';
 
   @override
   String get errcPlayLiveRunning =>
@@ -8662,7 +8711,7 @@ class SMs extends S {
   String get errcPlayPrayerPhase => 'Tidak boleh dimainkan semasa waktu solat.';
 
   @override
-  String get videoPlayNow => 'Main sekarang';
+  String get videoPlayNow => 'Mainkan sekarang';
 
   @override
   String get videoPlayNowDone => 'Video dimainkan di skrin TV sekarang.';
@@ -8736,11 +8785,11 @@ class SMs extends S {
 
   @override
   String get errcMicDeviceUnavailable =>
-      'Mic-in tidak dapat dibuka. Pastikan mikrofon dipasang dan tidak digunakan oleh program lain.';
+      'Input mikrofon tidak dapat dibuka. Pastikan mikrofon dipasang dan tidak digunakan oleh program lain.';
 
   @override
   String get errcMicSilent =>
-      'Mic-in tidak menghantar bunyi. Pastikan mikrofon dipasang dan tidak senyap (mute).';
+      'Input mikrofon tidak menghantar bunyi. Pastikan mikrofon dipasang dan tidak disenyapkan.';
 
   @override
   String get liveRecBadPieceNote =>
@@ -8770,7 +8819,7 @@ class SMs extends S {
 
   @override
   String get linkChoiceShowSub =>
-      'Pentadbir MAXCOM Kiosk Box yang satu lagi mengimbas kod itu dengan aplikasi mereka.';
+      'Pentadbir MAXCOM Kiosk Box yang satu lagi mengimbas kod itu dengan MAX Admin Client mereka.';
 
   @override
   String get linkChoiceScan => 'Imbas kod MAXCOM Kiosk Box lain';
@@ -8797,10 +8846,10 @@ class SMs extends S {
 
   @override
   String get linkPinBodyAgree =>
-      'PIN diperlukan semula kerana sudah lama sejak anda memasukkannya.';
+      'PIN diperlukan sekali lagi kerana sudah lama anda tidak memasukkannya.';
 
   @override
-  String get linkShowCode => 'Tunjuk kod';
+  String get linkShowCode => 'Tunjukkan kod';
 
   @override
   String linkWaitTitle(String name) {
@@ -8809,7 +8858,7 @@ class SMs extends S {
 
   @override
   String get linkWaitBody =>
-      'Minta pentadbir MAXCOM Kiosk Box yang satu lagi mengimbas kod itu dengan aplikasi MAXCOM yang disambung ke Box mereka.';
+      'Minta pentadbir MAXCOM Kiosk Box yang satu lagi mengimbas kod itu dengan MAX Admin Client yang disambungkan ke Box mereka.';
 
   @override
   String linkWaitExpires(String time) {
@@ -8908,7 +8957,7 @@ class SMs extends S {
 
   @override
   String get linkCodeNoData =>
-      'Belum ada data disalin. Selepas Setuju, anda menjawab dua soalan.';
+      'Belum ada data disalin. Selepas menekan Setuju, anda akan menjawab dua soalan.';
 
   @override
   String get linkCodeShowTitle =>
@@ -8956,7 +9005,7 @@ class SMs extends S {
       'MAXCOM Kiosk Box utama menyimpan data, berhubung dengan awan dan YouTube, dan menghantar salinan ke Box pengikut dalam beberapa saat. Telefon dan iPad mengurus melalui Box utama sahaja.';
 
   @override
-  String get linkQ3Title => 'Telefon pengguna Box ini';
+  String get linkQ3Title => 'Telefon pengguna Box yang satu lagi';
 
   @override
   String linkQ3Hint(String name) {
@@ -8968,14 +9017,14 @@ class SMs extends S {
 
   @override
   String get linkQ3DirectHint =>
-      'Semua orang yang mempunyai telefon, termasuk pentadbir, menyambung ke Box utama dengan sendiri tanpa kod sertai. Kedua-dua pentadbir sudah bersetuju dengan PIN.';
+      'Semua orang yang mempunyai telefon, termasuk pentadbir, menyambung sendiri ke Box utama tanpa kod sertai. Kedua-dua pentadbir sudah bersetuju dengan PIN.';
 
   @override
   String get linkQ3Code => 'Minta kod sertai untuk pentadbir';
 
   @override
   String get linkQ3CodeHint =>
-      'Orang biasa menyambung dengan sendiri. Pentadbir perlukan kod sertai daripada pentadbir Box utama.';
+      'Pengguna lain menyambung sendiri. Pentadbir memerlukan kod sertai daripada pentadbir Box utama.';
 
   @override
   String get linkFactContent => 'Kandungan';
@@ -9119,7 +9168,7 @@ class SMs extends S {
 
   @override
   String get linkMoreCamera =>
-      'Kamera surau: tetapan kamera ikut data yang dikekalkan.';
+      'Kamera surau: tetapan kamera mengikut data yang dikekalkan.';
 
   @override
   String get linkMoreBrowser =>
@@ -9234,7 +9283,7 @@ class SMs extends S {
 
   @override
   String get linkCodeLocked =>
-      'PIN dikunci buat sementara. Cuba lagi sebentar lagi.';
+      'PIN dikunci buat sementara. Cuba sebentar lagi.';
 
   @override
   String get linkCodeWrongStep =>
@@ -9354,7 +9403,7 @@ class SMs extends S {
 
   @override
   String get tvsIntro =>
-      'Satu MAXCOM Kiosk Box utama untuk seluruh surau. Tetapan dan kandungan dibuat sekali; setiap TV ikut dalam beberapa saat.';
+      'Satu MAXCOM Kiosk Box utama untuk seluruh surau. Tetapan dan kandungan dibuat sekali; setiap TV mengikutinya dalam beberapa saat.';
 
   @override
   String tvsCount(int a, int b) {
@@ -9449,7 +9498,7 @@ class SMs extends S {
 
   @override
   String tvEdFor(String name) {
-    return 'Untuk $name sahaja. Yang lain ikut tetapan surau.';
+    return 'Untuk $name sahaja. Yang lain mengikut tetapan surau.';
   }
 
   @override
@@ -9495,7 +9544,7 @@ class SMs extends S {
   String get tvEdSoundOn => 'Bunyi dari TV ini';
 
   @override
-  String get tvEdSoundOff => 'Gambar sahaja (elak gema)';
+  String get tvEdSoundOff => 'Gambar sahaja (untuk mengelakkan gema)';
 
   @override
   String get tvEdVolume => 'Kelantangan siaran';
@@ -9532,14 +9581,14 @@ class SMs extends S {
   String get tvEdContent => 'Kandungan';
 
   @override
-  String get tvEdHide => 'Jenis disembunyi di TV ini';
+  String get tvEdHide => 'Jenis yang disembunyikan di TV ini';
 
   @override
   String get tvEdHideNone => 'Tiada; semua jenis dipaparkan';
 
   @override
   String get tvEdHideHint =>
-      'Ketik untuk sembunyikan di TV ini. Kandungan masih dipaparkan di TV lain. Waktu solat, azan dan iqamah tidak boleh disembunyikan.';
+      'Ketik untuk menyembunyikan di TV ini. Kandungan masih dipaparkan di TV lain. Waktu solat, azan dan iqamah tidak boleh disembunyikan.';
 
   @override
   String get tvEdSounds => 'Bunyi TV';
@@ -9677,7 +9726,7 @@ class SMs extends S {
 
   @override
   String get linkCodeHasFollowers =>
-      'Box ini masih mempunyai Box pengikut. Tanggalkan mereka dahulu.';
+      'Box ini masih mempunyai Box pengikut. Tanggalkan Box pengikut dahulu.';
 
   @override
   String get linkCodeKeptExists =>
@@ -9815,7 +9864,7 @@ class SMs extends S {
 
   @override
   String get moveAskBody =>
-      'Satu ketik, kemudian tetapkan PIN baharu. Anda tidak perlu kod sertai.';
+      'Satu ketik, kemudian tetapkan PIN baharu. Anda tidak memerlukan kod sertai.';
 
   @override
   String get moveConnect => 'Sambung sekarang';
@@ -9860,8 +9909,7 @@ class SMs extends S {
       'Buka aplikasi di Wi-Fi surau sekali untuk menyambung ke Box utama';
 
   @override
-  String get moveTooMany =>
-      'Terlalu banyak percubaan. Cuba lagi sebentar lagi.';
+  String get moveTooMany => 'Terlalu banyak percubaan. Cuba sebentar lagi.';
 
   @override
   String get moveWrongBox =>
@@ -9912,7 +9960,7 @@ class SMs extends S {
 
   @override
   String openByNameDeviceBody(String origin) {
-    return 'Peranti ini didaftarkan melalui alamat IP. Jika alamat MAXCOM berubah, pendaftaran ini tidak dapat digunakan lagi. Untuk kekal, buka $origin dan daftarkan peranti ini di sana.';
+    return 'Peranti ini didaftarkan melalui alamat IP. Jika alamat MAXCOM berubah, pendaftaran ini tidak dapat digunakan lagi. Supaya pendaftaran kekal, buka $origin dan daftarkan peranti ini di sana.';
   }
 
   @override
@@ -9998,7 +10046,7 @@ class SMs extends S {
       'Hanya untuk kamera yang menyokong kawalan melalui rangkaian.';
 
   @override
-  String get liveCamCtlApply => 'Terapkan tetapan kamera';
+  String get liveCamCtlApply => 'Gunakan tetapan kamera';
 
   @override
   String get liveCamCtlFocus => 'Fokus';
@@ -10013,24 +10061,115 @@ class SMs extends S {
   String get liveCamCtlFocusManual => 'Manual';
 
   @override
-  String get liveCamCtlTrackingOff => 'Tutup';
+  String get liveCamCtlTrackingOff => 'Mati';
 
   @override
   String get liveCamCtlTrackingHuman => 'Orang';
 
   @override
-  String get liveCamCtlApplyOnLive => 'Terapkan semasa siaran bermula';
+  String get liveCamCtlApplyOnLive => 'Gunakan semasa siaran bermula';
 
   @override
   String get liveCamCtlProfileTitle => 'Tetapan kamera';
 
   @override
+  String get liveCamCtlAllowNa => 'Tidak tersedia untuk kamera ini.';
+
+  @override
+  String get liveCamCtlScanning => 'Menyemak kamera...';
+
+  @override
+  String get liveCamCtlScanningNote =>
+      'MAXCOM sedang bertanya kepada kamera apa yang boleh dikawal. Biasanya beberapa saat sahaja.';
+
+  @override
+  String get liveCamCtlSupported => 'Kamera ini boleh dikawal dari MAXCOM';
+
+  @override
+  String liveCamCtlModel(String model) {
+    return 'Model $model';
+  }
+
+  @override
+  String get liveCamCtlVia => 'melalui';
+
+  @override
+  String get liveCamCtlCheckAgain => 'Semak semula';
+
+  @override
+  String get liveCamCtlCheckNotDuringLive =>
+      'Semakan tidak boleh dibuat semasa siaran berjalan.';
+
+  @override
+  String get liveCamCtlStdNote =>
+      'Kamera ini dikawal melalui piawaian umum, jadi hanya kedudukan dan kembali ke asal yang tersedia.';
+
+  @override
+  String get liveCamCtlNoneTitle =>
+      'Kamera ini tidak boleh dikawal dari MAXCOM.';
+
+  @override
+  String get liveCamCtlNoneNote =>
+      'Gambar dan bunyi tetap berfungsi seperti biasa. Jika tetapan kamera baru ditukar, semak semula.';
+
+  @override
+  String get liveCamCtlBackHome => 'Kembali ke asal';
+
+  @override
+  String get liveCamCtlPowerTitle => 'Kuasa kamera';
+
+  @override
+  String get liveCamCtlPowerOn => 'Hidup';
+
+  @override
+  String get liveCamCtlPowerStandby => 'Berehat';
+
+  @override
+  String get liveCamCtlToStandby => 'Rehatkan';
+
+  @override
+  String get liveCamCtlTurnOn => 'Hidupkan';
+
+  @override
+  String get liveCamCtlPowerNote =>
+      'Rehat bukan tutup sepenuhnya. Kamera kekal pada rangkaian supaya boleh dihidupkan semula dari sini.';
+
+  @override
+  String get liveCamCtlStandbyNotDuringLive =>
+      'Tidak boleh direhatkan semasa siaran berjalan.';
+
+  @override
+  String get liveCamCtlWakeOnLive => 'Hidupkan kamera sebelum siaran bermula';
+
+  @override
+  String get liveCamCtlWakeOnLiveNote =>
+      'Jika kamera sedang berehat, MAXCOM menghidupkannya dahulu.';
+
+  @override
+  String get liveCamCtlStandbyTitle => 'Kamera sedang berehat';
+
+  @override
+  String get liveCamCtlStandbyNote =>
+      'Hidupkan kamera dahulu. Kawalan lain boleh digunakan selepas itu.';
+
+  @override
+  String get liveCamCtlTurnOnCamera => 'Hidupkan kamera';
+
+  @override
+  String get liveCamCtlWaking =>
+      'Kamera sedang dihidupkan. Keadaannya disemak sebentar lagi.';
+
+  @override
+  String get liveCamCtlResting =>
+      'Kamera sedang direhatkan. Keadaannya disemak sebentar lagi.';
+
+  @override
   String get liveCameraHeavyWarn =>
-      'Strim kamera terlalu besar untuk YouTube. Turunkan kepada 720p, 3 hingga 4 Mbps pada kamera.';
+      'Aliran video kamera terlalu besar untuk YouTube. Turunkan kepada 720p, 3 hingga 4 Mbps pada kamera.';
 
   @override
   String get liveRecNoBoxPullStart =>
-      'Rakam tidak ditawarkan kerana video diambil oleh MAXCOM Kiosk Box. Telefon ini tidak menerima gambar kamera, jadi tiada apa yang boleh dirakam pada telefon. Untuk merakam, pilih Video diambil oleh: Telefon ini.';
+      'Rakaman tidak ditawarkan kerana video diambil oleh MAXCOM Kiosk Box. Telefon ini tidak menerima gambar kamera, jadi tiada apa yang boleh dirakam pada telefon. Untuk merakam, pilih Video diambil oleh: Telefon ini.';
 
   @override
   String get liveRecNoBoxPullSummary =>
@@ -10053,6 +10192,22 @@ class SMs extends S {
   @override
   String get errcCameraInUse =>
       'Kamera sedang digunakan oleh peranti lain. Gambar dikongsi melalui MAXCOM.';
+
+  @override
+  String get errcSourceInUse =>
+      'Sumber video ini sedang digunakan dalam siaran langsung. Ubah selepas siaran tamat.';
+
+  @override
+  String get errcSourceNotFound =>
+      'Sumber video ini sudah tiada. Pilih sumber lain.';
+
+  @override
+  String get errcSourceError =>
+      'Sumber video tidak dapat diproses. Cuba sekali lagi.';
+
+  @override
+  String get errcBoxOld =>
+      'MAXCOM di surau perlu dikemas kini dahulu sebelum sumber video boleh ditetapkan dari luar surau.';
 
   @override
   String get liveWarnWeakPhoneWifi =>
@@ -10089,6 +10244,15 @@ class SMs extends S {
   String get liveNotifStop => 'Hentikan siaran';
 
   @override
+  String get liveNotifTitle => 'MAXCOM sedang bersiaran';
+
+  @override
+  String get uploadNotifTitle => 'MAXCOM memuat naik rakaman';
+
+  @override
+  String get uploadNotifChannel => 'Muat naik rakaman';
+
+  @override
   String get syncBoxFailed => 'Tidak dapat menyelaras dengan MAXCOM';
 
   @override
@@ -10103,7 +10267,7 @@ class SMs extends S {
 
   @override
   String get cameraResetBody =>
-      'Pilihan lanjutan akan dikembalikan kepada lalai. Kamera kekal dihidupkan.';
+      'Pilihan lanjutan akan dikembalikan kepada tetapan asal. Kamera kekal dihidupkan.';
 
   @override
   String get cameraFoundByPort => 'Peranti yang menjawab pada port kamera';
@@ -10144,7 +10308,7 @@ class SMs extends S {
 
   @override
   String get liveStoppedUnattended =>
-      'Siaran dihentikan kerana sambungan telefon ke MAXCOM terputus lebih 10 minit';
+      'Siaran dihentikan kerana sambungan telefon ke MAXCOM terputus lebih daripada 10 minit';
 
   @override
   String get liveWarnCameraH265 =>
@@ -10472,7 +10636,7 @@ class SMs extends S {
 
   @override
   String get unlinkCodeHasBackup =>
-      'Box ini mempunyai sandaran. Gunakan kembali ke data sebelum dipautkan.';
+      'Box ini mempunyai sandaran. Gunakan \"Kembali ke data sebelum dipautkan\".';
 
   @override
   String unlinkKeptMasterNamed(String master, String follower) {
@@ -10501,14 +10665,14 @@ class SMs extends S {
 
   @override
   String get errcSurauAsleep =>
-      'Data surau ini di awan sedang dikemas kini daripada MAXCOM Kiosk Box. Cuba lagi sebentar lagi.';
+      'Data surau ini di awan sedang dikemas kini daripada MAXCOM Kiosk Box. Cuba sebentar lagi.';
 
   @override
   String get liveYoutubeLaterButton => 'Siarkan ke YouTube';
 
   @override
   String get liveYoutubeLaterHint =>
-      'Siaran ini hanya ke skrin surau. Anda boleh menambah YouTube sekarang.';
+      'Siaran ini hanya ke TV surau. Anda boleh menambah YouTube sekarang.';
 
   @override
   String get liveYoutubeLaterStarting => 'Memulakan YouTube';
@@ -10519,7 +10683,7 @@ class SMs extends S {
 
   @override
   String get liveYoutubeLaterNotOwner =>
-      'Hanya peranti yang memulakan siaran ini, atau pentadbir, boleh menambah YouTube.';
+      'Hanya peranti yang memulakan siaran ini, atau pentadbir, yang boleh menambah YouTube.';
 
   @override
   String get liveYoutubeLaterBusy =>
@@ -10527,7 +10691,7 @@ class SMs extends S {
 
   @override
   String get liveRecNoSpaceNote =>
-      'Tiada ruang mencukupi pada MAXCOM untuk menyambung rakaman. Simpan atau buang rakaman lama dahulu. Setiap bahagian disimpan seperti asalnya.';
+      'Tiada ruang mencukupi pada MAXCOM untuk menggabungkan rakaman. Simpan atau buang rakaman lama dahulu. Setiap bahagian disimpan seperti asalnya.';
 
   @override
   String get uploadErrorClaimLost =>
@@ -10579,7 +10743,7 @@ class SMs extends S {
 
   @override
   String get liveYoutubeLaterNoInternet =>
-      'MAXCOM tiada sambungan internet. Cuba lagi sebentar lagi.';
+      'MAXCOM tiada sambungan internet. Cuba sebentar lagi.';
 
   @override
   String get liveYoutubeLaterPrivacyNotAllowed =>
@@ -10613,7 +10777,7 @@ class SMs extends S {
       'Telefon Pentadbir terus berfungsi. Telefon lain menyertai semula dengan kod QR daripada Pentadbir. Kod pemulihan hanya diperlukan jika tiada lagi telefon Pentadbir.';
 
   @override
-  String get unlockUseRecoveryCode => 'Guna kod pemulihan';
+  String get unlockUseRecoveryCode => 'Gunakan kod pemulihan';
 
   @override
   String get unlockRecoveryHint =>
@@ -10632,7 +10796,7 @@ class SMs extends S {
 
   @override
   String get liveCtlCloseAppWhy =>
-      'Dua pembaca menjatuhkan gambar kepada 4 hingga 6 bingkai sesaat.';
+      'Apabila dua aplikasi menggunakan kamera serentak, gambar jatuh kepada 4 hingga 6 bingkai sesaat.';
 
   @override
   String get liveCtlLevels => 'Paras bunyi';
@@ -10648,13 +10812,13 @@ class SMs extends S {
   }
 
   @override
-  String get liveCtlTvsSub => 'Skrin surau, melalui Wi-Fi surau';
+  String get liveCtlTvsSub => 'TV surau, melalui Wi-Fi surau';
 
   @override
-  String get liveCtlTvsWaiting => 'Kad menunggu dipaparkan';
+  String get liveCtlTvsWaiting => 'Siaran akan bersambung sebentar lagi';
 
   @override
-  String get liveCtlTvsOff => 'Skrin surau dimatikan untuk siaran ini';
+  String get liveCtlTvsOff => 'TV surau dimatikan untuk siaran ini';
 
   @override
   String get liveCtlYtWaiting => 'Menunggu gambar';
@@ -10664,7 +10828,7 @@ class SMs extends S {
 
   @override
   String liveCtlCamOk(String mbps) {
-    return 'Bersambung, $mbps Mbps';
+    return 'Bersambung';
   }
 
   @override
@@ -10672,7 +10836,7 @@ class SMs extends S {
 
   @override
   String liveCtlCamSlow(String mbps) {
-    return 'Bersambung, gambar perlahan ($mbps Mbps)';
+    return 'Bersambung, gambar perlahan';
   }
 
   @override
@@ -10708,7 +10872,7 @@ class SMs extends S {
 
   @override
   String liveQuietBody(int minutes) {
-    return 'Peranti yang memulakan siaran tidak dilihat sejak $minutes minit. Siaran ke TV dan YouTube diteruskan.';
+    return 'Peranti yang memulakan siaran sudah $minutes minit tidak dilihat. Siaran ke TV surau dan YouTube diteruskan.';
   }
 
   @override
@@ -10716,7 +10880,7 @@ class SMs extends S {
 
   @override
   String get liveKioskRestored =>
-      'YouTube tidak dapat disiarkan. Skrin surau dihidupkan semula supaya siaran tetap ke udara.';
+      'YouTube tidak dapat disiarkan. TV surau dihidupkan semula supaya siaran tetap ke udara.';
 
   @override
   String get liveCamSlowTitle => 'Gambar kamera perlahan';
@@ -10734,7 +10898,7 @@ class SMs extends S {
 
   @override
   String get liveCamGoneBody =>
-      'TV memaparkan kad menunggu. Gambar dan bunyi kembali sendiri apabila kamera bersambung semula. Siaran tidak dihentikan secara automatik; tekan Berhenti jika kuliah sudah tamat.';
+      'TV surau memaparkan \"Siaran akan bersambung sebentar lagi\". Gambar dan bunyi kembali sendiri apabila kamera bersambung semula. Siaran tidak dihentikan secara automatik; tekan Berhenti jika kuliah sudah tamat.';
 
   @override
   String get liveStopOtherTitle => 'Hentikan siaran';
@@ -10763,7 +10927,7 @@ class SMs extends S {
 
   @override
   String get liveAudioBoxMicMainHint =>
-      'Mic-in pada MAXCOM. Apabila dihidupkan, ini satu-satunya bunyi siaran.';
+      'Input mikrofon pada MAXCOM. Apabila dihidupkan, ini satu-satunya bunyi siaran.';
 
   @override
   String get liveAudioCamBoxHint =>
@@ -10790,7 +10954,7 @@ class SMs extends S {
 
   @override
   String liveSyncBusyBody(int ms) {
-    return 'Mikrofon MAXCOM kekal ke udara pada lewat siaran lepas (+$ms ms) sementara MAXCOM mengukur.';
+    return 'Mikrofon MAXCOM kekal ke udara pada kelewatan siaran lepas (+$ms ms) sementara MAXCOM mengukur.';
   }
 
   @override
@@ -10827,7 +10991,7 @@ class SMs extends S {
   String get liveDestKioskOffSub => 'Dimatikan untuk siaran ini';
 
   @override
-  String get liveDestKioskLabelOff => 'Skrin surau: Tidak';
+  String get liveDestKioskLabelOff => 'TV surau: Tidak';
 
   @override
   String get liveDestRecSwitchNotNow =>
@@ -10857,7 +11021,7 @@ class SMs extends S {
   String get liveRecordingStopped => 'Dihentikan, fail setakat ini disimpan';
 
   @override
-  String get liveRetrying => 'Mencuba semula';
+  String get liveRetrying => 'Menyambung semula';
 
   @override
   String get liveDestYoutubeLive =>
@@ -10872,7 +11036,7 @@ class SMs extends S {
 
   @override
   String get liveDestLiveRec =>
-      'Merakam sahaja, tiada siaran ke skrin surau atau YouTube';
+      'Merakam sahaja, tiada siaran ke TV surau atau YouTube';
 
   @override
   String get liveCtlSubMicLost => 'Tidak dikesan';
@@ -10930,7 +11094,7 @@ class SMs extends S {
 
   @override
   String liveBusyTitle(String name, int n) {
-    return '$name terlalu sibuk (CPU $n%)';
+    return '$name terlalu sibuk';
   }
 
   @override
@@ -10944,16 +11108,16 @@ class SMs extends S {
   String get liveBusyLater => 'Bukan sekarang';
 
   @override
-  String get liveMicSilentTitle => 'Tiada bunyi dari Mikrofon MAXCOM';
+  String get liveMicSilentTitle => 'Tiada bunyi dari mikrofon MAXCOM';
 
   @override
   String liveMicSilentBody(int n) {
-    return 'Siaran ke udara tanpa suara penceramah sejak $n minit.';
+    return 'Siaran sudah $n minit ke udara tanpa bunyi daripada penceramah.';
   }
 
   @override
   String get liveMicSilentTip1 =>
-      'Semak kabel mikrofon pada lubang mic-in MAXCOM.';
+      'Semak kabel mikrofon pada lubang mikrofon MAXCOM.';
 
   @override
   String get liveMicSilentTip2 =>
@@ -10975,11 +11139,11 @@ class SMs extends S {
 
   @override
   String get liveMicSilentCamBody =>
-      'Siaran kini ada bunyi dari kamera luaran. Jika Mikrofon MAXCOM kembali berbunyi, ia didengar semula.';
+      'Siaran kini ada bunyi dari kamera luaran. Jika mikrofon MAXCOM kembali berbunyi, ia didengar semula.';
 
   @override
   String get liveMicTestHint =>
-      'Cakap ke mikrofon semasa ujian 5 saat. Pilih input yang ada bunyi.';
+      'Bercakap ke mikrofon semasa ujian 5 saat. Pilih input yang ada bunyi.';
 
   @override
   String get liveMicTestBusy => 'Menguji...';
@@ -11009,7 +11173,7 @@ class SMs extends S {
 
   @override
   String get liveMicTestSilentBody =>
-      'Siaran akan ke udara tanpa suara penceramah. Pilih input lain atau semak kabel, kemudian uji semula.';
+      'Siaran akan ke udara tanpa bunyi daripada penceramah. Pilih input lain atau semak kabel, kemudian uji semula.';
 
   @override
   String get liveYoutubeLaterWhySignIn =>
@@ -11020,7 +11184,7 @@ class SMs extends S {
 
   @override
   String get liveYoutubeLaterWhyStarter =>
-      'Hanya peranti yang memulakan siaran boleh menambah YouTube.';
+      'Hanya peranti yang memulakan siaran yang boleh menambah YouTube.';
 
   @override
   String get liveTvShowFailed => 'Pilihan tidak dapat disimpan. Cuba lagi.';
@@ -11061,6 +11225,13 @@ class SMs extends S {
       'Internet perlahan. Kualiti kembali sendiri apabila internet pulih.';
 
   @override
+  String get liveWarnTvSoundTitle => 'Bunyi TV tidak dapat dipulihkan';
+
+  @override
+  String get liveWarnTvSoundBody =>
+      'Gambar siaran masih berjalan. MAXCOM cuba memulihkan bunyi TV sendiri.';
+
+  @override
   String liveRelayReconnects(int count) {
     return 'Sambungan ke YouTube disambung semula $count kali';
   }
@@ -11080,7 +11251,7 @@ class SMs extends S {
 
   @override
   String kimpStripReadingBody(String file, String time) {
-    return '$file, dihantar $time. Anda boleh terus guna aplikasi. Senarai semakan muncul di sini bila siap.';
+    return '$file, dihantar $time. Anda boleh terus menggunakan aplikasi. Senarai semakan muncul di sini apabila siap.';
   }
 
   @override
@@ -11126,7 +11297,7 @@ class SMs extends S {
   String get kimpPickCamera => 'Ambil gambar';
 
   @override
-  String get kimpPickCameraHint => 'Guna kamera telefon';
+  String get kimpPickCameraHint => 'Gunakan kamera telefon';
 
   @override
   String get kimpPickGallery => 'Pilih dari galeri';
@@ -11168,7 +11339,7 @@ class SMs extends S {
 
   @override
   String get kimpPrivacy =>
-      'Fail dihantar ke awan MAXCOM untuk dibaca secara automatik. Ia dipadam sebaik anda sahkan, atau selepas 24 jam.';
+      'Fail dihantar ke awan MAXCOM untuk dibaca secara automatik. Fail dipadam sebaik sahaja anda mengesahkannya, atau selepas 24 jam.';
 
   @override
   String get kimpChosenOther => 'Pilih fail lain';
@@ -11220,14 +11391,14 @@ class SMs extends S {
 
   @override
   String get kimpNoCloudMedia =>
-      'Hanya Pentadbir surau boleh memautkan surau ke awan. Minta Pentadbir buka Tetapan, Awan.';
+      'Hanya Pentadbir surau yang boleh memautkan surau ke awan. Minta Pentadbir buka Tetapan, Awan.';
 
   @override
   String get kimpOfflineTitle => 'Awan MAXCOM tidak dapat dihubungi';
 
   @override
   String get kimpOfflineBody =>
-      'Jadual dibaca di awan MAXCOM, jadi peranti ini perlukan internet. Semak sambungan internet dan cuba lagi.';
+      'Jadual dibaca di awan MAXCOM, jadi peranti ini memerlukan internet. Semak sambungan internet dan cuba lagi.';
 
   @override
   String get kimpAddOneByOne => 'Tambah kuliah satu per satu';
@@ -11358,7 +11529,7 @@ class SMs extends S {
 
   @override
   String kimpSummaryRest(int newLecturers, int duplicates, int attention) {
-    return '$newLecturers penceramah baharu, $duplicates sudah ada, $attention perlu perhatian. Belum disimpan.';
+    return '$newLecturers penceramah baharu, $duplicates sudah ada, $attention memerlukan perhatian. Belum disimpan.';
   }
 
   @override
@@ -11371,7 +11542,7 @@ class SMs extends S {
   String get kimpFilterNotLecture => 'Bukan kuliah';
 
   @override
-  String get kimpPosterTapRow => 'Ketik baris untuk betulkan';
+  String get kimpPosterTapRow => 'Ketik baris untuk membetulkan';
 
   @override
   String get kimpPosterZoom => 'Besarkan';
@@ -11462,7 +11633,7 @@ class SMs extends S {
 
   @override
   String kimpEditTimeComputed(String prayer, String time, int gap, int round) {
-    return 'Dikira: waktu $prayer $time tambah $gap minit, dibundarkan ke $round minit. Tukar untuk tetapkan sendiri.';
+    return 'Dikira: waktu $prayer $time tambah $gap minit, dibundarkan ke $round minit. Tukar untuk menetapkannya sendiri.';
   }
 
   @override
@@ -11483,7 +11654,7 @@ class SMs extends S {
   String get kimpNearPickOther => 'Pilih penceramah lain';
 
   @override
-  String get kimpNewNote => 'Rekod penceramah baharu dicipta semasa simpan';
+  String get kimpNewNote => 'Rekod penceramah baharu dicipta semasa disimpan';
 
   @override
   String get kimpFaceTitle => 'Gambar penceramah dari poster';
@@ -11711,7 +11882,7 @@ class SMs extends S {
 
   @override
   String kimpUseTimeForMissing(int count, String month) {
-    return 'Guna masa ini untuk $count baris $month';
+    return 'Gunakan masa ini untuk $count baris $month';
   }
 
   @override
@@ -11751,4 +11922,1279 @@ class SMs extends S {
   String kimpConfirmLecturerNoFace(String name) {
     return '$name tanpa gambar';
   }
+
+  @override
+  String get capTitle => 'Keupayaan Box';
+
+  @override
+  String get capLevelLabel => 'Tahap';
+
+  @override
+  String get capLevelBasic => 'Asas';
+
+  @override
+  String get capLevelReencode => 'Kod semula';
+
+  @override
+  String get capLevelPip => 'Dua gambar';
+
+  @override
+  String get capMeasuredLabel => 'Ukuran terakhir';
+
+  @override
+  String get capNotMeasured => 'Belum diukur';
+
+  @override
+  String get capMeasuring => 'Sedang diukur';
+
+  @override
+  String get capMeasureQueued => 'Akan diukur apabila Box tidak sibuk';
+
+  @override
+  String get capReportedNote =>
+      'Seperti yang dilaporkan oleh Box kali terakhir';
+
+  @override
+  String get capUnavailableHeading => 'Tidak tersedia';
+
+  @override
+  String get capLimitTitle => 'Had Box ini';
+
+  @override
+  String get capLimitFollow => 'Ikut ukuran';
+
+  @override
+  String get capLimitHelp =>
+      'Had hanya boleh diturunkan, tidak boleh melebihi tahap yang diukur.';
+
+  @override
+  String get capLimitAtSurau => 'Had ini hanya boleh diubah di Wi-Fi surau.';
+
+  @override
+  String get capMeasureAgain => 'Ukur semula';
+
+  @override
+  String capNumRow(String trial, String what) {
+    return '$trial: $what';
+  }
+
+  @override
+  String get capNumTrialReencode => 'Ujian kod semula';
+
+  @override
+  String get capNumTrialPip => 'Ujian dua gambar';
+
+  @override
+  String get capNumProcessors => 'Pemproses';
+
+  @override
+  String get capNumMemory => 'Memori';
+
+  @override
+  String get capNumEncoder => 'Pengekod perkakasan';
+
+  @override
+  String get capNumNone => 'Tiada';
+
+  @override
+  String get capNumOutcome => 'Keputusan';
+
+  @override
+  String get capOutcomeDone => 'Selesai';
+
+  @override
+  String get capOutcomeTimeout => 'Tamat masa';
+
+  @override
+  String get capOutcomeError => 'Ralat';
+
+  @override
+  String get capNumFrames => 'Bingkai';
+
+  @override
+  String get capNumGap => 'Selang terpanjang antara bingkai';
+
+  @override
+  String get capNumLoop => 'Kelewatan Box';
+
+  @override
+  String get capNumHealth => 'Jawapan kesihatan paling lambat';
+
+  @override
+  String get capNumFree => 'Memori kosong terendah';
+
+  @override
+  String get capReasonAndroidNoEncoder =>
+      'Box Android tidak dapat mengekod video.';
+
+  @override
+  String get capReasonNoFfmpeg => 'Perisian video tiada pada Box ini.';
+
+  @override
+  String get capReasonNoEncoder => 'Pengekod video tiada pada Box ini.';
+
+  @override
+  String get capReasonNoHardwareEncoder =>
+      'Box ini tidak mempunyai pengekod video perkakasan.';
+
+  @override
+  String get capReasonFewProcessors =>
+      'Box ini mempunyai terlalu sedikit pemproses.';
+
+  @override
+  String get capReasonLittleMemory => 'Memori Box ini tidak mencukupi.';
+
+  @override
+  String get capReasonEncoderBehind =>
+      'Semasa ujian, Box ini tidak dapat mengekod video dengan cukup pantas.';
+
+  @override
+  String get capReasonBoxSlow =>
+      'Semasa ujian, Box ini menjadi terlalu perlahan untuk menjawab arahan.';
+
+  @override
+  String get capReasonMemoryLow =>
+      'Semasa ujian, memori kosong Box ini terlalu rendah.';
+
+  @override
+  String get capReasonNotMeasured => 'Box ini belum diukur.';
+
+  @override
+  String get capReasonUnreliable =>
+      'Tahap ini terpaksa diturunkan beberapa kali dalam siaran langsung baru-baru ini.';
+
+  @override
+  String get capReasonLimitedByAdmin =>
+      'Pentadbir menetapkan had yang lebih rendah untuk Box ini.';
+
+  @override
+  String get errcCapabilityUnavailable =>
+      'Box ini tidak mengukur keupayaannya.';
+
+  @override
+  String get errcCapabilityNotReady =>
+      'Box ini belum selesai membaca butirannya. Cuba lagi sebentar lagi.';
+
+  @override
+  String settingsReencodeUnavailable(String reason) {
+    return 'Kod semula tidak tersedia. $reason Gunakan Salin terus.';
+  }
+
+  @override
+  String get liveWarnStepDownTitle => 'Kod semula dihentikan';
+
+  @override
+  String get liveWarnStepDownBody =>
+      'Box tidak cukup pantas untuk kod semula. Gambar ke YouTube kini disalin terus sehingga siaran ini tamat.';
+
+  @override
+  String get errcScanRunning =>
+      'Semakan kamera sedang berjalan. Cuba sebentar lagi.';
+
+  @override
+  String get errcCameraChanged =>
+      'Alamat kamera berubah semasa semakan. Semak semula.';
+
+  @override
+  String get liveCamCtlUnreachable => 'Kamera tidak menjawab semasa semakan';
+
+  @override
+  String get liveCamCtlLoginHint =>
+      'Betulkan alamat atau log masuk kamera, kemudian semak semula.';
+
+  @override
+  String get liveAutoFrameTitle => 'Besarkan penceramah secara automatik';
+
+  @override
+  String get liveAutoFrameHint =>
+      'Gambar siaran dipotong supaya penceramah memenuhi skrin. Untuk TV, YouTube dan rakaman.';
+
+  @override
+  String get liveAutoFrameNoAndroid =>
+      'Tidak tersedia pada MAXCOM ini. Box Android tidak boleh menyediakan gambar yang dipotong.';
+
+  @override
+  String get liveAutoFrameNoLevel =>
+      'Tidak tersedia pada MAXCOM ini. Perlu tahap \"Dua gambar\", yang belum dicapai oleh Box ini.';
+
+  @override
+  String get liveAutoFrameChecking =>
+      'Sedang menyemak. Pilihan ini berubah sendiri apabila semakan selesai.';
+
+  @override
+  String get liveAutoFrameNoDetector =>
+      'Pengesan penceramah tidak bersedia pada Box ini.';
+
+  @override
+  String get liveAutoFrameNo => 'Tidak tersedia pada MAXCOM ini.';
+
+  @override
+  String get liveMeasureButton => 'Ukur oleh MAXCOM';
+
+  @override
+  String get liveMeasureRunning =>
+      'MAXCOM menyemak. Bercakap berhampiran mikrofon selama kira-kira 10 saat.';
+
+  @override
+  String get liveMeasureDone => 'Bunyi sudah dipadankan dengan gambar.';
+
+  @override
+  String get errcMeasureUnsupported =>
+      'Pengukuran tidak tersedia bagi mikrofon ini. Guna dua butang itu.';
+
+  @override
+  String get errcMeasureNoMic =>
+      'MAXCOM tidak mempunyai mikrofon yang boleh digunakan.';
+
+  @override
+  String get errcMeasureBusy =>
+      'Kamera sedang digunakan untuk semakan lain. Cuba sebentar lagi.';
+
+  @override
+  String get errcMeasureNoCameraSound =>
+      'Kamera ini tidak mempunyai bunyi sendiri. Guna dua butang itu.';
+
+  @override
+  String get errcMeasureCameraUnreachable =>
+      'Kamera tidak dapat dicapai. Semak alamat dan log masuk kamera.';
+
+  @override
+  String get errcMeasureNoSound =>
+      'Tiada bunyi yang jelas di dalam bilik. Bercakap berhampiran mikrofon, kemudian cuba lagi.';
+
+  @override
+  String get errcMeasureOutOfRange =>
+      'Bunyi mikrofon lebih lewat daripada kamera, dan penundaan tidak dapat membetulkannya. Guna dua butang itu.';
+
+  @override
+  String get errcMeasureRate => 'Tunggu 15 saat, kemudian cuba lagi.';
+
+  @override
+  String get errcMeasureFailed => 'Pengukuran gagal. Cuba lagi.';
+
+  @override
+  String get cameraUseTitle => 'Tawarkan kamera luaran';
+
+  @override
+  String get cameraUseOn => 'Dipaparkan sebagai pilihan sebelum siaran';
+
+  @override
+  String get cameraUseOff => 'Tidak dipaparkan sebagai pilihan siaran';
+
+  @override
+  String get cameraUrlLabel => 'Alamat RTSP';
+
+  @override
+  String get cameraUrlHelp =>
+      'Dari manual atau aplikasi kamera. Jika alamat sudah mengandungi nama pengguna dan kata laluan, ia disimpan seperti dimasukkan dan medan di bawah boleh dibiarkan kosong.';
+
+  @override
+  String get cameraDiscover => 'Cari kamera di rangkaian';
+
+  @override
+  String get cameraDiscoverTitle => 'Kamera di rangkaian surau';
+
+  @override
+  String get cameraDiscoverSearching => 'Mencari kamera di rangkaian surau';
+
+  @override
+  String get cameraDiscoverHelp => 'Ketik satu kamera untuk mengisi alamatnya.';
+
+  @override
+  String get cameraDiscoverNone => 'Tiada kamera ditemui';
+
+  @override
+  String get cameraDiscoverNoneHelp =>
+      'Tiada kamera dijumpai pada rangkaian surau. Pastikan kamera hidup dan ONVIF dihidupkan, atau tampal alamat RTSP.';
+
+  @override
+  String get cameraDiscoverAgain => 'Cari lagi';
+
+  @override
+  String get cameraDiscoverClose => 'Tutup';
+
+  @override
+  String get cameraDiscoverNoName => 'Kamera';
+
+  @override
+  String get cameraLoginTitle => 'Log masuk kamera';
+
+  @override
+  String get cameraLoginHelp =>
+      'Masukkan nama pengguna dan kata laluan kamera ini, jika ada. MAXCOM menggunakannya untuk mendapatkan alamat RTSP.';
+
+  @override
+  String get cameraLoginFill => 'Isi alamat';
+
+  @override
+  String get cameraLoginBack => 'Kembali';
+
+  @override
+  String get cameraLoginFilling => 'MAXCOM sedang bertanya kepada kamera';
+
+  @override
+  String get cameraUserLabel => 'Nama pengguna';
+
+  @override
+  String get cameraOptional => 'pilihan';
+
+  @override
+  String get cameraPassLabel => 'Kata laluan';
+
+  @override
+  String get cameraPassAgain =>
+      'Masukkan kata laluan semula untuk alamat baharu';
+
+  @override
+  String get cameraUserMissing => 'Masukkan nama pengguna bersama kata laluan.';
+
+  @override
+  String get externalMixFailedMessage =>
+      'Pencampur bunyi MAXCOM gagal. Siaran mungkin tiada gambar atau bunyi; cuba hentikan dan mulakan semula.';
+
+  @override
+  String get cameraPassShow => 'Tunjuk kata laluan';
+
+  @override
+  String get cameraPassHide => 'Sembunyikan kata laluan';
+
+  @override
+  String get cameraPassHelpKept =>
+      'Disimpan bersulit di MAXCOM sahaja, tidak di awan. Tidak dipaparkan semula.';
+
+  @override
+  String get cameraPassHelpNew =>
+      'Disimpan bersulit di MAXCOM sahaja, tidak di awan.';
+
+  @override
+  String get cameraTest => 'Uji sambungan';
+
+  @override
+  String get cameraTestRunning => 'MAXCOM sedang menyambung ke kamera';
+
+  @override
+  String cameraTestRunningDetail(String host) {
+    return 'Menghubungi $host. Ini mengambil masa hingga 15 saat.';
+  }
+
+  @override
+  String get cameraTestOk => 'Berjaya. MAXCOM menerima gambar dari kamera.';
+
+  @override
+  String get cameraTestUnreachable => 'Gagal: kamera tidak dapat dihubungi';
+
+  @override
+  String cameraTestUnreachableDetail(String host) {
+    return 'MAXCOM tidak mendapat jawapan dari $host. Semak alamat, pastikan kamera dihidupkan dan berada pada Wi-Fi atau rangkaian surau yang sama.';
+  }
+
+  @override
+  String get cameraTestLogin => 'Gagal: nama pengguna atau kata laluan salah';
+
+  @override
+  String get cameraTestLoginDetail =>
+      'Kamera menolak log masuk. Semak nama pengguna dan kata laluan di sini atau di dalam alamat RTSP. Sesetengah kamera mengunci akaun selepas beberapa cubaan salah.';
+
+  @override
+  String get cameraTestPath => 'Gagal: alamat strim tidak dijumpai';
+
+  @override
+  String get cameraTestPathDetail =>
+      'Kamera menjawab tetapi tiada strim di alamat ini. Semak laluan dalam manual kamera, contohnya /stream1 atau /live/ch0.';
+
+  @override
+  String get cameraTestCodec =>
+      'Gagal: format video tidak disokong, guna H.264';
+
+  @override
+  String get cameraTestCodecDetail =>
+      'Kamera menghantar format video yang tidak dapat dibaca. Tukar pengekodan strim utama kepada H.264 dalam tetapan kamera, kemudian uji semula.';
+
+  @override
+  String get cameraTestNeedUrl => 'Masukkan alamat kamera dahulu.';
+
+  @override
+  String get cameraTestOther => 'Ujian tidak dapat dijalankan';
+
+  @override
+  String get cameraTestBoxAway =>
+      'MAXCOM tidak dapat dihubungi. Cuba lagi di surau.';
+
+  @override
+  String get cameraTransportHelp =>
+      'Automatik cuba TCP dahulu, kemudian UDP jika gambar tidak sampai. Pilih TCP atau UDP hanya jika Automatik tidak berjaya.';
+
+  @override
+  String get cameraBrightnessHelp =>
+      'Automatik mencerahkan gambar hanya apabila hari gelap, seperti waktu senja. Pilih Cerah atau Lebih cerah jika gambar sentiasa terlalu gelap.';
+
+  @override
+  String get cameraTestSurauOnly => 'Uji kamera hanya di Wi-Fi surau.';
+
+  @override
+  String get cameraCloudNoBox =>
+      'MAXCOM belum disambung ke awan, jadi kamera hanya boleh ditetapkan di Wi-Fi surau.';
+
+  @override
+  String get cameraCloudUnsigned =>
+      'Telefon ini tidak dibenarkan membuat perubahan ini dari jauh. Log masuk semula atau kemas kini MAX Admin Client, atau minta bantuan Pentadbir.';
+
+  @override
+  String get cameraLoadFailed => 'Tetapan kamera tidak dapat dimuatkan.';
+
+  @override
+  String get liveSourceVideoTitle => 'Sumber video';
+
+  @override
+  String get liveSourcePhoneCamera => 'Kamera telefon';
+
+  @override
+  String get liveSourceIpadCamera => 'Kamera iPad';
+
+  @override
+  String get liveSourceExternalCamera => 'Kamera luaran';
+
+  @override
+  String get liveAudioTitle => 'Bunyi';
+
+  @override
+  String get liveAudioCameraRow => 'Bunyi kamera luaran';
+
+  @override
+  String get liveAudioPhoneMicRow => 'Mikrofon telefon ini';
+
+  @override
+  String get liveAudioIpadMicRow => 'Mikrofon iPad ini';
+
+  @override
+  String get liveAudioPhoneMicShort => 'Mikrofon telefon';
+
+  @override
+  String get liveAudioIpadMicShort => 'Mikrofon iPad';
+
+  @override
+  String get liveAudioBoxInputRow => 'Mikrofon MAXCOM';
+
+  @override
+  String get liveAudioVolume => 'Kelantangan';
+
+  @override
+  String get liveAudioBoxInputMissing => 'Tiada input bunyi pada MAXCOM ini';
+
+  @override
+  String get liveAudioCameraNone => 'Kamera ini tiada bunyi';
+
+  @override
+  String get liveAudioPhoneNearSpeaker =>
+      'Letak telefon dekat penceramah dan kekalkan skrin terbuka.';
+
+  @override
+  String get liveAudioCameraVolumeHint =>
+      'Mikrofon kamera biasanya jauh dan bising. Rendahkan kelantangannya jika bunyi kurang jelas.';
+
+  @override
+  String get liveAudioAllMuted =>
+      'Semua sumber bunyi disenyapkan. Siaran tiada bunyi.';
+
+  @override
+  String get liveAudioBoxInputInPhoneLive =>
+      'Rakaman di telefon tidak mengandungi bunyi mikrofon MAXCOM.';
+
+  @override
+  String get liveAudioNoCameraNoneAdded =>
+      'Kamera ini tiada bunyi. Tekan Tambah bunyi untuk memilih mikrofon, atau siaran tiada bunyi.';
+
+  @override
+  String liveAudioSourceLostAudible(String source) {
+    return '$source terputus. Siaran diteruskan dengan bunyi kamera.';
+  }
+
+  @override
+  String liveAudioSourceLostMuted(String source) {
+    return '$source terputus. Siaran diteruskan tanpa bunyi.';
+  }
+
+  @override
+  String get liveSourceSwitchFailed =>
+      'Sumber video tidak dapat ditukar. Sumber sebelumnya masih digunakan.';
+
+  @override
+  String get liveSoundChangeFailed =>
+      'Bunyi tidak dapat ditukar. Bunyi sebelumnya masih digunakan.';
+
+  @override
+  String get liveCameraSourceFailed =>
+      'Alamat kamera luaran tidak dapat diambil dari MAXCOM. Kamera telefon digunakan.';
+
+  @override
+  String get liveAudioStatusReceived => 'Diterima';
+
+  @override
+  String liveMicNewToast(String name) {
+    return 'Mikrofon baharu: $name. Digunakan untuk siaran.';
+  }
+
+  @override
+  String liveMicUnplugged(String name) {
+    return 'Mikrofon $name dicabut. Kembali ke mikrofon peranti.';
+  }
+
+  @override
+  String get liveMicBuiltinName => 'Mikrofon peranti';
+
+  @override
+  String get liveMicExternalName => 'Mikrofon luaran';
+
+  @override
+  String liveMicUnavailable(String name) {
+    return 'Mikrofon $name tidak dapat digunakan; siaran menggunakan mikrofon peranti.';
+  }
+
+  @override
+  String get liveMicTrrsHint =>
+      'Fon kepala dikesan tanpa mikrofon. Gunakan mikrofon 4-kutub (TRRS) atau penyesuai TRRS.';
+
+  @override
+  String get liveMicUndo => 'Batal';
+
+  @override
+  String get liveAudioLift => 'Naikkan bunyi perlahan';
+
+  @override
+  String get liveAudioInputUse => 'Guna sumber ini';
+
+  @override
+  String get liveAudioStatusOff => 'Tidak digunakan';
+
+  @override
+  String get liveAudioInputGone => 'Tidak disambungkan';
+
+  @override
+  String get liveAudioOnePhoneInput =>
+      'Peranti ini hanya boleh menggunakan satu mikrofon pada satu masa. Menghidupkan yang ini mematikan mikrofon lain.';
+
+  @override
+  String get liveAudioBluetoothQuality =>
+      'Kualiti bunyi Bluetooth setaraf panggilan telefon.';
+
+  @override
+  String get liveAudioBluetoothDenied =>
+      'Kebenaran Bluetooth diperlukan untuk mikrofon ini. Benarkan di tetapan telefon. Siaran diteruskan dengan mikrofon sedia ada.';
+
+  @override
+  String get liveMicBluetoothName => 'Mikrofon Bluetooth';
+
+  @override
+  String get liveAudioMuteSource => 'Senyapkan sumber ini';
+
+  @override
+  String get liveAudioUnmuteSource => 'Hidupkan bunyi sumber ini';
+
+  @override
+  String get liveAudioStatusReady => 'Sedia';
+
+  @override
+  String get liveCameraUnreachableShort => 'Kamera tidak dapat dihubungi';
+
+  @override
+  String get liveAudioStatusCameraLost => 'Terputus bersama gambar';
+
+  @override
+  String get liveAudioStatusCameraBack => 'Kembali';
+
+  @override
+  String get liveAudioStatusMuted => 'Disenyapkan';
+
+  @override
+  String get liveAudioStatusBoxSignal => 'Isyarat dikesan pada MAXCOM';
+
+  @override
+  String liveAudioOffsetChip(int ms) {
+    return 'Imbangan +$ms ms';
+  }
+
+  @override
+  String get liveAudioStatusAlone => 'Digunakan bersendirian';
+
+  @override
+  String get liveAudioStatusMicLost => 'Terputus. Menyambung semula';
+
+  @override
+  String get liveAudioAllMutedBody =>
+      'Naikkan kelantangan sekurang-kurangnya satu sumber jika siaran perlu bunyi.';
+
+  @override
+  String get liveBoxLateNote =>
+      'Bunyi mikrofon ini diproses oleh MAXCOM dahulu, jadi siaran sampai ke TV surau dan YouTube 1 hingga 2 saat lewat.';
+
+  @override
+  String liveBoxPullNote(String cameraName) {
+    return 'Di iPad, MAXCOM yang menarik gambar dan bunyi dari $cameraName dan menghantar pratonton ke iPad ini. Siaran melalui MAXCOM sampai ke TV surau dan YouTube 1 hingga 2 saat lewat.';
+  }
+
+  @override
+  String get liveAudioSummaryMuted => 'Semua sumber disenyapkan';
+
+  @override
+  String get liveAudioSummaryCamera => 'Bunyi kamera';
+
+  @override
+  String get liveAudioSummaryNoCameraAudio => ', kamera tiada bunyi';
+
+  @override
+  String get liveAudioSummaryNone => 'Tiada bunyi';
+
+  @override
+  String get liveAudioMute => 'Senyapkan mikrofon';
+
+  @override
+  String get liveAudioUnmute => 'Hidupkan mikrofon';
+
+  @override
+  String get liveSectionOutputsNoRecording =>
+      'Rakaman: Tidak tersedia, video diambil oleh MAXCOM Kiosk Box';
+
+  @override
+  String get liveSectionSettings => 'Tetapan siaran';
+
+  @override
+  String get liveSettingsMovedRow =>
+      'Tetapan siaran kini di menu Siaran langsung';
+
+  @override
+  String get liveSettingsMovedHint =>
+      'Sumber video dan audio, siaran di TV surau, YouTube dan rakaman';
+
+  @override
+  String get liveSettingsCameraRow => 'Kamera luaran';
+
+  @override
+  String get liveSettingsKioskRow => 'Siaran langsung di TV surau';
+
+  @override
+  String get liveSettingsAudioRow => 'Sumber audio';
+
+  @override
+  String get liveSettingsAudioHint => 'Mikrofon MAXCOM dan bunyi perlahan';
+
+  @override
+  String get liveAudioSetupMicTitle => 'Mikrofon MAXCOM';
+
+  @override
+  String get liveAudioSetupNoMic =>
+      'MAXCOM ini tiada mikrofon yang boleh diuji.';
+
+  @override
+  String get liveAudioSetupLiftHelp =>
+      'Menaikkan suara penceramah yang perlahan. Pilihan ini disimpan pada telefon ini.';
+
+  @override
+  String get liveSetupAllAdmins =>
+      'Perubahan di sini digunakan oleh semua pentadbir pada siaran seterusnya.';
+
+  @override
+  String get liveSettingsKioskHint => 'Bunyi, kelantangan, isi skrin';
+
+  @override
+  String get liveSettingsYoutubeRow => 'Siaran langsung YouTube';
+
+  @override
+  String get liveSettingsYoutubeHint => 'Keterlihatan, tajuk dan keterangan';
+
+  @override
+  String get liveSettingsRecordingRow => 'Rakaman';
+
+  @override
+  String get liveSettingsRecordingHint => 'Panjang fail dan simpanan';
+
+  @override
+  String get liveSettingsCameraOn => 'Ditawarkan sebagai pilihan';
+
+  @override
+  String get liveSettingsCameraOff => 'Tidak ditawarkan';
+
+  @override
+  String get liveSourcesRemembered =>
+      'Sumber video dan bunyi siaran terakhir diingat untuk siaran seterusnya.';
+
+  @override
+  String get liveSourcePhoneCameraHint =>
+      'Kamera belakang telefon ini, dengan mikrofonnya';
+
+  @override
+  String get liveSourceIpadCameraHint =>
+      'Kamera belakang iPad ini, dengan mikrofonnya';
+
+  @override
+  String get liveSourceExternalHint => 'Gambar dan bunyi kamera bersama';
+
+  @override
+  String get liveSourceExternalOffTitle => 'Kamera luaran dimatikan';
+
+  @override
+  String liveSourceExternalOffBody(String name) {
+    return '$name tidak dipaparkan kerana suisnya dimatikan di Tetapan siaran. Tetapannya masih disimpan.';
+  }
+
+  @override
+  String get liveSourceOpenCamera => 'Buka Kamera luaran';
+
+  @override
+  String liveSourceCameraUnreachableNote(String name) {
+    return '$name tidak dapat dihubungi sekarang. Siaran akan bermula tanpa gambar kamera sehingga ia disambung; TV surau dan YouTube memaparkan \"Siaran akan bersambung sebentar lagi\".';
+  }
+
+  @override
+  String get liveSourceCameraReady => 'Sedia';
+
+  @override
+  String get liveSourceCameraUnreachable => 'Tidak dapat dihubungi';
+
+  @override
+  String get liveSourceCameraUntested => 'Belum diuji';
+
+  @override
+  String get liveNoSound => 'Tiada bunyi';
+
+  @override
+  String get liveCameraLostTitle => 'Gambar dari kamera terputus seketika';
+
+  @override
+  String get liveSwitchToPhone => 'Tukar ke kamera telefon';
+
+  @override
+  String get liveSwitchToPhoneHint =>
+      'Bunyi bertukar kepada Mikrofon telefon ini sahaja. Siaran YouTube tidak terhenti.';
+
+  @override
+  String get liveSwitchToIpad => 'Tukar ke kamera iPad';
+
+  @override
+  String get liveSwitchToExternal => 'Tukar ke kamera luaran';
+
+  @override
+  String get liveEmergencyStop => 'Henti kecemasan';
+
+  @override
+  String liveEmergencyTitle(String starter) {
+    return 'Hentikan siaran $starter?';
+  }
+
+  @override
+  String liveEmergencyBody(String starter) {
+    return 'Siaran ini dimulakan oleh $starter. TV surau dan YouTube akan berhenti menerima siaran. Penghentian ini dicatat dalam log perubahan.';
+  }
+
+  @override
+  String liveOtherDeviceTitle(String starter) {
+    return 'Siaran sedang berjalan dari $starter';
+  }
+
+  @override
+  String get liveOtherDeviceBody =>
+      'Hanya peranti itu boleh mengubah kelantangan atau menghentikan siaran.';
+
+  @override
+  String liveOnlyStarterStops(String starter) {
+    return 'Hanya $starter boleh menghentikan siaran ini.';
+  }
+
+  @override
+  String get liveAudioUseOnlyNote =>
+      'Kelantangan bunyi kamera ditetapkan ke 0%. Penyelarasan diteruskan di latar.';
+
+  @override
+  String liveCameraBackTitle(String name) {
+    return 'Gambar dari $name kembali';
+  }
+
+  @override
+  String liveCameraBackBody(String source) {
+    return 'Bunyi siaran kekal $source.';
+  }
+
+  @override
+  String get liveCamLinkLost => 'Terputus';
+
+  @override
+  String get liveCamLinkReconnecting => 'Menyambung semula';
+
+  @override
+  String get liveCamLinkBack => 'Kembali';
+
+  @override
+  String get liveCamLinkReceived => 'Diterima';
+
+  @override
+  String get liveCamPulledByBox => 'Ditarik oleh MAXCOM';
+
+  @override
+  String get liveCamLastPicture => 'Gambar terakhir';
+
+  @override
+  String get liveLipSyncTitle => 'Padankan bunyi dengan gambar';
+
+  @override
+  String get liveLipSyncHelp =>
+      'Jika suara penceramah tidak sepadan dengan gerak bibir, tekan satu butang sehingga sepadan. MAXCOM mengingatnya untuk mikrofon dan kamera ini.';
+
+  @override
+  String get liveLipSyncEarly => 'Bunyi terlalu awal';
+
+  @override
+  String get liveLipSyncLate => 'Bunyi terlalu lewat';
+
+  @override
+  String get srcPageTitle => 'Sumber video';
+
+  @override
+  String get srcAdd => 'Tambah sumber';
+
+  @override
+  String srcCount(int n, int max) {
+    return '$n daripada $max sumber digunakan.';
+  }
+
+  @override
+  String get srcFull =>
+      'Lapan sumber sudah disimpan. Padam satu untuk menambah yang baharu.';
+
+  @override
+  String get srcEmptyTitle => 'Belum ada sumber video';
+
+  @override
+  String get srcEmptyBody =>
+      'Tambah kamera surau atau laptop untuk slaid supaya ia boleh dipilih sebelum siaran. Kamera telefon sentiasa boleh digunakan tanpa ditambah di sini.';
+
+  @override
+  String get srcNetworkNote =>
+      'Kamera dan laptop mesti berada pada Wi-Fi atau rangkaian surau yang sama dengan MAXCOM. Internet tidak diperlukan untuk siaran ke TV surau.';
+
+  @override
+  String get srcStateReady => 'Sedia';
+
+  @override
+  String get srcStateUnreachable => 'Tidak dapat dihubungi';
+
+  @override
+  String get srcStateWaitingLaptop => 'Menunggu laptop menghantar';
+
+  @override
+  String get srcStateWaitingCamera => 'Menunggu kamera menghantar';
+
+  @override
+  String get srcPickTitle => 'Apa yang anda ada?';
+
+  @override
+  String get srcPickBody =>
+      'Pilih yang paling hampir. Anda boleh menukarnya kemudian.';
+
+  @override
+  String get srcPickHint =>
+      'Tidak pasti? Cari perkataan RTSP, RTMP atau SRT dalam manual atau menu kamera.';
+
+  @override
+  String get srcKindIpCamera => 'Kamera IP atau CCTV';
+
+  @override
+  String get srcKindIpCameraSub =>
+      'MAXCOM mengambil gambar dari kamera pada rangkaian surau.';
+
+  @override
+  String get srcKindLaptop => 'Laptop atau komputer';
+
+  @override
+  String get srcKindLaptopSub =>
+      'Untuk slaid. Aplikasi siaran pada laptop menghantar gambar ke MAXCOM.';
+
+  @override
+  String get srcKindPushCamera => 'Kamera yang boleh menghantar siaran';
+
+  @override
+  String get srcKindPushCameraSub =>
+      'Salin alamat MAXCOM ke dalam menu kamera.';
+
+  @override
+  String get srcKindSrtCamera => 'Kamera yang memberi alamat SRT';
+
+  @override
+  String get srcKindSrtCameraSub => 'Salin alamat dari kamera ke MAXCOM.';
+
+  @override
+  String get srcKindNdi => 'Kamera rangkaian NDI';
+
+  @override
+  String get srcSoon => 'Akan datang';
+
+  @override
+  String get srcChange => 'Tukar';
+
+  @override
+  String get srcName => 'Nama sumber';
+
+  @override
+  String get srcNameHint =>
+      'Nama ini dipaparkan sebagai pilihan sebelum siaran.';
+
+  @override
+  String get srcNameTaken => 'Nama ini sudah digunakan.';
+
+  @override
+  String get srcOffer => 'Tawarkan sumber ini';
+
+  @override
+  String get srcSrtAddress => 'Alamat SRT';
+
+  @override
+  String get srcStepCopyAddress => 'Salin alamat ini ke aplikasi siaran';
+
+  @override
+  String get srcStepCopyKey => 'Salin kunci strim ini';
+
+  @override
+  String srcKeyNote(String name) {
+    return 'Kunci ini untuk $name sahaja. Sesiapa yang ada kunci ini pada rangkaian surau boleh menghantar gambar.';
+  }
+
+  @override
+  String get srcStepStartLaptop => 'Mula menghantar dari laptop';
+
+  @override
+  String get srcStepStartCamera => 'Mula menghantar dari kamera';
+
+  @override
+  String get srcWaitingLaptopPicture => 'Menunggu gambar dari laptop';
+
+  @override
+  String get srcWaitingCameraPicture => 'Menunggu gambar dari kamera';
+
+  @override
+  String get srcCopy => 'Salin';
+
+  @override
+  String get srcCopied => 'Disalin';
+
+  @override
+  String get srcNewKey => 'Buat kunci baharu';
+
+  @override
+  String get srcNewKeyAsk =>
+      'Kunci lama akan berhenti berfungsi serta-merta. Teruskan?';
+
+  @override
+  String get srcKeyRemade =>
+      'Kunci baharu dibuat. Salin semula ke laptop atau kamera.';
+
+  @override
+  String get srcCameraMenuSays => 'Menu kamera menyebut';
+
+  @override
+  String get srcPreferSrt => 'Jika kedua-duanya ada, pilih SRT.';
+
+  @override
+  String get srcStepCopyIntoCamera => 'Salin ke dalam menu kamera';
+
+  @override
+  String get srcAddress => 'Alamat';
+
+  @override
+  String get srcStreamId => 'ID strim';
+
+  @override
+  String get srcPassphrase => 'Kata laluan';
+
+  @override
+  String srcTestOk(String name) {
+    return 'Berjaya. MAXCOM menerima gambar dari $name.';
+  }
+
+  @override
+  String get srcHasPicture => 'Ada gambar';
+
+  @override
+  String get srcHasSound => 'Ada bunyi';
+
+  @override
+  String get srcNoSound => 'Tiada bunyi';
+
+  @override
+  String get srcNoSoundNote =>
+      'Tidak mengapa jika laptop tiada bunyi. Bunyi siaran dipilih sebelum siaran, contohnya Mikrofon MAXCOM.';
+
+  @override
+  String srcTestFailPush(String name) {
+    return 'Gagal: belum ada gambar dari $name';
+  }
+
+  @override
+  String get srcCheckLaptop => 'Semak pada laptop:';
+
+  @override
+  String get srcCheck1 => 'Aplikasi siaran sudah mula menghantar.';
+
+  @override
+  String get srcCheck2 => 'Alamat dan kunci disalin dengan tepat.';
+
+  @override
+  String get srcCheck3 => 'Laptop pada Wi-Fi surau yang sama.';
+
+  @override
+  String get srcShowAddressKey => 'Lihat alamat dan kunci';
+
+  @override
+  String get srcSaveFirstNote =>
+      'Sumber boleh disimpan dahulu dan diuji kemudian.';
+
+  @override
+  String get srcDelete => 'Padam sumber ini';
+
+  @override
+  String get srcInUse =>
+      'Sumber ini sedang digunakan dalam siaran. Hentikan siaran dahulu.';
+
+  @override
+  String get srcWrongKey => 'Ada percubaan menghantar dengan kunci yang salah.';
+
+  @override
+  String get srcRtmpAfterLive =>
+      'Sumber laptop ini boleh menghantar selepas siaran tamat.';
+
+  @override
+  String get srcRtmpPortBlocked =>
+      'Laptop belum dapat menyambung ke MAXCOM. Jalankan Semak MAXCOM pada komputer MAXCOM.';
+
+  @override
+  String get srcIdentityTitle => 'Nama, alamat dan kata laluan';
+
+  @override
+  String get srcIdentitySrtTitle => 'Nama dan alamat';
+
+  @override
+  String get srcIdentityMore => 'Juga protokol rangkaian';
+
+  @override
+  String get srcFirewallNote =>
+      'Jika laptop tidak dapat menyambung, jalankan Semak MAXCOM pada komputer MAXCOM.';
+
+  @override
+  String get srcSrtBad =>
+      'Alamat SRT tidak sah. Mulakan dengan srt://, guna alamat peribadi dan masukkan port, contohnya srt://10.168.1.60:9000.';
+
+  @override
+  String get srcDeleteAskTitle => 'Padam sumber ini?';
+
+  @override
+  String srcDeleteAskBody(String name) {
+    return '$name dipadam dari MAXCOM. Anda perlu menambahnya semula untuk menggunakannya.';
+  }
+
+  @override
+  String get srcSecretAgain => 'Kata laluan kamera perlu ditaip semula.';
+
+  @override
+  String get srcLoadFailed => 'Senarai sumber tidak dapat dimuatkan.';
+
+  @override
+  String get srcViaCloudSent =>
+      'Perubahan dihantar. MAXCOM di surau akan menggunakannya pada semakan seterusnya.';
+
+  @override
+  String get srcKeyOnlyAtSurau =>
+      'Alamat dan kunci hanya boleh dilihat apabila anda berada pada rangkaian surau.';
+
+  @override
+  String get srcSavedFirst =>
+      'Simpan sumber dahulu untuk mendapatkan alamat dan kunci.';
+
+  @override
+  String get picMain => 'Gambar utama';
+
+  @override
+  String get picPhone => 'Kamera telefon';
+
+  @override
+  String get picPhoneSub => 'Kamera belakang telefon ini';
+
+  @override
+  String get picChoose => 'Pilih';
+
+  @override
+  String get picReceived => 'Diterima';
+
+  @override
+  String get picLost => 'Terputus';
+
+  @override
+  String get picChooseMainTitle => 'Pilih gambar utama';
+
+  @override
+  String get picChooseMainBody =>
+      'TV dan YouTube bertukar bersama. Bunyi tidak berubah.';
+
+  @override
+  String get picChooseMainBodyTogether => 'TV dan YouTube bertukar bersama.';
+
+  @override
+  String picMainSoundNote(String name) {
+    return 'Bunyi kamera juga akan bertukar kepada $name.';
+  }
+
+  @override
+  String get picInUse => 'Sedang digunakan';
+
+  @override
+  String get picChangeBtn => 'Tukar gambar';
+
+  @override
+  String get picUnavailable => 'Tidak tersedia pada MAXCOM ini';
+
+  @override
+  String get picRefuseGone => 'Sumber ini sudah tiada. Pilih sumber lain.';
+
+  @override
+  String get picRefuseOff =>
+      'Sumber ini tidak ditawarkan lagi. Pilih sumber lain.';
+
+  @override
+  String get picRefuseNotSet =>
+      'Sumber ini belum disediakan. Pilih sumber lain.';
+
+  @override
+  String get picRefuseTestBusy =>
+      'Ujian sambungan kamera sedang berjalan. Cuba sebentar lagi.';
+
+  @override
+  String get picRefuseH265 =>
+      'Kamera ini menghantar H.265 dan MAXCOM tidak boleh menariknya. Tukar kamera kepada H.264.';
+
+  @override
+  String get picRefuseNotPulled =>
+      'Gambar siaran ini tidak boleh ditukar semasa siaran berjalan.';
+
+  @override
+  String get picRefuseServerDown =>
+      'Pelayan siaran MAXCOM tidak berjalan. Cuba sebentar lagi.';
+
+  @override
+  String get picRefuseFailed =>
+      'Gambar tidak dapat ditukar. Gambar lama diteruskan.';
+
+  @override
+  String get picRefuseAway =>
+      'MAXCOM tidak dapat dihubungi. Gambar lama diteruskan.';
+
+  @override
+  String get picSmall => 'Gambar kecil';
+
+  @override
+  String get picNone => 'Tiada';
+
+  @override
+  String get picNoneSub => 'Gambar utama sahaja';
+
+  @override
+  String get picAlreadyMain => 'Sudah dipilih sebagai gambar utama';
+
+  @override
+  String get picCorner => 'Kedudukan gambar kecil';
+
+  @override
+  String get picCornerTl => 'Kiri atas';
+
+  @override
+  String get picCornerTr => 'Kanan atas';
+
+  @override
+  String get picCornerBl => 'Kiri bawah';
+
+  @override
+  String get picCornerBr => 'Kanan bawah';
+
+  @override
+  String get picSwap => 'Tukar tempat';
+
+  @override
+  String get picShowSmall => 'Tunjukkan gambar kecil';
+
+  @override
+  String get picHidden => 'Disembunyikan';
+
+  @override
+  String get picSmallLostTitle => 'Gambar kecil terputus, siaran diteruskan';
+
+  @override
+  String picSmallLostBody(String name) {
+    return 'TV dan YouTube memaparkan gambar utama sahaja. Bunyi tidak terjejas. $name kembali sendiri apabila bersambung semula.';
+  }
+
+  @override
+  String get picInUseAsSmall => 'Sedang digunakan sebagai gambar kecil';
+
+  @override
+  String get picOneOnlyTitle => 'MAXCOM ini memaparkan satu gambar sahaja';
+
+  @override
+  String get picOneOnlyBody =>
+      'MAXCOM utama surau ini ialah Box Android. Untuk slaid dan penceramah serentak, MAXCOM utama perlu komputer Windows yang sesuai.';
+
+  @override
+  String get picOneOnlyBodyPc =>
+      'Komputer MAXCOM ini tidak dapat menggabungkan dua gambar.';
+
+  @override
+  String get picChooseSmallTitle => 'Pilih gambar kecil';
+
+  @override
+  String get picSmallAddWarning =>
+      'Gambar dan bunyi terhenti seketika apabila gambar kecil ditambah.';
+
+  @override
+  String liveMsgMore(int n) {
+    return 'dan $n lagi';
+  }
+
+  @override
+  String get liveMsgAllTitle => 'Perlu perhatian';
+
+  @override
+  String get liveMsgGenericTitle => 'Ada perkara yang perlu diperhatikan';
+
+  @override
+  String get liveMsgGenericBody =>
+      'MAXCOM masih menyiarkan. Buka Destinasi siaran untuk butirannya.';
+
+  @override
+  String get liveMsgPicLostTitle => 'Gambar terputus';
+
+  @override
+  String get liveMsgPicLostBody =>
+      'MAXCOM sedang menyambung semula. Siaran diteruskan dan gambar terakhir kekal dipaparkan.';
+
+  @override
+  String get liveMsgPipTitle => 'Dua gambar dihentikan, siaran diteruskan';
+
+  @override
+  String get liveMsgPipBody =>
+      'MAXCOM tidak dapat menggabungkan dua gambar. TV dan YouTube memaparkan gambar utama sahaja.';
+
+  @override
+  String get srcFindManual => 'Tidak jumpa kamera anda?';
+
+  @override
+  String get srcFindManualSub =>
+      'Pilih jenis sumber dan masukkan alamatnya sendiri.';
+
+  @override
+  String get srcLegacyUpdate => 'Kemas kini MAXCOM';
+
+  @override
+  String get srcLegacyOldBody =>
+      'MAXCOM ini belum boleh menyimpan beberapa sumber video. Kamera yang disimpan masih digunakan dalam siaran. Kemas kini MAXCOM untuk menambah atau menukar kamera.';
+
+  @override
+  String get srcLegacyCloudBody =>
+      'Kamera ini ditukar apabila telefon berada pada Wi-Fi surau. Sambungan jauh hanya menunjukkannya.';
+
+  @override
+  String get srcLegacyNone => 'Belum ada kamera disimpan';
 }

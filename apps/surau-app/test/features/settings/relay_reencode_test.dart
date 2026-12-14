@@ -17,7 +17,7 @@ Widget _wrap(Widget child, {Locale locale = const Locale('ms')}) => MaterialApp(
   home: Scaffold(body: SingleChildScrollView(child: child)),
 );
 
-const _note = 'Kod semula tidak disokong pada kotak ini. Gunakan Salin terus.';
+const _note = 'Kod semula tidak disokong pada MAXCOM ini. Gunakan Salin terus.';
 
 Widget _cards({
   required String value,
@@ -125,7 +125,7 @@ void main() {
     );
     expect(
       s.settingsReencodeUnsupported,
-      'Re-encode is not supported on this box. Use Copy as is.',
+      'Re-encode is not supported on this MAXCOM. Use Copy as is.',
     );
     await tester.pumpWidget(
       _wrap(
@@ -159,6 +159,36 @@ void main() {
         ),
       );
       expect(find.text(_note), findsOneWidget);
+    },
+    skip: !kOpsBuild,
+  );
+
+  // 2026.12.1: the Box's capability level gives the reason, and a feature above the level is never offered then refused.
+  testWidgets(
+    'a capability reason greys "Kod semula" with that reason, even when the live status said it could (ops build)',
+    (tester) async {
+      const reason = 'Kod semula tidak tersedia. Semasa ujian, Box ini tidak dapat mengekod video dengan cukup pantas. Gunakan Salin terus.';
+      final picked = <String>[];
+      final feature = reg.features.firstWhere((f) => f.key == 'liveYoutube');
+      await tester.pumpWidget(
+        _wrap(
+          SettingsForm(
+            feature: feature,
+            values: const {'relayVideo': 'copy'},
+            errors: const {},
+            onChanged: (k, v) => picked.add('$v'),
+            lanjutanVisible: true,
+            relayReencode: true,
+            relayReencodeReason: reason,
+          ),
+        ),
+      );
+      expect(find.text(reason), findsOneWidget);
+      expect(find.text(_note), findsNothing, reason: 'the reason replaces the general note');
+      await tester.ensureVisible(find.byKey(const ValueKey('setting-relayVideo-reencode')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('setting-relayVideo-reencode')));
+      expect(picked, isEmpty);
     },
     skip: !kOpsBuild,
   );

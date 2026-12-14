@@ -405,52 +405,6 @@ void main() {
     expect(pub.current.endReason, isNull);
   });
 
-  test('the clap test is forwarded and its phases follow the plugin', () async {
-    await pub.prepare(
-      const PublisherConfig(video: VideoSourceKind.external, camera: cam),
-    );
-    calls.clear();
-    await pub.clapCapture();
-    await event({'type': 'clap', 'state': 'capturing'});
-    expect(pub.current.clap, ClapPhase.capturing);
-    await event({'type': 'clap', 'state': 'ready'});
-    expect(pub.current.clap, ClapPhase.ready);
-    await pub.clapReplay(650);
-    await event({'type': 'clap', 'state': 'replaying'});
-    await pub.clapOffset(700);
-    await pub.setAvOffset(700);
-    await pub.clapStop();
-    await event({'type': 'clap', 'state': 'idle'});
-    expect(calls.map((c) => c.method).toList(), [
-      'clapCapture',
-      'clapReplay',
-      'clapOffset',
-      'setAvOffset',
-      'clapStop',
-    ]);
-    expect(calls[1].arguments, 650);
-    expect(calls[2].arguments, 700);
-    expect(calls[3].arguments, 700);
-    expect(pub.current.clap, ClapPhase.idle);
-  });
-
-  test('a clap refusal is a reason code', () async {
-    await pub.prepare(
-      const PublisherConfig(video: VideoSourceKind.external, camera: cam),
-    );
-    replies['clapCapture'] = PlatformException(code: 'camera_has_audio');
-    await expectLater(
-      pub.clapCapture(),
-      throwsA(
-        isA<PublisherException>().having(
-          (e) => e.code,
-          'code',
-          'camera_has_audio',
-        ),
-      ),
-    );
-  });
-
   test(
     'start still sends the same arguments with an external camera',
     () async {

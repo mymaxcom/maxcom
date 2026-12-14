@@ -10,6 +10,8 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import my.maxcom.app.NotificationTexts
+import my.maxcom.app.NotificationTextsStore
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
@@ -122,6 +124,7 @@ class LiveChannel private constructor(
             // The app learned the box's session id after the engine started.
             "setSession" -> {
                 LiveService.session.setSessionId(call.argument<String>("sessionId") ?: "")
+                if (engine.live) engine.sessionIdKnown(call.argument<String>("sessionId"))
                 result.success(null)
             }
             // B7: the picture brightness setting (`auto`, `normal`, `bright`, `brighter`); anything else is `auto`.
@@ -139,6 +142,13 @@ class LiveChannel private constructor(
                 if (err != null) result.error(err, null, null) else result.success(null)
             }
             "sessionRecordings" -> result.success(engine.sessionRecordings())
+            // Audit 2 H4: the recordings of lives the app never filed (session id to names), and the app's word that
+            // it filed one.
+            "pendingRecordings" -> result.success(engine.pendingRecordings())
+            "claimRecordings" -> {
+                engine.claimRecordings(call.argument<String>("sessionId"))
+                result.success(null)
+            }
             "switchCamera" -> { engine.switchCamera(); result.success(null) }
             "setPortrait" -> { engine.reframe(); result.success(null) }
             "setMuted" -> {
@@ -177,16 +187,6 @@ class LiveChannel private constructor(
                 engine.setAvOffsetMs((call.arguments as? Number)?.toInt() ?: 0)
                 result.success(null)
             }
-            "clapCapture" -> {
-                val err = engine.clapCapture()
-                if (err != null) result.error(err, null, null) else result.success(null)
-            }
-            "clapReplay" -> {
-                val err = engine.clapReplay((call.arguments as? Number)?.toInt() ?: 0)
-                if (err != null) result.error(err, null, null) else result.success(null)
-            }
-            "clapOffset" -> { engine.clapOffset((call.arguments as? Number)?.toInt() ?: 0); result.success(null) }
-            "clapStop" -> { engine.clapStop(); result.success(null) }
             // The microphones the system offers now (the Live tab reads this every few seconds to notice a plugged-in one).
             "audioInputs" -> result.success(audioInputs())
             // Which microphone the live records from: a `type:product` id, "own" or null (automatic). Reasons only.
@@ -329,6 +329,15 @@ class LiveChannel private constructor(
         if (engine.live) {
             // The engine already runs a live (the screen came back): nothing is started twice.
             result.error("already_live", null, null)
+            return
+        }
+        // The words of the notification, in the language chosen in the app: kept before the service draws it.
+        NotificationTexts.fromMap(call.argument<Map<String, Any?>>("notificationTexts"))?.let {
+            NotificationTextsStore.save(activity.applicationContext, it)
+        }
+        // A start the engine refuses at once never starts the service (audit 2 M9).
+        engine.startRefusal(srt, rtmps, rec)?.let {
+            result.error(it, null, null)
             return
         }
         // The foreground service first: the camera and microphone must be held by it.

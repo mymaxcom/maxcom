@@ -11,7 +11,7 @@
     5 launcher and box-config.json        6 data folder (+ migration with -MigrateFrom)
     7 certificates                        8 firewall rule for HTTPS
     9 tasks, Start menu, Apps entry      10 power settings
-   11 start the box and run Semak MAXCOM
+   11 measure what the box can do (while it is stopped), start the box and run Semak MAXCOM
   Running it twice with the same answers changes nothing the second time (each step says OK ... sudah siap).
   A step that fails stops the setup with its name; run it again to continue.
 
@@ -29,7 +29,10 @@
 .PARAMETER HttpsPort    LAN HTTPS port (default 8443).
 .PARAMETER Port         Loopback HTTP port (default 8787).
 .PARAMETER Kiosk        khas (starts at logon), kongsi (Start menu shortcut only) or tiada.
-.PARAMETER KioskUser    Windows account that shows the kiosk screen (mode khas).
+.PARAMETER KioskUser    Windows account that shows the kiosk screen (mode khas). Without it and without a saved one:
+                       the console user, else the Windows autologon user. The account that runs setup is taken only
+                       when a person is at the setup (console questions or a visible wizard).
+.PARAMETER Silent       Given by the installer on a silent run: nobody is watching the wizard.
 .PARAMETER Power        kotak (never sleep on mains power) or kekal (change nothing).
 .PARAMETER MigrateFrom  Data folder of a hand-run box to move into the installed layout.
 .PARAMETER StopPid      PID of the hand-run box to stop (needed with -Yes and -MigrateFrom when it runs).
@@ -37,6 +40,8 @@
 .PARAMETER BundleDir    The setup bundle folder (default: the parent of this script's folder).
 .PARAMETER PinsFile     release-pins.json (default: next to the setup scripts).
 .PARAMETER NewRoot      Allow a new root certificate when the data came from another PC.
+.PARAMETER KeepRoot     SHA-1 thumbprint (40 hex) of the root certificate in the data folder, given once by the operator to
+                       confirm that a root made on another PC is theirs, so the saved box certificate can be kept.
 .PARAMETER Yes          Do not ask; use the given answers, the saved ones or the defaults.
 .PARAMETER Lang         ms, en or ar: the language of the Start menu names (saved; default the saved one, else ms).
 .PARAMETER Wizard       Called by the graphical installer: never asks anything (same answers as -Yes), no pause at the end,
@@ -52,6 +57,7 @@ param(
   [ValidateRange(1, 65535)][int]$Port = 8787,
   [ValidateSet('khas', 'kongsi', 'tiada')][string]$Kiosk = '',
   [string]$KioskUser = '',
+  [switch]$Silent,
   [ValidateSet('kotak', 'kekal')][string]$Power = '',
   [string]$MigrateFrom = '',
   [int]$StopPid = 0,
@@ -59,6 +65,7 @@ param(
   [string]$BundleDir = '',
   [string]$PinsFile = '',
   [switch]$NewRoot,
+  [string]$KeepRoot = '',
   [switch]$DryRun,
   [switch]$LayoutOnly,
   [switch]$Yes,
@@ -74,6 +81,7 @@ Import-Module -Name (Join-Path $PSScriptRoot 'MaxcomSetup.psm1') -Global -Force 
 $script:S = @{}
 $script:Dirty = $false
 $script:TaskDisabled = $false
+$script:RootKeyElsewhere = $false
 $script:LastScriptOutput = @()
 $script:OldBoxStopped = $false
 $script:Failed = $false
@@ -88,6 +96,9 @@ $script:MicFailed = $false
 $script:FailReason = ''
 $script:FailMsg = ''
 $script:PreflightFirst = ''
+$script:CapLevel = ''
+$script:CapText = ''
+$script:CapTimeoutSec = 0
 $script:StepNames = @(
   '1 salin-persediaan', '2 henti-kotak', '3 runtime-alat', '4 keluaran', '5 konfigurasi', '6 folder-data',
   '7 sijil', '8 tembok-api', '9 tugas', '10 kuasa', '11 mula-semak'
@@ -212,11 +223,54 @@ function Skip-MarkedStep([int]$Index, [string]$Why) {
 
 function Get-ConsoleUser {
   # The user signed in at the console (not the account that runs setup), when it fits the account pattern; else ''.
+  # Tests name the account instead ('-' = nobody); honoured with -LayoutOnly only, which registers no task.
+  if ($script:S.LayoutOnly -and $env:MAXCOM_TEST_CONSOLE_USER) {
+    if ($env:MAXCOM_TEST_CONSOLE_USER -eq '-') { return '' }
+    return $env:MAXCOM_TEST_CONSOLE_USER
+  }
   try {
     $u = [string](Get-CimInstance -ClassName Win32_ComputerSystem -ErrorAction Stop).UserName
     if ($u -match '^[A-Za-z0-9 ._$-]{1,64}(\\[A-Za-z0-9 ._$-]{1,64})?$') { return $u }
   } catch { }
   return ''
+}
+
+function Test-LocalAccount([string]$Name) {
+  try {
+    $f = "LocalAccount=True AND Name='" + $Name.Replace("'", '') + "'"
+    return (@(Get-CimInstance -ClassName Win32_UserAccount -Filter $f -ErrorAction Stop | Where-Object { -not $_.Disabled }).Count -gt 0)
+  } catch { return $false }
+}
+
+function Get-AutoLogonUser($Winlogon) {
+  # The account Windows signs in by itself at start (the screen of a kiosk PC), as COMPUTER\name, when automatic sign-in
+  # is on and it is an enabled local account; else ''.
+  if ($null -eq $Winlogon -or [string]$Winlogon.AutoAdminLogon -ne '1') { return '' }
+  $name = [string]$Winlogon.DefaultUserName
+  $domain = [string]$Winlogon.DefaultDomainName
+  if ($name -match '^([^\\]+)\\([^\\]+)$') { $domain = $Matches[1]; $name = $Matches[2] }
+  if (@('', '.', $env:COMPUTERNAME) -notcontains $domain) { return '' }
+  if ($name -notmatch '^[A-Za-z0-9 ._$-]{1,64}$' -or -not (Test-LocalAccount $name)) { return '' }
+  return "$env:COMPUTERNAME\$name"
+}
+
+function Get-DefaultKioskUser {
+  $u = Get-ConsoleUser
+  if ($u -ne '') { return $u }
+  if ($script:S.LayoutOnly -and $env:MAXCOM_TEST_AUTOLOGON_USER) {
+    if ($env:MAXCOM_TEST_AUTOLOGON_USER -eq '-') { return '' }
+    return $env:MAXCOM_TEST_AUTOLOGON_USER
+  }
+  $w = $null
+  try { $w = Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon' -ErrorAction Stop } catch { }
+  return (Get-AutoLogonUser $w)
+}
+
+function Get-KioskTaskAction([string]$Kiosk, [string]$User, [bool]$TaskThere) {
+  # 'register', 'remove' or 'none'. A dedicated PC with no known account keeps whatever task it has.
+  if ($Kiosk -eq 'khas') { if ($User -ne '') { return 'register' } else { return 'none' } }
+  if ($TaskThere) { return 'remove' }
+  return 'none'
 }
 
 function Get-ReliableBoxName {
@@ -575,6 +629,7 @@ function Read-ExistingConfigEnv([string]$Path) {
 function Resolve-Inputs {
   $S = $script:S
   $S.Dry = $DryRun.IsPresent
+  if ($KeepRoot -ne '' -and $KeepRoot -notmatch '^[0-9A-Fa-f]{40}$') { throw 'GAGAL: -KeepRoot mesti cap jari SHA-1 sijil akar (40 aksara heksadesimal)' }
   $S.LayoutOnly = $LayoutOnly.IsPresent
   $S.Yes = ($Yes.IsPresent -or $Wizard.IsPresent)
   $rootIn = $InstallRoot
@@ -619,13 +674,29 @@ function Resolve-Inputs {
   if ($v -eq '' -and $null -ne $st -and $st.ip) { $v = [string]$st.ip }
   $ips = @()
   try { $ips = @(Get-PrivateIPv4) } catch { $ips = @() }
+  # A saved address the PC no longer has (new lease, new router, cable instead of Wi-Fi) is found again, or every later
+  # upgrade by winget would stop at the pre-check. Step 7 renews the certificate for the new address. A given -Ip is kept.
+  # Only an address of an adapter WITH a default gateway replaces it (a virtual switch without one must not win while the
+  # real network is down); with none the saved address is kept, a NOTA is printed and the run goes on. Nothing is asked.
+  $keptSaved = $false
+  if ($Ip -eq '' -and $v -ne '' -and $v -ne '127.0.0.1' -and $ips.Count -gt 0 -and $ips -notcontains $v) {
+    $gwIps = @()
+    try { $gwIps = @(Get-PrivateIPv4 -GatewayOnly) } catch { $gwIps = @() }
+    if ($gwIps.Count -gt 0) {
+      Write-Host "NOTA: alamat tersimpan $v tiada lagi pada PC ini; alamat PC ini dikesan semula"
+      $v = $gwIps[0]
+    } else {
+      Write-Host "NOTA: alamat tersimpan $v tiada lagi pada PC ini dan tiada penyesuai rangkaian dengan pintu masuk lalai; alamat tersimpan $v dikekalkan"
+      $keptSaved = $true
+    }
+  }
   if ($v -eq '') {
     if ($ips.Count -eq 0) {
       if ($S.LayoutOnly -or $S.Dry) { $v = '127.0.0.1' } else { throw 'GAGAL: tiada alamat IPv4 persendirian dijumpai pada PC ini; sambungkan ke rangkaian surau atau beri -Ip' }
     } elseif ($S.Ask -and $ips.Count -gt 1) {
       Write-Host 'Alamat PC ini pada rangkaian:'
       for ($i = 0; $i -lt $ips.Count; $i++) { Write-Host ("  {0}) {1}" -f ($i + 1), $ips[$i]) }
-      $pick = Read-Line 'Pilih nombor alamat untuk kotak MAXCOM' '1'
+      $pick = Read-Line 'Pilih nombor alamat untuk MAXCOM' '1'
       if ($pick -notmatch '^[0-9]+$' -or [int]$pick -lt 1 -or [int]$pick -gt $ips.Count) { throw "GAGAL: pilihan tidak sah: $pick" }
       $v = $ips[[int]$pick - 1]
     } else { $v = $ips[0] }
@@ -633,7 +704,7 @@ function Resolve-Inputs {
   $addr = $null
   if ($v -notmatch '^[0-9]{1,3}(\.[0-9]{1,3}){3}$' -or -not [System.Net.IPAddress]::TryParse($v, [ref]$addr)) { throw "GAGAL: alamat IP tidak sah: $v" }
   $S.Ip = $v
-  $S.IpOnThisPc = ($ips -contains $v) -or ($v -eq '127.0.0.1')
+  $S.IpOnThisPc = ($ips -contains $v) -or ($v -eq '127.0.0.1') -or $keptSaved
 
   # kiosk
   $v = $Kiosk
@@ -647,15 +718,24 @@ function Resolve-Inputs {
   if (@('khas', 'kongsi', 'tiada') -notcontains $v) { throw "GAGAL: jenis skrin mesti khas, kongsi atau tiada: $v" }
   $S.Kiosk = $v
   $S.KioskUser = ''
+  # named by a person on this run (-KioskUser or typed): an unusable name then stops the setup instead of being skipped
+  $S.KioskNamed = ($KioskUser -ne '')
   if ($v -eq 'khas') {
     $u = $KioskUser
     if ($u -eq '' -and $null -ne $st -and $st.kioskUser) { $u = [string]$st.kioskUser }
     if ($u -eq '') {
-      $def = Get-ConsoleUser
-      if ($def -eq '') { $def = "$env:USERDOMAIN\$env:USERNAME" }
-      if ($S.Ask) { $u = Read-Line 'Akaun Windows yang menunjukkan skrin (bukan pentadbir)' $def } else { $u = $def }
+      $def = Get-DefaultKioskUser
+      # The account that runs setup is the screen account only when a person is here to see that: asked at the console,
+      # or a visible wizard. Never on a silent or unattended run (SSH, winget, a management tool).
+      if ($def -eq '' -and ($S.Ask -or ($Wizard -and -not $Silent))) {
+        $def = "$env:USERDOMAIN\$env:USERNAME"
+        Write-Host "NOTA: tiada pengguna konsol atau log masuk automatik; akaun skrin ialah akaun yang memasang: $def"
+      }
+      if ($S.Ask) { $u = Read-Line 'Akaun Windows yang menunjukkan skrin (bukan pentadbir)' $def; $S.KioskNamed = $true } else { $u = $def }
     }
-    if ($u -notmatch '^[A-Za-z0-9 ._$-]{1,64}(\\[A-Za-z0-9 ._$-]{1,64})?$') { throw "GAGAL: akaun skrin tidak sah: $u" }
+    if ($u -eq '') {
+      Write-Host 'AMARAN: tiada akaun skrin dikesan (tiada sesiapa log masuk di PC ini dan tiada log masuk automatik). MAXCOM dipasang tanpa tugas skrin. Log masuk dengan akaun skrin dan jalankan pemasang sekali lagi, atau beri -KioskUser (pemasang: /KIOSKUSER=PC\nama).'
+    } elseif ($u -notmatch '^[A-Za-z0-9 ._$-]{1,64}(\\[A-Za-z0-9 ._$-]{1,64})?$') { throw "GAGAL: akaun skrin tidak sah: $u" }
     $S.KioskUser = $u
   }
 
@@ -735,6 +815,23 @@ function Get-PortProblems {
   return $out
 }
 
+# TCP 1935 (RTMP in) is needed only by an RTMP video source, and most boxes have none. So another program on it is
+# a note in the pre-check, never a problem that stops an install or an update. The live tools' own MediaMTX is no note.
+function Get-RtmpPortNotes {
+  $S = $script:S
+  $P = $S.P
+  $out = @()
+  foreach ($o in @(Get-PortOwner 1935)) {
+    $mtxPath = ''
+    $cim1 = Get-CimInstance -ClassName Win32_Process -Filter "ProcessId = $($o.Pid)" -ErrorAction SilentlyContinue
+    if ($null -ne $cim1) { $mtxPath = [string]$cim1.ExecutablePath }
+    if ($o.Name -eq 'mediamtx.exe' -and $mtxPath -ne '' -and $mtxPath.StartsWith($P.LiveTools + '\', [System.StringComparison]::OrdinalIgnoreCase)) { continue }
+    if ($S.MigrateFrom -ne '' -and $o.Name -eq 'mediamtx.exe') { continue }
+    $out += "port TCP 1935 digunakan oleh PID $($o.Pid) ($($o.Name)); pemasangan diteruskan, hanya sumber video RTMP memerlukan port ini"
+  }
+  return $out
+}
+
 function Invoke-Preflight {
   $S = $script:S
   $P = $S.P
@@ -761,6 +858,7 @@ function Invoke-Preflight {
       $drive = New-Object System.IO.DriveInfo(([System.IO.Path]::GetPathRoot($P.InstallRoot)))
       if ($drive.AvailableFreeSpace -lt 2GB) { [void]$probs.Add('ruang kosong kurang daripada 2 GB pada pemacu pemasangan') }
     } catch { [void]$probs.Add("ruang kosong tidak dapat disemak: $($_.Exception.Message)") }
+    foreach ($n in @(Get-RtmpPortNotes)) { [void]$warns.Add($n) }
     $pp = @(Get-PortProblems)
     foreach ($m in $pp) {
       if ($S.Dry) { [void]$warns.Add("$m (pemasangan sebenar akan GAGAL)") } else { [void]$probs.Add($m) }
@@ -793,17 +891,56 @@ function Invoke-Preflight {
           $oldStore = [string]$om.store
           if ($oldStore -eq 'LocalMachine') { $keyOk = (Test-RootKeyPresent (Join-Path $S.MigrateFrom 'pki\root-ca.cer')) }
         } catch { $keyOk = $false }
-        if (-not $keyOk) {
-          Write-Host 'AMARAN: kunci sijil akar kotak lama tiada di PC ini (sijil disimpan di akaun pengguna atau di PC lain).'
+        $keep = $null
+        if (-not $keyOk -and -not $NewRoot.IsPresent) { $keep = Get-KeepableBoxCertificate $S.MigrateFrom $S.Ip (Get-KeepAnchors) }
+        if ($null -ne $keep -and $keep.Reason -eq '') {
+          Write-Host ("NOTA: kunci sijil akar MAXCOM lama tiada di PC ini, tetapi sijil kotak masih sah untuk {0} hingga {1}: dikekalkan, telefon dan iPad tidak perlu didaftar semula. Sijil ini tidak boleh diperbaharui di PC ini." -f $S.Ip, $keep.NotAfter.ToString('yyyy-MM-dd'))
+          $w = Get-KeepExpiryWarning $keep.NotAfter (Get-Date)
+          if ($w -ne '') { Write-Host $w }
+        } elseif (-not $keyOk) {
+          Write-Host 'AMARAN: kunci sijil akar MAXCOM lama tiada di PC ini (sijil disimpan di akaun pengguna atau di PC lain).'
+          if ($null -ne $keep) { Write-Host ('  ' + (Get-KeepReasonText $keep.Reason $keep.Thumbprint)) }
           Write-Host '  Sijil akar BAHARU akan diperlukan: semua telefon dan iPad perlu didaftar semula.'
-          if (-not $NewRoot.IsPresent) { [void]$probs.Add('sijil akar kotak lama tidak boleh digunakan di PC ini; tiada apa dihentikan. Jalankan semula dengan -NewRoot jika anda bersetuju semua telefon didaftar semula.') }
+          if (-not $NewRoot.IsPresent) { [void]$probs.Add('sijil akar MAXCOM lama tidak boleh digunakan di PC ini; tiada apa dihentikan. Jalankan semula dengan -NewRoot jika anda bersetuju semua telefon didaftar semula.') }
         }
       }
     }
+  } elseif (-not $S.LayoutOnly -and (Test-Path -LiteralPath (Join-Path $P.DataDir 'pki\box-ca.json') -PathType Leaf)) {
+    # A plain upgrade or reinstall over an existing data folder: the same rule, checked before anything is stopped (step 7
+    # would otherwise fail after the box was already stopped). A still-valid saved box certificate is kept, so no new root.
+    $keyOk = $false
+    try {
+      $dm = Get-Content -LiteralPath (Join-Path $P.DataDir 'pki\box-ca.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+      if ([string]$dm.store -eq 'LocalMachine') { $keyOk = (Test-RootKeyPresent (Join-Path $P.DataDir 'pki\root-ca.cer')) }
+    } catch { $keyOk = $false }
+    if (-not $keyOk -and -not $NewRoot.IsPresent) {
+      $keep = Get-KeepableBoxCertificate $P.DataDir $S.Ip (Get-KeepAnchors)
+      if ($keep.Reason -eq '') {
+        Write-Host ("NOTA: kunci sijil akar tiada di PC ini (data dari PC lain). Sijil kotak masih sah untuk {0} hingga {1}: dikekalkan, telefon dan iPad tidak perlu didaftar semula." -f $S.Ip, $keep.NotAfter.ToString('yyyy-MM-dd'))
+        $w = Get-KeepExpiryWarning $keep.NotAfter (Get-Date)
+        if ($w -ne '') { Write-Host $w }
+      } else {
+        Write-Host 'AMARAN: kunci sijil akar MAXCOM tiada di PC ini dan sijil kotak yang disimpan tidak boleh dikekalkan.'
+        Write-Host ('  ' + (Get-KeepReasonText $keep.Reason $keep.Thumbprint))
+        Write-Host '  Sijil akar BAHARU akan diperlukan: semua telefon dan iPad perlu didaftar semula.'
+        [void]$probs.Add('sijil akar MAXCOM tidak boleh digunakan di PC ini; tiada apa dihentikan. Jalankan semula dengan -NewRoot jika anda bersetuju semua telefon didaftar semula.')
+      }
+    }
   }
-  if ($S.Kiosk -eq 'khas' -and $S.KioskUser -ne '' -and -not $S.LayoutOnly) {
-    # The kiosk user is checked again by install-kiosk-task.ps1 (it refuses system and administrator accounts).
-    $null = $S.KioskUser
+  if ($S.Kiosk -eq 'khas' -and $S.KioskUser -ne '' -and (-not $S.LayoutOnly -or $env:MAXCOM_TEST_CHECK_ACCOUNT -eq '1')) {
+    # Checked before anything is stopped or saved, with the rule install-kiosk-task.ps1 applies again at step 9. An account
+    # named on this run is refused. A recorded one that was since deleted or renamed must not fail an upgrade (silent and
+    # winget runs have nobody to ask): it is dropped, so no kiosk task is registered and the check at the end warns.
+    # Tests set MAXCOM_TEST_CHECK_ACCOUNT=1 to run this with -LayoutOnly, which otherwise skips it.
+    $why = Get-MaxcomKioskAccountProblem $S.KioskUser
+    if ($why -ne '' -and -not $S.KioskNamed) {
+      [void]$warns.Add("akaun skrin yang direkodkan tidak boleh digunakan lagi: $($S.KioskUser) (dipadam, dinamakan semula atau bukan akaun pengguna). MAXCOM dipasang tanpa tugas skrin. Jalankan pemasang sekali lagi dengan -KioskUser (pemasang: /KIOSKUSER=PC\nama).")
+      $S.KioskUser = ''
+    } elseif ($why -eq 'tiada') {
+      [void]$probs.Add("akaun skrin tidak dijumpai pada PC ini: $($S.KioskUser); tiada apa dihentikan atau disimpan. Semak ejaan nama, kemudian jalankan semula dengan -KioskUser (pemasang: /KIOSKUSER=PC\nama).")
+    } elseif ($why -eq 'bukan') {
+      [void]$probs.Add("akaun skrin tidak sesuai (akaun sistem atau kumpulan): $($S.KioskUser); tiada apa dihentikan atau disimpan. Jalankan semula dengan -KioskUser (pemasang: /KIOSKUSER=PC\nama) untuk akaun pengguna.")
+    }
   }
   foreach ($w in $warns) { Write-Host "AMARAN pra-semak: $w" }
   if ($probs.Count -gt 0) {
@@ -913,19 +1050,40 @@ function Step-StopBox {
   return $true
 }
 
+# True when the live firewall is as this release wants it: one rule "MAXCOM Live RTMP", and the admin-only
+# repair copy equal to the shipped ensure-live-firewall.ps1. A box installed before the RTMP rule fails this,
+# so an update runs the live tools installer once, which adds the rule and refreshes the copy.
+function Test-LiveFirewallCurrent {
+  $P = $script:S.P
+  $rule = @(Get-NetFirewallRule -DisplayName 'MAXCOM Live RTMP' -ErrorAction SilentlyContinue)
+  if ($rule.Count -ne 1) { return $false }
+  $src = Join-Path $P.Bin 'ensure-live-firewall.ps1'
+  if (-not (Test-Path -LiteralPath $src -PathType Leaf)) { return $false }
+  if (-not (Test-Path -LiteralPath $P.FirewallCopy -PathType Leaf)) { return $false }
+  return ((Get-Sha256Of $src) -eq (Get-Sha256Of $P.FirewallCopy))
+}
+
 function Step-RuntimeTools {
   $S = $script:S
   $ch = $false
   if (-not (Test-NodeCurrent)) { Stop-BoxIfRunning; Install-Node; $ch = $true }
   if (-not $S.LayoutOnly) {
-    if (-not (Test-ToolsCurrent)) {
-      Stop-BoxIfRunning
+    $toolsOk = Test-ToolsCurrent
+    if (-not $toolsOk -or -not (Test-LiveFirewallCurrent)) {
+      # the Box runs on the tools only when they are replaced; a firewall rule or its repair copy alone needs no stop
+      if (-not $toolsOk) { Stop-BoxIfRunning }
       $t = Get-ToolArgs
       $args1 = @(
         '-Dest', $t.Dest, '-MediamtxVersion', $t.MtxVersion, '-MediamtxSha256', $t.MtxSha,
         '-FfmpegUrl', $t.FfUrl, '-FfmpegSha256', $t.FfSha, '-SourceDir', (Join-Path $S.BundleDir 'payload')
       )
-      [void](Invoke-SetupScript 'install-live-tools.ps1' $args1)
+      if ($toolsOk) {
+        # only the firewall rule or its repair copy is stale: a failure here is a warning, the update goes on
+        try { [void](Invoke-SetupScript 'install-live-tools.ps1' $args1) }
+        catch { Write-Host "AMARAN: peraturan tembok api MAXCOM Live RTMP tidak dapat ditetapkan ($($_.Exception.Message)); kemas kini diteruskan. Jalankan Pasang MAXCOM sekali lagi sebagai pentadbir." }
+      } else {
+        [void](Invoke-SetupScript 'install-live-tools.ps1' $args1)
+      }
       $ch = $true
     }
   }
@@ -1029,11 +1187,11 @@ function Step-Config {
 
 function Read-OldBoxFacts($Lines) {
   # migrate-data.ps1 prints the old box's command line before it stops the box ("arahan: ...") and
-  # "SET henti kotak lama" once it has. Kept so a later failure can say how to start the old box again.
+  # "SET henti MAXCOM lama" once it has. Kept so a later failure can say how to start the old box again.
   foreach ($l in @($Lines)) {
     $t = [string]$l
     if ($t -match '^\s*arahan: (.+)$') { $script:OldBoxCmd = $Matches[1].Trim() }
-    if ($t -match 'SET henti kotak lama') { $script:OldBoxStopped = $true }
+    if ($t -match 'SET henti MAXCOM lama') { $script:OldBoxStopped = $true }
   }
 }
 
@@ -1049,9 +1207,9 @@ function Restore-AfterFailure {
     }
   }
   if ($script:Failed -and $script:OldBoxStopped) {
-    Write-Host 'Kotak lama (jalan dengan tangan) telah dihentikan oleh persediaan ini. Folder datanya TIDAK diubah.'
+    Write-Host 'MAXCOM lama (dijalankan secara manual) telah dihentikan oleh persediaan ini. Folder datanya TIDAK diubah.'
     if ($script:OldBoxCmd -ne '') {
-      Write-Host '  Untuk menghidupkannya semula, dari folder kotak lama jalankan:'
+      Write-Host '  Untuk menghidupkannya semula, dari folder MAXCOM lama jalankan:'
       Write-Host "  $($script:OldBoxCmd)"
     } else {
       Write-Host '  Hidupkan semula dengan cara biasa anda memulakannya.'
@@ -1102,6 +1260,174 @@ function Test-RootKeyPresent([string]$RootCer) {
   return ($m.Count -gt 0)
 }
 
+# The thumbprints the operator's own records accept as "our root": the one recorded in install.json (admin-only install
+# folder, never the data folder) and the one given once with -KeepRoot.
+function Get-KeepAnchors {
+  $r = @()
+  $rec = Get-StateValue 'rootThumbprint'
+  if ($null -ne $rec -and [string]$rec -ne '') { $r += [string]$rec }
+  if ($KeepRoot -ne '') { $r += $KeepRoot }
+  return $r
+}
+
+# Plain Bahasa Malaysia sentence (ASCII) for a refusal reason of Get-KeepableBoxCertificate.
+function Get-KeepReasonText([string]$Reason, [string]$Thumbprint) {
+  switch ($Reason) {
+    'missing' { return 'Fail sijil tiada (pki\box-ca.json, pki\root-ca.cer, pki\box-leaf.cer atau secret\box.pfx).' }
+    'link' { return 'Folder atau fail sijil ialah pautan (reparse point), bukan fail sebenar.' }
+    'meta' { return 'pki\box-ca.json tidak boleh dibaca.' }
+    'ip' { return 'Sijil kotak dibuat untuk alamat IP lain.' }
+    'account' { return 'Sijil kotak dibuat untuk akaun perkhidmatan lain.' }
+    'root_unknown' { return ('Sijil akar dalam data (cap jari {0}) tidak sama dengan yang direkodkan di PC ini. Jika data ini memang dipindahkan dari kotak surau anda, jalankan sekali dengan -KeepRoot {0} (atau /KEEPROOT={0} pada fail pemasangan).' -f $Thumbprint) }
+    'root_form' { return 'Sijil akar bukan sijil CA yang ditandatangani sendiri.' }
+    'time' { return 'Sijil kotak belum sah atau sudah tamat tempoh.' }
+    'chain' { return 'Sijil kotak tidak bersambung dengan sijil akar yang disimpan.' }
+    'leaf_form' { return 'Sijil kotak tidak mengandungi alamat IP ini atau tidak sah untuk pelayan.' }
+    'pfx' { return 'secret\box.pfx tidak sepadan dengan sijil kotak.' }
+    default { return 'Sijil kotak yang disimpan tidak boleh dikekalkan.' }
+  }
+}
+
+# Warning line when a kept certificate has fewer than 60 days left (it cannot be renewed on this PC), else ''.
+function Get-KeepExpiryWarning([datetime]$NotAfter, [datetime]$Now) {
+  $days = [int][Math]::Floor(($NotAfter - $Now).TotalDays)
+  if ($days -ge 60) { return '' }
+  return ('AMARAN: sijil kotak tamat dalam {0} hari ({1}) dan tidak boleh diperbaharui di PC ini: rancang sijil akar baharu sekarang.' -f $days, $NotAfter.ToString('yyyy-MM-dd'))
+}
+
+# IPv4/IPv6 addresses in a SubjectAlternativeName extension, read from the raw DER (GeneralNames: a SEQUENCE of tagged
+# values, iPAddress is context tag 7). The text form of the extension is translated by Windows, so it is not parsed.
+function Get-SanIpAddresses([byte[]]$Raw) {
+  $r = @()
+  $pos = 0
+  $end = $Raw.Length
+  if ($end -lt 2 -or $Raw[0] -ne 0x30) { return $r }
+  $lb = [int]$Raw[1]
+  if ($lb -lt 0x80) { $pos = 2 }
+  else { $n = $lb -band 0x7F; $pos = 2 + $n }
+  while ($pos + 2 -le $end) {
+    $tag = $Raw[$pos]
+    $len = [int]$Raw[$pos + 1]
+    $pos += 2
+    if ($len -ge 0x80) {
+      $n = $len -band 0x7F
+      if ($n -lt 1 -or $n -gt 2 -or $pos + $n -gt $end) { return $r }
+      $len = 0
+      for ($i = 0; $i -lt $n; $i++) { $len = ($len * 256) + [int]$Raw[$pos + $i] }
+      $pos += $n
+    }
+    if ($pos + $len -gt $end) { return $r }
+    if ($tag -eq 0x87 -and ($len -eq 4 -or $len -eq 16)) {
+      $b = New-Object byte[] $len
+      [Array]::Copy($Raw, $pos, $b, 0, $len)
+      $r += (New-Object System.Net.IPAddress(, $b)).ToString()
+    }
+    $pos += $len
+  }
+  return $r
+}
+
+function New-KeepResult([string]$Reason, $NotAfter = $null, [string]$Thumbprint = '') {
+  return [pscustomobject]@{ NotAfter = $NotAfter; Thumbprint = $Thumbprint; Reason = $Reason }
+}
+
+# When the data was made on another PC the root CA key stays there (it is created non-exportable), so nothing can be
+# signed here. That does not matter while the saved leaf is still valid for this address and service account: keeping it
+# keeps every phone paired. Returns { NotAfter; Thumbprint (of the root found); Reason }; Reason is '' when the saved pair
+# can be kept as it is. The root in the data folder is only accepted when its thumbprint is one the operator's own records
+# name ($Anchors: install state or -KeepRoot), because the data folder alone could have been written by anyone.
+function Get-KeepableBoxCertificate([string]$DataDir, [string]$Ip, [string[]]$Anchors = @()) {
+  $rootTp = ''
+  try {
+    $metaFile = Join-Path $DataDir 'pki\box-ca.json'
+    $rootFile = Join-Path $DataDir 'pki\root-ca.cer'
+    $leafFile = Join-Path $DataDir 'pki\box-leaf.cer'
+    $pfxFile = Join-Path $DataDir 'secret\box.pfx'
+    $passFile = Join-Path $DataDir 'secret\pfx.pass'
+    foreach ($f in @($metaFile, $rootFile, $leafFile, $pfxFile)) {
+      if (-not (Test-Path -LiteralPath $f -PathType Leaf)) { return (New-KeepResult 'missing') }
+    }
+    # a link could point the reads at files this check never meant to trust
+    $toCheck = @((Join-Path $DataDir 'pki'), (Join-Path $DataDir 'secret'), $metaFile, $rootFile, $leafFile, $pfxFile)
+    if (Test-Path -LiteralPath $passFile) { $toCheck += $passFile }
+    foreach ($f in $toCheck) {
+      if (([int][System.IO.File]::GetAttributes($f) -band 0x400) -ne 0) { return (New-KeepResult 'link') }
+    }
+    try { $m = Get-Content -LiteralPath $metaFile -Raw -Encoding UTF8 | ConvertFrom-Json } catch { return (New-KeepResult 'meta') }
+    if ([string]$m.ip -ne $Ip) { return (New-KeepResult 'ip') }
+    if ([string]$m.serviceAccount -ne $script:SidService) { return (New-KeepResult 'account') }
+    try { $root = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($rootFile) } catch { return (New-KeepResult 'root_form') }
+    $rootTp = $root.Thumbprint.ToUpperInvariant()
+    $known = $false
+    foreach ($a in $Anchors) { if ([string]$a -ne '' -and ([string]$a).ToUpperInvariant() -eq $rootTp) { $known = $true } }
+    if (-not $known) { return (New-KeepResult 'root_unknown' $null $rootTp) }
+    # the root must be a self-signed certificate authority
+    $isCa = $false
+    foreach ($e in $root.Extensions) {
+      if ($e.Oid.Value -eq '2.5.29.19') {
+        $bc = New-Object System.Security.Cryptography.X509Certificates.X509BasicConstraintsExtension($e, $e.Critical)
+        $isCa = [bool]$bc.CertificateAuthority
+      }
+    }
+    if ($root.Subject -ne $root.Issuer -or -not $isCa) { return (New-KeepResult 'root_form' $null $rootTp) }
+    try { $leaf = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($leafFile) } catch { return (New-KeepResult 'leaf_form' $null $rootTp) }
+    $now = Get-Date
+    if ($now -lt $leaf.NotBefore -or $now -ge $leaf.NotAfter) { return (New-KeepResult 'time' $null $rootTp) }
+    # The leaf must chain to the saved root. The root is not trusted by this PC's store here, so an unknown authority is
+    # allowed and the end of the chain is compared with the saved root instead.
+    $chain = New-Object System.Security.Cryptography.X509Certificates.X509Chain
+    try {
+      [void]$chain.ChainPolicy.ExtraStore.Add($root)
+      $chain.ChainPolicy.RevocationMode = [System.Security.Cryptography.X509Certificates.X509RevocationMode]::NoCheck
+      $chain.ChainPolicy.VerificationFlags = [System.Security.Cryptography.X509Certificates.X509VerificationFlags]::AllowUnknownCertificateAuthority
+      if (-not $chain.Build($leaf)) { return (New-KeepResult 'chain' $null $rootTp) }
+      if ($chain.ChainElements.Count -lt 2) { return (New-KeepResult 'chain' $null $rootTp) }
+      $last = $chain.ChainElements[$chain.ChainElements.Count - 1].Certificate
+      if ($last.Thumbprint -ne $root.Thumbprint) { return (New-KeepResult 'chain' $null $rootTp) }
+    } finally { $chain.Reset() }
+    # the leaf must be usable by the box: this address in its SAN, and serverAuth when it names key usages
+    $ips = @()
+    $eku = $null
+    foreach ($e in $leaf.Extensions) {
+      if ($e.Oid.Value -eq '2.5.29.17') { $ips = @(Get-SanIpAddresses $e.RawData) }
+      if ($e.Oid.Value -eq '2.5.29.37') { $eku = New-Object System.Security.Cryptography.X509Certificates.X509EnhancedKeyUsageExtension($e, $e.Critical) }
+    }
+    if ($ips -notcontains $Ip) { return (New-KeepResult 'leaf_form' $null $rootTp) }
+    if ($null -ne $eku) {
+      $sa = $false
+      foreach ($o in $eku.EnhancedKeyUsages) { if ($o.Value -eq '1.3.6.1.5.5.7.3.1') { $sa = $true } }
+      if (-not $sa) { return (New-KeepResult 'leaf_form' $null $rootTp) }
+    }
+    # box.pfx must hold this very leaf (loaded in memory only: EphemeralKeySet writes nothing to any key store)
+    $pass = ''
+    if (Test-Path -LiteralPath $passFile -PathType Leaf) { $pass = ([System.IO.File]::ReadAllText($passFile)).TrimEnd("`r", "`n") }
+    $pfx = $null
+    try {
+      $pfx = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($pfxFile, $pass, ([System.Security.Cryptography.X509Certificates.X509KeyStorageFlags]32))
+      if ($pfx.Thumbprint -ne $leaf.Thumbprint -or -not $pfx.HasPrivateKey) { return (New-KeepResult 'pfx' $null $rootTp) }
+    } catch { return (New-KeepResult 'pfx' $null $rootTp) } finally { if ($null -ne $pfx) { $pfx.Reset() }; $pass = $null }
+    return (New-KeepResult '' $leaf.NotAfter $rootTp)
+  } catch { return (New-KeepResult 'chain' $null $rootTp) }
+}
+
+# Step 7 decision, kept pure so it can be tested: 'normal' (the root key is here), 'keep' (key elsewhere, saved pair kept),
+# 'prompt' (key elsewhere, new root only on the operator's word), 'abort' (it was keepable before the ACL repair and is not
+# any more).
+function Get-CertKeepAction([bool]$KeyOk, [bool]$NewRootGiven, [bool]$Keepable, [bool]$KeepableAfter = $true) {
+  if ($KeyOk) { return 'normal' }
+  if ($NewRootGiven -or -not $Keepable) { return 'prompt' }
+  if (-not $KeepableAfter) { return 'abort' }
+  return 'keep'
+}
+
+# Step 9 decision for MaxcomCertRenew: off when the root key is elsewhere (it can never renew here), switched back on when
+# it was turned off by an earlier run but the key is here now.
+function Get-RenewTaskAction([bool]$RootKeyElsewhere, [string]$State) {
+  if ($RootKeyElsewhere) { if ($State -ne 'Disabled') { return 'disable' } else { return 'none' } }
+  if ($State -eq 'Disabled') { return 'enable' }
+  return 'none'
+}
+
 function New-BoxCertificate {
   $S = $script:S
   $a = @('-Ip', $S.Ip, '-Surau', $S.Surau, '-DataDir', $S.P.DataDir, '-ServiceAccount', $script:SidService)
@@ -1116,7 +1442,8 @@ function Step-Certificates {
   $cer = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2((Join-Path $script:S.P.Pki 'root-ca.cer'))
   $tp = $cer.Thumbprint.ToUpperInvariant()
   $inMy = @(Get-ChildItem Cert:\LocalMachine\My | Where-Object { $_.Thumbprint -eq $tp -and $_.HasPrivateKey })
-  if ($inMy.Count -eq 0) { throw 'GAGAL: kunci sijil akar tiada dalam LocalMachine\My selepas langkah sijil' }
+  # the key stays on the other PC when the saved box certificate was kept (see Step-CertificatesCore)
+  if ($inMy.Count -eq 0 -and -not $script:RootKeyElsewhere) { throw 'GAGAL: kunci sijil akar tiada dalam LocalMachine\My selepas langkah sijil' }
   if (Update-State @{ rootThumbprint = $tp }) { $changed = $true }
   return $changed
 }
@@ -1133,6 +1460,28 @@ function Step-CertificatesCore {
   }
   $m = Get-Content -LiteralPath $metaFile -Raw -Encoding UTF8 | ConvertFrom-Json
   $keyOk = ([string]$m.store -eq 'LocalMachine') -and (Test-RootKeyPresent $rootCer)
+  $keep = $null
+  if (-not $keyOk -and -not $NewRoot.IsPresent) { $keep = Get-KeepableBoxCertificate $P.DataDir $S.Ip (Get-KeepAnchors) }
+  $keepable = ($null -ne $keep -and $keep.Reason -eq '')
+  if ($null -ne $keep -and -not $keepable) { Write-Host ('AMARAN: sijil kotak yang disimpan tidak dikekalkan. ' + (Get-KeepReasonText $keep.Reason $keep.Thumbprint)) }
+  if ((Get-CertKeepAction $keyOk $NewRoot.IsPresent $keepable) -eq 'keep') {
+    # A still-valid box certificate for this address is kept: nothing has to be signed, so the missing root key is harmless
+    # and every phone stays paired. An explicit -NewRoot is the operator's choice and still makes a new root.
+    Write-Host ("NOTA: kunci sijil akar tiada di PC ini (data dari PC lain). Sijil kotak masih sah untuk {0} hingga {1}: dikekalkan, telefon dan iPad tidak perlu didaftar semula." -f $S.Ip, $keep.NotAfter.ToString('yyyy-MM-dd'))
+    Write-Host '  Sijil ini tidak boleh diperbaharui di PC ini. Sebelum tarikh itu, buat sijil akar baharu (-NewRoot) pada masa yang dirancang.'
+    $w = Get-KeepExpiryWarning $keep.NotAfter (Get-Date)
+    if ($w -ne '') { Write-Host $w }
+    $script:RootKeyElsewhere = $true
+    $aclFixed = $false
+    if (-not (Test-DataAclOk)) { [void](Set-MaxcomDataAcl $P.DataDir -ServiceSid $script:SidService); $aclFixed = $true }
+    # the same check with the same anchor once more, after the ACL repair: what was kept must still be what was checked
+    $again = Get-KeepableBoxCertificate $P.DataDir $S.Ip (Get-KeepAnchors)
+    if ((Get-CertKeepAction $keyOk $NewRoot.IsPresent $keepable ($again.Reason -eq '')) -eq 'abort') {
+      $script:RootKeyElsewhere = $false
+      throw ('GAGAL: sijil kotak berubah semasa pemasangan dan tidak lagi boleh dikekalkan. ' + (Get-KeepReasonText $again.Reason $again.Thumbprint))
+    }
+    return $aclFixed
+  }
   if (-not $keyOk) {
     Write-Host 'Data ini dibuat di PC lain: kunci sijil akar tiada di PC ini.'
     Write-Host '  Pilihan 1: buat sijil akar baharu. Semua telefon dan iPad perlu didaftar semula.'
@@ -1183,19 +1532,35 @@ function Set-Shortcut([string]$Lnk, [string]$Target, [string]$Arguments, [string
   $sh = New-Object -ComObject WScript.Shell
   $iconWant = ''
   if ($Icon -ne '') { $iconWant = $Icon + ',0' }
-  if (Test-Path -LiteralPath $Lnk -PathType Leaf) {
-    $e = $sh.CreateShortcut($Lnk)
-    $iconSame = ($iconWant -eq '' -or [string]$e.IconLocation -eq $iconWant)
-    if ($e.TargetPath -eq $Target -and $e.Arguments -eq $Arguments -and $iconSame) { return $false }
+  # WScript.Shell opens and saves a .lnk only under a name of the ANSI code page, so an Arabic name fails on a PC that is
+  # not set to Arabic. Such a shortcut is read and written under an ASCII name in the same folder, then renamed.
+  $work = $Lnk
+  if ($Lnk -match '[^\x20-\x7e]') { $work = Join-Path (Split-Path -Parent $Lnk) ('maxcom-' + [guid]::NewGuid().ToString('N') + '.lnk') }
+  try {
+    if (Test-Path -LiteralPath $Lnk -PathType Leaf) {
+      if ($work -ne $Lnk) { [System.IO.File]::Copy($Lnk, $work, $true) }
+      $e = $sh.CreateShortcut($work)
+      $iconSame = ($iconWant -eq '' -or [string]$e.IconLocation -eq $iconWant)
+      if ($e.TargetPath -eq $Target -and $e.Arguments -eq $Arguments -and $iconSame) { return $false }
+    }
+    $s = $sh.CreateShortcut($work)
+    $s.TargetPath = $Target
+    $s.Arguments = $Arguments
+    $s.WorkingDirectory = $WorkDir
+    # the description goes through the same code page: a text it cannot hold would read as question marks, so none instead
+    $enc = [System.Text.Encoding]::Default
+    if ($enc.GetString($enc.GetBytes($Desc)) -cne $Desc) { $Desc = '' }
+    $s.Description = $Desc
+    if ($iconWant -ne '') { $s.IconLocation = $iconWant }
+    $s.Save()
+    if ($work -ne $Lnk) {
+      if (Test-Path -LiteralPath $Lnk -PathType Leaf) { [System.IO.File]::Delete($Lnk) }
+      [System.IO.File]::Move($work, $Lnk)
+    }
+    return $true
+  } finally {
+    if ($work -ne $Lnk -and (Test-Path -LiteralPath $work -PathType Leaf)) { [System.IO.File]::Delete($work) }
   }
-  $s = $sh.CreateShortcut($Lnk)
-  $s.TargetPath = $Target
-  $s.Arguments = $Arguments
-  $s.WorkingDirectory = $WorkDir
-  $s.Description = $Desc
-  if ($iconWant -ne '') { $s.IconLocation = $iconWant }
-  $s.Save()
-  return $true
 }
 
 function Step-Tasks {
@@ -1209,16 +1574,17 @@ function Step-Tasks {
   }
   $sig = Get-TextSha256 ($parts -join '|')
   $need = @('MAXCOM Box', 'MaxcomCertRenew')
-  if ($S.Kiosk -eq 'khas') { $need += 'MAXCOM Kiosk' }
+  if ($S.Kiosk -eq 'khas' -and $S.KioskUser -ne '') { $need += 'MAXCOM Kiosk' }
   $missing = $false
   foreach ($t in $need) { if ($null -eq (Get-ScheduledTask -TaskName $t -ErrorAction SilentlyContinue)) { $missing = $true } }
   $kioskThere = ($null -ne (Get-ScheduledTask -TaskName 'MAXCOM Kiosk' -ErrorAction SilentlyContinue))
   if ($missing -or (Get-StateValue 'sigTugas') -ne $sig) {
     [void](Invoke-SetupScript 'install-box-task.ps1' @('-InstallRoot', $P.InstallRoot))
     [void](Invoke-SetupScript 'install-cert-renew-task.ps1' @('-AsSystem', '-ScriptDir', $P.Bin, '-DataDir', $P.DataDir, '-LogDir', $P.HomeLogs))
-    if ($S.Kiosk -eq 'khas') {
+    $act = Get-KioskTaskAction $S.Kiosk $S.KioskUser $kioskThere
+    if ($act -eq 'register') {
       [void](Invoke-SetupScript 'install-kiosk-task.ps1' @('-InstallRoot', $P.InstallRoot, '-User', $S.KioskUser))
-    } elseif ($kioskThere) {
+    } elseif ($act -eq 'remove') {
       [void](Invoke-SetupScript 'install-kiosk-task.ps1' @('-InstallRoot', $P.InstallRoot, '-User', 'x', '-Uninstall'))
     }
     [void](Update-State @{ sigTugas = $sig })
@@ -1227,6 +1593,20 @@ function Step-Tasks {
     [void](Invoke-SetupScript 'install-kiosk-task.ps1' @('-InstallRoot', $P.InstallRoot, '-User', 'x', '-Uninstall'))
     $ch = $true
   }
+
+  # The registration above enables MaxcomCertRenew again. With the root key on another PC it can never renew here, so it
+  # stays off (the doctor then reports a warning with the date instead of a failed task).
+  $rt = Get-ScheduledTask -TaskName 'MaxcomCertRenew' -ErrorAction SilentlyContinue
+  if ($null -ne $rt) {
+    $act = Get-RenewTaskAction $script:RootKeyElsewhere ([string]$rt.State)
+    if ($act -eq 'disable') { Disable-ScheduledTask -TaskName 'MaxcomCertRenew' | Out-Null; $ch = $true }
+    if ($act -eq 'enable') {
+      Enable-ScheduledTask -TaskName 'MaxcomCertRenew' | Out-Null
+      Write-Host 'NOTA: tugas MaxcomCertRenew dihidupkan semula: kunci sijil akar ada di PC ini, jadi sijil MAXCOM boleh diperbaharui.'
+      $ch = $true
+    }
+  }
+  if ($script:RootKeyElsewhere) { Write-Host 'NOTA: tugas MaxcomCertRenew dimatikan: sijil MAXCOM tidak boleh diperbaharui di PC ini kerana kunci sijil akar ada di PC lain.' }
 
   # Start menu folder for all users
   [void][System.IO.Directory]::CreateDirectory($P.StartMenu)
@@ -1292,16 +1672,23 @@ function Step-Power {
   $S = $script:S
   $P = $S.P
   $had = Get-StateValue 'powerApplied'
-  if ($S.Power -eq 'kotak') {
-    if ($had -eq $true -and (Test-Path -LiteralPath $P.PowerBefore -PathType Leaf)) { return $false }
-    [void](Invoke-SetupScript 'set-box-power.ps1' @('-Apply', '-StateFile', $P.PowerBefore))
-    [void](Update-State @{ powerApplied = $true })
-    return $true
-  }
-  if ($had -eq $true) {
-    [void](Invoke-SetupScript 'set-box-power.ps1' @('-Restore', '-StateFile', $P.PowerBefore))
-    [void](Update-State @{ powerApplied = $false })
-    return $true
+  # Sleep settings are around the box, not the install: a failure is a warning (the next run tries again), never a failed
+  # install, and the state is changed only when powercfg really did it.
+  try {
+    if ($S.Power -eq 'kotak') {
+      if ($had -eq $true -and (Test-Path -LiteralPath $P.PowerBefore -PathType Leaf)) { return $false }
+      [void](Invoke-SetupScript 'set-box-power.ps1' @('-Apply', '-StateFile', $P.PowerBefore))
+      [void](Update-State @{ powerApplied = $true })
+      return $true
+    }
+    if ($had -eq $true) {
+      [void](Invoke-SetupScript 'set-box-power.ps1' @('-Restore', '-StateFile', $P.PowerBefore))
+      [void](Update-State @{ powerApplied = $false })
+      return $true
+    }
+  } catch {
+    Write-Host ('  AMARAN: tetapan kuasa tidak diubah (' + (ConvertTo-OneLine $_.Exception.Message) + '); MAXCOM tetap dipasang. Jalankan Pasang MAXCOM sekali lagi kemudian.')
+    Write-Marker 'warn power'
   }
   return $false
 }
@@ -1313,10 +1700,58 @@ function Step-MicAccess {
   foreach ($c in $lines) { Write-Host "  $c" }
   $bad = @($lines | Where-Object { $_ -like 'GAGAL:*' })
   if ($bad.Count -gt 0) {
-    throw ('Mic-in kotak mungkin senyap. ' + ($bad -join ' ') + ' Buka Windows Settings, Privacy, Microphone dan benarkan akses, kemudian jalankan Semak MAXCOM.')
+    throw ('Mic-in MAXCOM mungkin senyap. ' + ($bad -join ' ') + ' Buka Windows Settings, Privacy, Microphone dan benarkan akses, kemudian jalankan Semak MAXCOM.')
   }
   $changed = @($lines | Where-Object { $_ -notlike 'NOTA:*' })
   return ($changed.Count -gt 0)
+}
+
+# Box capability level (design-box-capability.md), measured once at the end of an installation, update or repair, while the
+# box is stopped (the command cannot see a live of a running box; the box measures itself when it is idle and has no result).
+# A box that runs and had nothing changed only has its stored result read. Nothing here may change the result of the setup:
+# every failure is a log line, never an exception, and no input or window is ever used (the silent install must never wait).
+function Step-Capability([bool]$TaskRunning) {
+  $S = $script:S
+  $P = $S.P
+  $script:CapLevel = ''
+  $script:CapText = ''
+  try {
+    $running = $TaskRunning
+    if (-not $running) {
+      $own = @(Get-PortOwner $S.Port | Where-Object { $_.CommandLine -and $_.CommandLine.IndexOf($P.NodeExe, [System.StringComparison]::OrdinalIgnoreCase) -ge 0 })
+      if ($own.Count -gt 0) { $running = $true }
+    }
+    $mode = 'measure'
+    if ($running) { $mode = 'show' }
+    $limit = 0
+    if ($script:CapTimeoutSec -gt 0) { $limit = [int]$script:CapTimeoutSec }
+    $shown = $limit
+    if ($shown -le 0) { $shown = Get-MaxcomCapabilityLimitSec $mode }
+    if ($mode -eq 'measure') { Write-Host "  keupayaan: mengukur keupayaan MAXCOM semasa ia dihentikan (had $shown saat)" }
+    else { Write-Host '  keupayaan: MAXCOM sedang berjalan, hanya membaca keputusan yang disimpan' }
+    $r = Invoke-MaxcomCapability -Mode $mode -Paths $P -Port $S.Port -TimeoutSec $limit
+    foreach ($l in @($r.Lines)) { Write-Host ('  keupayaan: ' + $l) }
+    if ($r.TimedOut) { Write-Host "  keupayaan: ukuran tidak selesai (had masa $shown saat); MAXCOM mengukur sendiri apabila tidak sibuk" }
+    elseif (-not $r.Ran) { Write-Host ('  keupayaan: dilangkau (' + $r.Why + ')') }
+    elseif ($r.Why -ne '') { Write-Host ('  keupayaan: tidak selesai (' + $r.Why + ')') }
+    if ($r.Level -ne '' -and ($r.Measured -or $mode -eq 'show')) { $script:CapLevel = [string]$r.Level }
+  } catch {
+    $script:CapLevel = ''
+    Write-Host ('  keupayaan: dilangkau (' + (ConvertTo-OneLine $_.Exception.Message) + ')')
+  }
+}
+
+# The one line a person reads, and the marker the wizard turns into the same line in its own language. The console cannot draw
+# Arabic, so an Arabic setup prints the English line here (the wizard has the Arabic text).
+function Write-CapabilityResult {
+  $lang = 'en'
+  if ($script:S.Lang -eq 'ms') { $lang = 'ms' }
+  $mark = 'none'
+  try {
+    Write-Host (Get-MaxcomCapabilityText -Lang $lang -Level $script:CapLevel)
+    if ($script:CapLevel -ne '') { $mark = $script:CapLevel }
+  } catch { }
+  Write-Marker "info capability=$mark"
 }
 
 function Step-StartCheck {
@@ -1334,6 +1769,8 @@ function Step-StartCheck {
     $script:TaskDisabled = $false
     $t = Get-ScheduledTask -TaskName 'MAXCOM Box'
   }
+  # the box is stopped now, or it was left running unchanged: measure (or read) once, before it is started again
+  try { Step-Capability ($t.State -eq 'Running') } catch { Write-Host ('  keupayaan: dilangkau (' + (ConvertTo-OneLine $_.Exception.Message) + ')') }
   if ($t.State -ne 'Running') { Start-ScheduledTask -TaskName 'MAXCOM Box'; $ch = $true }
   # the check speaks the install language; -Plain keeps its lines on the console (captured here, never a window)
   $da = @('-InstallRoot', $P.InstallRoot, '-Wait', '90', '-Lang', $S.Lang, '-Plain')
@@ -1341,13 +1778,29 @@ function Step-StartCheck {
   $out = @()
   try { $out = Invoke-SetupScript 'doctor.ps1' $da -Show }
   catch {
-    # the reason is the first failing check line of this run ("GAGAL: <id>: <text>"); without one, the generic text
-    $first = ''
+    # The microphone and the surau's uploaded theme are content around the box, not the install: when they are the only
+    # failing checks the setup ends with a warning, never a failed install (the silent winget install must not fail on them).
+    $done = ([string]$_.Exception.Message) -match '\(kod 1\)$'
+    $bad = @()
+    $soft = @()
     foreach ($l in @($script:LastScriptOutput)) {
       $t = ([string]$l).Trim()
-      if ($t -match '^GAGAL: ') { $first = $t; break }
+      if ($t -notmatch '^GAGAL: ') { continue }
+      if ($t -match '^GAGAL: (mic_access|theme): ') { $soft += $t } else { $bad += $t }
     }
-    if ($first -ne '') { throw $first }
+    if ($done -and $bad.Count -eq 0 -and $soft.Count -gt 0) {
+      # Shown here and by Semak MAXCOM. Not the wizard's microphone page: that one is about Windows refusing access, and a
+      # Mic-in with nothing plugged in is silent on most boxes.
+      foreach ($t in $soft) { Write-Host ('  AMARAN: ' + ($t -replace '^GAGAL: ', '') + ' (MAXCOM tetap berjalan; betulkan, kemudian jalankan Semak MAXCOM)') }
+      foreach ($id in @('mic_access', 'theme')) {
+        if (@($soft | Where-Object { $_ -like "GAGAL: ${id}:*" }).Count -gt 0) { Write-Marker "warn $id" }
+      }
+      return $ch
+    }
+    # the reason is the first failing check line of this run ("GAGAL: <id>: <text>") that is not an optional one; without one,
+    # the first optional one, then the generic text
+    if ($bad.Count -gt 0) { throw $bad[0] }
+    if ($soft.Count -gt 0) { throw $soft[0] }
     throw 'GAGAL: Semak MAXCOM tidak lulus; lihat baris di atas'
   }
   return $ch
@@ -1385,19 +1838,19 @@ function Invoke-Main {
   if ($lay) {
     foreach ($i in 7..11) { Skip-MarkedStep $i 'mod LayoutOnly' }
   } else {
-    Invoke-MarkedStep 7 "buat atau semak sijil kotak untuk $($S.Ip)" { Step-Certificates }
+    Invoke-MarkedStep 7 "buat atau semak sijil MAXCOM untuk $($S.Ip)" { Step-Certificates }
     Invoke-MarkedStep 8 "peraturan tembok api TCP $($S.HttpsPort)" { Step-Firewall }
     Invoke-MarkedStep 9 "daftar tugas, menu Start dan senarai Apps (skrin: $($S.Kiosk))" { Step-Tasks }
     if ($d) {
-      Invoke-MarkedStep 10 "tetapan kuasa ($($S.Power)) dan akses mikrofon Windows untuk Mic-in kotak" { Step-Power }
+      Invoke-MarkedStep 10 "tetapan kuasa ($($S.Power)) dan akses mikrofon Windows untuk Mic-in MAXCOM" { Step-Power }
     } else {
       # a microphone problem is reported (GAGAL line) but does not stop the box from starting
       Invoke-MarkedStep 10 'tetapan kuasa' { Step-Power } {
-        try { [void](Invoke-Step -Name ($script:StepNames[9] + ' (mikrofon)') -Describe 'akses mikrofon Windows untuk Mic-in kotak' -Action { Step-MicAccess }) }
+        try { [void](Invoke-Step -Name ($script:StepNames[9] + ' (mikrofon)') -Describe 'akses mikrofon Windows untuk Mic-in MAXCOM' -Action { Step-MicAccess }) }
         catch { $script:MicFailed = $true; Write-Marker 'warn mic' }
       }
     }
-    Invoke-MarkedStep 11 'mulakan kotak dan jalankan Semak MAXCOM' { Step-StartCheck }
+    Invoke-MarkedStep 11 'ukur keupayaan MAXCOM jika ia dihentikan, mulakan MAXCOM dan jalankan Semak MAXCOM' { Step-StartCheck }
   }
 
   if ($d) { Write-Host 'DRYRUN selesai. Tiada apa diubah.'; return 0 }
@@ -1405,13 +1858,14 @@ function Invoke-Main {
   $boxName = Get-ReliableBoxName
   if ($boxName -ne '') { Write-Marker "info boxname=$boxName" }
   Write-Host 'Pemasangan MAX Kiosk Server selesai.'
-  if ($script:MicFailed) { Write-Host 'AMARAN: akses mikrofon untuk Mic-in kotak tidak dapat ditetapkan (lihat baris GAGAL di atas). Betulkan dan jalankan Pasang MAXCOM sekali lagi, kemudian Semak MAXCOM.' }
-  Write-Host ("Alamat kotak: https://{0}:{1}/" -f $S.Ip, $S.HttpsPort)
+  Write-CapabilityResult
+  if ($script:MicFailed) { Write-Host 'AMARAN: akses mikrofon untuk Mic-in MAXCOM tidak dapat ditetapkan (lihat baris GAGAL di atas). Betulkan dan jalankan Pasang MAXCOM sekali lagi, kemudian Semak MAXCOM.' }
+  Write-Host ("Alamat MAXCOM: https://{0}:{1}/" -f $S.Ip, $S.HttpsPort)
   Write-Host ("Fail sijil akar (pasang pada telefon dan iPad): {0}" -f (Join-Path $P.Pki 'root-ca.cer'))
   if ($S.MigrateFrom -ne '' -or (Get-StateValue 'migratedFrom')) {
     Write-Host 'Telefon yang sudah didaftar terus boleh digunakan.'
-    Write-Host 'Jangan hidupkan kotak lama lagi selagi kotak yang dipasang ini berjalan.'
-    Write-Host 'Pembolehubah persekitaran kotak lama tidak dibawa: beri -CloudUrl atau ubah box-config.json jika perlu.'
+    Write-Host 'Jangan hidupkan MAXCOM lama lagi selagi MAXCOM yang dipasang ini berjalan.'
+    Write-Host 'Pemboleh ubah persekitaran MAXCOM lama tidak dibawa: beri -CloudUrl atau ubah box-config.json jika perlu.'
   } elseif ($S.Kiosk -eq 'tiada') {
     Write-Host 'Buka skrin MAXCOM dari menu Start sekali untuk melihat kod QR, kemudian imbas dengan aplikasi MAX Admin Client.'
   } else {

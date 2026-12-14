@@ -284,9 +284,30 @@ class FinanceRepository {
       entityId: id,
       payload: payload,
     );
-    _changes.add(null);
     final doc = await store.getDoc(Collections.financeEntries, id);
-    return FinanceEntry.fromJson(doc!);
+    final made = FinanceEntry.fromJson(doc!);
+    await noteLateEntry(made);
+    _changes.add(null);
+    return made;
+  }
+
+  /// An entry or correction dated in a month that is closed here is kept, and
+  /// the month names it at once (the box notes it too, once it has the entry).
+  /// A later closed month is named as well: its saved opening no longer
+  /// matches the ledger. The saved report itself is never touched.
+  Future<void> noteLateEntry(FinanceEntry e) async {
+    if (e.entryDate.length < 7) return;
+    final from = e.entryDate.substring(0, 7);
+    for (final m in await local.months()) {
+      if (!m.closed || m.ym.compareTo(from) < 0) continue;
+      if (m.lateEntries.contains(e.id)) continue;
+      final d = await store.getDoc(Collections.financeMonths, m.ym);
+      if (d == null) continue;
+      await store.putDoc(Collections.financeMonths, m.ym, {
+        ...d,
+        'lateEntries': [...m.lateEntries, e.id],
+      });
+    }
   }
 
   /// Counters and denominations may be given as model objects.

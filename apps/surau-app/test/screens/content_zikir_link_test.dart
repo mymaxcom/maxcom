@@ -20,7 +20,7 @@ void main() {
     await settle(tester);
     expect(link, findsOneWidget);
     expect(find.text('Tetapan paparan zikir'), findsOneWidget);
-    expect(find.text('Bila zikir bermula, tempoh setiap zikir, jam dan rupa skrin'), findsOneWidget);
+    expect(find.text('Masa zikir bermula, tempoh setiap zikir, jam dan rupa skrin'), findsOneWidget);
     await tester.ensureVisible(link);
     await tester.tap(link);
     await settle(tester);

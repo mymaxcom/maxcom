@@ -43,7 +43,9 @@ function newRules(id: string): Array<{ sel: string; body: string }> {
   const norm = (r: { sel: string; body: string }): string => `${r.sel.replace(/\.pbar \.pcell/g, '.pcell')}{${physical(r.body)}}`;
   const known = new Set(rulesOf(before(id)).map(norm));
   // (the live screen's own dress, plan D task 5, is checked in liveLayout.test.ts)
-  return rulesOf(themeCss(id)).filter((r) => !known.has(norm(r)) && !/live/.test(`${r.sel} ${r.body}`));
+  // (the surau name's own size goes through the shared length steps, --bn-fk and --bn-lk, on every screen: nameStep.test.tsx)
+  const nameOnly = (r: { sel: string; body: string }): boolean => selectors(r.sel).every((x) => /\.ident__(?:name|head\.name-(?:t\d|ar))$/.test(x)) && /--bn-/.test(r.body);
+  return rulesOf(themeCss(id)).filter((r) => !known.has(norm(r)) && !nameOnly(r) && !/live/.test(`${r.sel} ${r.body}`));
 }
 
 const FIVE_DRESSED = ['colourful', 'creative', 'oldschool', 'minimal'];

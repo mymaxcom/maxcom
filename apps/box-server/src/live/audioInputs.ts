@@ -39,11 +39,11 @@ export interface AudioInputsView {
 export type AudioInputCode = 'no_device' | 'list_failed' | 'access_denied' | 'device_unavailable' | 'silent' | 'no_tool';
 
 export const AUDIO_INPUT_MSG = {
-  android: 'Kotak Android belum menyokong Mic-in',
-  none: 'Tiada input audio pada kotak ini',
-  noTool: 'Alat siaran tidak tersedia di kotak.',
-  listFailed: 'Senarai input audio kotak tidak dapat dibaca.',
-  badChoice: 'Input audio itu tidak dijumpai pada kotak.',
+  android: 'Box Android belum menyokong Mic-in',
+  none: 'Tiada input audio pada Box ini',
+  noTool: 'Alat siaran tidak tersedia di Box.',
+  listFailed: 'Senarai input audio Box tidak dapat dibaca.',
+  badChoice: 'Input audio itu tidak dijumpai pada Box.',
   unusable: 'Nama input audio itu tidak boleh digunakan.',
   tooMany: 'Terlalu banyak percubaan. Cuba sebentar lagi.',
   liveBusy: 'Siaran sedang berjalan. Aras bunyi tidak boleh diukur sekarang.',
@@ -232,6 +232,8 @@ export interface AudioInputOptions {
   run?: Runner;
   /** True while a live runs: the device may be in use, no probe then. */
   isLive?: () => boolean;
+  /** V7: while a live runs the list is looked at again this often (default 30 s); nothing is listed without a live. */
+  liveRefreshMs?: number;
 }
 
 interface Snapshot {
@@ -265,6 +267,24 @@ export class AudioInputs {
     this.platform = o.platform ?? (process.platform === 'win32' ? 'windows' : 'android');
     this.now = o.now ?? Date.now;
     this.run = o.run ?? spawnRunner;
+    // V7: nothing else refreshes the list during a live, so a microphone that was unplugged still read as there
+    if (o.isLive !== undefined) {
+      this.liveTimer = setInterval(() => {
+        try {
+          if (o.isLive?.() === true && this.platform === 'windows' && o.ffmpegPath() !== null) void this.list(true).catch(() => undefined);
+        } catch {
+          /* a closed database or tool: nothing to refresh */
+        }
+      }, o.liveRefreshMs ?? 30_000);
+      this.liveTimer.unref();
+    }
+  }
+
+  private liveTimer: NodeJS.Timeout | null = null;
+
+  stopLiveRefresh(): void {
+    if (this.liveTimer !== null) clearInterval(this.liveTimer);
+    this.liveTimer = null;
   }
 
   private file(): string | null {

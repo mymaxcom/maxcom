@@ -6,6 +6,7 @@ import type { Lang } from '../i18n.ts';
 import { Clock } from '../ui/Clock.tsx';
 import { Countdown } from '../ui/Countdown.tsx';
 import { nameShownOf, SurauLogo } from '../ui/Logo.tsx';
+import { nameStepClass } from '../ui/nameStep.ts';
 import { EmergencyBand } from '../ui/EmergencyBand.tsx';
 import { NextChip } from '../ui/NextChip.tsx';
 import { useThemeTraits } from '../themes/traits.ts';
@@ -53,6 +54,7 @@ export function Phase({ view, lang }: PhaseProps) {
   const calm = CALM_PHASES.has(state.phase);
   const noData = state.phase === 'noData';
   const azanFull = azanFullOf(view);
+  const name = nameShownOf(settings, view.logo) ? surauNameOf(settings, lang) : '';
 
   let centre;
   switch (state.phase) {
@@ -155,9 +157,9 @@ export function Phase({ view, lang }: PhaseProps) {
   return (
     <div class={`screen screen--phase screen--${state.phase}${azanFull ? ' screen--azanfull' : ''}`}>
       <div class="phase__head">
-        <div class={`ident__head region-brand has-logo`}>
+        <div class={`ident__head region-brand has-logo${nameStepClass(name)}`}>
           <SurauLogo src={view.logo} class="ident__logo" />
-          {nameShownOf(settings, view.logo) ? <div class="ident__name free-text">{surauNameOf(settings, lang)}</div> : null}
+          {name !== '' ? <div class="ident__name free-text">{name}</div> : null}
         </div>
         {noData ? null : (
           <Clock now={now} timeFormat={timeFormat} showSeconds={showSeconds} lang={lang} variant="compact" tz={tz} />

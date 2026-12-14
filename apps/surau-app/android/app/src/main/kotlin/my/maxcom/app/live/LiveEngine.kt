@@ -60,6 +60,18 @@ import my.maxcom.app.upload.RecordingGuard
  * Pure rules the engine and its unit tests share.
  */
 object LiveLogic {
+    /**
+     * Why a start is refused before anything starts, or null (audit 2 M9): the channel asks it before it starts the
+     * foreground service, so a refused start never stops a service that has not reached the foreground yet.
+     */
+    fun startRefusal(prepared: Boolean, live: Boolean, stopping: Boolean, anyOutput: Boolean): String? = when {
+        !prepared -> "not_prepared"
+        live -> "already_live"
+        stopping -> "stopping"
+        !anyOutput -> "no_output"
+        else -> null
+    }
+
     /** B11: only an engine that neither sends nor is stopping may let its prepared camera go on request. */
     fun mayReleasePrepared(live: Boolean, stopping: Boolean): Boolean = !live && !stopping
 
@@ -329,10 +341,6 @@ class LiveEngine private constructor(private val app: Context) {
     private var endedByCamera = false
     private val camSilence = SilenceTracker()
     private val micSilence = SilenceTracker()
-    // clap test (fallback for a camera with no audio track)
-    private var clapCapturing = false
-    private var clapSavedOffset = 0
-    private var clapReplay: ClapReplay? = null
 
     var prepared = false; private set
     var live = false; private set
@@ -449,6 +457,7 @@ class LiveEngine private constructor(private val app: Context) {
 
     /** What the service's session facts need at start. */
     private fun beginSession(sessionId: String?) {
+        sessionIdKnown(sessionId)
         LiveService.session.begin(
             LiveSessionFacts(
                 sessionId = LiveSessionHolder.cleanId(sessionId), startedAtMs = liveStartedEpochMs,
@@ -820,10 +829,6 @@ class LiveEngine private constructor(private val app: Context) {
         guard.close()
         unwatchDisplay()
         main.removeCallbacks(meterTick)
-        clapReplay?.stop()
-        clapReplay = null
-        main.removeCallbacks(clapFinish)
-        clapCapturing = false
         val s = stream
         if (s != null) {
             try { if (previewing) s.stopPreview(true) } catch (_: RuntimeException) {}
@@ -835,9 +840,15 @@ class LiveEngine private constructor(private val app: Context) {
         lostFilter = null; lostShown = LostCardState.NONE; cameraEverPlayed = false
         exposureFilter = null; appliedStep = 0; camW = 0; camH = 0; endedByCamera = false
         videoKind = VideoKind.PHONE
+        // The launcher-icon picture is decoded again on the next lost card.
+        lostMark = null
     }
 
     // ---- start and stop ----
+
+    /** The reason [start] would refuse at once, or null (the same plan, asked before the service starts). */
+    fun startRefusal(srt: SrtTarget?, rtmpsUrl: String?, record: RecordCfg?): String? =
+        LiveLogic.startRefusal(stream != null, live, stopping, srt != null || rtmpsUrl != null || record != null)
 
     /** Returns null on success or a reason code. */
     fun start(
@@ -847,10 +858,8 @@ class LiveEngine private constructor(private val app: Context) {
         videoBitrateKbps: Int,
         sessionId: String? = null,
     ): String? {
+        startRefusal(srt, rtmpsUrl, record)?.let { return it }
         val s = stream ?: return "not_prepared"
-        if (live) return "already_live"
-        if (stopping) return "stopping"
-        if (srt == null && rtmpsUrl == null && record == null) return "no_output"
         // F2: a mute left from an earlier live does not carry into this one
         userMuted = false
         micRouting.resetForNewLive()
@@ -865,6 +874,8 @@ class LiveEngine private constructor(private val app: Context) {
         liveDate = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(begun)
         liveTime = SimpleDateFormat("HHmm", Locale.US).format(begun)
         nameIndex = 0
+        // the names of the last live that the app never filed are kept under its session id (audit 2 H4)
+        claims.newLive()
         synchronized(sessionNames) { sessionNames.clear() }
         saveSessionNames()
         attempts["kiosk"] = 0; attempts["youtube"] = 0
@@ -1128,7 +1139,7 @@ class LiveEngine private constructor(private val app: Context) {
      * camera with its own sound it is how long that sound is held back to stay level with the picture (A1).
      */
     fun setAvOffsetMs(ms: Int) {
-        val v = ClapPlan.clampOffset(ms)
+        val v = AvOffset.clamp(ms)
         mixedAudio?.setManualOffsetMs(v)
         rtspAudio?.setSyncOffsetMs(SourceLogic.cameraSyncMs(v))
     }
@@ -1143,7 +1154,6 @@ class LiveEngine private constructor(private val app: Context) {
     fun setSource(spec: SourceSpec): String? {
         val s = stream ?: return "not_prepared"
         if (stopping) return "stopping"
-        if (clapCapturing) return "clap_busy"
         val same = spec.video == videoKind &&
             (spec.video == VideoKind.PHONE || (extCam?.url == spec.camera?.url && extCam?.transport == spec.camera?.transport))
         if (same) {
@@ -1154,7 +1164,6 @@ class LiveEngine private constructor(private val app: Context) {
             return null
         }
         if (spec.video == VideoKind.EXTERNAL && spec.camera == null) return "camera_source_missing"
-        stopClap()
         return try {
             Diag.log("source_switch", "to=${spec.video.wire} live=$live")
             val built = buildSources(spec)
@@ -1488,112 +1497,6 @@ class LiveEngine private constructor(private val app: Context) {
         emit(SourceLogic.audioEvent(rows, lv.mixed, camera, mixed.micFailed))
     }
 
-    // ---- clap test (a camera with no audio track only) ----
-
-    private fun clapFile(): File? {
-        val dir = File(app.cacheDir, "clap")
-        if (!dir.exists() && !dir.mkdirs()) return null
-        return File(dir, "clap.mp4")
-    }
-
-    private fun clap(state: String) = emit(mapOf("type" to "clap", "state" to state))
-
-    private val clapFinish = Runnable {
-        val s = stream
-        if (!clapCapturing || s == null) return@Runnable
-        try {
-            recordExec.submit { s.stopRecord() }.get(StopSequence.STOP_RECORD_TIMEOUT_MS, java.util.concurrent.TimeUnit.MILLISECONDS)
-        } catch (e: Exception) {
-            Diag.error("clap_stop_failed", e)
-        }
-        clapCapturing = false
-        mixedAudio?.setManualOffsetMs(clapSavedOffset)
-        val ok = clapFile()?.let { it.exists() && it.length() > 0 } == true
-        clap(if (ok) "ready" else "failed")
-    }
-
-    /**
-     * Records about five seconds of the camera picture and the phone microphone with the offset at 0. Only for a camera
-     * that has no audio track, a microphone that is added, not during a live. Null on success or a reason code.
-     */
-    fun clapCapture(): String? {
-        val s = stream ?: return "not_prepared"
-        if (live || stopping || clapCapturing) return "clap_busy"
-        if (videoKind != VideoKind.EXTERNAL) return "clap_unavailable"
-        val a = rtspAudio
-        if (a == null || !a.formatKnown || a.hasAudio) return "camera_has_audio"
-        if (!mixCfg.deviceMic.enabled) return "mic_not_added"
-        if (rtspVideo?.linkState != CameraLinkState.PLAYING) return "camera_not_playing"
-        val file = clapFile() ?: return "clap_failed"
-        stopClap()
-        file.delete()
-        clapSavedOffset = mixedAudio?.manualOffsetMs ?: 0
-        mixedAudio?.setManualOffsetMs(0)
-        return try {
-            s.startRecord(file.absolutePath, null, object : RecordController.Listener {
-                override fun onStatusChange(status: RecordController.Status) {}
-                override fun onError(e: Exception?) {
-                    main.post {
-                        // The capture is over: give the manual offset back and drop the pending finish.
-                        main.removeCallbacks(clapFinish)
-                        clapCapturing = false
-                        mixedAudio?.setManualOffsetMs(clapSavedOffset)
-                        clap("failed")
-                    }
-                }
-            })
-            clapCapturing = true
-            clap("capturing")
-            main.postDelayed(clapFinish, ClapPlan.CAPTURE_MS)
-            null
-        } catch (e: Exception) {
-            mixedAudio?.setManualOffsetMs(clapSavedOffset)
-            "clap_failed"
-        }
-    }
-
-    /** Plays the captured clip in a loop with the sound [offsetMs] after the picture (in the preview). */
-    fun clapReplay(offsetMs: Int): String? {
-        val s = stream ?: return "not_prepared"
-        if (live || stopping || clapCapturing) return "clap_busy"
-        val file = clapFile()?.takeIf { it.exists() && it.length() > 0 } ?: return "clap_missing"
-        val texture = previewView?.takeIf { it.isAvailable }?.surfaceTexture ?: return "clap_no_preview"
-        val r = clapReplay
-        if (r != null && r.playing) {
-            r.setOffset(offsetMs)
-            return null
-        }
-        // The engine's own preview gives the surface up while the clip plays; stopClap() takes it back.
-        try { if (previewing) s.stopPreview(true) } catch (_: RuntimeException) {}
-        previewing = false
-        val player = ClapReplay(file, main)
-        if (!player.start(texture, offsetMs)) {
-            attachPreviewIfReady()
-            return "clap_failed"
-        }
-        clapReplay = player
-        clap("replaying")
-        return null
-    }
-
-    /** The stepper moved during a replay. */
-    fun clapOffset(offsetMs: Int) {
-        clapReplay?.setOffset(offsetMs)
-    }
-
-    /** Ends the replay and gives the preview back. */
-    fun clapStop() {
-        stopClap()
-    }
-
-    private fun stopClap() {
-        val r = clapReplay ?: return
-        r.stop()
-        clapReplay = null
-        if (stream != null && !stopping) attachPreviewIfReady()
-        clap("idle")
-    }
-
     /**
      * B11: the picture of the next live is taken elsewhere (the MAXCOM Kiosk Box pulls the camera, or another device
      * holds it). An engine that is prepared but sends nothing lets its camera, or its own pull of the network camera,
@@ -1675,9 +1578,31 @@ class LiveEngine private constructor(private val app: Context) {
     }
 
     private fun saveSessionNames() {
-        val text = synchronized(sessionNames) { sessionNames.joinToString(SESSION_SEP) }
-        app.getSharedPreferences(SESSION_PREFS, Context.MODE_PRIVATE).edit().putString(SESSION_KEY, text).apply()
+        val names = synchronized(sessionNames) { sessionNames.toList() }
+        app.getSharedPreferences(SESSION_PREFS, Context.MODE_PRIVATE).edit()
+            .putString(SESSION_KEY, names.joinToString(SESSION_SEP)).apply()
+        claims.names(names)
     }
+
+    /** The names of a live are kept by its session id until the app has filed them (audit 2 H4). */
+    private val claims by lazy {
+        val prefs = app.getSharedPreferences(SESSION_PREFS, Context.MODE_PRIVATE)
+        RecordingClaims(object : RecordingClaims.Store {
+            override fun get(key: String): String? = prefs.getString(key, null)
+            override fun put(key: String, value: String?) {
+                prefs.edit().apply { if (value == null) remove(key) else putString(key, value) }.apply()
+            }
+        })
+    }
+
+    /** The box's session id of the live now: known at start, or later from the app (`setSession`). */
+    fun sessionIdKnown(id: String?) = claims.sessionId(id ?: "")
+
+    /** Every ended live whose recordings the app has not filed yet: session id to names. */
+    fun pendingRecordings(): Map<String, List<String>> = claims.pending(live)
+
+    /** The app has filed the recordings of [sessionId]. */
+    fun claimRecordings(sessionId: String?) = claims.claim(sessionId ?: "")
 
     private fun nameTaken(dir: File, name: String): Boolean {
         if (File(dir, name).exists()) return true

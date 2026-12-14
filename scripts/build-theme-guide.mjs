@@ -192,8 +192,8 @@ const WHEN = {
   bad_path: { ms: 'Fail di luar laluan tetap, zip dalam zip, pautan, atau dua gambar untuk satu skrin.', en: 'A file outside the fixed paths, a zip inside a zip, a link, or two pictures for one screen.' },
   missing_file: { ms: 'theme.json atau theme.css tiada.', en: 'theme.json or theme.css is missing.' },
   bad_theme_json: { ms: 'theme.json rosak atau ada medan yang salah, termasuk kunci defaults yang tidak dikenali.', en: 'theme.json is broken or a field is wrong, including an unknown defaults key.' },
-  reserved_name: { ms: 'Nama tema ialah nama tema bawaan, atau nama peranti Windows (con, prn, aux, nul, com1 hingga com9, lpt1 hingga lpt9).', en: 'The theme name is a built-in theme name, or a Windows device name (con, prn, aux, nul, com1 to com9, lpt1 to lpt9).' },
-  needs_newer: { ms: 'Nombor kontrak lebih tinggi daripada yang disokong kotak.', en: 'The contract number is higher than the box supports.' },
+  reserved_name: { ms: 'Nama tema ialah nama tema terbina dalam, atau nama peranti Windows (con, prn, aux, nul, com1 hingga com9, lpt1 hingga lpt9).', en: 'The theme name is a built-in theme name, or a Windows device name (con, prn, aux, nul, com1 to com9, lpt1 to lpt9).' },
+  needs_newer: { ms: 'Nombor kontrak lebih tinggi daripada yang disokong MAXCOM.', en: 'The contract number is higher than the box supports.' },
   version_not_higher: { ms: 'Nama sudah dipasang dan versi tidak lebih tinggi.', en: 'The name is installed and the version is not higher.' },
   css_parse: { ms: 'CSS tidak dapat dibaca, atau ada blok, rentetan atau komen yang tidak ditutup.', en: 'The CSS cannot be read, or a block, string or comment is not closed.' },
   css_import: { ms: '@import atau @namespace.', en: '@import or @namespace.' },
@@ -203,9 +203,9 @@ const WHEN = {
   css_selector: { ms: 'Pemilih di luar yang dibenarkan: hanya kelas, atribut data-* dalam kontrak, dan :first-child, :last-child, :nth-child() serta :not(). Pemilih jenis, *, #id, pseudo-elemen dan :has() ditolak.', en: 'A selector outside what is allowed: only classes, the contract data-* attributes, and :first-child, :last-child, :nth-child() and :not(). Type selectors, *, #id, pseudo-elements and :has() are refused.' },
   css_scope: { ms: 'Gaya di luar pentas tema: html, body, #root, :root (selain pemboleh ubah --nama), atau .stage + x / .stage ~ x.', en: 'A style outside the theme stage: html, body, #root, :root (other than --name variables), or .stage + x / .stage ~ x.' },
   css_string: { ms: 'Teks (rentetan) dalam nilai pemboleh ubah --nama.', en: 'Text (a string) inside a --name variable value.' },
-  too_many_installs: { ms: `Lebih ${MAX_INSTALLS_PER_HOUR} pemasangan tema dalam sejam pada satu kotak.`, en: `More than ${MAX_INSTALLS_PER_HOUR} theme installs in an hour on one box.` },
+  too_many_installs: { ms: `Lebih ${MAX_INSTALLS_PER_HOUR} pemasangan tema dalam sejam pada satu Box.`, en: `More than ${MAX_INSTALLS_PER_HOUR} theme installs in an hour on one box.` },
   css_script: { ms: 'expression(), behavior, -moz-binding, atau alamat javascript: atau vbscript:.', en: 'expression(), behavior, -moz-binding, or a javascript: or vbscript: address.' },
-  css_box_screen: { ms: 'Pemilih yang sampai ke skrin tetapan kotak, atau pemilih atribut [class] selain [class~="nama"].', en: 'A selector that reaches the box\'s own setup screens, or an attribute selector on [class] other than [class~="name"].' },
+  css_box_screen: { ms: 'Pemilih yang sampai ke skrin tetapan Box, atau pemilih atribut [class] selain [class~="nama"].', en: 'A selector that reaches the box\'s own setup screens, or an attribute selector on [class] other than [class~="name"].' },
   bad_image: { ms: 'Gambar tidak dapat dibaca (PNG atau JPEG sahaja; WebP ditolak), jenis tidak sepadan dengan nama, atau terlalu besar.', en: 'The picture cannot be read (PNG or JPEG only; WebP is refused), its type does not match its name, or it is too large.' },
   bad_font: { ms: 'Fail di bawah fonts/ (tema tidak membawa fon dalam versi ini).', en: 'A file under fonts/ (a theme carries no fonts in this version).' },
   too_many_themes: { ms: 'Sudah ada 30 tema dimuat naik.', en: '30 uploaded themes are already installed.' },
@@ -234,7 +234,7 @@ function refusedTable(lang) {
   }
   const boxList = BOX_SCREEN_IDS.map((x) => code(x)).join(', ');
   const note = lang === 'ms'
-    ? `<p>Skrin tetapan kotak yang tidak boleh digayakan ialah ${boxList}. Pemilih yang boleh sampai kepadanya (kelas <code>.box-screen</code>, <code>.screen--&lt;id&gt;</code>, atau <code>[data-screen]</code> dengan nilai itu) ditolak, termasuk di dalam <code>:not()</code>. Memilih <code>[data-screen]</code> tanpa nilai dibenarkan.</p>`
+    ? `<p>Skrin tetapan Box yang tidak boleh digayakan ialah ${boxList}. Pemilih yang boleh sampai kepadanya (kelas <code>.box-screen</code>, <code>.screen--&lt;id&gt;</code>, atau <code>[data-screen]</code> dengan nilai itu) ditolak, termasuk di dalam <code>:not()</code>. Memilih <code>[data-screen]</code> tanpa nilai dibenarkan.</p>`
     : `<p>The box screens that cannot be styled are ${boxList}. A selector that could reach them (the class <code>.box-screen</code>, <code>.screen--&lt;id&gt;</code>, or <code>[data-screen]</code> with those values) is refused, also inside <code>:not()</code>. A bare <code>[data-screen]</code> is allowed.</p>`;
   const head = lang === 'ms' ? ['Kod', 'Bila', 'Ayat dalam BM', 'Ayat dalam Inggeris'] : ['Code', 'When', 'Sentence in Malay', 'Sentence in English'];
   return table(head, rows) + note;
@@ -333,7 +333,7 @@ function attributesTable(lang) {
     [code('data-harakat'), list(['on']), '.stage', lang === 'ms' ? 'Ada hanya apabila warna baris (harakat) surau dihidupkan untuk teks Arab.' : 'Present only when the mark colour (harakat) of the surau is on for Arabic text.'],
   ];
   const boxNote = lang === 'ms'
-    ? `<p>Skrin kotak (${BOX_SCREEN_IDS.map(code).join(', ')}) memakai <code>data-screen</code> juga, tetapi tidak boleh digayakan oleh tema.</p>`
+    ? `<p>Skrin Box (${BOX_SCREEN_IDS.map(code).join(', ')}) memakai <code>data-screen</code> juga, tetapi tidak boleh digayakan oleh tema.</p>`
     : `<p>The box's own screens (${BOX_SCREEN_IDS.map(code).join(', ')}) also use <code>data-screen</code>, but a theme cannot style them.</p>`;
   return table(head, rows) + boxNote;
 }
@@ -410,11 +410,11 @@ function filesTable(lang) {
     [ms ? 'Setiap fail CSS' : 'Each CSS file', mb(MAX_CSS_BYTES)],
     [ms ? 'Semua fail CSS bersama' : 'All CSS files together', mb(MAX_TOTAL_CSS_BYTES)],
     [ms ? 'z-index tertinggi dalam CSS tema' : 'Highest z-index in theme CSS', String(MAX_PACK_Z_INDEX)],
-    [ms ? 'Pemasangan tema sejam pada satu kotak' : 'Theme installs an hour on one box', `${MAX_INSTALLS_PER_HOUR} (${INSTALL_WINDOW_MS / 3_600_000} ${ms ? 'jam' : 'hour'})`],
+    [ms ? 'Pemasangan tema sejam pada satu Box' : 'Theme installs an hour on one box', `${MAX_INSTALLS_PER_HOUR} (${INSTALL_WINDOW_MS / 3_600_000} ${ms ? 'jam' : 'hour'})`],
     ['theme.json', mb(MAX_THEME_JSON_BYTES)],
     [ms ? 'Setiap gambar' : 'Each picture', `${mb(MAX_IMAGE_BYTES)}, ${ms ? 'sisi paling panjang' : 'longest side'} ${MAX_IMAGE_SIDE} px, ${MAX_IMAGE_PIXELS / 1_000_000} ${ms ? 'juta piksel' : 'million pixels'}`],
     [ms ? 'Nama tema' : 'Theme name', `${code(THEME_NAME_RE.source)}, ${ms ? 'paling panjang 32' : 'at most 32'}`],
-    [ms ? 'Nama yang dikhaskan (tema bawaan)' : 'Reserved names (built-in themes)', RESERVED_NAMES.map(code).join(' ')],
+    [ms ? 'Nama yang dikhaskan (tema terbina dalam)' : 'Reserved names (built-in themes)', RESERVED_NAMES.map(code).join(' ')],
   ]);
   const keys = SCREEN_STYLE_KEYS.filter((k) => k !== 'bgImage');
   const fieldHead = ms ? ['Medan theme.json', 'Peraturan'] : ['theme.json field', 'Rule'];
@@ -422,8 +422,8 @@ function filesTable(lang) {
     [code('name'), ms ? 'Sama dengan nama fail; lihat peraturan nama di atas.' : 'The same as the file name; see the name rule above.'],
     [code('title'), ms ? '1 hingga 60 aksara biasa, tanpa &lt; atau &gt;.' : '1 to 60 plain characters, without &lt; or &gt;.'],
     [code('version'), ms ? 'Nombor bulat 1 hingga 999999. Naikkan setiap kali memuat naik semula.' : 'A whole number 1 to 999999. Raise it each time you upload again.'],
-    [code('contract'), ms ? `Nombor bulat, sekurang-kurangnya 1. Kotak ini menyokong sehingga ${THEME_CONTRACT}.` : `A whole number, at least 1. This MAXCOM supports up to ${THEME_CONTRACT}.`],
-    [code('base'), `${ms ? 'Salah satu tema bawaan:' : 'One of the built-in themes:'} ${RESERVED_NAMES.map(code).join(' ')}`],
+    [code('contract'), ms ? `Nombor bulat, sekurang-kurangnya 1. MAXCOM ini menyokong sehingga ${THEME_CONTRACT}.` : `A whole number, at least 1. This MAXCOM supports up to ${THEME_CONTRACT}.`],
+    [code('base'), `${ms ? 'Salah satu tema terbina dalam:' : 'One of the built-in themes:'} ${RESERVED_NAMES.map(code).join(' ')}`],
     [code('defaults'), `${ms ? 'Pilihan, objek dengan' : 'Optional, an object with'} ${code('semua')} ${ms ? 'dan' : 'and'} ${code('skrin')}. ${ms ? 'Kunci yang dikenali:' : 'Known keys:'} ${keys.map(code).join(' ')}.`],
   ]);
   return tree + limits + fields;
@@ -453,7 +453,7 @@ function protectedTable(lang) {
   const pct = (x) => Math.round(x * 100);
   const rules = ms
     ? `<h3>Peraturan terlindung</h3>
-<p>Selagi tema yang dimuat naik berada di pentas, setiap elemen di atas, dan semua yang ada di dalamnya (termasuk <code>::before</code>, <code>::after</code> dan <code>::marker</code>), sentiasa mendapat <code>visibility: visible</code>, <code>opacity: 1</code>, <code>filter: none</code>, <code>mix-blend-mode: normal</code>, <code>transform: none</code>, <code>zoom: 1</code>, <code>animation: none</code>, <code>transition: none</code>, <code>clip-path: none</code>, <code>mask-image: none</code>, <code>-webkit-text-fill-color: currentColor</code>, <code>-webkit-text-security: none</code>, <code>-webkit-text-stroke: 0</code>, <code>text-decoration: none</code> dan <code>unicode-bidi: normal</code>, semuanya dengan <code>!important</code>, serta <code>content: none</code> pada <code>::before</code>, <code>::after</code> dan <code>::marker</code>. Elemen itu mendapat <code>z-index: ${protZ}</code> (peraturan tema tidak boleh melebihi ${MAX_PACK_Z_INDEX}), dan <code>position: relative</code> jika ia tidak diletakkan. Bahagian teks yang mesti kelihatan (jam dan minit, nama dan waktu setiap solat, kiraan detik, nama solat seterusnya) membawa <code>data-must</code> dan sentiasa dibaca dari kiri ke kanan. Lapisan kotak sendiri (jalan keluar ke kotak, ribbon pratonton, semakan rangkaian) dikunci dengan <code>!important</code> supaya tidak boleh digerakkan, diubah saiz, diwarnakan semula atau disembunyikan. Selain itu CSS tema disemak dengan senarai yang dibenarkan (bahagian 3 di atas), jadi kebanyakan sifat di atas tidak boleh ditulis langsung.</p>
+<p>Selagi tema yang dimuat naik berada di pentas, setiap elemen di atas, dan semua yang ada di dalamnya (termasuk <code>::before</code>, <code>::after</code> dan <code>::marker</code>), sentiasa mendapat <code>visibility: visible</code>, <code>opacity: 1</code>, <code>filter: none</code>, <code>mix-blend-mode: normal</code>, <code>transform: none</code>, <code>zoom: 1</code>, <code>animation: none</code>, <code>transition: none</code>, <code>clip-path: none</code>, <code>mask-image: none</code>, <code>-webkit-text-fill-color: currentColor</code>, <code>-webkit-text-security: none</code>, <code>-webkit-text-stroke: 0</code>, <code>text-decoration: none</code> dan <code>unicode-bidi: normal</code>, semuanya dengan <code>!important</code>, serta <code>content: none</code> pada <code>::before</code>, <code>::after</code> dan <code>::marker</code>. Elemen itu mendapat <code>z-index: ${protZ}</code> (peraturan tema tidak boleh melebihi ${MAX_PACK_Z_INDEX}), dan <code>position: relative</code> jika ia tidak diletakkan. Bahagian teks yang mesti kelihatan (jam dan minit, nama dan waktu setiap solat, kiraan detik, nama solat seterusnya) membawa <code>data-must</code> dan sentiasa dibaca dari kiri ke kanan. Lapisan Box sendiri (jalan keluar ke Box, ribbon pratonton, semakan rangkaian) dikunci dengan <code>!important</code> supaya tidak boleh digerakkan, diubah saiz, diwarnakan semula atau disembunyikan. Selain itu CSS tema disemak dengan senarai yang dibenarkan (bahagian 3 di atas), jadi kebanyakan sifat di atas tidak boleh ditulis langsung.</p>
 <h3>Semakan kesihatan</h3>
 <p>Selepas tema dimuat, dan selepas setiap perubahan skrin, paparan menunggu ${delay} milisaat supaya susun atur tenang, kemudian melihat setiap elemen yang diperlukan oleh skrin itu seperti yang sebenarnya dilukis oleh pelayar. Semakan diulang setiap ${interval / 1000} saat selagi tema ada di pentas, apabila sesuatu atribut <code>data-*</code> pada pentas berubah (fasa, redup, siaran langsung), dan sekali lagi apabila sesuatu animasi atau peralihan tamat dan keadaan sudah tenang ${quiet} milisaat. Satu kegagalan sahaja tidak menolak tema: ia ditolak hanya jika semakan gagal sekali lagi sekurang-kurangnya ${recheck / 1000} saat kemudian. Tema yang ditolak dicuba semula selepas ${rejectClear / 60000} minit. Satu elemen lulus apabila semua yang berikut benar:</p>
 <ul>
@@ -464,7 +464,7 @@ function protectedTable(lang) {
 <li>bilangan sel waktu solat yang dilukis sama dengan bilangan yang diisytiharkan oleh skrin;</li>
 <li>setiap teks yang kelihatan di dalamnya mempunyai saiz sekurang-kurangnya ${minTextRem} rem, kelegapan sekurang-kurangnya ${minOpacity}, warna yang kelihatan, dan dilukis di dalam kotaknya sendiri (bukan ditolak keluar, contohnya dengan <code>text-indent</code>), tanpa garis lorek atau penutup yang menyembunyikannya;</li>
 <li>warna teks berbanding setiap warna di belakangnya mempunyai nisbah sekurang-kurangnya ${minContrast} kepada 1. Lapisan sebenar di titik itu dibaca, dan sebuah kecerunan diukur terhadap setiap warna hentiannya. Jika sebuah gambar tema anda berada di belakang bahagian <code>data-must</code>, bahagian itu diberi plat penuh yang jelas (warna gelap dengan teks cerah) dan nisbah diukur terhadap plat itu;</li>
-<li>saiz tulisannya sekurang-kurangnya ${pct(minSize)} peratus daripada saiz tema bawaan yang menjadi <code>base</code>.</li>
+<li>saiz tulisannya sekurang-kurangnya ${pct(minSize)} peratus daripada saiz tema terbina dalam yang menjadi <code>base</code>.</li>
 </ul>
 <p>Jika satu elemen gagal dua kali, paparan bertukar kepada tema <code>base</code>, dan melaporkan Tema tidak sah kepada aplikasi dan kepada Semak MAXCOM. Jika ada paparan lain yang melaporkan masalah dalam 24 jam, tema dikira bermasalah walaupun paparan lain baik. Cara selamat: ubah warna, sempadan, bayang terhad, gambar dan jarak, tetapi jangan sembunyikan, jangan gelapkan, dan jangan cuba menutup elemen ini dengan lapisan lain.</p>`
     : `<h3>The protected rule</h3>

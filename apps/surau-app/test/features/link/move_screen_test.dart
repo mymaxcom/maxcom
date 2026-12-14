@@ -59,7 +59,7 @@ void main() {
     await tester.enterText(fields.at(1), '123456');
     await tester.tap(find.byKey(const ValueKey('move-submit')));
     await tester.pumpAndSettle();
-    expect(find.text('PIN terlalu mudah. Pilih 6 digit yang bukan sama dan bukan turutan.'), findsOneWidget);
+    expect(find.text('PIN terlalu mudah. Elakkan digit yang sama atau berturutan.'), findsOneWidget);
     expect(rig.masterBox.seen, isEmpty);
     // two different PINs
     await tester.enterText(fields.at(0), '280419');
@@ -164,7 +164,7 @@ void main() {
   });
 
   for (final (lang, away, need) in [
-    (AppLang.en, 'Open the app on the surau Wi-Fi once to connect to the main Box', 'Ask the admin of Dewan Utama for a join code.'),
+    (AppLang.en, 'Open the app on the musalla Wi-Fi once to connect to the main Box', 'Ask the admin of Dewan Utama for a join code.'),
     (AppLang.ar, 'افتح التطبيق على شبكة Wi-Fi المصلى مرة واحدة للاتصال بـ Box الرئيسي', 'اطلب رمز انضمام من مسؤول Dewan Utama.'),
   ]) {
     testWidgets('the refusals in ${lang.name}', (tester) async {

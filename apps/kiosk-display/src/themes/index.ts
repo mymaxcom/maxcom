@@ -29,12 +29,15 @@ export const BUILT_IN_THEMES: Readonly<Record<KioskTemplateId, ThemeManifest>> =
 const KNOWN: ReadonlySet<string> = new Set(KIOSK_TEMPLATE_IDS);
 
 /**
- * The live screen's layout (`data-live-layout` on the stage): full-screen video with brand, clock, chip and strip on
- * pills over it (Default, Creative), or a framed video with the side column beside it (the others). Spec 6.12.6.
- * One place to change; a pack wears its base theme's layout and may restyle it.
+ * The live screen's layout (`data-live-layout` on the stage). Every built-in theme gives the video the whole stage, with
+ * the brand, the clock, the chip and the strip as a layer over it (owner decision 2026-12-08; it was Default and Creative
+ * only). An uploaded theme keeps the layout its base had when the pack was made: its colours may be chosen for a clock
+ * and a name beside the video, not for one on the base theme's plates over it. `PACK_BASES_FULL` are the bases that were
+ * already full then; the framed look of the six others stays in their stylesheets for the packs on them.
  */
-const FULL_SCREEN_LIVE: ReadonlySet<string> = new Set(['default', 'creative']);
-export const liveLayoutOf = (theme: { base: string }): 'full' | 'framed' => (FULL_SCREEN_LIVE.has(theme.base) ? 'full' : 'framed');
+const PACK_BASES_FULL: ReadonlySet<string> = new Set(['default', 'creative']);
+export const liveLayoutOf = (theme: { base: string; pack?: InstalledPack | null }): 'full' | 'framed' =>
+  theme.pack && !PACK_BASES_FULL.has(theme.base) ? 'framed' : 'full';
 
 /**
  * The presentation template the stage wears (`data-template`). Anything unknown, missing (an older box sends

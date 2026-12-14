@@ -7,6 +7,7 @@ import { buildApp } from '../src/app.ts';
 import { runCloudLink } from '../src/cli/cloudLink.ts';
 import { CameraStore } from '../src/live/camera.ts';
 import { relayAad, sealToBox } from '../src/sync/cameraRelayCrypto.ts';
+import { jwkThumbprint, relaySigMessage } from '../src/sync/relaySignature.ts';
 import { issueLinkCode } from '../src/sync/sites.ts';
 import { loadSyncKey } from '../src/sync/syncKey.ts';
 import { loginAs } from './authHelpers.ts';
@@ -91,7 +92,11 @@ async function phoneSave(p: Pair, record: Record<string, unknown>) {
   const live = await loginAs(p.cloud.app, 'live');
   const view = (await p.cloud.app.inject({ method: 'GET', url: '/api/live/camera', headers: live.headers })).json() as { relay: { boxId: string; key: Record<string, string>; seq: number } };
   const { boxId, key, seq } = view.relay;
-  const sealed = sealToBox(key, JSON.stringify({ seq, boxId, ...record }), relayAad(boxId, seq));
+  // signed by a phone of this surau on the box (`relaySignature.ts`)
+  const dev = await loginAs(p.box, 'live');
+  const body = JSON.stringify({ seq, boxId, op: 'put', ...record, boxKey: jwkThumbprint(key), deviceId: dev.deviceId });
+  const plain = JSON.stringify({ v: 2, body, sig: await dev.sign(relaySigMessage('camera', body)) });
+  const sealed = sealToBox(key, plain, relayAad(boxId, seq));
   return p.cloud.app.inject({ method: 'PUT', url: '/api/live/camera', headers: live.headers, payload: { boxId, seq, sealed } });
 }
 

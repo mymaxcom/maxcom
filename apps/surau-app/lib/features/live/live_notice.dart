@@ -54,6 +54,25 @@ String? liveNoticeVideoId(String? watchUrl) {
   return isLiveVideoId(id) ? id : null;
 }
 
+/// The video id of a watch link in any of its forms (`youtu.be/<id>`, `/live/<id>`, `watch?v=<id>`), or null. A
+/// `watch?v=` or `youtu.be` link on a YouTube host whose id is not 11 characters is still read, as before.
+String? liveVideoIdOf(String? watchUrl) {
+  final id = liveNoticeVideoId(watchUrl);
+  if (id != null || watchUrl == null) return id;
+  final u = Uri.tryParse(watchUrl.trim());
+  if (u == null || u.scheme != 'https') return null;
+  final v = u.queryParameters['v'];
+  if (_youtubeHosts.contains(u.host) && u.path == '/watch' && v != null && v.isNotEmpty) return v;
+  if (u.host == 'youtu.be' && u.pathSegments.length == 1 && u.pathSegments.first.isNotEmpty) return u.pathSegments.first;
+  return null;
+}
+
+/// [watchUrl] is the watch link of one of [broadcastIds] (the YouTube broadcasts of one live).
+bool isLinkOfBroadcasts(String? watchUrl, List<String> broadcastIds) {
+  final id = liveVideoIdOf(watchUrl);
+  return id != null && broadcastIds.contains(id);
+}
+
 /// What the notice is built from. Every field but [videoId] may be empty.
 class LiveNoticeInput {
   const LiveNoticeInput({

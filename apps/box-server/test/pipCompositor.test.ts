@@ -1,0 +1,374 @@
+import { EventEmitter } from 'node:events';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PIP_PATHS, PipCompositor, SMALL_BACK_STABLE_MS, SMALL_STALL_MS, encoderArgs, feederArgs } from '../src/live/pipCompositor.ts';
+import type { PipLayout } from '../src/live/pipCompositor.ts';
+import type { SpawnFn } from '../src/live/mixer.ts';
+
+const PASS = 'Passw0rd12';
+
+class FakeProc extends EventEmitter {
+  pid = 4000;
+  stdout = new EventEmitter();
+  stderr = new EventEmitter();
+  killed = false;
+  ignoreQuit = false;
+  lines: string[] = [];
+  stdin = {
+    writable: true,
+    destroyed: false,
+    write: (s: string): boolean => {
+      for (const l of s.split('\n')) if (l !== '') this.lines.push(l);
+      if (!this.ignoreQuit && s.trim() === 'quit') queueMicrotask(() => this.emit('exit', 0, null));
+      return true;
+    },
+  };
+  kill(): boolean {
+    this.killed = true;
+    queueMicrotask(() => this.emit('exit', null, 'SIGKILL'));
+    return true;
+  }
+  say(o: Record<string, unknown>): void {
+    this.stdout.emit('data', Buffer.from(`${JSON.stringify({ at: Date.now(), ...o })}\n`));
+  }
+}
+
+interface Launch {
+  cmd: string;
+  args: string[];
+  env: NodeJS.ProcessEnv | undefined;
+  p: FakeProc;
+}
+
+const LAYOUT: PipLayout = { mainPath: 'surau-cam', smallPath: PIP_PATHS.small, corner: 'br', out: { w: 1920, h: 1080 } };
+
+function rig(over: Record<string, unknown> = {}) {
+  const launches: Launch[] = [];
+  const logs: string[] = [];
+  let ready = false;
+  const readyCalls = { n: 0 };
+  const spawn = ((cmd: string, args: string[], opts: { env?: NodeJS.ProcessEnv }) => {
+    const p = new FakeProc();
+    p.pid += launches.length;
+    launches.push({ cmd, args, env: opts.env, p });
+    return p;
+  }) as unknown as SpawnFn;
+  let failed = 0;
+  const c = new PipCompositor({
+    ffmpegPath: 'C:/tools/ffmpeg.exe',
+    rtspPort: 8554,
+    rtspUser: 'box',
+    rtspPass: PASS,
+    spawn,
+    now: () => Date.now(),
+    log: (l) => logs.push(l),
+    smallReady: async () => {
+      readyCalls.n++;
+      return ready;
+    },
+    onFailed: () => void failed++,
+    pumpEntry: 'C:/box/src/live/pipPump.ts',
+    nodePath: 'C:/node/node.exe',
+    ...over,
+  });
+  return {
+    c,
+    launches,
+    logs,
+    readyCalls,
+    setReady: (v: boolean): void => void (ready = v),
+    failed: () => failed,
+    pump: (i = launches.length - 1): FakeProc => launches[i]!.p,
+  };
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('PipCompositor', () => {
+  it('exports the names the session uses', () => {
+    expect(PIP_PATHS).toEqual({ small: 'surau-cam2', out: 'surau-pip' });
+    expect(SMALL_STALL_MS).toBe(700);
+    expect(SMALL_BACK_STABLE_MS).toBe(1000);
+    expect(typeof feederArgs).toBe('function');
+    expect(typeof encoderArgs).toBe('function');
+  });
+
+  it('starts one frame clock process with the layout in its arguments and the login only in its environment', () => {
+    const r = rig();
+    expect(r.c.status().state).toBe('off');
+    r.c.start(LAYOUT);
+    expect(r.launches).toHaveLength(1);
+    const l = r.launches[0]!;
+    expect(l.cmd).toBe('C:/node/node.exe');
+    expect(l.args).toContain('C:/box/src/live/pipPump.ts');
+    expect(l.args.some((a) => a.startsWith('--max-old-space-size='))).toBe(true);
+    const at = (k: string): string => l.args[l.args.indexOf(k) + 1]!;
+    expect(at('--ffmpeg')).toBe('C:/tools/ffmpeg.exe');
+    expect(at('--main')).toBe('surau-cam');
+    expect(at('--small')).toBe('surau-cam2');
+    expect(at('--out')).toBe('surau-pip');
+    expect(at('--width')).toBe('1920');
+    expect(at('--height')).toBe('1080');
+    expect(at('--fps')).toBe('25');
+    expect(at('--corner')).toBe('br');
+    expect(l.env?.PIP_RTSP_BASE).toBe(`rtsp://box:${PASS}@127.0.0.1:8554`);
+    expect(JSON.stringify(l.args)).not.toContain(PASS);
+    expect(l.args.join(' ')).not.toContain('://');
+    expect(Object.keys(l.env ?? {}).some((k) => /TOKEN|SECRET|KEY/i.test(k))).toBe(false);
+    expect(r.c.status().launches).toBe(1);
+  });
+
+  it('reframe is a line to the clock only while the chain crops (gate fix M1)', () => {
+    const plain = rig();
+    plain.c.start(LAYOUT);
+    plain.c.reframe();
+    expect(plain.pump().lines).not.toContain('reframe');
+    const framed = rig();
+    framed.c.start({ ...LAYOUT, framingModel: 'C:/models/p.onnx' });
+    framed.c.reframe();
+    expect(framed.pump().lines).toContain('reframe');
+  });
+
+  it('with smallPath null the frame clock gets no small picture', () => {
+    const r = rig();
+    r.c.start({ ...LAYOUT, smallPath: null });
+    expect(r.launches[0]!.args).not.toContain('--small');
+  });
+
+  it('refuses a bad layout without starting anything', () => {
+    const r = rig();
+    expect(() => r.c.start({ ...LAYOUT, mainPath: 'a b' })).toThrow(RangeError);
+    expect(() => r.c.start({ ...LAYOUT, out: { w: 1921, h: 1080 } })).toThrow(RangeError);
+    expect(() => r.c.start({ ...LAYOUT, corner: 'zz' as never })).toThrow(RangeError);
+    expect(r.launches).toHaveLength(0);
+  });
+
+  it('logs the graphics-chip fallback of the frame clock once', () => {
+    const r = rig();
+    r.c.start(LAYOUT);
+    r.pump().say({ ev: 'feeder_qsv_fallback', role: 'main' });
+    expect(r.logs.filter((l) => l.includes('graphics-chip filters'))).toHaveLength(1);
+    expect(r.c.status()).toMatchObject({ state: 'mainOnly' });
+  });
+
+  it('reports the state from the events of the frame clock', () => {
+    const r = rig();
+    r.c.start(LAYOUT);
+    expect(r.c.status()).toMatchObject({ state: 'mainOnly', smallLost: false, launches: 1 });
+    r.pump().say({ ev: 'small_shown' });
+    expect(r.c.status()).toMatchObject({ state: 'two', smallLost: false });
+    r.pump().say({ ev: 'status', encoderLaunches: 1, fps: 25, repeatedMain: 7, swapMs: null, maxGapMs: 80 });
+    expect(r.c.status()).toMatchObject({ encoderLaunches: 1, fps: 25, repeatedMain: 7, swapMs: null, lastGapMs: 80 });
+    r.pump().say({ ev: 'small_lost', why: 'no frame' });
+    expect(r.c.status()).toMatchObject({ state: 'mainOnly', smallLost: true });
+    r.pump().say({ ev: 'small_shown' });
+    expect(r.c.status()).toMatchObject({ state: 'two', smallLost: false });
+  });
+
+  it('puts together a line that arrives in pieces and ignores a line that is not JSON', () => {
+    const r = rig();
+    r.c.start(LAYOUT);
+    r.pump().stdout.emit('data', Buffer.from('{"ev":"small_sh'));
+    r.pump().stdout.emit('data', Buffer.from('own"}\nnot json\n'));
+    expect(r.c.status().state).toBe('two');
+  });
+
+  it('corner, hide, show and swap are lines on its input and start nothing', () => {
+    const r = rig();
+    r.c.start(LAYOUT);
+    r.pump().say({ ev: 'small_shown' });
+    r.c.setCorner('tl');
+    r.c.hideSmall();
+    expect(r.c.status().state).toBe('mainOnly');
+    expect(r.c.status().smallLost).toBe(false);
+    r.c.showSmall();
+    r.c.swap();
+    expect(r.pump().lines).toEqual(['corner tl', 'hide', 'show', 'swap']);
+    expect(r.launches).toHaveLength(1);
+    expect(r.c.status().launches).toBe(1);
+  });
+
+  it('a lost small picture while hidden raises no loss', () => {
+    const r = rig();
+    r.c.start(LAYOUT);
+    r.pump().say({ ev: 'small_shown' });
+    r.c.hideSmall();
+    r.pump().say({ ev: 'small_lost' });
+    expect(r.c.status().smallLost).toBe(false);
+    r.c.showSmall();
+    expect(r.c.status().smallLost).toBe(true);
+  });
+
+  it('setSmall with a path sends it, null stops feeder B', () => {
+    const r = rig();
+    r.c.start(LAYOUT);
+    r.c.setSmall(null);
+    expect(r.c.status().smallLost).toBe(false);
+    r.c.setSmall('surau-cam2');
+    expect(r.pump().lines).toEqual(['small off', 'small surau-cam2']);
+    expect(() => r.c.setSmall('bad path')).toThrow(RangeError);
+    expect(() => r.c.setCorner('zz' as never)).toThrow(RangeError);
+  });
+
+  it('after a loss the Box waits for the small source and only then brings feeder B back', async () => {
+    const r = rig({ readyPollMs: 250 });
+    r.c.start(LAYOUT);
+    r.pump().say({ ev: 'small_shown' });
+    r.pump().say({ ev: 'small_lost', why: 'no frame' });
+    await vi.advanceTimersByTimeAsync(1100);
+    expect(r.readyCalls.n).toBeGreaterThanOrEqual(3);
+    expect(r.pump().lines).toEqual([]);
+    r.setReady(true);
+    await vi.advanceTimersByTimeAsync(300);
+    expect(r.pump().lines).toEqual(['small surau-cam2']);
+    // one return, not one a quarter second
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(r.pump().lines).toEqual(['small surau-cam2']);
+    expect(r.launches).toHaveLength(1);
+  });
+
+  it('feeder B ending is handled the same way, and a loss is not waited for while the small picture is off', async () => {
+    const r = rig({ readyPollMs: 250 });
+    r.c.start(LAYOUT);
+    r.setReady(true);
+    r.pump().say({ ev: 'small_feeder_ended' });
+    await vi.advanceTimersByTimeAsync(300);
+    expect(r.pump().lines).toEqual(['small surau-cam2']);
+    r.c.setSmall(null);
+    const n = r.readyCalls.n;
+    r.pump().say({ ev: 'small_feeder_ended' });
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(r.readyCalls.n).toBe(n);
+  });
+
+  it('a throwing smallReady counts as not ready', async () => {
+    const r = rig({
+      readyPollMs: 250,
+      smallReady: async () => {
+        throw new Error('api down');
+      },
+    });
+    r.c.start(LAYOUT);
+    r.pump().say({ ev: 'small_lost' });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(r.pump().lines).toEqual([]);
+    expect(r.c.status().state).toBe('mainOnly');
+  });
+
+  it('a swap is remembered: a restart of the frame clock starts with the new paths, the corner and the hidden flag', async () => {
+    const r = rig({ backoffBaseMs: 100 });
+    r.c.start(LAYOUT);
+    r.pump().say({ ev: 'small_shown' });
+    r.c.setCorner('tr');
+    r.c.hideSmall();
+    r.pump().say({ ev: 'swapped', ms: 1500, main: 'surau-cam2', small: 'surau-cam' });
+    r.pump().emit('exit', 1, null);
+    expect(r.c.status().state).toBe('retrying');
+    await vi.advanceTimersByTimeAsync(150);
+    expect(r.launches).toHaveLength(2);
+    const a = r.launches[1]!.args;
+    expect(a[a.indexOf('--main') + 1]).toBe('surau-cam2');
+    expect(a[a.indexOf('--small') + 1]).toBe('surau-cam');
+    expect(a[a.indexOf('--corner') + 1]).toBe('tr');
+    expect(r.pump(1).lines).toEqual(['hide']);
+    expect(r.c.status()).toMatchObject({ launches: 2, swapMs: 1500 });
+  });
+
+  it('a frame clock that ends is started again after 2 s, then 4 s, up to 30 s; ten failures in five minutes is failed', async () => {
+    const r = rig();
+    r.c.start(LAYOUT);
+    const waits: number[] = [];
+    for (let i = 1; i <= 9; i++) {
+      const t0 = Date.now();
+      r.pump().emit('exit', 1, null);
+      expect(r.c.status().state).toBe('retrying');
+      let step = 0;
+      while (r.launches.length < i + 1 && step < 400) {
+        await vi.advanceTimersByTimeAsync(500);
+        step++;
+      }
+      waits.push(Date.now() - t0);
+    }
+    expect(waits[0]).toBe(2000);
+    expect(waits[1]).toBe(4000);
+    expect(waits[2]).toBe(8000);
+    expect(waits[3]).toBe(16_000);
+    expect(waits[4]).toBe(30_000);
+    expect(waits[8]).toBe(30_000);
+    expect(r.failed()).toBe(0);
+    r.pump().emit('exit', 1, null);
+    expect(r.c.status().state).toBe('failed');
+    expect(r.failed()).toBe(1);
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(r.launches).toHaveLength(10);
+  });
+
+  it('a run of a minute clears the failure streak', async () => {
+    const r = rig();
+    r.c.start(LAYOUT);
+    for (let i = 0; i < 14; i++) {
+      await vi.advanceTimersByTimeAsync(61_000);
+      r.pump().emit('exit', 1, null);
+      await vi.advanceTimersByTimeAsync(2100);
+    }
+    expect(r.c.status().state).not.toBe('failed');
+    expect(r.launches).toHaveLength(15);
+  });
+
+  it('stop asks the frame clock to quit and ends it', async () => {
+    const r = rig();
+    r.c.start(LAYOUT);
+    await r.c.stop();
+    expect(r.pump().lines).toContain('quit');
+    expect(r.c.status().state).toBe('off');
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(r.launches).toHaveLength(1);
+  });
+
+  it('stop ends a frame clock that does not answer quit, within the limit', async () => {
+    const r = rig({ killAfterMs: 500 });
+    r.c.start(LAYOUT);
+    r.pump().ignoreQuit = true;
+    let done = false;
+    const p = r.c.stop().then(() => (done = true));
+    await vi.advanceTimersByTimeAsync(400);
+    expect(done).toBe(false);
+    await vi.advanceTimersByTimeAsync(200);
+    await p;
+    expect(r.pump().killed).toBe(true);
+    expect(r.c.status().state).toBe('off');
+  });
+
+  it('stop while it waits to start again cancels the start', async () => {
+    const r = rig();
+    r.c.start(LAYOUT);
+    r.pump().emit('exit', 1, null);
+    await r.c.stop();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(r.launches).toHaveLength(1);
+    expect(r.c.status().state).toBe('off');
+  });
+
+  it('log lines pass through the login redaction', () => {
+    const r = rig();
+    r.c.start(LAYOUT);
+    r.pump().stderr.emit('data', Buffer.from(`[feeder] failed rtsp://box:${PASS}@127.0.0.1:8554/surau-cam\n`));
+    expect(r.logs.join('\n')).toContain('rtsp://***@127.0.0.1');
+    expect(r.logs.join('\n')).not.toContain(PASS);
+  });
+
+  it('no address, key or password in any argument', () => {
+    const r = rig();
+    r.c.start(LAYOUT);
+    for (const l of r.launches) {
+      for (const a of l.args) {
+        expect(a).not.toContain(PASS);
+        expect(a).not.toContain('://');
+      }
+    }
+  });
+});

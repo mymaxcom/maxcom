@@ -66,7 +66,7 @@ describe('files that carry a product version agree with versions.json', () => {
     const m = /^version:\s*(\S+)\+(\d+)\s*$/m.exec(read('apps', 'surau-app', 'pubspec.yaml'));
     expect(m).not.toBeNull();
     expect(m![1]).toBe(versions['admin-client-android']);
-    expect(Number(m![2])).toBe(code(must(versions['admin-client-android'], 'admin-client-android version')) + builds['admin-client-android']!);
+    expect(Number(m![2])).toBe(code(must(versions['admin-client-android'], 'admin-client-android version')) + (builds['admin-client-android'] ?? 0)); // no entry: the first build of a version
     expect(Number(m![2])).toBeGreaterThan(1);
   });
   it('admin client: the compile-time default of MAXCOM_VERSION is the pubspec version', () => {

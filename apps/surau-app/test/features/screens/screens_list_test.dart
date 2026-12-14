@@ -2,6 +2,8 @@
 // with its confirmation; the LAN-only and older-box answers; the way to the link flow and to the choices of one TV.
 // Goldens: the list in BM, English and Arabic.
 
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -73,10 +75,20 @@ Map<String, Object?> device(String id, String name, String platform, {bool revok
   'enrolledAt': '2026-10-02T09:00:00.000Z',
 };
 
+/// The sheet of Tanggalkan: the typed word, the PIN when the field is there, then the button.
+Future<void> _confirm(WidgetTester tester, {String? pin}) async {
+  await tester.enterText(find.byKey(const ValueKey('backup-confirm-field')), 'buang');
+  if (pin != null) await tester.enterText(find.byKey(const ValueKey('backup-pin-field')), pin);
+  await tester.pump();
+  await tester.tap(find.byKey(const ValueKey('backup-go')));
+  await settle(tester);
+}
+
 Future<ShellHarness> openList(
   WidgetTester tester, {
   AppLang lang = AppLang.ms,
   RouteHandler? boxes,
+  bool lock = false,
   List<Override> extra = const [],
 }) async {
   final h = await pumpShell(
@@ -85,7 +97,7 @@ Future<ShellHarness> openList(
     overrides: [
       appLangStoreProvider.overrideWithValue(MemoryAppLangStore(lang)),
       livePublisherProvider.overrideWithValue(FakePublisher()),
-      appLockProvider.overrideWithValue(false),
+      appLockProvider.overrideWithValue(lock),
       linkPollEveryProvider.overrideWithValue(const Duration(hours: 1)),
       ...extra,
     ],
@@ -203,17 +215,53 @@ void main() {
       expect(find.text('Tanggalkan Foyer?'), findsOneWidget);
       expect(find.text('Tanggalkan: MAXCOM Kiosk Box ini dikosongkan, termasuk sandarannya.'), findsOneWidget);
       // Batal first: nothing is sent
-      await tester.tap(find.widgetWithText(TextButton, 'Batal'));
+      await tester.tap(find.byKey(const ValueKey('backup-cancel')));
       await settle(tester);
       expect(h.box.byPath('/api/boxes/dev-b3'), isNull);
       await tester.tap(find.byKey(const ValueKey('tv-remove-dev-b3')));
       await settle(tester);
-      await tester.tap(find.widgetWithText(FilledButton, 'Tanggalkan'));
-      await settle(tester);
+      await _confirm(tester);
       expect(h.box.byPath('/api/boxes/dev-b3')?.method, 'DELETE');
+      expect(jsonDecode(h.box.byPath('/api/boxes/dev-b3')!.body), {'confirm': true});
       expect(find.text('Foyer ditanggalkan.'), findsOneWidget);
       await close(tester);
     });
+
+    testWidgets('app lock on: the PIN is asked and sent with confirm true', (tester) async {
+      final h = await openList(tester, lock: true);
+      h.handlers['DELETE /api/boxes/dev-b3'] = (r) async => jsonResponse(200, {'ok': true});
+      await reveal(tester, find.byKey(const ValueKey('tv-remove-dev-b3')));
+      await tester.tap(find.byKey(const ValueKey('tv-remove-dev-b3')));
+      await settle(tester);
+      expect(find.byKey(const ValueKey('backup-pin-field')), findsOneWidget);
+      await _confirm(tester, pin: '123456');
+      expect(jsonDecode(h.box.byPath('/api/boxes/dev-b3')!.body), {'pin': '123456', 'confirm': true});
+      expect(find.text('Foyer ditanggalkan.'), findsOneWidget);
+      await close(tester);
+    });
+
+    for (final (status, code, words) in [
+      (400, 'pin_required', 'Masukkan PIN anda untuk meneruskan.'),
+      (401, 'wrong_pin', 'PIN salah. Cuba lagi.'),
+      (423, 'locked', 'PIN dikunci buat sementara. Cuba sebentar lagi.'),
+      (429, null, 'Terlalu banyak percubaan. Tunggu sebentar dan cuba lagi.'),
+      (409, 'linking', 'Pautan sedang dibuat. Cuba sebentar lagi.'),
+      (400, 'confirm_required', 'Taip perkataan pengesahan dahulu.'),
+    ]) {
+      testWidgets('the box answers ${code ?? status}: said in words under the fields, the sheet stays open', (tester) async {
+        final h = await openList(tester, lock: true);
+        h.handlers['DELETE /api/boxes/dev-b3'] = (r) async =>
+            jsonResponse(status, code == null ? {'errors': ['English words of the box']} : {'code': code, 'errors': ['English words of the box']});
+        await reveal(tester, find.byKey(const ValueKey('tv-remove-dev-b3')));
+        await tester.tap(find.byKey(const ValueKey('tv-remove-dev-b3')));
+        await settle(tester);
+        await _confirm(tester, pin: '123456');
+        expect(find.byKey(const ValueKey('backup-error')), findsOneWidget);
+        expect(find.text(words), findsOneWidget);
+        expect(find.textContaining('English words'), findsNothing);
+        await close(tester);
+      });
+    }
 
     testWidgets('a refusal is worded in the language: away from the surau Wi-Fi', (tester) async {
       final h = await openList(tester);
@@ -221,8 +269,7 @@ void main() {
       await reveal(tester, find.byKey(const ValueKey('tv-remove-dev-b3')));
       await tester.tap(find.byKey(const ValueKey('tv-remove-dev-b3')));
       await settle(tester);
-      await tester.tap(find.widgetWithText(FilledButton, 'Tanggalkan'));
-      await settle(tester);
+      await _confirm(tester);
       expect(find.text('Pautan MAXCOM Kiosk Box hanya boleh dibuat di Wi-Fi surau.'), findsOneWidget);
       await close(tester);
     });
@@ -233,8 +280,7 @@ void main() {
       await reveal(tester, find.byKey(const ValueKey('tv-remove-dev-b3')));
       await tester.tap(find.byKey(const ValueKey('tv-remove-dev-b3')));
       await settle(tester);
-      await tester.tap(find.widgetWithText(FilledButton, 'Tanggalkan'));
-      await settle(tester);
+      await _confirm(tester);
       expect(find.text('Pautan sedang dibuat. Cuba sebentar lagi.'), findsOneWidget);
       await close(tester);
     });
@@ -272,13 +318,12 @@ void main() {
       await settle(tester);
       expect(find.text('Tanggalkan Foyer?'), findsOneWidget);
       expect(find.textContaining('mengosongkan dirinya sendiri'), findsOneWidget);
-      await tester.tap(find.widgetWithText(TextButton, 'Batal'));
+      await tester.tap(find.byKey(const ValueKey('backup-cancel')));
       await settle(tester);
       expect(h.box.byPath('/api/boxes/dev-b3'), isNull, reason: 'Batal sends nothing');
       await tester.tap(find.byKey(const ValueKey('tv-remove-dev-b3')));
       await settle(tester);
-      await tester.tap(find.widgetWithText(FilledButton, 'Tanggalkan'));
-      await settle(tester);
+      await _confirm(tester);
       expect(h.box.byPath('/api/boxes/dev-b3')?.method, 'DELETE');
       await close(tester);
     });

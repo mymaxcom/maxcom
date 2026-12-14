@@ -57,7 +57,7 @@
 }
 .stage[data-template='colourful'] .screen--main .ident { display: contents; }
 .stage[data-template='colourful'] .screen--main .ident__head { grid-area: name; min-width: 0; margin: 0; }
-.stage[data-template='colourful'] .ident__name { margin: 0; color: var(--accent); font-size: 1.4rem; letter-spacing: 0.22em; }
+.stage[data-template='colourful'] .ident__name { margin: 0; color: var(--accent); font-size: max(0.9375rem, calc(1.4rem * var(--bn-fk, 1))); letter-spacing: calc(0.22em * var(--bn-lk, 1)); }
 .stage[data-template='colourful'] .screen--main .clock {
   grid-area: clock;
   padding: 1.3rem 2.2rem 1.5rem 1.9rem;
@@ -243,7 +243,7 @@
 /* Hadis: the Arabic and the Malay keep their clamp height, so a text taller than the narrower card overflows
    the body and the card's own fit (useFit) shrinks it, instead of a squeezed clamp box cutting a line in half. */
 .stage[data-template='colourful'] .hadis__body > * { flex-shrink: 0; }
-/* Berwarna-warni: a framed video in a gradient ring, the side column of colour blocks (the clock on a soft plate,
+/* (for the packs made on it) Berwarna-warni: a framed video in a gradient ring, the side column of colour blocks (the clock on a soft plate,
    the chip in violet), the strip an indigo plate with the pink edge. */
 .stage[data-template='colourful'] {
   --live-pad-top: 2.083rem;
@@ -268,6 +268,14 @@
 .stage[data-template='colourful'] .screen--live .live-screen__time .clock--compact .hm { text-shadow: none; }
 .stage[data-template='colourful'] .screen--live .next--chip { background: #6b40c4; color: #ffffff; }
 .stage[data-template='colourful'] .live-strip { border-inline-start: 0.5rem solid #ff7aa2; text-shadow: none; }
+/* Berwarna-warni itself, the video on the whole stage: the main screen's blocks over it, small: the name on deep indigo,
+   the clock on the violet block, the next prayer on the sunset block. */
+.stage[data-template='colourful'][data-live-layout='full'] { --live-plate: #211c62; --live-name-fs: 1.45rem; }
+.stage[data-template='colourful'][data-kind='live'][data-live-layout='full'] .live-screen__ident { border: 0; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16); }
+.stage[data-template='colourful'][data-kind='live'][data-live-layout='full'] .live-screen__time { border: 0; background: linear-gradient(150deg, #6c4ad0 0%, #3d2c9a 100%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14); }
+.stage[data-template='colourful'][data-kind='live'][data-live-layout='full'] .screen--live .live-screen__time small { color: var(--accent); opacity: 1; }
+.stage[data-template='colourful'][data-kind='live'][data-live-layout='full'] .screen--live .next--chip { --chip-cd-bg: #ffffff; --chip-cd-ink: #c2305c; background: var(--sunset); }
+.stage[data-template='colourful'][data-kind='live'][data-live-layout='full'] :is(.live-strip, .live-notice) { background: linear-gradient(160deg, #342c80, #1e1e5c); }
 /* ======================================================================================================
    Every layout template: the identity block is `display: contents` on the main screen, so its own fade (the
    poster takeover, the idle <-> card settle in styles.css) is carried by its three children instead.
@@ -323,6 +331,9 @@
    Every rule below is scoped to [data-kind='content'] (test/themeContentCss.test.ts).
    ====================================================================================================== */
 .stage[data-template='colourful'][data-kind='content'] .next--chip { background: var(--sunset); color: #ffffff; }
+/* (the cells are apart here, so each is narrower than in the other strips) */
+.stage[data-template='colourful'][data-kind='content'] .strip .pcell { gap: 0.4rem; padding: 0 0.2rem; }
+.stage[data-template='colourful'][data-kind='content'] .strip .pcell-label { font-size: 1.08rem; letter-spacing: 0.01em; }
 .stage[data-template='colourful'][data-kind='content'] .strip {
   gap: 0.729rem;
   background: transparent;

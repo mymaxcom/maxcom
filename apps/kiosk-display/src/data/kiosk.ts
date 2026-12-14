@@ -17,6 +17,8 @@ export interface KioskView {
   state: KioskState;
   settings: Settings;
   hijri: HijriDate | null;
+  /** The Hijri month the prayer layer uses for tarawih (tomorrow's after Maghrib): the content layer must use this same one. */
+  tarawihMonth?: number;
   stale: boolean;
   now: Date;
   /** The surau's IANA time zone (the bundle's, Asia/Kuala_Lumpur for an old bundle). Every wall-clock read uses it. */
@@ -116,7 +118,8 @@ export function useKiosk(): KioskView {
 
   return useMemo<KioskView>(() => {
     try {
-      const state = computeKioskState(now, days, settings, tarawihMonthFor(now, days, settings));
+      const tarawihMonth = tarawihMonthFor(now, days, settings);
+      const state = computeKioskState(now, days, settings, tarawihMonth);
       setKioskPhase(state.phase);
       setKioskTz(tz);
       const hd = settings.hijriDate;
@@ -130,6 +133,7 @@ export function useKiosk(): KioskView {
         state,
         settings,
         hijri,
+        tarawihMonth,
         stale,
         now,
         tz,

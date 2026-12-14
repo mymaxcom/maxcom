@@ -2,7 +2,8 @@
 //
 // The twin of `apps/box-server/src/sync/cameraRelayCrypto.ts`: ECIES on the box's own P-256 key. A fresh
 // ephemeral key per message, ECDH, HKDF-SHA256 into an AES-256-GCM key. The cloud keeps the sealed text and
-// cannot open it. The associated text binds the value to one box and one number.
+// cannot open it. The associated text binds the value to one box and one number. Inside the seal the change is signed
+// with this phone's device key ([signedRelayPlaintext]), so the box knows a phone of its surau wrote it.
 //
 // Wire form `e1.<ephemeral point, 65 bytes>.<iv, 12>.<ciphertext>.<tag, 16>`, each part base64url.
 // [open] is here for the tests (a fixed vector from the box keeps the two sides honest); the phone only seals.
@@ -13,7 +14,7 @@ import 'dart:typed_data';
 
 import 'package:pointycastle/export.dart';
 
-import '../box/device_key.dart' show b64url, fixed32, unB64url;
+import '../box/device_key.dart' show DeviceKey, b64url, fixed32, unB64url;
 
 final ECDomainParameters _p256 = ECDomainParameters('prime256v1');
 
@@ -95,6 +96,108 @@ String sealCameraRelay({
   final ct = Uint8List.sublistView(both, 0, both.length - 16);
   final tag = Uint8List.sublistView(both, both.length - 16);
   return ['e1', b64url(Uint8List.fromList(ephPub.Q!.getEncoded(false))), b64url(iv), b64url(Uint8List.fromList(ct)), b64url(Uint8List.fromList(tag))].join('.');
+}
+
+/// The longest ciphertext part (base64url characters) the cloud relays: box `cameraRelayCrypto.ts` `RELAY_CIPHER_MAX`,
+/// 3600 bytes of plaintext. The largest change the forms can legally make, signed, fits with room.
+const int relayCiphertextMax = 4800;
+
+/// Throws a [FormatException] when [sealed] is longer than the cloud relays, so nothing leaves the phone.
+String _withinCap(String sealed) {
+  final parts = sealed.split('.');
+  if (parts.length != 5 || parts[3].length > relayCiphertextMax) {
+    throw const FormatException('too long'); // lang-ok: diagnostic exception text, not shown
+  }
+  return sealed;
+}
+
+/// The start of the bytes this phone signs for a relayed change (box `relaySignature.ts`). The device key signs
+/// nothing else that starts this way (`surau-unlock\n`, `surau-op\n`, `maxcom-link-move\n`, `maxcom-wake-dev\n`).
+const String relaySigPrefix = 'maxcom-relay-sig-v1';
+
+/// What a relayed change says it is: a saved video source or the saved camera ("Kamera luaran").
+enum RelayKind { source, camera }
+
+/// The phone that signs a relayed change: its enrolled device id and its device key. The box applies a change only
+/// when this phone is enrolled in the surau, not removed, and its person may change live settings: the cloud holds
+/// the box's public key and could otherwise seal a change itself.
+class RelaySigner {
+  const RelaySigner({required this.deviceId, required this.key});
+
+  final String deviceId;
+  final DeviceKey key;
+}
+
+/// RFC 7638 thumbprint of the box key a change is sealed to: SHA-256 of `{"crv","kty","x","y"}` in that order,
+/// base64url. Signed into the body (`boxKey`), so the box refuses a change sealed to any key but its current one (a key
+/// the cloud swapped in, or the key of an earlier link). Box twin: `relaySignature.ts` `jwkThumbprint`.
+String relayKeyThumbprint(Map<String, dynamic> boxPublicJwk) {
+  final canonical = jsonEncode({'crv': boxPublicJwk['crv'], 'kty': boxPublicJwk['kty'], 'x': boxPublicJwk['x'], 'y': boxPublicJwk['y']});
+  return b64url(SHA256Digest().process(Uint8List.fromList(utf8.encode(canonical))));
+}
+
+/// UTF-8 of `maxcom-relay-sig-v1|<kind>|<body>`: the exact bytes that are signed.
+Uint8List relaySigMessage(RelayKind kind, String body) => Uint8List.fromList(utf8.encode('$relaySigPrefix|${kind.name}|$body'));
+
+/// The plaintext that is sealed: `{"v":2,"body":"<json text>","sig":"<base64url r||s>"}`, where body is [change] with
+/// the signer's device id and the signature covers [relaySigMessage] of that very text.
+Future<String> signedRelayPlaintext({
+  required RelaySigner signer,
+  required RelayKind kind,
+  required Map<String, Object?> change,
+}) async {
+  final body = jsonEncode({...change, 'deviceId': signer.deviceId});
+  final sig = await signer.key.sign(relaySigMessage(kind, body));
+  if (sig.length != 64) throw const FormatException('signature'); // lang-ok: diagnostic exception text, not shown
+  return jsonEncode({'v': 2, 'body': body, 'sig': b64url(sig)});
+}
+
+/// Seals ONE saved source change `{ seq, boxId, op, source, boxKey }`, signed by [signer], to the box (`op` is `put` or
+/// `delete`; a delete holds only `{ id }`). Same seal and same associated text as the camera. The cap is checked here,
+/// before anything is sent: a text over it throws a [FormatException] and nothing leaves the phone.
+Future<String> sealSourceRelay({
+  required Map<String, dynamic> boxPublicJwk,
+  required String boxId,
+  required int seq,
+  required String op,
+  required Map<String, Object?> source,
+  required RelaySigner signer,
+  SecureRandom? random,
+}) async {
+  final sealed = sealCameraRelay(
+    boxPublicJwk: boxPublicJwk,
+    plaintext: await signedRelayPlaintext(
+      signer: signer,
+      kind: RelayKind.source,
+      change: {'seq': seq, 'boxId': boxId, 'op': op, 'source': source, 'boxKey': relayKeyThumbprint(boxPublicJwk)},
+    ),
+    aad: cameraRelayAad(boxId, seq),
+    random: random,
+  );
+  return _withinCap(sealed);
+}
+
+/// Seals ONE camera change `{ seq, boxId, op, ..., boxKey }`, signed by [signer], to the box: [fields] starts with `op` (`put`
+/// with the address and login, or `delete`, a clear, with nothing else). The cap is checked before anything is sent.
+Future<String> sealCameraChange({
+  required Map<String, dynamic> boxPublicJwk,
+  required String boxId,
+  required int seq,
+  required Map<String, Object?> fields,
+  required RelaySigner signer,
+  SecureRandom? random,
+}) async {
+  final sealed = sealCameraRelay(
+    boxPublicJwk: boxPublicJwk,
+    plaintext: await signedRelayPlaintext(
+      signer: signer,
+      kind: RelayKind.camera,
+      change: {'seq': seq, 'boxId': boxId, ...fields, 'boxKey': relayKeyThumbprint(boxPublicJwk)},
+    ),
+    aad: cameraRelayAad(boxId, seq),
+    random: random,
+  );
+  return _withinCap(sealed);
 }
 
 /// Opens a sealed value with the box's private JWK. Tests only: the phone never holds the box's key.

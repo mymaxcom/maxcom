@@ -106,7 +106,9 @@ export function applyTvProfileToLive(live: KioskLive, profile: TvProfile | undef
   const audio = l.audio ?? live.audio;
   const volume = l.volume ?? live.volume;
   if (l.show === false) {
-    const { waiting: _waiting, ...rest } = live;
+    // a TV that shows no live picture has no two-picture layout either
+    // (and no phase, parts or headline: they describe a live this TV does not show)
+    const { waiting: _waiting, pip: _pip, phase: _phase, parts: _parts, headline: _headline, ...rest } = live;
     return { ...rest, live: false, since: null, audio, volume };
   }
   return { ...live, audio, volume };

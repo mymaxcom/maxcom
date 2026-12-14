@@ -8,7 +8,7 @@ import type { KioskContent } from '@surau/core';
 import { buildApp } from '../src/app.ts';
 import { deleteItem, putItem, putProviderItem } from '../src/content/store.ts';
 import { buildKioskContent } from '../src/kioskContent.ts';
-import { saveQuran } from '../src/islamic/quranStore.ts';
+import { AYAT_COUNTS, saveQuran } from '../src/islamic/quranStore.ts';
 import type { QuranText } from '../src/islamic/quranStore.ts';
 import { getSettings, getVersion } from '../src/settingsStore.ts';
 
@@ -71,7 +71,7 @@ function seed(app: FastifyInstance): void {
 }
 
 const quran: QuranText = {
-  key: 'malay_basumayyah',
+  key: 'english_saheeh',
   title: 'Test',
   version: '1.0.9',
   fetchedAt: '2026-11-01T00:00:00Z',
@@ -80,12 +80,12 @@ const quran: QuranText = {
 
 function fullQuran(): QuranText {
   const surahs: QuranText['surahs'] = {};
-  // every surah with enough ayat for any daily range
+  // the real ayat count of every surah: a file with any other count reads as absent
   for (let s = 1; s <= 114; s += 1) {
     surahs[s] = {
       nameAr: 'س',
       nameMs: `Surah ${s}`,
-      ayat: Array.from({ length: 300 }, (_v, i) => ({ aya: i + 1, arabic: `ar ${s}:${i + 1}`, translation: `ms ${s}:${i + 1}` })),
+      ayat: Array.from({ length: AYAT_COUNTS[s - 1] ?? 0 }, (_v, i) => ({ aya: i + 1, arabic: `ar ${s}:${i + 1}`, translation: `ms ${s}:${i + 1}` })),
     };
   }
   return { ...quran, surahs };
@@ -135,12 +135,13 @@ describe('buildKioskContent', () => {
     expect(text).not.toContain('dibuang');
   });
 
-  it('has null ayat and a string translation credit without the Quran file', () => {
+  // These read the data folder's QuranEnc file alone: an empty folder stands for the shipped texts (contentLanguages.test reads the real ones).
+  it('has null ayat and an empty translation credit with no Quran text at all', () => {
     const { app, dataDir } = make();
-    const c = buildKioskContent(app.surau.db, dataDir, AT, getSettings(app.surau.db, 'sdm'), 'sdm');
+    const c = buildKioskContent(app.surau.db, dataDir, AT, getSettings(app.surau.db, 'sdm'), 'sdm', tempDir());
     expect(c.ayat).toEqual({ today: null, tomorrow: null });
-    expect(typeof c.credits.translation).toBe('string');
-    expect(c.credits.translation).toContain('Abdullah Basmeih');
+    expect(c.credits.translation).toBe('');
+    expect(c.credits).not.toHaveProperty('translationEn');
     expect(c.credits.font).toBe('Tulisan Al-Quran: KFGQPC Uthmanic Hafs');
     expect(c.tilawah.available).toEqual({});
   });
@@ -148,17 +149,25 @@ describe('buildKioskContent', () => {
   it('fills ayat today and tomorrow from the Quran file, with the version in the credit', () => {
     const { app, dataDir } = make();
     saveQuran(dataDir, fullQuran());
-    const c = buildKioskContent(app.surau.db, dataDir, AT, getSettings(app.surau.db, 'sdm'), 'sdm');
+    const c = buildKioskContent(app.surau.db, dataDir, AT, getSettings(app.surau.db, 'sdm'), 'sdm', tempDir());
     expect(typeof c.ayat.today?.surah).toBe('number');
     expect(typeof c.ayat.tomorrow?.surah).toBe('number');
-    expect(c.credits.translation).toBe('Terjemahan: Abdullah Basmeih (QuranEnc.com), versi 1.0.9');
+    expect(c.credits.translationEn).toBe('Translation: Test (QuranEnc.com, version 1.0.9)');
+  });
+
+  it('gives no ayat (not an empty card) for a partial Quran file', () => {
+    const { app, dataDir } = make();
+    const full = fullQuran();
+    saveQuran(dataDir, { ...full, surahs: { 1: full.surahs[1]!, 2: full.surahs[2]! } });
+    const c = buildKioskContent(app.surau.db, dataDir, AT, getSettings(app.surau.db, 'sdm'), 'sdm', tempDir());
+    expect(c.ayat).toEqual({ today: null, tomorrow: null });
   });
 
   it('omits the version when QuranEnc does not publish one (stored as "unlisted")', () => {
     const { app, dataDir } = make();
     saveQuran(dataDir, { ...fullQuran(), version: 'unlisted' });
-    const c = buildKioskContent(app.surau.db, dataDir, AT, getSettings(app.surau.db, 'sdm'), 'sdm');
-    expect(c.credits.translation).toBe('Terjemahan: Abdullah Basmeih (QuranEnc.com)');
+    const c = buildKioskContent(app.surau.db, dataDir, AT, getSettings(app.surau.db, 'sdm'), 'sdm', tempDir());
+    expect(c.credits.translationEn).toBe('Translation: Test (QuranEnc.com)');
   });
 
   it('lists tilawah audio that is fully cached and names the reciter', () => {
@@ -242,8 +251,11 @@ describe('buildKioskContent', () => {
       const [one, two, three] = buildKioskContent(db, dataDir, AT, s, 'sdm').hadisToday ?? [];
       expect(one).toEqual({
         id: 'hadeethenc-1', textMs: 'Daripada A: Teks 1.', textAr: 'نص', intro: 'Daripada A:', title: 'Tajuk 1', grade: 'sahih',
-        attribution: 'Muttafaq alaih', attributionLong: 'Riwayat al-Bukhari dan Muslim', credit: 'HadeethEnc.com',
+        attribution: 'Muttafaq alaih', attributionLong: 'Riwayat al-Bukhari dan Muslim', attributionAr: 'رواه البخاري ومسلم', credit: 'HadeethEnc.com',
       });
+      // HadeethEnc's own Arabic line rides along for an Arabic TV, even when MAXCOM has no BM name for it
+      expect(two?.attributionAr).toBe('رواه مسلم');
+      expect(three?.attributionAr).toBe('رواه فلان');
       expect(two).toMatchObject({ attribution: 'Riwayat Muslim', credit: 'HadeethEnc.com' });
       expect(two).not.toHaveProperty('attributionLong');
       expect(three?.attribution).toBeNull(); // unmapped: omitted, never raw Arabic on the Malay card
@@ -298,7 +310,9 @@ describe('buildKioskContent', () => {
       expect(one!.attribution).toBe('Muttafaq alaih');
       expect(two!.attribution).toBeNull();
       expect(two!.credit).toBe('HadeethEnc.com');
-      expect(JSON.stringify(two)).not.toContain('رواه فلان');
+      // the raw Arabic never reaches the BM line: it rides only in attributionAr, for an Arabic TV
+      expect(two!.attributionAr).toBe('رواه فلان');
+      expect(JSON.stringify({ ...two, attributionAr: undefined })).not.toContain('رواه فلان');
     });
 
     it('the snapshot keeps sending hadis: null so a TV on a cached older bundle still loads its content', () => {

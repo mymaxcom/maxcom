@@ -51,6 +51,19 @@ describe('setup.ps1 static checks', () => {
     expect(src).toContain("$S.Yes = ($Yes.IsPresent -or $Wizard.IsPresent)");
   });
 
+  it('a kept box certificate (root key on another PC) skips the root-key throw and step 9 follows Get-RenewTaskAction', () => {
+    expect(src).toContain('function Get-KeepableBoxCertificate');
+    expect(src).toContain('$script:RootKeyElsewhere = $true');
+    expect(src).toMatch(/\$inMy\.Count -eq 0 -and -not \$script:RootKeyElsewhere\) \{ throw/);
+    const i = src.indexOf('function Step-Tasks');
+    const body = src.slice(i, src.indexOf('# Start menu folder for all users', i));
+    expect(body).toContain('Get-RenewTaskAction $script:RootKeyElsewhere');
+    expect(body).toContain("Enable-ScheduledTask -TaskName 'MaxcomCertRenew'");
+    expect(body).toContain("Disable-ScheduledTask -TaskName 'MaxcomCertRenew'");
+    // the registration (which enables the task again) comes first
+    expect(body.indexOf("install-cert-renew-task.ps1' @(")).toBeLessThan(body.indexOf('Get-RenewTaskAction'));
+  });
+
   it('the closing lines for mode tiada say how to open the display to see the QR code', () => {
     expect(src).toContain('Buka skrin MAXCOM dari menu Start sekali untuk melihat kod QR');
   });
@@ -205,8 +218,8 @@ describe.runIf(isWin)('setup.ps1 runs', { timeout: PS_CASE_TIMEOUT_MS }, () => {
     ];
     let r = runSetup(args);
     expect(r.status, r.out).toBe(1);
-    expect(r.out).toMatch(/AMARAN: kunci sijil akar kotak lama tiada/);
-    expect(r.out).toMatch(/GAGAL: pra-semak: sijil akar kotak lama/);
+    expect(r.out).toMatch(/AMARAN: kunci sijil akar MAXCOM lama tiada/);
+    expect(r.out).toMatch(/GAGAL: pra-semak: sijil akar MAXCOM lama/);
     expect(r.out).not.toMatch(/^DRYRUN [0-9]+ /m);
     r = runSetup([...args, '-NewRoot']);
     expect(r.out).toMatch(/AMARAN: kunci sijil akar/);
@@ -214,6 +227,294 @@ describe.runIf(isWin)('setup.ps1 runs', { timeout: PS_CASE_TIMEOUT_MS }, () => {
     expect(r.status, r.out).toBe(0);
     // the old data folder is never touched
     expect(readFileSync(join(from, 'surau.db'), 'utf8')).toBe('db');
+  });
+
+  describe('-DryRun over a data folder made on another PC (root key not in LocalMachine\My)', () => {
+    // Test certificates are built in memory with CertificateRequest: nothing is written to any Windows certificate store.
+    interface PairOpts {
+      ip?: string; sanIp?: string; leafFromDays?: number; leafToDays?: number; otherRoot?: boolean; rootNotCa?: boolean;
+      pfxOther?: boolean; noPfx?: boolean; noAccount?: boolean; noSan?: boolean;
+    }
+    // Returns the thumbprint of the saved root (the anchor an operator would confirm).
+    function writePair(data: string, o: PairOpts = {}): string {
+      mkdirSync(join(data, 'pki'), { recursive: true });
+      mkdirSync(join(data, 'secret'), { recursive: true });
+      writeFileSync(join(data, 'secret', 'box.key'), Buffer.alloc(32, 1));
+      writeFileSync(join(data, 'surau.db'), 'db');
+      const meta: Record<string, unknown> = { ip: o.ip ?? '127.0.0.1', store: 'LocalMachine', surau: 'X', days: 730, noTrust: false };
+      if (!o.noAccount) meta['serviceAccount'] = 'S-1-5-19';
+      writeFileSync(join(data, 'pki', 'box-ca.json'), JSON.stringify(meta));
+      const script = [
+        "$ErrorActionPreference = 'Stop'",
+        "$h = [System.Security.Cryptography.HashAlgorithmName]::SHA256; $pad = [System.Security.Cryptography.RSASignaturePadding]::Pkcs1",
+        "function New-Root([string]$cn, [bool]$ca) { $k = [System.Security.Cryptography.RSA]::Create(2048); $r = New-Object System.Security.Cryptography.X509Certificates.CertificateRequest(('CN=' + $cn), $k, $h, $pad); $r.CertificateExtensions.Add((New-Object System.Security.Cryptography.X509Certificates.X509BasicConstraintsExtension($ca, $false, 0, $true))); return $r.CreateSelfSigned((Get-Date).AddDays(-60), (Get-Date).AddDays(1000)) }",
+        "$root = New-Root 'Uji Root' $true",
+        "$signer = $root; if ($env:UJI_OTHER_ROOT -eq '1') { $signer = New-Root 'Uji Other Root' $true }",
+        // a root that is not a CA cannot sign anything, so the saved file is a look-alike and the leaf is signed by a real CA
+        "if ($env:UJI_ROOT_NOT_CA -eq '1') { $root = New-Root 'Uji Root' $false }",
+        "$k2 = [System.Security.Cryptography.RSA]::Create(2048)",
+        "$lr = New-Object System.Security.Cryptography.X509Certificates.CertificateRequest('CN=Uji Box', $k2, $h, $pad)",
+        "if ($env:UJI_NO_SAN -ne '1') { $sb = New-Object System.Security.Cryptography.X509Certificates.SubjectAlternativeNameBuilder; $sb.AddIpAddress([System.Net.IPAddress]::Parse($env:UJI_SAN_IP)); $sb.AddDnsName('localhost'); $lr.CertificateExtensions.Add($sb.Build()) }",
+        "$oc = New-Object System.Security.Cryptography.OidCollection; [void]$oc.Add((New-Object System.Security.Cryptography.Oid('1.3.6.1.5.5.7.3.1')))",
+        "$lr.CertificateExtensions.Add((New-Object System.Security.Cryptography.X509Certificates.X509EnhancedKeyUsageExtension($oc, $false)))",
+        "$leafPub = $lr.Create($signer, (Get-Date).AddDays([int]$env:UJI_FROM), (Get-Date).AddDays([int]$env:UJI_TO), [byte[]](1, 2, 3, 4))",
+        "$leaf = [System.Security.Cryptography.X509Certificates.RSACertificateExtensions]::CopyWithPrivateKey($leafPub, $k2)",
+        "$pfxCert = $leaf; if ($env:UJI_PFX_OTHER -eq '1') { $pfxCert = New-Root 'Uji Other Box' $false }",
+        "$phrase = 'Uji-Phrase-0123456789abcdef'",
+        "[System.IO.File]::WriteAllText((Join-Path $env:UJI_SECRET 'pfx.pass'), $phrase, (New-Object System.Text.ASCIIEncoding))",
+        "if ($env:UJI_NO_PFX -ne '1') { [System.IO.File]::WriteAllBytes((Join-Path $env:UJI_SECRET 'box.pfx'), $pfxCert.Export([System.Security.Cryptography.X509Certificates.X509ContentType]::Pfx, $phrase)) }",
+        "[System.IO.File]::WriteAllBytes((Join-Path $env:UJI_PKI 'root-ca.cer'), $root.Export('Cert'))",
+        "[System.IO.File]::WriteAllBytes((Join-Path $env:UJI_PKI 'box-leaf.cer'), $leaf.Export('Cert'))",
+        "'ROOTTP=' + $root.Thumbprint",
+      ].join('; ');
+      const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
+        encoding: 'utf8', timeout: 120_000,
+        env: {
+          ...process.env, UJI_PKI: join(data, 'pki'), UJI_SECRET: join(data, 'secret'), UJI_FROM: String(o.leafFromDays ?? -10), UJI_TO: String(o.leafToDays ?? 300),
+          UJI_OTHER_ROOT: o.otherRoot ? '1' : '0', UJI_ROOT_NOT_CA: o.rootNotCa ? '1' : '0', UJI_PFX_OTHER: o.pfxOther ? '1' : '0',
+          UJI_NO_PFX: o.noPfx ? '1' : '0', UJI_NO_SAN: o.noSan ? '1' : '0', UJI_SAN_IP: o.sanIp ?? '127.0.0.1',
+        },
+      });
+      expect(r.status, `${r.stdout}${r.stderr}`).toBe(0);
+      return String(must(/ROOTTP=([0-9A-F]{40})/.exec(r.stdout), 'root thumbprint')[1]);
+    }
+    function dryArgs(e: Env, suffix: string, data: string, extra: string[] = [], installRoot?: string): string[] {
+      return [
+        '-DryRun', '-Yes', '-InstallRoot', installRoot ?? `C:\\MAXCOM-uji-${suffix}`, '-DataDir', data, '-BundleDir', e.bundle.dir, '-PinsFile', e.pins,
+        '-Ip', '127.0.0.1', '-Surau', 'Uji', '-Kiosk', 'tiada', ...extra,
+      ];
+    }
+    function withHome(fn: (e: Env, suffix: string, home: string, data: string) => void): void {
+      const e = makeEnv();
+      const suffix = Math.random().toString(36).slice(2, 8);
+      const home = `C:\\ProgramData\\MAXCOM-uji-${suffix}`;
+      try {
+        fn(e, suffix, home, join(home, 'data'));
+      } finally {
+        rmSync(home, { recursive: true, force: true });
+        rmSync(`C:\\ProgramData\\MAXCOM-uji-${suffix}-inst`, { recursive: true, force: true });
+      }
+    }
+    const KEPT = /NOTA: kunci sijil akar tiada di PC ini \(data dari PC lain\)\. Sijil kotak masih sah untuk 127\.0\.0\.1 hingga \d{4}-\d{2}-\d{2}: dikekalkan/;
+    const REFUSED = /GAGAL: pra-semak: sijil akar MAXCOM/;
+    function expectRefused(e: Env, suffix: string, data: string, reasonText: RegExp, extra: string[] = []): void {
+      let r = runSetup(dryArgs(e, suffix, data, extra));
+      expect(r.status, r.out).toBe(1);
+      expect(r.out).toMatch(REFUSED);
+      expect(r.out).toMatch(reasonText);
+      expect(r.out).not.toMatch(KEPT);
+      expect(r.out).not.toMatch(/^DRYRUN [0-9]+ /m);
+      r = runSetup(dryArgs(e, suffix, data, [...extra, '-NewRoot']));
+      expect(r.out).not.toMatch(REFUSED);
+      expect(r.status, r.out).toBe(0);
+    }
+
+    it('a still-valid saved pair confirmed with -KeepRoot is kept: exit 0, the keep NOTA, no refusal', () => {
+      withHome((e, suffix, _home, data) => {
+        const tp = writePair(data);
+        const r = runSetup(dryArgs(e, suffix, data, ['-KeepRoot', tp]));
+        expect(r.out).toMatch(KEPT);
+        expect(r.out).not.toMatch(REFUSED);
+        expect(r.out).not.toMatch(/AMARAN: sijil kotak tamat dalam/);
+        expect(r.status, r.out).toBe(0);
+      });
+    });
+
+    it('a root nobody confirmed is refused with its thumbprint and the -KeepRoot hint; the thumbprint then keeps it', () => {
+      withHome((e, suffix, _home, data) => {
+        const tp = writePair(data);
+        let r = runSetup(dryArgs(e, suffix, data));
+        expect(r.status, r.out).toBe(1);
+        expect(r.out).toMatch(REFUSED);
+        expect(r.out).toContain(`Sijil akar dalam data (cap jari ${tp}) tidak sama dengan yang direkodkan di PC ini.`);
+        expect(r.out).toContain(`jalankan sekali dengan -KeepRoot ${tp} (atau /KEEPROOT=${tp} pada fail pemasangan)`);
+        expect(r.out).not.toMatch(KEPT);
+        // a wrong thumbprint does not help
+        r = runSetup(dryArgs(e, suffix, data, ['-KeepRoot', 'A'.repeat(40)]));
+        expect(r.status, r.out).toBe(1);
+        r = runSetup(dryArgs(e, suffix, data, ['-KeepRoot', tp.toLowerCase()]));
+        expect(r.out).toMatch(KEPT);
+        expect(r.status, r.out).toBe(0);
+        r = runSetup(dryArgs(e, suffix, data, ['-NewRoot']));
+        expect(r.out).not.toMatch(REFUSED);
+        expect(r.status, r.out).toBe(0);
+      });
+    });
+
+    it('a malformed -KeepRoot stops at the start', () => {
+      withHome((e, suffix, _home, data) => {
+        const r = runSetup(dryArgs(e, suffix, data, ['-KeepRoot', 'xyz']));
+        expect(r.status, r.out).not.toBe(0);
+        expect(r.out).toMatch(/GAGAL: -KeepRoot/);
+      });
+    });
+
+    it('the thumbprint recorded in the install state keeps it without -KeepRoot (a later silent upgrade)', () => {
+      withHome((e, suffix, _home, data) => {
+        const tp = writePair(data);
+        const inst = `C:\\ProgramData\\MAXCOM-uji-${suffix}-inst`;
+        mkdirSync(join(inst, 'state'), { recursive: true });
+        writeFileSync(join(inst, 'state', 'install.json'), JSON.stringify({ v: 1, rootThumbprint: tp }));
+        const r = runSetup(dryArgs(e, suffix, data, [], inst));
+        expect(r.out).toMatch(KEPT);
+        expect(r.out).not.toMatch(REFUSED);
+        expect(r.status, r.out).toBe(0);
+      });
+    });
+
+    it('a leaf for another address is refused before anything stops, unless -NewRoot', () => {
+      withHome((e, suffix, _home, data) => {
+        const tp = writePair(data, { ip: '10.168.9.9' });
+        expectRefused(e, suffix, data, /alamat IP lain/, ['-KeepRoot', tp]);
+      });
+    });
+
+    it('an expired leaf and a leaf not yet valid are refused (time)', () => {
+      withHome((e, suffix, _home, data) => {
+        let tp = writePair(data, { leafFromDays: -40, leafToDays: -1 });
+        expectRefused(e, suffix, data, /belum sah atau sudah tamat tempoh/, ['-KeepRoot', tp]);
+        rmSync(join(data, 'pki'), { recursive: true, force: true });
+        tp = writePair(data, { leafFromDays: 5, leafToDays: 300 });
+        expectRefused(e, suffix, data, /belum sah atau sudah tamat tempoh/, ['-KeepRoot', tp]);
+      });
+    });
+
+    it('a leaf that does not chain to the saved root is refused (chain)', () => {
+      withHome((e, suffix, _home, data) => {
+        const tp = writePair(data, { otherRoot: true });
+        expectRefused(e, suffix, data, /tidak bersambung dengan sijil akar/, ['-KeepRoot', tp]);
+      });
+    });
+
+    it('a pfx of another certificate is refused (pfx), and so is a missing pfx (missing)', () => {
+      withHome((e, suffix, _home, data) => {
+        let tp = writePair(data, { pfxOther: true });
+        expectRefused(e, suffix, data, /secret\\box\.pfx tidak sepadan dengan sijil kotak/, ['-KeepRoot', tp]);
+        rmSync(data, { recursive: true, force: true });
+        tp = writePair(data, { noPfx: true });
+        expectRefused(e, suffix, data, /Fail sijil tiada/, ['-KeepRoot', tp]);
+      });
+    });
+
+    it('a leaf without this address in its SAN is refused (leaf_form)', () => {
+      withHome((e, suffix, _home, data) => {
+        let tp = writePair(data, { sanIp: '10.1.2.3' });
+        expectRefused(e, suffix, data, /tidak mengandungi alamat IP ini/, ['-KeepRoot', tp]);
+        rmSync(data, { recursive: true, force: true });
+        tp = writePair(data, { noSan: true });
+        expectRefused(e, suffix, data, /tidak mengandungi alamat IP ini/, ['-KeepRoot', tp]);
+      });
+    });
+
+    it('a root that is not a self-signed CA is refused (root_form)', () => {
+      withHome((e, suffix, _home, data) => {
+        const tp = writePair(data, { rootNotCa: true });
+        expectRefused(e, suffix, data, /bukan sijil CA yang ditandatangani sendiri/, ['-KeepRoot', tp]);
+      });
+    });
+
+    it('box-ca.json without the service account is refused (account)', () => {
+      withHome((e, suffix, _home, data) => {
+        const tp = writePair(data, { noAccount: true });
+        expectRefused(e, suffix, data, /akaun perkhidmatan lain/, ['-KeepRoot', tp]);
+      });
+    });
+
+    it('fewer than 60 days left: still kept, with the AMARAN that it cannot be renewed here', () => {
+      withHome((e, suffix, _home, data) => {
+        const tp = writePair(data, { leafToDays: 30 });
+        const r = runSetup(dryArgs(e, suffix, data, ['-KeepRoot', tp]));
+        expect(r.out).toMatch(KEPT);
+        expect(r.out).toMatch(/AMARAN: sijil kotak tamat dalam (29|30) hari \(\d{4}-\d{2}-\d{2}\) dan tidak boleh diperbaharui di PC ini: rancang sijil akar baharu sekarang\./);
+        expect(r.status, r.out).toBe(0);
+      });
+    });
+
+    it('an explicit -NewRoot is still honoured when the saved pair could be kept (no keep NOTA)', () => {
+      withHome((e, suffix, _home, data) => {
+        const tp = writePair(data);
+        const r = runSetup(dryArgs(e, suffix, data, ['-NewRoot', '-KeepRoot', tp]));
+        expect(r.out).not.toMatch(/NOTA: kunci sijil akar tiada/);
+        expect(r.status, r.out).toBe(0);
+      });
+    });
+
+    it('-MigrateFrom with a keepable pair: a NOTA and exit 0, no -NewRoot needed; without the anchor it is refused', () => {
+      withHome((e, suffix, home) => {
+        const from = join(e.base, 'old data');
+        const tp = writePair(from);
+        let r = runSetup(dryArgs(e, suffix, join(home, 'data'), ['-MigrateFrom', from]));
+        expect(r.status, r.out).toBe(1);
+        expect(r.out).toContain(`-KeepRoot ${tp}`);
+        r = runSetup(dryArgs(e, suffix, join(home, 'data'), ['-MigrateFrom', from, '-KeepRoot', tp]));
+        expect(r.out).toMatch(/NOTA: kunci sijil akar MAXCOM lama tiada di PC ini, tetapi sijil kotak masih sah/);
+        expect(r.out).not.toMatch(/GAGAL: pra-semak: sijil akar/);
+        expect(r.status, r.out).toBe(0);
+      });
+    });
+  });
+
+  describe('setup.ps1 certificate decisions (pure functions run in PowerShell)', () => {
+    const fn = (name: string): string => {
+      const m = new RegExp(`function ${name}[\\s\\S]*?\\r?\\n\\}\\r?\\n`).exec(src);
+      return must(m, `function ${name} in setup.ps1`)[0];
+    };
+    const runPs = (script: string) =>
+      spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { encoding: 'utf8', timeout: 120_000 });
+
+    it('Get-CertKeepAction: keep only with the key elsewhere, no -NewRoot, keepable, and still keepable after the ACL repair', () => {
+      const r = runPs([
+        fn('Get-CertKeepAction'),
+        "'A=' + (Get-CertKeepAction $true $false $true)",
+        "'B=' + (Get-CertKeepAction $false $false $true)",
+        "'C=' + (Get-CertKeepAction $false $true $true)",
+        "'D=' + (Get-CertKeepAction $false $false $false)",
+        "'E=' + (Get-CertKeepAction $false $false $true $false)",
+      ].join('\n'));
+      expect(r.status, `${r.stdout}${r.stderr}`).toBe(0);
+      for (const x of ['A=normal', 'B=keep', 'C=prompt', 'D=prompt', 'E=abort']) expect(r.stdout).toContain(x);
+    });
+
+    it('Get-RenewTaskAction: off when the key is elsewhere, back on when the key is here and the task was turned off', () => {
+      const r = runPs([
+        fn('Get-RenewTaskAction'),
+        "'A=' + (Get-RenewTaskAction $true 'Ready')",
+        "'B=' + (Get-RenewTaskAction $true 'Disabled')",
+        "'C=' + (Get-RenewTaskAction $false 'Disabled')",
+        "'D=' + (Get-RenewTaskAction $false 'Ready')",
+      ].join('\n'));
+      expect(r.status, `${r.stdout}${r.stderr}`).toBe(0);
+      for (const x of ['A=disable', 'B=none', 'C=enable', 'D=none']) expect(r.stdout).toContain(x);
+    });
+
+    it('Get-KeepExpiryWarning: a warning under 60 days, nothing from 60 days on', () => {
+      const r = runPs([
+        fn('Get-KeepExpiryWarning'),
+        "$n = [datetime]'2026-12-10'",
+        "'A=' + (Get-KeepExpiryWarning $n.AddDays(59.5) $n)",
+        "'B=[' + (Get-KeepExpiryWarning $n.AddDays(61) $n) + ']'",
+      ].join('\n'));
+      expect(r.status, `${r.stdout}${r.stderr}`).toBe(0);
+      expect(r.stdout).toContain('A=AMARAN: sijil kotak tamat dalam 59 hari (2027-02-07) dan tidak boleh diperbaharui di PC ini');
+      expect(r.stdout).toContain('B=[]');
+    });
+
+    it('Get-SanIpAddresses reads the IP addresses of the raw SAN, short and long length forms', () => {
+      const r = runPs([
+        fn('Get-SanIpAddresses'),
+        "$sb = New-Object System.Security.Cryptography.X509Certificates.SubjectAlternativeNameBuilder",
+        "$sb.AddDnsName('localhost'); $sb.AddIpAddress([System.Net.IPAddress]::Parse('10.168.1.20')); $sb.AddIpAddress([System.Net.IPAddress]::Parse('127.0.0.1')); $sb.AddIpAddress([System.Net.IPAddress]::Parse('::1'))",
+        "'A=' + ((Get-SanIpAddresses $sb.Build().RawData) -join ',')",
+        "$sb2 = New-Object System.Security.Cryptography.X509Certificates.SubjectAlternativeNameBuilder",
+        "1..20 | ForEach-Object { $sb2.AddDnsName('host-number-' + $_ + '.example.test') }; $sb2.AddIpAddress([System.Net.IPAddress]::Parse('10.9.8.7'))",
+        "'B=' + ((Get-SanIpAddresses $sb2.Build().RawData) -join ',')",
+        "'C=[' + ((Get-SanIpAddresses ([byte[]](1, 2, 3))) -join ',') + ']'",
+      ].join('\n'));
+      expect(r.status, `${r.stdout}${r.stderr}`).toBe(0);
+      expect(r.stdout).toContain('A=10.168.1.20,127.0.0.1,::1');
+      expect(r.stdout).toContain('B=10.9.8.7');
+      expect(r.stdout).toContain('C=[]');
+    });
   });
 
   it('-DryRun with an install root under the user profile is refused', () => {
@@ -263,6 +564,51 @@ describe.runIf(isWin)('setup.ps1 runs', { timeout: PS_CASE_TIMEOUT_MS }, () => {
     const after = listFiles(e.root);
     expect(after.length).toBe(before.size);
     for (const p of after) expect(statSync(p).mtimeMs, p).toBe(before.get(p));
+  });
+
+  it('a saved address this PC no longer has is replaced only by an address of an adapter with a default gateway; with none the saved one is kept with a NOTA line and the run goes on', () => {
+    const at = src.indexOf('Get-PrivateIPv4 -GatewayOnly');
+    expect(at).toBeGreaterThan(0);
+    const block = src.slice(src.indexOf('# address'), src.indexOf('# kiosk'));
+    expect(block).toContain('Get-PrivateIPv4 -GatewayOnly');
+    expect(block).toMatch(/alamat tersimpan \$v dikekalkan/);
+    // the kept address is not a pre-check problem and nothing is asked on this path
+    expect(block).toMatch(/\$keptSaved/);
+    expect(block).toMatch(/\$S\.IpOnThisPc = .*\$keptSaved/);
+  });
+
+  it('a saved address this PC no longer has (new lease, new router, cable instead of Wi-Fi) is detected again when -Ip is not given; a given -Ip is kept', () => {
+    const GONE = '10.255.255.254';
+    const e = makeEnv();
+    const withIp = (ip: string): string[] => layoutArgs(e).map((a) => (a === '127.0.0.1' ? ip : a));
+    const noIp = (): string[] => {
+      const a = layoutArgs(e);
+      a.splice(a.indexOf('-Ip'), 2);
+      return a;
+    };
+    const ipOf = (): string => JSON.parse(readFileSync(join(e.root, 'state', 'install.json'), 'utf8')).ip;
+    let r = runSetup(withIp(GONE));
+    expect(r.status, r.out).toBe(0);
+    expect(ipOf()).toBe(GONE);
+    r = runSetup(noIp());
+    expect(r.status, r.out).toBe(0);
+    expect(ipOf()).not.toBe(GONE);
+    expect(r.out).toContain(`NOTA: alamat tersimpan ${GONE} tiada lagi pada PC ini`);
+    // the pre-check of a real run (seen through -DryRun) no longer stops on it
+    const suffix = Math.random().toString(36).slice(2, 8);
+    const root = `C:\\MAXCOM-uji-${suffix}`;
+    mkdirSync(join(root, 'state'), { recursive: true });
+    try {
+      writeFileSync(join(root, 'state', 'install.json'), JSON.stringify({ v: 1, ip: GONE }));
+      const dry = ['-DryRun', '-Yes', '-InstallRoot', root, '-DataDir', `C:\\ProgramData\\MAXCOM-uji-${suffix}\\data`, '-BundleDir', e.bundle.dir, '-PinsFile', e.pins, '-Surau', 'Uji', '-Kiosk', 'tiada'];
+      r = runSetup(dry);
+      expect(r.status, r.out).toBe(0);
+      expect(r.out).not.toMatch(/bukan alamat PC ini/);
+      r = runSetup([...dry, '-Ip', GONE]);
+      expect(r.out).toContain(`alamat ${GONE} bukan alamat PC ini (pemasangan sebenar akan GAGAL)`);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   describe('-Wizard markers, language, usage defaults', () => {
@@ -394,6 +740,147 @@ describe.runIf(isWin)('setup.ps1 runs', { timeout: PS_CASE_TIMEOUT_MS }, () => {
       expect(r.status, r.out).toBe(0);
       const want = fits ? console1 : `${process.env.USERDOMAIN}\\${process.env.USERNAME}`;
       expect(stateOf(e).kioskUser.toLowerCase()).toBe(want.toLowerCase());
+    });
+  });
+
+  describe('dedicated mode: which account gets the screen (no -KioskUser, nothing recorded)', () => {
+    // MAXCOM_TEST_* stand in for the console and autologon accounts; setup.ps1 reads them with -LayoutOnly only ('-' = none).
+    const seam = (console1: string, auto: string) => ({ MAXCOM_TEST_CONSOLE_USER: console1, MAXCOM_TEST_AUTOLOGON_USER: auto });
+    const none = seam('-', '-');
+    const stateOf = (e: Env): { kiosk: string; kioskUser: string } =>
+      JSON.parse(readFileSync(join(e.root, 'state', 'install.json'), 'utf8')) as { kiosk: string; kioskUser: string };
+    const khas = (e: Env, extra: string[] = []): string[] => {
+      const a = layoutArgs(e, extra);
+      a[a.indexOf('-Kiosk') + 1] = 'khas';
+      return a;
+    };
+    const wizard = (e: Env, extra: string[] = []): string[] => khas(e, ['-Wizard', ...extra]).filter((x) => x !== '-Yes');
+    const running = `${process.env.USERDOMAIN}\\${process.env.USERNAME}`.toLowerCase();
+
+    it('the console user comes first, then the autologon user', () => {
+      const e = makeEnv();
+      const r = runSetup(khas(e), seam('PC\\Skrin', 'PC\\Auto'));
+      expect(r.status, r.out).toBe(0);
+      expect(stateOf(e).kioskUser).toBe('PC\\Skrin');
+      const e2 = makeEnv();
+      const r2 = runSetup(wizard(e2, ['-Silent']), seam('-', 'PC\\Auto'));
+      expect(r2.status, r2.out).toBe(0);
+      expect(stateOf(e2).kioskUser).toBe('PC\\Auto');
+    });
+
+    it('unattended with neither: succeeds, records no account (never the installing one) and says why', () => {
+      for (const args of [(e: Env) => khas(e), (e: Env) => wizard(e, ['-Silent'])]) {
+        const e = makeEnv();
+        const r = runSetup(args(e), none);
+        expect(r.status, r.out).toBe(0);
+        expect(stateOf(e).kiosk).toBe('khas');
+        expect(stateOf(e).kioskUser).toBe('');
+        expect(r.out).toMatch(/AMARAN: .*-KioskUser/);
+        expect(r.out).toContain('/KIOSKUSER=');
+      }
+    });
+
+    it('an interactive wizard run with neither keeps the running account and names it', () => {
+      const e = makeEnv();
+      const r = runSetup(wizard(e), none);
+      expect(r.status, r.out).toBe(0);
+      expect(stateOf(e).kioskUser.toLowerCase()).toBe(running);
+      expect(r.out).toContain('NOTA: ');
+    });
+
+    it('a recorded account is unchanged by an upgrade, and -KioskUser still wins; a run without one fills it later', () => {
+      const e = makeEnv();
+      expect(runSetup(khas(e), none).status).toBe(0);
+      expect(runSetup(wizard(e, ['-Silent']), seam('PC\\Skrin', '-')).status).toBe(0);
+      expect(stateOf(e).kioskUser).toBe('PC\\Skrin');
+      expect(runSetup(wizard(e, ['-Silent']), seam('PC\\Lain', 'PC\\Auto')).status).toBe(0);
+      expect(stateOf(e).kioskUser).toBe('PC\\Skrin');
+      expect(runSetup(khas(e, ['-KioskUser', 'Uji']), seam('PC\\Lain', '-')).status).toBe(0);
+      expect(stateOf(e).kioskUser).toBe('Uji');
+    });
+
+    // -LayoutOnly skips the account lookup unless MAXCOM_TEST_CHECK_ACCOUNT=1
+    const checked = { ...none, MAXCOM_TEST_CHECK_ACCOUNT: '1' };
+    const missing = 'tiada-akaun-uji-9f3';
+
+    it('-KioskUser naming no account stops at the preflight: nothing is created or saved', () => {
+      const e = makeEnv();
+      const r = runSetup(khas(e, ['-KioskUser', missing]), checked);
+      expect(r.status, r.out).toBe(1);
+      expect(r.out).toContain('GAGAL: pra-semak: akaun skrin tidak dijumpai');
+      expect(r.out).toContain(missing);
+      expect(existsSync(e.root)).toBe(false);
+      expect(existsSync(e.data)).toBe(false);
+    });
+
+    it('-KioskUser naming an existing account passes the preflight', () => {
+      const e = makeEnv();
+      const r = runSetup(khas(e, ['-KioskUser', `${process.env.USERDOMAIN}\\${process.env.USERNAME}`]), checked);
+      expect(r.status, r.out).toBe(0);
+      expect(stateOf(e).kioskUser.toLowerCase()).toBe(running);
+    });
+
+    it('-KioskUser naming a system account or a group stops at the preflight: nothing is created or saved', () => {
+      for (const bad of ['NT AUTHORITY\\SYSTEM', 'Administrators', 'Everyone', 'BUILTIN\\Users']) {
+        const e = makeEnv();
+        const r = runSetup(khas(e, ['-KioskUser', bad]), checked);
+        expect(r.status, `${bad}\n${r.out}`).toBe(1);
+        expect(r.out).toContain('GAGAL: pra-semak: akaun skrin tidak sesuai');
+        expect(r.out).toContain(bad);
+        expect(existsSync(e.root)).toBe(false);
+        expect(existsSync(e.data)).toBe(false);
+      }
+    });
+
+    it('a recorded account that is no longer usable: warns, drops it (no kiosk task) and finishes the upgrade', () => {
+      for (const gone of [missing, 'BUILTIN\\Users']) {
+        const e = makeEnv();
+        expect(runSetup(khas(e, ['-KioskUser', gone]), none).status).toBe(0);
+        const r = runSetup(wizard(e, ['-Silent']), checked);
+        expect(r.status, r.out).toBe(0);
+        expect(r.out).toMatch(/AMARAN pra-semak: akaun skrin yang direkodkan[^\r\n]*-KioskUser/);
+        expect(r.out).toContain(gone);
+        expect(stateOf(e).kiosk).toBe('khas');
+        expect(stateOf(e).kioskUser).toBe('');
+      }
+    });
+
+    it('a recorded account that still exists is kept', () => {
+      const e = makeEnv();
+      const me = `${process.env.USERDOMAIN}\\${process.env.USERNAME}`;
+      expect(runSetup(khas(e, ['-KioskUser', me]), none).status).toBe(0);
+      const r = runSetup(khas(e), checked);
+      expect(r.status, r.out).toBe(0);
+      expect(stateOf(e).kioskUser).toBe(me);
+    });
+
+    it('one shared rule: users pass; groups (local ones too), well-known SIDs and unknown names do not', () => {
+      const psm1 = join(dirname(setupPath), 'MaxcomSetup.psm1').replaceAll("'", "''");
+      const f = join(tmp(), 'case.ps1');
+      writeFileSync(
+        f,
+        [
+          "$ErrorActionPreference = 'Stop'",
+          `Import-Module -Name '${psm1}' -Force -DisableNameChecking`,
+          'function Case($n) { Write-Output ("CASE " + $n + "=" + (Get-MaxcomKioskAccountProblem $n)) }',
+          'Case "$env:USERDOMAIN\\$env:USERNAME"',
+          `Case '${missing}'`,
+          "foreach ($n in 'SYSTEM', 'NT AUTHORITY\\NETWORK SERVICE', 'Authenticated Users', 'INTERACTIVE', 'NT SERVICE\\TrustedInstaller') { Case $n }",
+          '$g = Get-CimInstance Win32_Group -Filter "LocalAccount=True" | Where-Object { $_.SID -like \'S-1-5-21-*\' } | Select-Object -First 1',
+          'if ($g) { Case "$($g.Domain)\\$($g.Name)" }',
+        ].join('\n'),
+      );
+      const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', f], { encoding: 'utf8', timeout: 100_000 });
+      const got = (r.stdout ?? '').split(/\r?\n/).filter((l) => l.startsWith('CASE ')).map((l) => l.slice(5).split('=')[1]);
+      expect(got.length, `${r.stdout}${r.stderr}`).toBeGreaterThanOrEqual(7);
+      expect(got.slice(0, 2)).toEqual(['', 'tiada']);
+      for (const v of got.slice(2)) expect(v, r.stdout).toBe('bukan');
+    });
+
+    it('setup.ps1 and install-kiosk-task.ps1 use that same rule', () => {
+      const task = readFileSync(join(dirname(setupPath), 'install-kiosk-task.ps1'), 'utf8');
+      expect(src).toContain('Get-MaxcomKioskAccountProblem');
+      expect(task).toContain('Get-MaxcomKioskAccountProblem');
     });
   });
 
@@ -736,8 +1223,8 @@ function Invoke-SetupScript { param($Name, $Arguments, [switch]$Show) $script:La
 try { Invoke-MarkedStep 11 'x' { Step-StartCheck } } catch { }
 Complete-Wizard 1`;
     const names = [...MARK, 'Step-StartCheck'];
-    const a = ps(names, mock("'OK health_http fine', '  GAGAL: theme: The theme is not valid.', 'GAGAL: second: other'"));
-    expect(markers(a.lines)).toEqual(['step 11 id11', 'fail 11', 'reason 11 id11: GAGAL: theme: The theme is not valid.', 'end fail']);
+    const a = ps(names, mock("'OK health_http fine', '  GAGAL: health_https: No answer.', 'GAGAL: second: other'"));
+    expect(markers(a.lines)).toEqual(['step 11 id11', 'fail 11', 'reason 11 id11: GAGAL: health_https: No answer.', 'end fail']);
     const b = ps(names, mock("'OK health_http fine', 'LANGKAU x: y'"));
     expect(markers(b.lines)).toContain('reason 11 id11: GAGAL: Semak MAXCOM tidak lulus; lihat baris di atas');
     const c = ps(names, mock("'GAGAL: café: bad'"));
@@ -754,6 +1241,87 @@ Complete-Wizard 1`;
     expect(markers(bad.lines)).toEqual(['step 10 id10', 'warn mic', 'done 10', 'end warn']);
     expect(bad.out).toContain('GAGAL: 10 id10 (mikrofon): mic broke');
     expect(markers(run('return $false').lines)).toEqual(['step 10 id10', 'done 10', 'end ok']);
+  });
+
+  it('the health check failing ONLY on the microphone or the theme (not the install): step 11 done with a warning, the setup succeeds', () => {
+    const mock = (output: string, code = 1) => `
+function Get-ScheduledTask { param($TaskName, $ErrorAction) [pscustomobject]@{ State = 'Running' } }
+function Enable-ScheduledTask { param($TaskName) }
+function Start-ScheduledTask { param($TaskName) }
+function Invoke-SetupScript { param($Name, $Arguments, [switch]$Show) $script:LastScriptOutput = @(${output}); throw 'GAGAL: doctor.ps1 gagal (kod ${code})' }
+$rc = 0
+try { Invoke-MarkedStep 11 'x' { Step-StartCheck } } catch { $rc = 1 }
+Write-Output "RC=$rc"
+Complete-Wizard $rc`;
+    const names = [...MARK, 'Step-StartCheck'];
+    const mic = ps(names, mock("'OK health_http fine', 'GAGAL: mic_access: The Mic-in gives silence.'"));
+    // not 'warn mic' (the wizard's page about Windows refusing the microphone): a silent Mic-in is mostly nothing plugged in
+    expect(markers(mic.lines), mic.out).toEqual(['step 11 id11', 'warn mic_access', 'done 11', 'end ok']);
+    expect(mic.out).toContain('RC=0');
+    expect(mic.out).toMatch(/AMARAN: .*mic_access/);
+    const theme = ps(names, mock("'OK health_http fine', '  GAGAL: theme: The theme is not valid.'"));
+    expect(markers(theme.lines), theme.out).toEqual(['step 11 id11', 'warn theme', 'done 11', 'end ok']);
+    expect(theme.out).toContain('RC=0');
+    const both = ps(names, mock("'GAGAL: mic_access: busy', 'GAGAL: theme: bad'"));
+    expect(markers(both.lines), both.out).toEqual(['step 11 id11', 'warn mic_access', 'warn theme', 'done 11', 'end ok']);
+    // any other failing check still fails the setup, and the reason is that check, not the optional one before it
+    const other = ps(names, mock("'GAGAL: mic_access: busy', 'GAGAL: health_http: no answer'"));
+    expect(markers(other.lines)).toEqual(['step 11 id11', 'fail 11', 'reason 11 id11: GAGAL: health_http: no answer', 'end fail']);
+    // the check itself did not finish (not its "checks failed" code): still a failure
+    const crash = ps(names, mock("'GAGAL: mic_access: busy'", 2));
+    expect(markers(crash.lines)).toContain('end fail');
+  });
+
+  it('a power setting that cannot be applied or restored is a warning: step 10 done, powerApplied not recorded', () => {
+    const run = (power: string, had: string) =>
+      ps([...MARK, 'Step-Power'], `
+function Get-StateValue { param($Key) return ${had} }
+function Update-State { param($Patch) Write-Output ('UPDATED=' + ($Patch.Keys -join ',')); return $true }
+function Invoke-SetupScript { param($Name, $Arguments, [switch]$Show) throw "GAGAL: $Name gagal (kod 1)" }
+$script:S.Power = '${power}'; $script:S.P.PowerBefore = 'x'
+$rc = 0
+try { Invoke-MarkedStep 10 'x' { Step-Power } } catch { $rc = 1 }
+Write-Output "RC=$rc"
+Complete-Wizard $rc`);
+    const apply = run('kotak', '$null');
+    expect(markers(apply.lines), apply.out).toEqual(['step 10 id10', 'warn power', 'done 10', 'end ok']);
+    expect(apply.out).toContain('RC=0');
+    expect(apply.out).not.toContain('UPDATED=');
+    expect(apply.out).toMatch(/AMARAN: .*set-box-power\.ps1/);
+    const restore = run('kekal', '$true');
+    expect(markers(restore.lines), restore.out).toEqual(['step 10 id10', 'warn power', 'done 10', 'end ok']);
+    expect(restore.out).not.toContain('UPDATED=');
+  });
+
+  it('Set-Shortcut saves a shortcut under its Arabic name and Arabic description, whatever the code page of this PC', () => {
+    const r = ps(['Set-Shortcut'], `
+$d = Join-Path $env:TEMP ('maxcom-lnk-' + [guid]::NewGuid().ToString('N'))
+[void][System.IO.Directory]::CreateDirectory($d)
+try {
+  $names = Get-MaxcomStartNames 'ar'
+  $lnk = Join-Path $d ($names.Check + '.lnk')
+  $desc = $names.Display
+  $t = Join-Path $env:SystemRoot 'System32\\cmd.exe'
+  $first = Set-Shortcut $lnk $t '/c exit' $d $desc
+  $second = Set-Shortcut $lnk $t '/c exit' $d $desc
+  # read back through an ASCII copy (WScript.Shell cannot open the Arabic name on this PC either)
+  $copy = Join-Path $d 'read-back.lnk'
+  [System.IO.File]::Copy($lnk, $copy)
+  $e = (New-Object -ComObject WScript.Shell).CreateShortcut($copy)
+  [System.IO.File]::Delete($copy)
+  $cp = { param($s) (@($s.ToCharArray() | ForEach-Object { [int]$_ }) -join '.') }
+  Write-Output ('CODEPAGE=' + [System.Text.Encoding]::Default.CodePage)
+  Write-Output ('FIRST=' + $first + ' SECOND=' + $second + ' TARGET=' + ($e.TargetPath -eq $t))
+  Write-Output ('FILES=' + (@(Get-ChildItem -LiteralPath $d | ForEach-Object { & $cp $_.Name }) -join '|'))
+  Write-Output ('WANT=' + (& $cp ($names.Check + '.lnk')))
+  # the Arabic text where the code page holds it, else none: never question marks
+  Write-Output ('DESC=' + (($e.Description -ceq $desc) -or ($e.Description -eq '' -and [System.Text.Encoding]::Default.CodePage -ne 1256)))
+} finally { Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue }`);
+    const get = (k: string): string => (r.lines.find((l) => l.startsWith(`${k}=`)) ?? '').slice(k.length + 1).trim();
+    expect(get('FIRST'), r.out).toBe('True SECOND=False TARGET=True');
+    expect(get('FILES')).toBe(get('WANT'));
+    expect(get('WANT')).toMatch(/^1601\./);
+    expect(get('DESC')).toBe('True');
   });
 
   it('Get-ReliableBoxName: file and certificate agree gives the name; mismatch, bad number, oversized file, missing certificate or file give nothing', () => {
@@ -800,6 +1368,63 @@ try {
       'no-file': '',
       'other-name': '',
     });
+  });
+});
+
+describe.runIf(isWin)('setup.ps1 autologon account and the kiosk task decision', { timeout: PS_CASE_TIMEOUT_MS }, () => {
+  const fnText = (name: string): string => {
+    const m = new RegExp(`^function ${name}\\b[\\s\\S]*?^}\\r?$`, 'm').exec(src);
+    if (!m) throw new Error(`function ${name} not found`);
+    return m[0];
+  };
+  const ps = (names: string[], body: string): { out: string; lines: string[] } => {
+    const f = join(tmp(), 'case.ps1');
+    writeFileSync(f, `$ErrorActionPreference = 'Stop'\n${names.map(fnText).join('\n')}\n${body}\n`);
+    const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', f], { encoding: 'utf8', timeout: 100_000 });
+    const out = `${r.stdout ?? ''}${r.stderr ?? ''}`;
+    return { out, lines: out.split(/\r?\n/) };
+  };
+
+  it('Get-AutoLogonUser: only an enabled AutoAdminLogon with an existing local account counts', () => {
+    const r = ps(['Get-AutoLogonUser'], `
+$env:COMPUTERNAME = 'PC'
+function Test-LocalAccount { param($Name) return ($Name -eq 'Skrin') }
+function Case($Label, $On, $User, $Domain) {
+  $v = [pscustomobject]@{ AutoAdminLogon = $On; DefaultUserName = $User; DefaultDomainName = $Domain }
+  Write-Output ('CASE ' + $Label + '=' + (Get-AutoLogonUser $v))
+}
+Case 'empty-domain' '1' 'Skrin' ''
+Case 'dot' '1' 'Skrin' '.'
+Case 'pc' '1' 'Skrin' 'pc'
+Case 'qualified' '1' 'PC\\Skrin' ''
+Case 'off' '0' 'Skrin' ''
+Case 'no-user' '1' '' ''
+Case 'unknown' '1' 'Tiada' ''
+Case 'domain' '1' 'Skrin' 'CORP'
+Case 'msa' '1' 'a@b.com' 'MicrosoftAccount'
+Write-Output ('CASE nothing=' + (Get-AutoLogonUser $null))`);
+    const got = Object.fromEntries(r.lines.filter((l) => l.startsWith('CASE ')).map((l) => l.slice(5).split('=') as [string, string]));
+    expect(got, r.out).toEqual({
+      'empty-domain': 'PC\\Skrin', dot: 'PC\\Skrin', pc: 'PC\\Skrin', qualified: 'PC\\Skrin',
+      off: '', 'no-user': '', unknown: '', domain: '', msa: '', nothing: '',
+    });
+  });
+
+  it('Get-KioskTaskAction: registers only with an account, never removes a task of a dedicated PC', () => {
+    const r = ps(['Get-KioskTaskAction'], `
+Write-Output ('A=' + (Get-KioskTaskAction 'khas' 'PC\\Skrin' $false))
+Write-Output ('B=' + (Get-KioskTaskAction 'khas' '' $false))
+Write-Output ('C=' + (Get-KioskTaskAction 'khas' '' $true))
+Write-Output ('D=' + (Get-KioskTaskAction 'kongsi' '' $true))
+Write-Output ('E=' + (Get-KioskTaskAction 'tiada' '' $false))`);
+    expect(r.lines.filter(Boolean), r.out).toEqual(['A=register', 'B=none', 'C=none', 'D=remove', 'E=none']);
+  });
+
+  it('step 9 follows that decision and expects the task only when there is an account', () => {
+    const i = src.indexOf('function Step-Tasks');
+    const body = src.slice(i, src.indexOf('# Start menu folder for all users', i));
+    expect(body).toContain("if ($S.Kiosk -eq 'khas' -and $S.KioskUser -ne '') { $need += 'MAXCOM Kiosk' }");
+    expect(body).toContain('Get-KioskTaskAction $S.Kiosk $S.KioskUser $kioskThere');
   });
 });
 

@@ -1,6 +1,6 @@
 // Tetapan tabung (mockup screen 5), Pentadbir only (`settings:write`): the
 // funds with their TV switch, rename, target, order and archive (a fund is
-// never deleted; archiving needs a balance of exactly RM 0.00), the perihal
+// never deleted; it is archived at any balance and the balance stays on it), the perihal
 // lists (the system "Penceramah" is locked), the kiosk card settings written
 // to `tabungCard`, the module switch and the "Baki pembukaan" row.
 //
@@ -108,7 +108,10 @@ class _FundsScreenState extends ConsumerState<FundsScreen> {
     final fin = settings['finance'];
     return _FundsData(
       funds: await repo.funds(includeArchived: true),
-      balances: {for (final b in summary.funds) b.fund.id: b.balanceSen},
+      balances: {
+        for (final b in [...summary.funds, ...summary.archived])
+          b.fund.id: b.balanceSen,
+      },
       inP: await repo.perihal('in', true),
       outP: await repo.perihal('out', true),
       card: card is Map ? card.cast<String, dynamic>() : const {},
@@ -214,7 +217,8 @@ class _FundsScreenState extends ConsumerState<FundsScreen> {
                   _fundRow(context, d, active, i),
               ],
             ),
-            for (final f in archived) _archivedRow(context, f),
+            for (final f in archived)
+              _archivedRow(context, f, d.balances[f.id] ?? 0),
           ],
         ),
       ),
@@ -257,7 +261,6 @@ class _FundsScreenState extends ConsumerState<FundsScreen> {
     final text = Theme.of(context).textTheme;
     final f = list[i];
     final bal = d.balances[f.id] ?? 0;
-    final zero = bal == 0;
     final sub = [
       s.finrBalance(formatRm(bal)),
       if (f.targetSen != null) s.finrTarget(formatRm(f.targetSen!)),
@@ -320,14 +323,14 @@ class _FundsScreenState extends ConsumerState<FundsScreen> {
               children: [
                 TextButton.icon(
                   key: Key('finr-archive-${f.id}'),
-                  onPressed: zero ? () => _archive(f) : null,
+                  onPressed: () => _archive(f, bal),
                   icon: const Icon(Icons.archive_outlined, size: 18),
                   label: Text(s.finrArchive),
                 ),
-                if (!zero)
+                if (bal != 0)
                   Expanded(
                     child: Text(
-                      s.finrArchiveNeedsZero,
+                      s.finrArchiveBalanceStays(formatRm(bal)),
                       key: Key('finr-archive-hint-${f.id}'),
                       style: text.bodySmall!.copyWith(color: SurauColors.muted),
                     ),
@@ -340,7 +343,7 @@ class _FundsScreenState extends ConsumerState<FundsScreen> {
     );
   }
 
-  Widget _archivedRow(BuildContext context, Fund f) {
+  Widget _archivedRow(BuildContext context, Fund f, int balance) {
     final s = S.of(context);
     final text = Theme.of(context).textTheme;
     return ListTile(
@@ -352,6 +355,7 @@ class _FundsScreenState extends ConsumerState<FundsScreen> {
       subtitle: Text(
         s.finrArchivedOn(
           f.archivedAt == null ? '' : dmy(f.archivedAt!.substring(0, 10)),
+          formatRm(balance),
         ),
       ),
       trailing: TextButton(
@@ -374,14 +378,18 @@ class _FundsScreenState extends ConsumerState<FundsScreen> {
     _reload();
   }
 
-  Future<void> _archive(Fund f) async {
+  Future<void> _archive(Fund f, int balance) async {
     final s = S.of(context);
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         key: const Key('finr-archive-confirm'),
         title: Text(s.finrArchiveTitle(f.name)),
-        content: Text(s.finrArchiveBody),
+        content: Text(
+          balance == 0
+              ? s.finrArchiveBody
+              : '${s.finrArchiveBody}\n\n${s.finrArchiveBalanceStays(formatRm(balance))}',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),

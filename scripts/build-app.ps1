@@ -128,38 +128,14 @@ if ($Web) {
 
   $outFull = (Resolve-Path $outDir).Path
 
-  # Generate precache list and build id for the service worker.
-  $precacheFiles = Get-ChildItem -Path $outDir -Recurse -File | Where-Object {
-    $rel = $_.FullName.Substring($outFull.Length + 1).Replace('\', '/')
-    $rel -ne 'maxcom_sw.js' -and
-    $rel -ne 'flutter_service_worker.js' -and
-    $rel -ne 'sha256sums.txt' -and
-    -not $rel.EndsWith('.map') -and
-    $rel -ne 'assets/NOTICES'
-  } | Sort-Object FullName
-
-  $buildInputLines = @()
-  $precachePaths = @()
-  foreach ($file in $precacheFiles) {
-    $rel = $file.FullName.Substring($outFull.Length + 1).Replace('\', '/')
-    $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $file.FullName).Hash.ToLower()
-    $buildInputLines += "$rel $hash"
-    $precachePaths += $rel
-  }
-  $buildInput = $buildInputLines -join "`n"
-  $buildBytes = [System.Text.Encoding]::ASCII.GetBytes($buildInput)
-  $buildStream = [System.IO.MemoryStream]::new($buildBytes)
-  $buildHash = (Get-FileHash -Algorithm SHA256 -InputStream $buildStream).Hash.ToLower()
-  $buildId = $buildHash.Substring(0, 16)
-
-  $swPath = Join-Path $outDir 'maxcom_sw.js'
-  if (-not (Test-Path $swPath)) { Fail 'maxcom_sw.js tiada di output web.' }
-  $swContent = [System.IO.File]::ReadAllText($swPath, [System.Text.Encoding]::UTF8)
-  $swContent = $swContent.Replace('__MAXCOM_BUILD__', $buildId)
-  $quotedPaths = $precachePaths | ForEach-Object { '"' + ($_ -replace '"', '\"') + '"' }
-  $filesJson = '[' + ($quotedPaths -join ', ') + ']'
-  $swContent = $swContent.Replace('__MAXCOM_FILES__', $filesJson)
-  [System.IO.File]::WriteAllText($swPath, $swContent, [System.Text.Encoding]::UTF8)
+  # Fill maxcom_sw.js (build id + the short list of files the worker precaches) and write the .br copies the box serves
+  # (scripts/app-shell.mjs). Must run before sha256sums.txt: the copies are listed in it like every file.
+  if (-not (Test-Path (Join-Path $outDir 'maxcom_sw.js'))) { Fail 'maxcom_sw.js tiada di output web.' }
+  $shellOut = @(& $nodeCmd.Source (Join-Path $PSScriptRoot 'app-shell.mjs') $outFull)
+  if ($LASTEXITCODE -ne 0) { Fail "app-shell.mjs gagal:`n$($shellOut -join "`n")" }
+  foreach ($l in $shellOut) { Write-Host $l }
+  $buildId = (($shellOut | Where-Object { $_ -like 'BUILD=*' } | Select-Object -First 1) -replace '^BUILD=', '').Trim()
+  if ($buildId -notmatch '^[0-9a-f]{16}$') { Fail 'app-shell.mjs tidak memberi BUILD.' }
 
   $lines = @()
   Get-ChildItem -Path $outDir -Recurse -File | Where-Object { $_.Name -ne 'sha256sums.txt' } | Sort-Object FullName | ForEach-Object {

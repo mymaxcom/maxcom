@@ -138,6 +138,34 @@ void main() {
     },
   );
 
+  test('start carries the notification texts of the language the app shows now, read at each start', () async {
+    await pub.dispose();
+    var lang = 'en';
+    pub = AndroidPublisher(
+      segmentMinutes: 15,
+      videoBitrateKbps: 2500,
+      notificationTexts: () => {'liveStop': 'stop-$lang', 'liveTitle': 'title-$lang'},
+    );
+    replies['prepare'] = {'ok': true, 'cameras': <String>[]};
+    await pub.prepare(const PublisherConfig());
+    await pub.start(targets());
+    var a = Map<String, Object?>.from(calls.last.arguments as Map);
+    expect(a['notificationTexts'], {'liveStop': 'stop-en', 'liveTitle': 'title-en'});
+    // the person switched the language: the next live carries the new words
+    lang = 'ar';
+    await pub.start(targets());
+    a = Map<String, Object?>.from(calls.last.arguments as Map);
+    expect((a['notificationTexts'] as Map)['liveStop'], 'stop-ar');
+  });
+
+  test('start without a texts provider sends no notificationTexts key (Android keeps Bahasa Malaysia)', () async {
+    replies['prepare'] = {'ok': true, 'cameras': <String>[]};
+    await pub.prepare(const PublisherConfig());
+    await pub.start(targets());
+    final a = Map<String, Object?>.from(calls.last.arguments as Map);
+    expect(a.containsKey('notificationTexts'), isFalse);
+  });
+
   // ---- B9 (native half): the service owns the session; the publisher asks it ----
 
   test('B9: the publisher is a LiveSessionHolder and start carries the session id', () async {

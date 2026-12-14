@@ -1,6 +1,7 @@
 // The settings widgets drawn from the registry metadata, on the real feature
 // pages over the fake box, plus the goldens of the pages that use them.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -315,6 +316,25 @@ void main() {
     expect(tester.widget<Switch>(find.descendant(of: k('feature-switch'), matching: find.byType(Switch))).onChanged, isNull);
   });
 
+  testWidgets('the feature switch is disabled while its own save is pending', (tester) async {
+    final h = await open(tester, 'tarawih');
+    final gate = Completer<void>();
+    final real = h.handlers['PUT /api/settings/tarawih'];
+    h.handlers['PUT /api/settings/tarawih'] = (r) async {
+      await gate.future;
+      return real != null ? real(r) : jsonResponse(200, {'ok': true});
+    };
+    final sw = find.descendant(of: k('feature-switch'), matching: find.byType(Switch));
+    expect(tester.widget<Switch>(sw).onChanged, isNotNull);
+    await tester.tap(sw);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(tester.widget<Switch>(sw).onChanged, isNull);
+    gate.complete();
+    await settle(tester);
+    expect(tester.widget<Switch>(sw).onChanged, isNotNull);
+  });
+
   testWidgets('[K17] settings nothing reads are absent from the forms', (tester) async {
     for (final (feature, field) in const [
       ('pengumuman', 'daysAhead'),
@@ -416,7 +436,7 @@ void main() {
       await reveal(tester, k('setting-note-keepOnDevice'));
       expect(find.textContaining('selagi Pembersihan rakaman dimatikan'), findsOneWidget);
       expect(find.ancestor(of: k('setting-keepOnDevice'), matching: find.byType(IgnorePointer)), findsWidgets);
-      expect(find.textContaining('Jika dimatikan, dipadam sebaik YouTube mengesahkannya', skipOffstage: false), findsOneWidget);
+      expect(find.textContaining('Jika dimatikan, salinan dipadam sebaik YouTube mengesahkannya', skipOffstage: false), findsOneWidget);
     });
 
     testWidgets('clean-up on: no note on keepOnDevice', (tester) async {

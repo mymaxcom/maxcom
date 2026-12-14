@@ -204,15 +204,24 @@ describe('the screens', () => {
     expect(normal.container.querySelector('.card--ayat .ayat__ms')).toBeTruthy();
   });
 
-  it('F30: an Arabic TV keeps the translation on the arab ayat screen while Tetapan shows it, and drops it when off', async () => {
-    const on = showCard('ayatCard', { settings: { language: { lang: 'ar' } } as never });
+  it('by the TV language (operator 9 Dec, replaces F30): an Arabic TV shows the verse alone, an English TV the English translation, never the Malay', async () => {
+    const ar = showCard('ayatCard', { settings: { language: { lang: 'ar' } } as never });
     await flush();
-    expect(on.container.querySelector('.arab-ayat .aa-tr')).toBeTruthy();
-    expect(on.container.querySelector('.arab-ayat .aa-credit')!.textContent).toContain('الترجمة');
+    expect(ar.container.querySelector('.arab-ayat .aa-text')).toBeTruthy();
+    expect(ar.container.querySelector('.arab-ayat .aa-tr')).toBeNull();
     cleanup();
-    const off = showCard('ayatCard', { settings: { language: { lang: 'ar' }, ayatCard: { showTranslation: false } } as never });
+    const withEn = fixture({ ayat: { today: { ...(AYAT as object), english: ['All praise is for Allah, Who has revealed the Book.', 'Upright, to warn of a severe punishment.'] } as never, tomorrow: null }, credits: { translation: 'Terjemahan: Basmeih (Tanzil.net)', translationEn: 'Translation: Noor International Center (QuranEnc.com, version 1.1.2)', font: 'f', audio: 'a' } as never });
+    const en = showCard('ayatCard', { content: withEn, settings: { language: { lang: 'en' } } as never });
     await flush();
-    expect(off.container.querySelector('.arab-ayat .aa-tr')).toBeNull();
+    const tr = en.container.querySelector('.arab-ayat .aa-tr')!.textContent!;
+    expect(tr).toContain('All praise is for Allah');
+    expect(tr).not.toContain('Segala puji');
+    expect(en.container.querySelector('.arab-ayat .aa-credit')!.textContent).toContain('Noor International Center');
+    cleanup();
+    const noEn = showCard('ayatCard', { settings: { language: { lang: 'en' } } as never });
+    await flush();
+    expect(noEn.container.querySelector('.arab-ayat .aa-tr')).toBeNull();
+    expect(noEn.container.textContent).not.toContain('Segala puji');
   });
 
   it('Tetapan wins: showTranslation off hides the translation on the arab screen whatever the menu says', async () => {

@@ -116,6 +116,8 @@ export interface JoinArgsInput {
   rtspUser?: string;
   rtspPass?: string;
   logLevel?: 'warning' | 'info';
+  /** Two pictures: the picture input (still the last) is this path (the compositor's `surau-pip`); the sound stays as it is. */
+  picturePath?: string;
 }
 
 /** The ffmpeg arguments of the join (remux only). Pure; throws RangeError on anything invalid. */
@@ -132,7 +134,7 @@ export function joinArgs(i: JoinArgsInput): string[] {
   args.push('-itsoffset', offset, '-rtsp_transport', 'tcp', '-i', rtspUrl(i, SOUND_PATHS.opus));
   if (i.yt) args.push('-itsoffset', offset, '-rtsp_transport', 'tcp', '-i', rtspUrl(i, SOUND_PATHS.aac));
   const unitIdx = i.yt ? 2 : 1;
-  args.push('-rtsp_transport', 'tcp', '-i', rtspUrl(i, MIX_PATHS[i.unit]));
+  args.push('-rtsp_transport', 'tcp', '-i', rtspUrl(i, i.picturePath ?? MIX_PATHS[i.unit]));
   args.push('-map', `${unitIdx}:v`, '-map', '0:a', '-c', 'copy', '-f', 'rtsp', '-rtsp_transport', 'tcp', rtspUrl(i, out));
   if (i.yt) args.push('-map', `${unitIdx}:v`, '-map', '1:a', '-c', 'copy', '-f', 'rtsp', '-rtsp_transport', 'tcp', rtspUrl(i, ytOut));
   return args;
@@ -179,7 +181,7 @@ export class SoloCombiner implements MixerLike {
   private readonly redact: (t: string) => { text: string; hit: boolean };
   private readonly snd = newSlot('sound');
   private readonly join = newSlot('join');
-  private cfg: { unit: MixUnit; id: AddedAudioId; volume: number; delayMs: number; yt: boolean; ytOutputPath?: string } | null = null;
+  private cfg: { unit: MixUnit; id: AddedAudioId; volume: number; delayMs: number; yt: boolean; ytOutputPath?: string; picturePath?: string } | null = null;
   private fatal: string | null = null;
   private stopped = false;
   private started = false;
@@ -261,7 +263,7 @@ export class SoloCombiner implements MixerLike {
       return;
     }
     const delay = Number.isFinite(a.initialDelayMs) ? Math.min(SOLO_MAX_DELAY_MS, Math.max(0, Math.round(a.initialDelayMs))) : 0;
-    this.cfg = { unit: cfg.unit, id: a.id, volume: a.volume, delayMs: delay, yt: cfg.ytOutputPath !== undefined, ...(cfg.ytOutputPath !== undefined ? { ytOutputPath: cfg.ytOutputPath } : {}) };
+    this.cfg = { unit: cfg.unit, id: a.id, volume: a.volume, delayMs: delay, yt: cfg.ytOutputPath !== undefined, ...(cfg.ytOutputPath !== undefined ? { ytOutputPath: cfg.ytOutputPath } : {}), ...(cfg.picturePath !== undefined ? { picturePath: cfg.picturePath } : {}) };
     if (this.levellerOn !== null || this.o.levellerProbe === undefined) {
       this.launchSound();
       return;
@@ -427,14 +429,19 @@ export class SoloCombiner implements MixerLike {
         }
       }, this.o.killAfterMs ?? 3000);
       kill.unref();
+      // V8: a child that never reports its end does not hold the stop for ever
+      const give = setTimeout(resolve, (this.o.killAfterMs ?? 3000) + 1000);
+      give.unref();
       c.once('close', () => {
         clearTimeout(kill);
+        clearTimeout(give);
         resolve();
       });
       try {
         c.kill('SIGTERM');
       } catch {
         clearTimeout(kill);
+        clearTimeout(give);
         resolve();
       }
     });
@@ -650,6 +657,7 @@ export class SoloCombiner implements MixerLike {
         yt: c.yt,
         ...(this.o.outputPath !== undefined ? { outputPath: this.o.outputPath } : {}),
         ...(c.ytOutputPath !== undefined ? { ytOutputPath: c.ytOutputPath } : {}),
+        ...(c.picturePath !== undefined ? { picturePath: c.picturePath } : {}),
         ...(this.o.rtspPort !== undefined ? { rtspPort: this.o.rtspPort } : {}),
         ...(this.o.rtspUser !== undefined ? { rtspUser: this.o.rtspUser } : {}),
         ...(this.o.rtspPass !== undefined ? { rtspPass: this.o.rtspPass } : {}),

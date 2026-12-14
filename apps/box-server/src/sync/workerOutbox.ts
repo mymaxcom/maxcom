@@ -7,7 +7,7 @@ import { openSecret, sealSecret } from '../auth/crypto.ts';
  *
  * Rows are written in the same transaction as the change that causes them (triggers of migration 009 for the
  * dirty seq and the device allowlist; `enqueueSitePut` / `enqueueSiteDelete` for the wake secret;
- * `enqueueCameraMark` for a relayed camera change waiting for its box). The sender
+ * `enqueueCameraMark` for a relayed camera or video source change waiting for its box). The sender
  * delivers them with backoff until the Worker answers 2xx, so a Worker that is down never loses a change.
  *
  *  - The Worker address and the admin token come from the environment (never from synced settings).
@@ -75,6 +75,18 @@ export function enqueueSiteDelete(db: DatabaseSync, boxId: string, now = new Dat
 
 const CAMERA_MARK = (boxId: string): string => `camera_mark/${boxId}`;
 
+/** A relayed change (the saved camera's or a video source's) that no box has acknowledged yet. */
+function relayWaiting(db: DatabaseSync, boxId: string): boolean {
+  for (const table of ['camera_relay', 'source_relay']) {
+    try {
+      if (db.prepare(`SELECT 1 AS x FROM ${table} WHERE box_id = ? AND state = 'pending' LIMIT 1`).get(boxId) !== undefined) return true;
+    } catch {
+      // the table is made when its routes are registered; none yet means nothing waits
+    }
+  }
+  return false;
+}
+
 /**
  * Tell the Worker that a relayed camera change waits for this box (`on`), or that the box answered it. The box's
  * signed `GET /dirty` then carries `camera: true` and the box runs a waking cycle (migration 024). A clear is queued
@@ -83,6 +95,8 @@ const CAMERA_MARK = (boxId: string): string => `camera_mark/${boxId}`;
  */
 export function enqueueCameraMark(db: DatabaseSync, boxId: string, on: boolean, now = new Date()): void {
   if (!outboxOn(db)) return;
+  // one mark serves both relays: it stays while the camera's or a video source's change still waits for this box
+  if (!on && relayWaiting(db, boxId)) return;
   const noted = db.prepare('SELECT 1 AS x FROM sync_state WHERE key = ?').get(CAMERA_MARK(boxId)) !== undefined;
   if (!on && !noted) return;
   db.prepare(UPSERT).run(on ? 'camera_put' : 'camera_delete', `camera/${boxId}`, '{}', now.toISOString());

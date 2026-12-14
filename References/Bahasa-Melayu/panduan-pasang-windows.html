@@ -124,7 +124,7 @@ html[dir=rtl] ol, html[dir=rtl] ul { padding-left: 0; padding-right: 1.6rem; }
 <h2>2. Muat turun</h2>
 <p>Fail <code>.exe</code> ialah cara yang disyorkan. Fail <code>.zip</code> untuk keadaan apabila <code>.exe</code> disekat (lihat hujung bahagian 3).</p>
 <ol class="steps">
-<li>Muat turun fail <code>MAX-Kiosk-Server-Setup-&lt;versi&gt;-windows.exe</code> dari laman MAXCOM (mymaxcom.my). Fail <code>.sha256</code> dengan nama yang sama ada di sebelahnya. Untuk keluaran ini (versi <code>2026.11.16</code>, build 6), <code>&lt;versi&gt;</code> ialah <code>2026.11.16-b6</code>.</li>
+<li>Muat turun fail <code>MAX-Kiosk-Server-Setup-&lt;versi&gt;-windows.exe</code> dari laman MAXCOM (mymaxcom.my). Fail <code>.sha256</code> dengan nama yang sama ada di sebelahnya. Untuk keluaran ini (versi <code>2026.12.1</code>), <code>&lt;versi&gt;</code> ialah versi itu diikuti nombor build, seperti yang tertulis pada nama fail di laman itu (bagi keluaran terdahulu, contohnya <code>2026.11.16-b6</code>).</li>
 <li>Semak fail itu tidak rosak atau diubah. Buka PowerShell di folder Downloads dan jalankan:
 <pre><code>Get-FileHash .\MAX-Kiosk-Server-Setup-&lt;versi&gt;-windows.exe -Algorithm SHA256</code></pre>
 Bandingkan kod <code>Hash</code> yang keluar dengan kod dalam fail <code>.sha256</code> atau yang disiarkan di laman itu. Kedua-duanya mesti sama. Jika berbeza, jangan jalankan fail itu dan muat turun semula.</li>
@@ -133,21 +133,22 @@ Bandingkan kod <code>Hash</code> yang keluar dengan kod dalam fail <code>.sha256
 
 <section id="pasang">
 <h2>3. Pasang</h2>
-<p>Fail <code>.exe</code> ialah cara yang disyorkan. Pemasang ini dalam English, Bahasa Melayu atau Arabic; anda memilih bahasa pada awal. Tiada tetingkap konsol dan tiada apa perlu ditaip.</p>
+<p>Fail <code>.exe</code> ialah cara yang disyorkan. Pemasang ini dalam English, Bahasa Melayu atau Arabic; anda memilih bahasa pada awal. Tiada tetingkap konsol dan tiada apa-apa yang perlu ditaip.</p>
 <ol class="steps">
 <li>Klik dua kali fail <code>.exe</code>.</li>
-<li>Windows bertanya <code>Do you want to allow this app to make changes to your device?</code> (UAC). Tekan <code>Yes</code>. Pemasang ini perlu hak pentadbir.</li>
+<li>Windows bertanya <code>Do you want to allow this app to make changes to your device?</code> (UAC). Tekan <code>Yes</code>. Pemasang ini memerlukan hak pentadbir.</li>
 <li>Pemasang ini belum ditandatangani, jadi Windows SmartScreen mungkin memaparkan <code>Windows protected your PC</code>. Tekan <code>Maklumat lanjut</code> (<code>More info</code>), kemudian tekan <code>Jalankan juga</code> (<code>Run anyway</code>). Langkah ini hanya perlu kerana pemasang belum ditandatangani; teruskan hanya jika kod SHA-256 pada bahagian 2 sepadan.</li>
 <li>Pada halaman <code>Pilih bahasa</code>, pilih <code>English</code>, <code>Bahasa Melayu</code> atau <code>Arabic</code> (bahasa paparan Windows dipilih dahulu), kemudian tekan <code>OK</code>. Semua halaman pemasang, nama item dalam menu Start, serta alat semak dan buang MAXCOM akan menggunakan bahasa itu.</li>
-<li>Halaman pertama ialah <code>Pasang MAX Kiosk Server pada komputer ini</code>. Ia menyatakan masa kira-kira 3 hingga 5 minit, tidak perlukan internet dan tiada apa perlu ditaip, dan menunjukkan versi <code>2026.11.16 (build 6)</code>. Tekan <code>Seterusnya</code>.</li>
+<li>Halaman pertama ialah <code>Pasang MAX Kiosk Server pada komputer ini</code>. Ia menyatakan masa kira-kira 3 hingga 5 minit, tidak memerlukan internet dan tiada apa-apa yang perlu ditaip, dan menunjukkan versi <code>2026.12.1</code> dengan nombor build. Tekan <code>Seterusnya</code>.</li>
 <li>Pilih jawapan kepada satu soalan, <code>Bagaimana komputer ini digunakan?</code>, kemudian tekan <code>Pasang</code>:
 <ul>
 <li><code>Khas untuk MAXCOM</code> (disyorkan): skrin MAXCOM bermula sendiri setiap kali komputer dihidupkan dan komputer tidak akan tidur. Pilih ini untuk PC yang hanya untuk TV surau.</li>
-<li><code>Komputer dikongsi</code>: komputer turut digunakan untuk kerja lain. Skrin MAXCOM dibuka dari menu Start bila perlu.</li>
+<li><code>Komputer dikongsi</code>: komputer turut digunakan untuk kerja lain. Skrin MAXCOM dibuka dari menu Start apabila perlu.</li>
 </ul></li>
 <li>Tunggu. Kemajuan dipaparkan dalam tetingkap pemasang yang sama (<code>Memasang MAX Kiosk Server</code>), kira-kira 3 hingga 5 minit. Jangan tutup komputer. Peringkatnya: menyalin fail, menyediakan sambungan selamat, membuka laluan rangkaian untuk telefon, menetapkan mula automatik, dan memulakan serta menyemak MAXCOM. <code>Tunjuk butiran</code> memaparkan baris teknikal (dalam Bahasa Melayu).</li>
-<li>Pemasangan siap apabila halaman <code>MAX Kiosk Server sudah sedia</code> dipaparkan. Ia menyatakan MAXCOM sedang berjalan, bermula sendiri setiap kali komputer dihidupkan dan tidak perlu mulakan semula komputer. Halaman itu juga menyenaraikan empat langkah untuk telefon (lihat bahagian 4). Kotak <code>Buka skrin MAXCOM sekarang</code> sudah ditanda; tekan <code>Selesai</code> untuk membuka skrin dan menutup pemasang.</li>
+<li>Pemasangan siap apabila halaman <code>MAX Kiosk Server sudah sedia</code> dipaparkan. Ia menyatakan MAXCOM sedang berjalan, bermula sendiri setiap kali komputer dihidupkan dan tidak perlu mulakan semula komputer. Halaman itu juga menyenaraikan empat langkah untuk telefon (lihat bahagian 4). Satu baris kecil menyatakan tahap keupayaan MAXCOM, contohnya <code>Tahap keupayaan MAXCOM: Asas.</code> atau <code>Tahap keupayaan MAXCOM: belum diukur.</code> Pemasang mengukur sekali sahaja pada akhir pemasangan, secara senyap, dengan ujian singkat yang paling lama 60 saat. Ukuran tidak pernah menghentikan atau menggagalkan pemasangan. Jika MAXCOM sudah berjalan semasa pemasang dijalankan, pemasang tidak mengukur dan hanya menunjukkan tahap yang disimpan; MAXCOM mengukur dirinya apabila ia tidak sibuk. Kotak <code>Buka skrin MAXCOM sekarang</code> sudah ditanda; tekan <code>Selesai</code> untuk membuka skrin dan menutup pemasang.</li>
 <li>Jika halaman akhir berjudul <code>Sudah dipasang. Satu perkara perlu perhatian.</code>, MAXCOM sedang berjalan tetapi Windows tidak membenarkan MAXCOM menggunakan mikrofon, jadi mikrofon akan senyap semasa siaran langsung. Tekan <code>Buka tetapan mikrofon</code>, hidupkan akses mikrofon untuk komputer ini, kemudian buka <code>Semak MAXCOM</code> dari menu Start untuk menyemak semula.</li>
+<li>Mikrofon yang senyap, tema surau yang tidak sah atau tetapan kuasa yang tidak dapat diubah tidak menggagalkan pemasangan: pemasang menulis baris <code>AMARAN</code> di bawah <code>Tunjuk butiran</code>, MAXCOM tetap dipasang dan berjalan, dan <code>Semak MAXCOM</code> menunjukkan perkara itu kemudian.</li>
 <li>Jika halaman akhir berjudul <code>Pemasangan tidak selesai</code>, halaman itu menyatakan peringkat tempat ia berhenti dan sebabnya. Tekan <code>Tunjuk log</code> untuk melihat log dalam tetingkap pemasang. Data surau tidak dibuang. Betulkan masalah itu jika boleh, kemudian jalankan fail <code>.exe</code> sekali lagi; ia menyambung dari tempat ia berhenti. Jika masih tidak berjaya, hantar log kepada orang yang membantu anda, atau lihat mymaxcom.my.</li>
 </ol>
 <p>Pemasang menyalin fail sementaranya ke satu folder khas di bawah <code>C:\ProgramData</code> yang hanya boleh dibuka oleh pentadbir, dan membuangnya selepas selesai.</p>
@@ -159,7 +160,7 @@ Bandingkan kod <code>Hash</code> yang keluar dengan kod dalam fail <code>.sha256
 <ul>
 <li>Bahasa untuk item menu Start dan alat semak serta buang: taip <code>1</code> (Bahasa Melayu), <code>2</code> (English) atau <code>3</code> (Arabic).</li>
 <li><code>Jenis skrin</code>: <code>khas</code> (PC khas untuk TV, skrin bermula sendiri), <code>kongsi</code> (PC dikongsi, skrin dibuka dari menu Start sahaja) atau <code>tiada</code> (tiada skrin).</li>
-<li>Alamat PC ini pada rangkaian surau: hanya jika ada lebih satu alamat, pilih nombornya. Pilih alamat bagi rangkaian Wi-Fi atau kabel surau.</li>
+<li>Alamat PC ini pada rangkaian surau: hanya jika ada lebih daripada satu alamat, pilih nombornya. Pilih alamat bagi rangkaian Wi-Fi atau kabel surau.</li>
 </ul>
 <p>Nama surau tidak ditanya. Setiap langkah mencetak satu baris yang bermula dengan <code>OK</code>. Jika ada baris <code>GAGAL:</code>, baca sebabnya, betulkan, kemudian jalankan <code>Pasang MAXCOM</code> sekali lagi; data surau tidak dibuang. Jangan tutup tetingkap konsol sehingga selesai. Pemasangan siap apabila anda nampak <code>Pemasangan MAX Kiosk Server selesai.</code> diikuti <code>Alamat kotak:</code> dan lokasi fail sijil akar.</p>
 <p>Memasang semula dengan jawapan yang sama selamat: langkah yang sudah siap dicetak sebagai <code>OK ... sudah siap</code>.</p>
@@ -174,14 +175,14 @@ Bandingkan kod <code>Hash</code> yang keluar dengan kod dalam fail <code>.sha256
 <li>Buka aplikasi, pilih <code>Imbas kod QR</code> dan imbas kod pada skrin MAXCOM.</li>
 <li>Ikut langkah dalam aplikasi. Anda akan menjadi Pentadbir pertama.</li>
 </ol>
-<p>Pada telefon atau iPad yang belum percaya MAXCOM Kiosk Box, pasang fail sijil akar yang dinyatakan pada baris <code>Fail sijil akar</code> dahulu (baris itu dicetak pada akhir pemasangan; dalam pemasang <code>.exe</code>, lihat <code>Tunjuk butiran</code>).</p>
+<p>Pada telefon atau iPad yang belum mempercayai MAXCOM Kiosk Box, pasang fail sijil akar yang dinyatakan pada baris <code>Fail sijil akar</code> dahulu (baris itu dicetak pada akhir pemasangan; dalam pemasang <code>.exe</code>, lihat <code>Tunjuk butiran</code>).</p>
 </section>
 
 <section id="sekali">
 <h2>5. Tetapan yang perlu dibuat sekali</h2>
 <p>Setiap tetapan ini ialah pilihan surau. Semuanya dibuat pada PC atau router, bukan oleh MAXCOM.</p>
 <ol class="steps">
-<li>Alamat IP tetap: pada router surau, tetapkan alamat yang sama sentiasa untuk PC ini (DHCP reservation). Jika alamat bertukar, telefon tidak dapat sambung dan sijil kotak perlu dibuat semula.</li>
+<li>Alamat IP tetap: pada router surau, tetapkan alamat yang sama sentiasa untuk PC ini (DHCP reservation). Jika alamat bertukar, telefon tidak dapat bersambung. Jalankan pemasang sekali lagi: ia mengesan alamat baharu dan membuat semula sijil MAXCOM Kiosk Box untuknya (lihat bahagian 7).</li>
 <li>BIOS: tetapkan PC hidup semula selepas bekalan elektrik pulih (pilihan seperti <code>AC Power Recovery</code> atau <code>Restore on AC Power Loss</code>).</li>
 <li>Log masuk automatik untuk PC khas: gunakan akaun Windows biasa tanpa hak pentadbir, khas untuk skrin. Buka <code>netplwiz</code> atau gunakan alat Autologon Microsoft. Sesiapa yang menghidupkan PC akan masuk ke akaun itu, jadi akaun itu tidak boleh ada hak pentadbir. MAXCOM Kiosk Box sendiri bermula sebelum sesiapa log masuk, tetapi skrin hanya dipaparkan selepas Windows log masuk. Pemasang tidak menetapkan log masuk automatik; halaman akhirnya mengingatkan anda melakukannya untuk komputer yang khas untuk MAXCOM.</li>
 <li>Waktu aktif Windows Update: tetapkan di luar waktu solat supaya PC tidak dimulakan semula ketika azan.</li>
@@ -190,12 +191,14 @@ Bandingkan kod <code>Hash</code> yang keluar dengan kod dalam fail <code>.sha256
 
 <section id="semak">
 <h2>6. Semak MAXCOM</h2>
-<p>Buka menu Start, folder MAXCOM, pilih <code>Semak MAXCOM</code> (nama item menu Start mengikut bahasa yang anda pilih semasa memasang; contohnya <code>MAXCOM health check</code> dalam English). Alat ini bercakap dalam bahasa itu juga; untuk Arabic, hasilnya dipaparkan dalam tetingkap. Ia hanya membaca, tidak mengubah apa-apa. Gunakan selepas pasang, selepas PC dimulakan semula atau bila ada masalah.</p>
+<p>Buka menu Start, folder MAXCOM, pilih <code>Semak MAXCOM</code> (nama item menu Start mengikut bahasa yang anda pilih semasa memasang; contohnya <code>MAXCOM health check</code> dalam English). Alat ini bercakap dalam bahasa itu juga; untuk Arabic, hasilnya dipaparkan dalam tetingkap. Ia hanya membaca, tidak mengubah apa-apa. Gunakan selepas pasang, selepas PC dimulakan semula atau apabila ada masalah.</p>
 <ul>
 <li>Baris <code>OK</code> bermakna semakan itu lulus.</li>
 <li>Baris <code>GAGAL:</code> bermakna ada yang tidak kena; teks selepasnya menyatakan apa.</li>
 <li>Baris <code>LANGKAU</code> bermakna semakan itu tidak dijalankan (contohnya komputer dikongsi, bukan khas untuk MAXCOM).</li>
 <li>Baris akhir <code>Semak MAXCOM: semua semakan yang dijalankan lulus.</code> bermakna semuanya baik. Perkataan <code>OK</code>, <code>GAGAL</code> dan <code>LANGKAU</code> serta nama semakan sama dalam semua bahasa.</li>
+<li>Baris <code>capability</code> menunjukkan tahap keupayaan MAXCOM, contohnya <code>Tahap keupayaan MAXCOM: Asas.</code>, diikuti sebab, masa ukuran dan nombor ujian. Ia hanya membaca keputusan yang disimpan dan tidak memulakan ukuran. Jika ia tidak dapat dibaca, baris itu menunjukkan <code>LANGKAU</code>, bukan <code>GAGAL</code>.</li>
+<li>Baris <code>GAGAL</code> yang menyebut mikrofon (<code>mic_access</code>) atau tema surau (<code>theme</code>) tidak bermakna pemasangan gagal: MAXCOM tetap berjalan. Betulkan mikrofon atau tema itu, kemudian jalankan <code>Semak MAXCOM</code> sekali lagi.</li>
 </ul>
 </section>
 
@@ -203,14 +206,14 @@ Bandingkan kod <code>Hash</code> yang keluar dengan kod dalam fail <code>.sha256
 <h2>7. Jika ada masalah</h2>
 <ul>
 <li>Skrin kosong: jalankan <code>Semak MAXCOM</code>. Dari menu Start, buka <code>Skrin MAXCOM</code>. Jika komputer khas untuk MAXCOM, log keluar dan masuk semula.</li>
-<li>Telefon tidak dapat sambung: kemungkinan alamat PC bertukar. Jalankan <code>Semak MAXCOM</code> dan lihat baris <code>health_https</code>; tetapkan alamat IP tetap (bahagian 5, nombor 1), kemudian jalankan pemasang sekali lagi. Fail <code>.exe</code> memilih alamat sendiri; pemasangan fail zip bertanya hanya jika ada lebih satu alamat.</li>
+<li>Telefon tidak dapat sambung: kemungkinan alamat PC bertukar. Jalankan <code>Semak MAXCOM</code> dan lihat baris <code>health_https</code>; tetapkan alamat IP tetap (bahagian 5, nombor 1), kemudian jalankan pemasang sekali lagi. Fail <code>.exe</code> memilih alamat sendiri: jika alamat yang tersimpan tiada lagi pada PC ini dan anda tidak memberi alamat, pemasang mengesannya semula (ia menulis baris <code>NOTA</code>) dan membuat semula sijil MAXCOM Kiosk Box untuk alamat baharu itu, juga apabila MAXCOM dikemas kini kemudian. Pemasangan fail zip bertanya hanya jika ada lebih daripada satu alamat.</li>
 <li>Siaran langsung tidak sampai ke TV: lihat baris <code>fw_webrtc</code>, <code>fw_srt</code> dan <code>tools</code> dalam <code>Semak MAXCOM</code>.</li>
 <li>Jika masih gagal, hubungi admin@mymaxcom.my dan sertakan baris <code>GAGAL:</code> yang anda nampak.</li>
 </ul>
 </section>
 
 <section id="pindah">
-<h2>8. Pindah dari MAXCOM Kiosk Box lama yang dijalankan dengan tangan</h2>
+<h2>8. Pindah dari MAXCOM Kiosk Box lama yang dijalankan secara manual</h2>
 <p>Hanya untuk surau yang sudah ada MAXCOM Kiosk Box dijalankan dari folder pembangun. Jalankan <code>Pasang MAXCOM</code> dengan pilihan <code>-MigrateFrom &lt;folder data lama&gt;</code>. Skrip menunjukkan proses MAXCOM Kiosk Box lama dan meminta kebenaran sebelum menghentikannya. Folder lama tidak diubah. Jangan hidupkan Box lama lagi selagi Box yang dipasang ini berjalan.</p>
 </section>
 
@@ -225,6 +228,6 @@ Bandingkan kod <code>Hash</code> yang keluar dengan kod dalam fail <code>.sha256
 <p>Jika surau ada lebih daripada satu MAXCOM Kiosk Box, kemas kini semuanya pada masa yang sama, kemudian pautkan dalam aplikasi: <strong>Pengguna &amp; peranti</strong> &gt; <strong>TV dan Box</strong> &gt; <strong>Pautkan MAXCOM Kiosk Box lain</strong>. Kedua-dua Box mesti berada di Wi-Fi surau dan menjalankan versi yang sama. Langkahnya diterangkan dalam panduan pengguna, Bab 10.9.</p>
 </section>
 
-<footer class="doc-foot"><span><b>MAXCOM R2 (2026.11.15)</b>, panduan pasang Windows, mymaxcom.my</span><span>Dilesenkan di bawah CC BY-NC-SA 4.0</span></footer>
+<footer class="doc-foot"><span><b>MAXCOM R2 (2026.12.1)</b>, panduan pasang Windows, mymaxcom.my</span><span>Dilesenkan di bawah CC BY-NC-SA 4.0</span></footer>
 </body>
 </html>

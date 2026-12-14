@@ -202,7 +202,7 @@ void main() {
       h.router.go('/pairing');
       await settle(tester);
       expect(find.byKey(const ValueKey('pairing-needs-lan')), findsOneWidget);
-      expect(find.text('Perlukan rangkaian surau'), findsOneWidget);
+      expect(find.text('Perlu rangkaian surau'), findsOneWidget);
       expect(find.byKey(const ValueKey('pair-code')), findsNothing);
       expect(find.text('Menunggu kelulusan'), findsNothing);
     });

@@ -15,7 +15,7 @@ void main() {
   testWidgets('the summary line and the weeks show', (tester) async {
     await pumpReview(tester);
     expect(find.text('11 baris dijumpai: 10 kuliah dan 1 bukan kuliah.'), findsOneWidget);
-    expect(find.textContaining('perlu perhatian'), findsOneWidget);
+    expect(find.textContaining('memerlukan perhatian'), findsOneWidget);
     expect(find.byKey(const ValueKey('kimp-week-2026-11-30')), findsNothing, reason: 'clipped to the poster dates');
     // The first week runs from the first date of the poster to its Sunday.
     expect(find.text('Minggu 1: 1 Dis hingga 6 Dis'), findsOneWidget);

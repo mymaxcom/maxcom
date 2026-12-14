@@ -220,7 +220,7 @@ void main() {
     });
 
     test('the BM message is the plan wording', () {
-      expect(LiveOnly.message, 'Perlukan sambungan ke MAXCOM atau awan');
+      expect(LiveOnly.message, 'Perlu sambungan ke MAXCOM atau awan');
       expect(const LiveOnly('/x').toString(), contains('/x'));
     });
 

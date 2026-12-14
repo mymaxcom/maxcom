@@ -299,15 +299,19 @@ void main() {
     });
 
     test('every camera and live function gives a text in each language (BM, English, Arabic differ)', () {
-      // One line of labels_cam.dart is `_t(l, ms, en, ar)`: a language cannot be left out. Here the
-      // text of the file is read to count them, and no string in any language has a dash or arrow.
+      // The words moved into the arb files (N8): a function of labels_cam.dart reads its text from the catalogue of the
+      // language, where a language cannot be left out. The file is read to count the functions, the three arb files to check
+      // that no string in any language has a dash or arrow.
       final src = File('lib/features/labels_cam.dart').readAsStringSync();
       final fns = RegExp(r'^String \w+\(AppLang l', multiLine: true).allMatches(src).length;
-      final calls = RegExp(r'_t\(\s*l,', multiLine: true).allMatches(src).length;
-      expect(fns, greaterThan(200));
-      // a few functions answer without `_t` (an address, a +ms value, a codec question)
-      expect(calls, greaterThan(fns - 6));
-      expect(bad.hasMatch(src), isFalse, reason: 'labels_cam.dart has a dash, arrow or approximation sign');
+      final moved = RegExp(r'=> sFor\(l\)\.', multiLine: true).allMatches(src).length;
+      expect(fns, greaterThan(100));
+      // a few functions answer from several pieces (an address, a +ms value, a codec question)
+      expect(moved, greaterThan(fns - 25));
+      for (final lang in const ['ms', 'en', 'ar']) {
+        final arb = File('lib/l10n/app_$lang.arb').readAsStringSync();
+        expect(bad.hasMatch(arb), isFalse, reason: 'app_$lang.arb has a dash, arrow or approximation sign');
+      }
       // G7: the device is MAXCOM in every text, never "kotak"; and the live screen words nothing by itself
       final kotak = RegExp(r'kotak', caseSensitive: false);
       expect(kotak.hasMatch(src), isFalse, reason: 'labels_cam.dart says "kotak"');

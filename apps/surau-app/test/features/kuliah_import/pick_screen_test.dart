@@ -142,7 +142,7 @@ void main() {
     expect(find.text('9 daripada 10 fail hari ini'), findsOneWidget);
     expect(
       find.text(
-        'Fail dihantar ke awan MAXCOM untuk dibaca secara automatik. Ia dipadam sebaik anda sahkan, atau selepas 24 jam.',
+        'Fail dihantar ke awan MAXCOM untuk dibaca secara automatik. Fail dipadam sebaik sahaja anda mengesahkannya, atau selepas 24 jam.',
       ),
       findsOneWidget,
     );

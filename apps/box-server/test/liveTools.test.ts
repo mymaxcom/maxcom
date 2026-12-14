@@ -191,3 +191,33 @@ describe.runIf(process.platform === 'win32')('install-live-tools.ps1 (dry run)',
     expect(existsSync(dest)).toBe(false);
   });
 });
+
+describe.runIf(process.platform === 'win32')('install-live-tools.ps1 default ffmpeg build', () => {
+  const pins = JSON.parse(readFileSync(fileURLToPath(new URL('../../../scripts/release-pins.json', import.meta.url)), 'utf8')) as { ffmpeg: { url: string } };
+  const dry = (file: string, dest: string): string => {
+    const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', file, '-Dest', dest,
+      '-MediamtxSha256', SHA_A, '-FfmpegSha256', SHA_B, '-DryRun'], { encoding: 'utf8', timeout: 60_000 });
+    const out = `${r.stdout}${r.stderr}`;
+    expect(r.status, out).toBe(0);
+    return out;
+  };
+  const copyWith = (pinsText: string | null): string => {
+    const d = tempDir();
+    const f = join(d, 'install-live-tools.ps1');
+    writeFileSync(f, readFileSync(script));
+    if (pinsText !== null) writeFileSync(join(d, 'release-pins.json'), pinsText);
+    return f;
+  };
+
+  it('is the pinned build from release-pins.json beside the script', () => {
+    expect(dry(script, join(tempDir(), 'live'))).toContain(pins.ffmpeg.url);
+    const other = 'https://example.invalid/ffmpeg-other-gpl.zip';
+    expect(dry(copyWith(JSON.stringify({ ffmpeg: { url: other } })), join(tempDir(), 'live'))).toContain(other);
+  });
+
+  it('without a usable pins file it is the same pinned build, written into the script', () => {
+    for (const text of [null, 'not json', '{}', '{"ffmpeg":{"url":"http://example.invalid/x.zip"}}']) {
+      expect(dry(copyWith(text), join(tempDir(), 'live'))).toContain(pins.ffmpeg.url);
+    }
+  });
+});

@@ -48,6 +48,8 @@ describe('031: the live_sessions table', () => {
       'gaps_json',
       'gap_seconds',
       'outputs_json',
+      'source_id',
+      'small_source_id',
     ]);
   });
 
@@ -100,6 +102,30 @@ describe('031: the live_sessions table', () => {
     migration.up(db);
     db.exec('COMMIT');
     expect(Number(db.prepare('SELECT COUNT(*) AS n FROM live_sessions').get()!.n)).toBe(1);
+    expect(runMigrations(db)).toEqual([]);
+  });
+});
+
+describe('038: the source columns of live_sessions', () => {
+  it('is listed right after 037 and applies on a database at the level just below it, keeping the rows', () => {
+    const names = MIGRATIONS.map((m) => m.name);
+    expect(names.indexOf('038-live-session-sources')).toBe(names.indexOf('037-finance-prayer-dirty') + 1);
+    const db = fresh();
+    // the database as it was at 037: this migration's columns and its record are taken back
+    db.exec('ALTER TABLE live_sessions DROP COLUMN source_id');
+    db.exec('ALTER TABLE live_sessions DROP COLUMN small_source_id');
+    db.prepare("DELETE FROM schema_migrations WHERE name = '038-live-session-sources'").run();
+    db.prepare(INSERT).run('S5');
+    expect(db.prepare('PRAGMA table_info(live_sessions)').all().map((r) => String(r.name))).not.toContain('source_id');
+    expect(runMigrations(db)).toEqual(['038-live-session-sources']);
+    const cols = db.prepare('PRAGMA table_info(live_sessions)').all().map((r) => String(r.name));
+    expect(cols).toEqual(expect.arrayContaining(['source_id', 'small_source_id']));
+    const row = db.prepare("SELECT * FROM live_sessions WHERE id = 'S5'").get()!;
+    expect(row.source_id).toBeNull();
+    expect(row.small_source_id).toBeNull();
+    // no CHECK: any text is stored, and `video` keeps its own CHECK
+    db.prepare("UPDATE live_sessions SET source_id = 's1a2b3c4d', small_source_id = 'phone' WHERE id = 'S5'").run();
+    expect(() => db.prepare("UPDATE live_sessions SET video = 's1a2b3c4d' WHERE id = 'S5'").run()).toThrow();
     expect(runMigrations(db)).toEqual([]);
   });
 });

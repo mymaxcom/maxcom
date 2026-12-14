@@ -1,7 +1,7 @@
 import { hkdfSync } from 'node:crypto';
 import { chmodSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { CAMERA_CONTROL_DEFAULT, CAMERA_CONTROL_PROTOCOLS, CAMERA_PASSWORD_MASK, CAMERA_PROFILE_DEFAULT, parseCameraProfile, cameraQuerySecrets, cameraUrlError, hasMaskedCameraQuery, isMaskedCameraUrl, maskCameraUrl, restoreMaskedCameraQuery, stripCameraQuerySecrets } from '@surau/core';
+import { CAMERA_CONTROL_DEFAULT, CAMERA_CONTROL_PROTOCOLS, CAMERA_PASSWORD_MASK, CAMERA_PROFILE_DEFAULT, parseCameraProfile, parseCameraCapability, cameraQuerySecrets, cameraUrlError, hasMaskedCameraQuery, isMaskedCameraUrl, maskCameraUrl, restoreMaskedCameraQuery, stripCameraQuerySecrets } from '@surau/core';
 import type { CameraControlSetting } from '@surau/core';
 import { openSecret, sealSecret } from '../auth/crypto.ts';
 import { loadBoxKey, secretDir } from '../auth/secrets.ts';
@@ -260,7 +260,7 @@ function parseControl(v: unknown): CameraControlSetting | null {
   const o = v as Record<string, unknown>;
   if (typeof o.enabled !== 'boolean') return null;
   const protocol = (CAMERA_CONTROL_PROTOCOLS as readonly unknown[]).includes(o.protocol) ? (o.protocol as CameraControlSetting['protocol']) : CAMERA_CONTROL_DEFAULT.protocol;
-  return { enabled: o.enabled, protocol, profile: parseCameraProfile(o.profile, true) ?? { ...CAMERA_PROFILE_DEFAULT }, applyOnLive: o.applyOnLive === true };
+  return { enabled: o.enabled, protocol, profile: parseCameraProfile(o.profile, true) ?? { ...CAMERA_PROFILE_DEFAULT }, applyOnLive: o.applyOnLive === true, capability: parseCameraCapability(o.capability), wakeOnLive: o.wakeOnLive === true };
 }
 
 /** The host of a camera address (IPv4 as saved), without login, port or path; null when the address has no host. */
@@ -270,6 +270,19 @@ export function cameraHostOf(url: string): string | null {
   const authority = p.rest.search(/[/?#]/) === -1 ? p.rest : p.rest.slice(0, p.rest.search(/[/?#]/));
   const host = authority.split(':')[0] ?? '';
   return host === '' ? null : host;
+}
+
+/** Scheme, host and port of a camera address (login and path left out), lower case; null when it is not an rtsp address. */
+export function cameraAuthorityOf(url: string): string | null {
+  const m = /^(rtsps?:\/\/)(?:[^@/?#]*@)?([^/?#]*)/i.exec(url);
+  return m === null ? null : `${(m[1] ?? '').toLowerCase()}${(m[2] ?? '').toLowerCase()}`;
+}
+
+/** True when a stored password may not follow to the address typed: the scheme, host or port differs. */
+export function passwordStaysBehind(prevUrl: string, typedUrl: string): boolean {
+  const a = cameraAuthorityOf(prevUrl);
+  const b = cameraAuthorityOf(typedUrl);
+  return a === null || b === null || a !== b;
 }
 
 const CODES: readonly CameraTestCode[] = ['ok', 'unreachable', 'login', 'path', 'codec', 'busy', 'not_configured', 'bad_address', 'unavailable'];
@@ -324,6 +337,27 @@ export class CameraStore {
     } catch {
       /* unsupported filesystem; on Windows the folder ACL protects it */
     }
+    renameSync(tmp, this.path);
+  }
+
+  /** The sealed file as it is now (null when there is none), to put back after a change that did not complete. Never log it. */
+  snapshotRaw(): string | null {
+    try {
+      return existsSync(this.path) ? readFileSync(this.path, 'utf8') : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Puts back what `snapshotRaw` returned. */
+  restoreRaw(raw: string | null): void {
+    if (raw === null) {
+      this.clear();
+      return;
+    }
+    mkdirSync(this.dir, { recursive: true, mode: 0o700 });
+    const tmp = `${this.path}.tmp`;
+    writeFileSync(tmp, raw, { mode: 0o600 });
     renameSync(tmp, this.path);
   }
 
@@ -423,6 +457,10 @@ export class CameraStore {
           throw new CameraError(400, 'password_again', CAMERA_MSG.passwordAgain);
         }
       }
+      // a password left out is the stored one only for the same scheme, host and port: another host is typed again
+      if (password === undefined && prev?.record.password !== undefined && passwordStaysBehind(prev.record.url, url)) {
+        throw new CameraError(400, 'password_again', CAMERA_MSG.passwordAgain);
+      }
       if (password === CAMERA_PASSWORD_MASK || password === undefined) password = prev?.record.password;
       if (username !== undefined && username !== '') record.username = username;
       if (record.username !== undefined && password !== undefined && password !== '') record.password = password;
@@ -440,7 +478,7 @@ export class CameraStore {
   setControl(control: CameraControlSetting): boolean {
     const l = this.load();
     if (l === null) return false;
-    this.write({ ...l.record, control: { enabled: control.enabled, protocol: control.protocol, profile: { ...control.profile }, applyOnLive: control.applyOnLive } }, l.lastTest, l.passwordNeeded);
+    this.write({ ...l.record, control: { enabled: control.enabled, protocol: control.protocol, profile: { ...control.profile }, applyOnLive: control.applyOnLive, capability: control.capability === null ? null : structuredClone(control.capability), wakeOnLive: control.wakeOnLive } }, l.lastTest, l.passwordNeeded);
     return true;
   }
 
@@ -535,7 +573,7 @@ export type PullOutcome =
   | { ready: true; transport: 'tcp' | 'udp'; tracks: string[] }
   | { ready: false; reason: PullFailure; transport: 'tcp' | 'udp' | null };
 
-const VIDEO_TRACK = /^(H264|H265|H\.264|H\.265|AV1|VP8|VP9|MPEG-4 Video|MPEG-1\/2 Video|M-JPEG|Motion JPEG)$/i;
+export const VIDEO_TRACK = /^(H264|H265|H\.264|H\.265|AV1|VP8|VP9|MPEG-4 Video|MPEG-1\/2 Video|M-JPEG|Motion JPEG)$/i;
 
 export interface CameraTesterOptions {
   /** The loopback MediaMTX client; null while MediaMTX is not running. Read at every test. */
@@ -604,6 +642,37 @@ export class CameraTester {
 
   pullFailureReason(lines: readonly string[]): PullFailure {
     return pullFailureReason(lines);
+  }
+
+  /**
+   * Holds the camera on the spare path while `fn` runs (for the Box's own sound measure), then puts the path back on every
+   * outcome, also when `fn` throws. `hasAudio` says whether the camera sends a sound track. A refusal is a `CameraTestCode`.
+   */
+  async withPulled<T>(
+    record: CameraRecord,
+    mode: PullMode,
+    boxIps: readonly string[],
+    fn: (tracks: string[]) => Promise<T>,
+  ): Promise<{ ok: true; hasAudio: boolean; value: T } | { ok: false; code: CameraTestCode }> {
+    const url = cameraPullUrl(record);
+    if (cameraAddressReason(url, boxIps) !== null) return { ok: false, code: 'bad_address' };
+    if (this.o.api() === null) return { ok: false, code: 'unavailable' };
+    if (this.running) return { ok: false, code: 'busy' };
+    this.running = true;
+    try {
+      this.o.secrets?.add(...cameraSecrets({ ...record, url }));
+      const out = await this.pullWithTransport(url, mode);
+      if (!out.ready) return { ok: false, code: out.reason === 'login' ? 'login' : out.reason === 'path' ? 'path' : 'unreachable' };
+      const hasAudio = out.tracks.some((t) => !VIDEO_TRACK.test(t));
+      return { ok: true, hasAudio, value: await fn(out.tracks) };
+    } finally {
+      try {
+        await this.o.api()?.pathsPatch(TEST_PATH, { source: 'publisher' });
+      } catch {
+        console.warn('live camera: the test path could not be put back (reason: restore_failed)');
+      }
+      this.running = false;
+    }
   }
 
   /**

@@ -44,9 +44,9 @@ describe('renderMediamtxConfig', () => {
     expect(yml).toMatch(/^rtspAddress: 127\.0\.0\.1:8554$/m);
     expect(yml).toMatch(/^webrtcAddress: 127\.0\.0\.1:8889$/m);
     expect(yml).not.toMatch(/0\.0\.0\.0/);
-    // the only address keys without 127.0.0.1 are the two UDP media ports
+    // the only address keys without 127.0.0.1 are the two UDP media ports and the RTMP address (the listener itself is off)
     const wild = [...yml.matchAll(/^(\w*Address): (?!127\.0\.0\.1|'')(\S+)$/gm)].map((m) => m[1]);
-    expect(wild.sort()).toEqual(['srtAddress', 'webrtcLocalUDPAddress']);
+    expect(wild.sort()).toEqual(['rtmpAddress', 'srtAddress', 'webrtcLocalUDPAddress']);
   });
 
   it('binds only the UDP media ports to the LAN, on the certificate LAN address', () => {
@@ -64,6 +64,17 @@ describe('renderMediamtxConfig', () => {
     const none = renderMediamtxConfig({ dataDir, lanIps: [], password: PASS });
     expect(none).toMatch(/^webrtcLocalUDPAddress: :8189$/m);
     expect(none).toMatch(/^srtAddress: :8890$/m);
+  });
+
+  it('puts the RTMP address on the single LAN address, and keeps the RTMP listener off in every case', () => {
+    expect(yml).toMatch(/^rtmpAddress: 10\.168\.1\.20:1935$/m);
+    expect(yml).toMatch(/^rtmp: no$/m);
+    // with no single LAN address the address key has an empty host: the box never switches the listener on then
+    for (const lanIps of [[], ['127.0.0.1'], ['10.168.1.14', '10.0.0.5']]) {
+      const text = renderMediamtxConfig({ dataDir, lanIps, password: PASS });
+      expect(text).toMatch(/^rtmpAddress: :1935$/m);
+      expect(text).toMatch(/^rtmp: no$/m);
+    }
   });
 
   it('turns off every other protocol and listener', () => {
@@ -155,13 +166,14 @@ describe('rendered config: listeners and advertised addresses', () => {
     const lan = new Map([
       ['webrtcLocalUDPAddress', '10.168.1.20:8189'],
       ['srtAddress', '10.168.1.20:8890'],
+      ['rtmpAddress', '10.168.1.20:1935'],
     ]);
     for (const [key, value] of pairs) {
       const ok = /^127\.0\.0\.1:\d+$/.test(value) || value === "''" || lan.get(key) === value;
       expect(ok, `${key}: ${value}`).toBe(true);
     }
-    // and the two LAN ports are exactly UDP media ports, with no TCP ICE listener
-    expect(pairs.filter(([, v]) => !v.startsWith('127.') && v !== "''").map(([k]) => k).sort()).toEqual(['srtAddress', 'webrtcLocalUDPAddress']);
+    // the LAN ports are the two UDP media ports and the RTMP address (listener off in the file), with no TCP ICE listener
+    expect(pairs.filter(([, v]) => !v.startsWith('127.') && v !== "''").map(([k]) => k).sort()).toEqual(['rtmpAddress', 'srtAddress', 'webrtcLocalUDPAddress']);
     expect(yml).toMatch(/^webrtcLocalTCPAddress: ''$/m);
   });
 
@@ -191,6 +203,42 @@ describe('rendered config: listeners and advertised addresses', () => {
   it('declares the two paths of the solo sound process (Opus and AAC) as publisher paths', () => {
     expect(yml).toMatch(/^ {2}surau-snd:\r?\n {4}source: publisher$/m);
     expect(yml).toMatch(/^ {2}surau-snd-aac:\r?\n {4}source: publisher$/m);
+  });
+});
+
+describe('rendered config: inbound slots', () => {
+  const yml = renderMediamtxConfig({ dataDir: '/var/maxcom/data', lanIps: ['10.168.1.20'], password: PASS });
+  const body = yml.replace(/\r\n/g, '\n');
+  const section = body.slice(body.indexOf('\npaths:\n') + 8);
+
+  it('lists the eleven new publisher paths, each with a fixed name and no catch-all', () => {
+    const names = [...section.matchAll(/^ {2}([^\s:]+):\n {4}source: (\S+)/gm)].map((m) => [m[1], m[2]]);
+    const added = names.slice(names.findIndex((n) => n[0] === 'surau-uji') + 1);
+    expect(added).toEqual([
+      ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => [`surau-src-${n}`, 'publisher']),
+      ['surau-cam2', 'publisher'],
+      ['surau-pip', 'publisher'],
+    ]);
+    // every path name is literal: no regex path (`~`), no `all`, no `all_others`
+    for (const [name] of names) expect(name).toMatch(/^[a-z0-9-]+$/);
+    expect(section).not.toMatch(/^ {2}(~|all|all_others)/m);
+  });
+
+  it('refuses a second publisher on every slot while the first is connected (overridePublisher: no; MediaMTX v1.21.3 defaults to yes)', () => {
+    for (const n of [1, 2, 3, 4, 5, 6, 7, 8]) {
+      expect(section).toMatch(new RegExp(`^ {2}surau-src-${n}:\n(?: {4}.*\n)*? {4}overridePublisher: no$`, 'm'));
+    }
+    // the box's own paths keep the default: the box replaces its own publishers on purpose
+    expect(section).not.toMatch(/^ {2}surau-(cam2|pip|cam|in|yt):\n(?: {4}.*\n)*? {4}overridePublisher/m);
+  });
+
+  it('gives each slot an empty SRT passphrase, and the other two paths none', () => {
+    for (const n of [1, 2, 3, 4, 5, 6, 7, 8]) {
+      expect(section).toMatch(new RegExp(`^ {2}surau-src-${n}:\n {4}source: publisher\n {4}srtPublishPassphrase: ''$`, 'm'));
+    }
+    expect(section).not.toMatch(/^ {2}surau-(cam2|pip):\n(?: {4}.*\n)*? {4}srtPublishPassphrase/m);
+    expect(body).not.toMatch(/rtsp:\/\/\d|rtmp:\/\/|srt:\/\//);
+    expect(body).not.toMatch(/\bsrc[1-8]\b/);
   });
 });
 
@@ -294,6 +342,26 @@ describe('startMediamtx supervisor', () => {
     const text = readFileSync(log, 'utf8');
     expect(text).not.toContain(PASS);
     expect(text).toContain('hello ***');
+  });
+
+  it('hands each cleaned output line to onLine, never a redacted value', async () => {
+    const lines: string[] = [];
+    const { s } = sup(`console.log('WAR [RTMP] failed to authenticate ${PASS}'); setInterval(() => {}, 1000)`, { redact: [PASS], onLine: (l: string) => lines.push(l) });
+    s.start();
+    await until(() => lines.some((l) => l.includes('failed to authenticate')));
+    expect(lines.join('\n')).not.toContain(PASS);
+    expect(lines.join('\n')).toContain('failed to authenticate ***');
+  });
+
+  it('a throwing onLine never stops the log', async () => {
+    const { s, dir } = sup(`console.log('first'); console.log('second'); setInterval(() => {}, 1000)`, {
+      onLine: () => {
+        throw new Error('listener broke');
+      },
+    });
+    s.start();
+    const log = join(dir, 'live', 'mediamtx.out.log');
+    await until(() => existsSync(log) && readFileSync(log, 'utf8').includes('second'));
   });
 
   it('redacts live session credentials registered after start, raw and URL-encoded, from the log', async () => {
@@ -538,6 +606,28 @@ describe('MediamtxApi against the fake', () => {
     expect(fake.kicked).toEqual([]);
   });
 
+  it('globalPatch sets listener keys, refuses the user list, and globalGet reads them back', async () => {
+    const { api: a, fake } = await api();
+    await a.globalPatch({ rtmp: true, rtmpAddress: '10.168.1.20:1935' });
+    expect(fake.global).toMatchObject({ rtmp: true, rtmpAddress: '10.168.1.20:1935' });
+    expect(await a.globalGet()).toMatchObject({ rtmp: true, rtmpAddress: '10.168.1.20:1935' });
+    // users go through authUserAdd and authUserRemove only: a whole-list patch would race them
+    await expect(a.globalPatch({ authInternalUsers: [] })).rejects.toThrow('authInternalUsers');
+    expect(fake.global.authInternalUsers.map((u) => u.user)).toEqual(['box']);
+  });
+
+  it('globalPatch runs one at a time with the user changes', async () => {
+    const { api: a, fake } = await api();
+    fake.apiDelayMs = 20;
+    await Promise.all([
+      a.authUserAdd({ user: 'src1', pass: 'sha256:aaa', permissions: [{ action: 'publish', path: 'surau-src-1' }] }),
+      a.globalPatch({ rtmp: true }),
+      a.authUserAdd({ user: 'src2', pass: 'sha256:bbb', permissions: [{ action: 'publish', path: 'surau-src-2' }] }),
+    ]);
+    expect(fake.global.authInternalUsers.map((u) => u.user)).toEqual(['box', 'src1', 'src2']);
+    expect(fake.global).toMatchObject({ rtmp: true });
+  });
+
   it('health is true against the fake and false when nothing listens', async () => {
     const { api: a, fake } = await api();
     expect(await a.health()).toBe(true);
@@ -652,6 +742,90 @@ describe('K5: the stale MediaMTX reaper', () => {
     const killed: number[] = [];
     expect(reapStaleMediamtx(file, 'mediamtx', { platform: 'linux', imageOf: () => 'mediamtx', kill: (pid) => void killed.push(pid) })).toBeNull();
     expect(killed).toEqual([]);
+  });
+});
+
+describe('MediamtxApi connections of one path', () => {
+  async function server(status: Record<string, number> = {}): Promise<{ a: MediamtxApi; port: number; seen: string[]; close: () => Promise<void> }> {
+    const http = await import('node:http');
+    const seen: string[] = [];
+    const lists: Record<string, unknown> = {
+      '/v3/rtmpconns/list': { items: [{ id: 'r-1', path: 'surau-src-1', state: 'publish' }, { id: 'r-2', path: 'surau-src-2', state: 'read' }, { id: 'bad id', path: 'surau-src-1' }] },
+      '/v3/srtconns/list': { items: [{ id: 's-1', path: 'surau-src-1', state: 'publish' }, { id: 's-9', path: 'surau', state: 'publish' }] },
+    };
+    const srv = http.createServer((req, res) => {
+      seen.push(`${req.method} ${req.url}`);
+      const url = (req.url ?? '').split('?')[0] as string;
+      if (req.method === 'GET' && status[url] !== undefined) {
+        res.writeHead(status[url] as number, { 'Content-Type': 'application/json' });
+        return void res.end('{"error":"not found"}');
+      }
+      if (req.method === 'GET' && lists[url] !== undefined) {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        return void res.end(JSON.stringify(lists[url]));
+      }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end('{}');
+    });
+    await new Promise<void>((r) => srv.listen(0, '127.0.0.1', r));
+    const port = (srv.address() as { port: number }).port;
+    return {
+      a: new MediamtxApi({ port, user: 'box', pass: 'x' }),
+      port,
+      seen,
+      close: () =>
+        new Promise<void>((r) => {
+          srv.close(() => r());
+          srv.closeAllConnections();
+        }),
+    };
+  }
+
+  it('connsOf lists the RTMP and SRT connections of the path, with a valid id, and nothing for other paths', async () => {
+    const s = await server();
+    try {
+      expect(await s.a.connsOf('surau-src-1')).toEqual([
+        { type: 'rtmpConn', id: 'r-1' },
+        { type: 'srtConn', id: 's-1' },
+      ]);
+      expect(await s.a.connsOf('surau-src-3')).toEqual([]);
+      await expect(s.a.connsOf('bad path')).rejects.toThrow('bad path name');
+    } finally {
+      await s.close();
+    }
+  });
+
+  it('connsOf takes the 404 of the RTMP list as empty (RTMP is off), and fails on any other error or on an SRT 404', async () => {
+    const off = await server({ '/v3/rtmpconns/list': 404 });
+    try {
+      expect(await off.a.connsOf('surau-src-1')).toEqual([{ type: 'srtConn', id: 's-1' }]);
+    } finally {
+      await off.close();
+    }
+    const broken = await server({ '/v3/rtmpconns/list': 500 });
+    try {
+      await expect(broken.a.connsOf('surau-src-1')).rejects.toThrow('500');
+    } finally {
+      await broken.close();
+    }
+    const noSrt = await server({ '/v3/srtconns/list': 404 });
+    try {
+      await expect(noSrt.a.connsOf('surau-src-1')).rejects.toThrow('404');
+    } finally {
+      await noSrt.close();
+    }
+  });
+
+  it('kickPublisher kicks an RTMP connection through rtmpconns', async () => {
+    const s = await server();
+    try {
+      await s.a.kickPublisher({ type: 'rtmpConn', id: 'r-1' });
+      expect(s.seen).toContain('POST /v3/rtmpconns/kick/r-1');
+      await s.a.kickPublisher({ type: 'rtmpConn', id: '../x' });
+      expect(s.seen.filter((x) => x.includes('kick'))).toEqual(['POST /v3/rtmpconns/kick/r-1']);
+    } finally {
+      await s.close();
+    }
   });
 });
 

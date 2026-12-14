@@ -173,9 +173,9 @@ body {
 }
 .ident__name {
   color: var(--accent);
-  font-size: 1.25rem;
+  font-size: max(0.9375rem, calc(1.25rem * var(--bn-fk, 1)));
   font-weight: 700;
-  letter-spacing: 0.26em;
+  letter-spacing: calc(0.26em * var(--bn-lk, 1));
   text-transform: uppercase;
   margin-bottom: 0.55rem;
 }
@@ -307,7 +307,7 @@ body {
 .screen--main.is-idle { grid-template-rows: minmax(0, 1fr) 0 auto auto; }
 .screen--main.is-idle.has-emergency { grid-template-rows: minmax(0, 1fr) 0 auto auto auto; }
 .screen--main.is-idle .ident { align-self: center; padding-bottom: 1.2rem; }
-.screen--main.is-idle .ident__name { font-size: 1.55rem; margin-bottom: 0.9rem; }
+.screen--main.is-idle .ident__name { font-size: max(0.9375rem, calc(1.55rem * var(--bn-fk, 1))); margin-bottom: 0.9rem; }
 .screen--main.is-idle .ident__logo { height: min(5.2rem, var(--logo-cap, 999rem)); }
 .screen--main.is-idle .clock__hm { font-size: 15.5rem; letter-spacing: -0.035em; }
 .screen--main.is-idle .clock__aside { margin-inline-start: 1.3rem; font-size: 3rem; }

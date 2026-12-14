@@ -284,5 +284,18 @@ void main() {
       expect(home.matches('/'), isTrue);
       expect(home.matches('/settings'), isFalse);
     });
+
+    test('the live forms light Konfigurasi, not Siaran langsung', () {
+      final s = SMs();
+      final items = menuFor({'admin'}, FeatureFlags.defaults);
+      final settings = items.singleWhere((i) => i.label(s) == 'Konfigurasi');
+      final live = items.singleWhere((i) => i.label(s) == 'Siaran langsung');
+      for (final p in ['/live/settings/audio', '/live/settings/liveYoutube']) {
+        expect(settings.matches(p), isTrue, reason: p);
+        expect(live.matches(p), isFalse, reason: p);
+      }
+      expect(live.matches('/live'), isTrue);
+      expect(settings.matches('/live'), isFalse);
+    });
   });
 }

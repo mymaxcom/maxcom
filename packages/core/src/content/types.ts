@@ -168,6 +168,10 @@ export interface Hadis extends ContentBase {
   title?: string;
   /** Provider `hadeeth_intro` (BM), <= 400; `textMs` starts with it. */
   intro?: string;
+  /** The English translation (HadeethEnc `language=en`), when it exists; an English TV shows it, never the Malay one. */
+  textEn?: string;
+  /** The English opening sentence, <= 400; `textEn` starts with it. */
+  introEn?: string;
   /** Provider items only. */
   grade?: HadisGrade;
   /** `Papar di TV`; absent means true. */
@@ -254,6 +258,8 @@ export interface AyatCard {
   ayatTo: number;
   arabic: string[];
   malay: string[];
+  /** The English translation of the same ayat; absent when the box has none. */
+  english?: string[];
   translationVersion: string;
 }
 
@@ -272,6 +278,9 @@ export interface KioskHadis {
   textMs: string;
   textAr?: string;
   intro?: string;
+  /** The English translation and its opening sentence, when the hadis has them. */
+  textEn?: string;
+  introEn?: string;
   title?: string;
   /** Provider items only. */
   grade?: HadisGrade;
@@ -279,6 +288,8 @@ export interface KioskHadis {
   attribution: string | null;
   /** `Riwayat al-Bukhari dan Muslim` when the short form is Muttafaq alaih. */
   attributionLong?: string;
+  /** Provider items only: HadeethEnc's own Arabic attribution, unchanged, for an Arabic TV. */
+  attributionAr?: string;
   /** Provider items only. */
   credit?: 'HadeethEnc.com';
 }
@@ -306,7 +317,8 @@ export interface KioskContent {
     slots: TilawahSlot[];
     available: Record<number, { reciter: string; reciterName: string; ayatCount: number }>;
   };
-  credits: { translation: string; font: string; audio: string };
+  /** `translation`: the Malay translation's credit ('' when none); `translationEn`: the English one's, absent when none. */
+  credits: { translation: string; translationEn?: string; font: string; audio: string };
   /** Donation fund card (Plan 7). Absent or null: no card. A box older than Plan 7 sends none. */
   tabung?: TabungCardView | null;
 }

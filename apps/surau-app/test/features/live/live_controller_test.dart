@@ -26,10 +26,15 @@ import 'package:surau_app/l10n/generated/s_ar.dart';
 import 'package:surau_app/l10n/generated/s_en.dart';
 import 'package:surau_app/l10n/generated/s_ms.dart';
 import 'package:surau_app/features/live/live_destinations.dart';
+import 'package:surau_app/features/live/live_notice.dart' show liveVideoIdOf;
 import 'package:surau_app/features/live/publisher.dart';
 import 'package:surau_app/features/live/recordings_store.dart';
 import 'package:surau_app/features/shell/read_cache.dart';
 import 'package:surau_app/features/shell/box_gateway.dart';
+
+import 'package:surau_app/features/upload/cleanup_providers.dart' show sessionFilesProvider;
+import 'package:surau_app/store/local_store.dart' show MemoryLocalStore;
+import 'package:surau_app/upload/session_files.dart';
 
 import '../fakes.dart';
 
@@ -109,7 +114,7 @@ void _liveTest(String name, Future<void> Function(WidgetTester tester) body) {
 }
 
 class _Env {
-  _Env(this.platform, {bool throwingStop = false, FakePublisher Function(List<String> log)? publisher, bool liveOnly = false, Map<String, dynamic>? settings, Duration? ingestEvery, Map<String, Object?>? info, Uint8List? logo}) {
+  _Env(this.platform, {bool throwingStop = false, FakePublisher Function(List<String> log)? publisher, bool liveOnly = false, Map<String, dynamic>? settings, Duration? ingestEvery, Map<String, Object?>? info, Uint8List? logo, SessionFiles? sessionFiles, Map<String, Object>? postThrows}) {
     pub = publisher != null ? publisher(log) : (throwingStop ? _ThrowingStopPublisher(log) : _LoggingPublisher(log));
     box = FakeBox(_handle);
     final enrolled = fixtureBox(roles: ['media']);
@@ -136,8 +141,11 @@ class _Env {
         if (settings != null) settingsProvider.overrideWith(() => _FixedSettings(settings)),
         if (logo != null) surauLogoProvider.overrideWith((ref) async => logo),
         if (ingestEvery != null) youtubeIngestPollIntervalProvider.overrideWithValue(ingestEvery),
+        if (sessionFiles != null) sessionFilesProvider.overrideWithValue(sessionFiles),
         gatewayProvider.overrideWith(
-          (ref) => liveOnly
+          (ref) => postThrows != null
+              ? _PostThrowsGateway(postThrows, client: box.client(Uri.parse('https://box.test:8443')), reach: ref.watch(connectivityProvider.notifier))
+              : liveOnly
               ? _LiveOnlyGateway(client: box.client(Uri.parse('https://box.test:8443')), reach: ref.watch(connectivityProvider.notifier))
               : BoxGateway(
             client: box.client(Uri.parse('https://box.test:8443')),
@@ -169,6 +177,7 @@ class _Env {
   bool away = false;
   bool statusDown = false;
   Completer<void>? stopGate;
+  Completer<void>? statusGate;
   Completer<void>? startGate;
   int stopStatus = 200;
   String? stopCode;
@@ -187,6 +196,11 @@ class _Env {
   Map<String, Object?> ytStartAnswer = const {};
   Map<String, Object?> ingestAnswer = const {'state': 'none'};
   int releaseStatus = 204;
+
+  /// `POST /api/live/picture` (2026.12.1): the status the box answers, or the refusal.
+  int pictureStatus = 200;
+  Map<String, Object?> pictureError = const {};
+  Map<String, Object?>? pictureAnswer;
 
   /// `GET /api/live/youtube/status`; null answers 404 (a box that has no such route).
   Map<String, Object?>? ytStatus;
@@ -211,6 +225,7 @@ class _Env {
             ? jsonResponse(200, {'stopped': true})
             : jsonResponse(stopStatus, {'errors': ['x'], if (stopCode != null) 'code': stopCode});
       case 'GET /api/live/status':
+        await statusGate?.future;
         if (statusDown) throw http.ClientException('status down');
         return jsonResponse(200, status);
       case 'GET /api/live/sessions/recent':
@@ -234,6 +249,10 @@ class _Env {
         return jsonResponse(200, ingestAnswer);
       case 'POST /api/live/camera/release':
         return http.Response('', releaseStatus);
+      case 'POST /api/live/picture':
+        return pictureStatus == 200
+            ? jsonResponse(200, pictureAnswer ?? status)
+            : jsonResponse(pictureStatus, pictureError);
       case 'POST /api/live/youtube/signout':
         return jsonResponse(200, {'signedIn': false});
     }
@@ -259,6 +278,7 @@ Future<void> _drain(WidgetTester tester) async {
 
 void main() {
   revampTests();
+  audit2Tests();
   _liveTest('web start posts source web, youtubeVia box; the box relays '
       'so the publisher gets the WHIP path and no YouTube key', (tester) async {
     final e = _Env('web')..startAnswer = _startAnswer(ytVia: 'box', srt: false);
@@ -1021,6 +1041,8 @@ void main() {
     await e.ctrl.startLive(kuliahId: null, youtube: false);
     e.away = true;
     await e.ctrl.stopLive();
+    // the stop's own last look runs beside it and may still be on its way
+    await _drain(tester);
     e.away = false;
     e.status = _status();
     await e.ctrl.pollOnce();
@@ -1128,7 +1150,7 @@ void main() {
     );
     expect(
       LiveController.warningText('live_rate'),
-      'Terlalu banyak cubaan mula siaran. Cuba lagi sebentar lagi.',
+      'Terlalu banyak cubaan memulakan siaran. Cuba sebentar lagi.',
     );
     expect(LiveController.warningText('zzz'), isNull);
   });
@@ -1189,7 +1211,7 @@ void main() {
     await e.ctrl.startLive(kuliahId: null, youtube: false);
     expect(
       e.state.notice,
-      'Terlalu banyak cubaan mula siaran. Cuba lagi sebentar lagi.',
+      'Terlalu banyak cubaan memulakan siaran. Cuba sebentar lagi.',
     );
   });
 }
@@ -1244,6 +1266,113 @@ class _LiveOnlyGateway extends BoxGateway {
 
   @override
   Future<Map<String, dynamic>> getFresh(String path, {bool Function()? quiet}) async => throw LiveOnly(path);
+}
+
+/// A gateway whose `post` to a path named in [throws] fails with the given exception (nothing reaches the fake box).
+class _PostThrowsGateway extends BoxGateway {
+  _PostThrowsGateway(this.throws, {required super.client, required super.reach})
+    : super(token: 't', cache: ReadCache(store: null, boxId: 'b'), now: fixedNow, onSessionExpired: _nothing);
+
+  final Map<String, Object> throws;
+
+  static void _nothing() {}
+
+  @override
+  Future<Map<String, dynamic>> post(String path, Object body) async {
+    final e = throws[path];
+    if (e != null) throw e;
+    return super.post(path, body);
+  }
+}
+
+const _rec1 = 'MAXCOM-2026-12-09-2000-siaran-01.mp4';
+
+void audit2Tests() {
+  group('[audit 2 H3, H4] a live the engine ends by itself', () {
+    for (final reason in [endedNotificationStop, endedUnattended, endedCameraLost]) {
+      _liveTest('$reason with no Live page open: the box is told once and the recording is filed', (tester) async {
+        final files = SessionFiles(MemoryLocalStore());
+        final e = _Env('android', sessionFiles: files)..status = _status(session: 's1');
+        await e.ctrl.startLive(kuliahId: null, youtube: false);
+        e.pub.recordedNames = const [_rec1];
+        e.pub.emit(e.pub.current.copyWith(phase: PublisherPhase.stopped, endReason: reason));
+        await _drain(tester);
+        expect(e.log.where((l) => l == 'POST /api/live/stop').length, 1);
+        expect(e.state.sessionId, isNull);
+        expect(e.ctrl.stopLog.last.path, reason);
+        expect(await files.names('s1'), [_rec1]);
+        expect(e.pub.claimed, ['s1']);
+      });
+    }
+
+    _liveTest('the page and the controller both seeing the end make one stop', (tester) async {
+      final e = _Env('android', sessionFiles: SessionFiles(MemoryLocalStore()))..status = _status(session: 's1');
+      await e.ctrl.startLive(kuliahId: null, youtube: false);
+      e.ctrl.attach();
+      await _drain(tester);
+      e.pub.emit(e.pub.current.copyWith(phase: PublisherPhase.stopped, endReason: endedNotificationStop));
+      await e.ctrl.engineEnded(endedNotificationStop);
+      await _drain(tester);
+      expect(e.log.where((l) => l == 'POST /api/live/stop').length, 1);
+      expect(e.ctrl.stopLog.where((s) => s.path == endedNotificationStop).length, 1);
+    });
+
+    _liveTest('a control-only live is not stopped by the phone engine', (tester) async {
+      final e = _Env('android');
+      await e.ctrl.startLive(kuliahId: null, youtube: false, video: VideoSourceKind.external, videoPath: 'box');
+      e.pub.emit(e.pub.current.copyWith(phase: PublisherPhase.stopped, endReason: endedNotificationStop));
+      await _drain(tester);
+      expect(e.log.where((l) => l == 'POST /api/live/stop'), isEmpty);
+      expect(e.state.sessionId, 's1');
+    });
+
+    _liveTest('names the engine kept for a live the app never filed are filed and claimed at the next attach', (tester) async {
+      final files = SessionFiles(MemoryLocalStore());
+      final e = _Env('android', sessionFiles: files);
+      e.pub.pending = const {'old1': [_rec1]};
+      e.ctrl.attach();
+      await _drain(tester);
+      expect(await files.names('old1'), [_rec1]);
+      expect(e.pub.claimed, ['old1']);
+    });
+  });
+
+  group('[audit 2 M6] a start the Box does not answer', () {
+    _liveTest('sent with no answer: a notice and a status read at once', (tester) async {
+      final e = _Env('android', postThrows: {'/api/live/start': const Uncertain('/api/live/start')});
+      await e.ctrl.startLive(kuliahId: null, youtube: false);
+      await _drain(tester);
+      expect(e.state.notice, isNotNull);
+      expect(e.state.notice, sBm.errcUncertain);
+      expect(e.log, contains('GET /api/live/status'));
+      expect(e.pub.started, isEmpty);
+    });
+
+    _liveTest('neither the Box nor the cloud: a notice, the Box marked away', (tester) async {
+      final e = _Env('android', postThrows: {'/api/live/start': const LiveOnly('/api/live/start')});
+      await e.ctrl.startLive(kuliahId: null, youtube: false);
+      expect(e.state.notice, sBm.liveOnlyNeedsConnection);
+      expect(e.state.boxReachable, isFalse);
+    });
+
+    _liveTest('"Siarkan ke YouTube" with no answer says so too', (tester) async {
+      final e = _Env('android', postThrows: {'/api/live/youtube/start': const LiveOnly('/api/live/youtube/start')});
+      await e.ctrl.startLive(kuliahId: null, youtube: false);
+      await e.ctrl.startYoutubeLater();
+      expect(e.state.notice, sBm.liveOnlyNeedsConnection);
+      expect(e.state.youtubeStarting, isFalse);
+    });
+
+    _liveTest('"Siarkan ke YouTube" sent with no answer: a notice and a status read', (tester) async {
+      final e = _Env('android', postThrows: {'/api/live/youtube/start': const Uncertain('/api/live/youtube/start')})..status = _status(session: 's1');
+      await e.ctrl.startLive(kuliahId: null, youtube: false);
+      final before = e.log.where((l) => l == 'GET /api/live/status').length;
+      await e.ctrl.startYoutubeLater();
+      await _drain(tester);
+      expect(e.state.notice, sBm.errcUncertain);
+      expect(e.log.where((l) => l == 'GET /api/live/status').length, greaterThan(before));
+    });
+  });
 }
 
 void revampTests() {
@@ -1588,6 +1717,81 @@ void revampTests() {
     });
   });
 
+  group('the main picture among the saved sources (2026.12.1)', () {
+    Map<String, Object?> pictureOf(String ref, String name, {String state = 'received'}) => {
+      'main': {'ref': ref, 'name': name, 'state': state},
+      'small': null,
+      'corner': 'br',
+      'show': false,
+      'canPip': false,
+      'preview': false,
+    };
+
+    _liveTest('a start with a saved source says sourceId; the plain start of an old box has none', (tester) async {
+      final e = _Env('android');
+      await e.ctrl.startLive(kuliahId: null, youtube: false, video: VideoSourceKind.external, videoPath: 'box', sourceId: 'sabcd1234');
+      expect(e.startBody()['sourceId'], 'sabcd1234');
+      expect(e.startBody()['video'], 'external');
+      await e.ctrl.stopLive();
+      final old = _Env('android');
+      await old.ctrl.startLive(kuliahId: null, youtube: false, video: VideoSourceKind.external);
+      expect(old.startBody().containsKey('sourceId'), isFalse);
+      final phone = _Env('android');
+      await phone.ctrl.startLive(kuliahId: null, youtube: false, sourceId: 'sabcd1234');
+      expect(phone.startBody().containsKey('sourceId'), isFalse, reason: 'a phone-camera live names no source');
+    });
+
+    _liveTest('the status picture is read; a box that sends none leaves it null', (tester) async {
+      final e = _Env('android');
+      e.status = {..._statusMine(videoPath: 'box', video: 'external'), 'picture': pictureOf('sabcd1234', 'Laptop Slaid')};
+      await e.ctrl.pollOnce();
+      expect(e.state.picture?.main.ref, 'sabcd1234');
+      expect(e.state.picture?.main.name, 'Laptop Slaid');
+      expect(e.state.picture?.main.lost, isFalse);
+      e.status = {..._statusMine(videoPath: 'box', video: 'external'), 'picture': pictureOf('sabcd1234', 'Laptop Slaid', state: 'lost')};
+      await e.ctrl.pollOnce();
+      expect(e.state.picture?.main.lost, isTrue);
+      e.status = _statusMine(videoPath: 'box', video: 'external');
+      await e.ctrl.pollOnce();
+      expect(e.state.picture, isNull, reason: 'an older box says nothing about pictures');
+      await _drain(tester);
+    });
+
+    _liveTest('changing the main picture posts {main} and shows the new name at once', (tester) async {
+      final e = _Env('android')..startAnswer = _startAnswer(ytVia: 'box');
+      await e.ctrl.startLive(kuliahId: 'c3', youtube: false, video: VideoSourceKind.external, videoPath: 'box', sourceId: 'sabcd1234');
+      e.status = {..._statusMine(videoPath: 'box', video: 'external'), 'picture': pictureOf('sabcd1234', 'Kamera Mimbar')};
+      await e.ctrl.pollOnce();
+      e.pictureAnswer = {..._statusMine(videoPath: 'box', video: 'external'), 'picture': pictureOf('sdewan999', 'Kamera Dewan')};
+      final r = await e.ctrl.changeMainPicture('sdewan999');
+      expect(r.ok, isTrue);
+      final post = e.box.seen.lastWhere((x) => x.url.path == '/api/live/picture');
+      expect(jsonDecode(post.body), {'main': 'sdewan999'});
+      expect(e.state.picture?.main.name, 'Kamera Dewan');
+      await e.ctrl.stopLive();
+    });
+
+    _liveTest('a refused change keeps the old picture and hands back the code and words', (tester) async {
+      final e = _Env('android');
+      e.status = {..._statusMine(videoPath: 'box', video: 'external'), 'picture': pictureOf('sabcd1234', 'Kamera Mimbar')};
+      await e.ctrl.pollOnce();
+      for (final code in ['source_not_found', 'camera_off', 'camera_not_set', 'camera_test_busy', 'camera_h265', 'audio_unsupported', 'pip_unavailable', 'mediamtx_down']) {
+        e.pictureStatus = code == 'source_not_found' ? 404 : code == 'mediamtx_down' ? 503 : 409;
+        e.pictureError = {'errors': ['Ayat dari kotak'], 'code': code};
+        final r = await e.ctrl.changeMainPicture('sdewan999');
+        expect(r.ok, isFalse, reason: code);
+        expect(r.code, code);
+        expect(r.message, 'Ayat dari kotak');
+        expect(e.state.picture?.main.ref, 'sabcd1234', reason: '$code keeps the old choice');
+      }
+      e.away = true;
+      final gone = await e.ctrl.changeMainPicture('sdewan999');
+      expect(gone.ok, isFalse);
+      expect(gone.code, 'unreachable');
+      await _drain(tester);
+    });
+  });
+
   group('the camera in use flag', () {
     _liveTest('the status carries which camera, by whom and since when; another device\'s pull blocks ours', (tester) async {
       final e = _Env('android');
@@ -1875,6 +2079,250 @@ void revampTests() {
     }
     expect(SMs().liveYoutubeLaterButton, 'Siarkan ke YouTube');
   });
+
+  group('iPhone F2: the watch link belongs to this live', () {
+    const a = 'AAAAAAAAAAA';
+    const b = 'BBBBBBBBBBB';
+
+    _liveTest('a running live takes the link only when its video is one of the broadcasts of that live', (tester) async {
+      final e = _Env('android')..startAnswer = _startAnswer(ytVia: 'device');
+      await e.ctrl.startLive(kuliahId: 'c3', youtube: true);
+      // the box still carries the previous broadcast's link, this live has none yet
+      e.status = {..._status(session: 's1', watch: 'https://youtu.be/$a'), 'broadcastIds': <String>[]};
+      await e.ctrl.pollOnce();
+      expect(e.state.watchUrl, isNull);
+      e.status = {..._status(session: 's1', watch: 'https://youtu.be/$a'), 'broadcastIds': [b]};
+      await e.ctrl.pollOnce();
+      expect(e.state.watchUrl, isNull, reason: 'A is not a broadcast of this live');
+      for (final form in ['https://youtu.be/$b', 'https://www.youtube.com/live/$b', 'https://www.youtube.com/watch?v=$b']) {
+        e.status = {..._status(session: 's1', watch: form), 'broadcastIds': [b]};
+        await e.ctrl.pollOnce();
+        expect(e.state.watchUrl, form);
+      }
+      // a later poll that names the previous link again does not bring it back, nor keep B for another video
+      e.status = {..._status(session: 's1', watch: 'https://youtu.be/$a'), 'broadcastIds': [b]};
+      await e.ctrl.pollOnce();
+      expect(e.state.watchUrl, isNot(contains(a)));
+    });
+
+    _liveTest('another device\'s live: the same rule', (tester) async {
+      final e = _Env('android');
+      e.status = {..._status(session: 's9', watch: 'https://youtu.be/$a'), 'broadcastIds': <String>[]};
+      await e.ctrl.pollOnce();
+      expect(e.state.otherLive, isNotNull);
+      expect(e.state.watchUrl, isNull);
+      e.status = {..._status(session: 's9', watch: 'https://youtu.be/$b'), 'broadcastIds': [b]};
+      await e.ctrl.pollOnce();
+      expect(e.state.watchUrl, 'https://youtu.be/$b');
+    });
+
+    _liveTest('an older box that names no broadcasts at all keeps its link', (tester) async {
+      final e = _Env('android')..startAnswer = _startAnswer(ytVia: 'device');
+      await e.ctrl.startLive(kuliahId: 'c3', youtube: true);
+      e.status = _status(session: 's1', watch: 'https://youtu.be/$b');
+      await e.ctrl.pollOnce();
+      expect(e.state.watchUrl, 'https://youtu.be/$b');
+    });
+
+    _liveTest('an own live found again after a reload does not show the link of the live before it', (tester) async {
+      final e = _Env('android')..startAnswer = _startAnswer(ytVia: 'device');
+      await e.ctrl.startLive(kuliahId: 'c3', youtube: true);
+      e.status = _status(session: 's1', watch: 'https://youtu.be/$a');
+      await e.ctrl.pollOnce();
+      await e.ctrl.stopLive();
+      expect(e.state.watchUrl, 'https://youtu.be/$a', reason: 'kept for the summary');
+      // the next live of this device, found on the box (an older box: no broadcast list, no link yet)
+      e.status = {..._statusMine(id: 's2'), 'youtube': {..._status()['youtube']! as Map<String, Object?>, 'watchUrl': null}};
+      await e.ctrl.pollOnce();
+      await _drain(tester);
+      expect(e.state.sessionId, 's2');
+      expect(e.state.watchUrl, isNull);
+    });
+
+    test('the video id of a watch link in each of its forms', () {
+      for (final form in ['https://youtu.be/$b', 'https://www.youtube.com/live/$b', 'https://www.youtube.com/watch?v=$b']) {
+        expect(liveVideoIdOf(form), b);
+      }
+      expect(liveVideoIdOf('https://www.youtube.com/watch?v=abc123'), 'abc123');
+      expect(liveVideoIdOf(null), isNull);
+      expect(liveVideoIdOf('https://evil.example/live/$b'), isNull);
+    });
+  });
+
+  group('iPhone F3: the stop leaves at once', () {
+    int posts(_Env e) => e.log.where((l) => l == 'POST /api/live/stop').length;
+
+    _liveTest('a publisher whose stop never completes: the POST leaves within 1 s and the screen comes out of stopping', (tester) async {
+      final e = _Env('web', publisher: (log) => _SlowStopPublisher(log));
+      await e.ctrl.startLive(kuliahId: null, youtube: false);
+      final pub = e.pub as _SlowStopPublisher;
+      var done = false;
+      final f = e.ctrl.stopLive().then((_) => done = true);
+      await tester.pump(const Duration(milliseconds: 500));
+      await _drain(tester);
+      expect(e.log, contains('POST /api/live/stop'));
+      expect(e.log.indexOf('publisher.stop'), lessThan(e.log.indexOf('POST /api/live/stop')), reason: 'the publisher is told first, in the same moment');
+      expect(e.state.sessionId, isNull, reason: 'the box has stopped it');
+      expect(e.state.stopping, isTrue, reason: 'the recording is still being finished');
+      expect(done, isFalse);
+      await tester.pump(const Duration(seconds: 31));
+      await _drain(tester);
+      expect(done, isTrue);
+      expect(e.state.stopping, isFalse);
+      expect(e.state.publisherLate, isTrue);
+      pub.release.complete();
+      await _drain(tester);
+      expect(e.state.publisherLate, isFalse);
+      await f;
+    });
+
+    _liveTest('the recording is still finished and awaited before the stop is over', (tester) async {
+      final e = _Env('web', publisher: (log) => _SlowStopPublisher(log));
+      await e.ctrl.startLive(kuliahId: null, youtube: false);
+      final pub = e.pub as _SlowStopPublisher;
+      var done = false;
+      final f = e.ctrl.stopLive().then((_) => done = true);
+      await _drain(tester);
+      expect(e.log, contains('POST /api/live/stop'));
+      await tester.pump(const Duration(seconds: 5));
+      expect(done, isFalse, reason: 'the publisher has not finished its recording');
+      pub.release.complete();
+      await _drain(tester);
+      expect(done, isTrue);
+      expect(e.log.last == 'publisher.stopped' || e.log.contains('publisher.stopped'), isTrue);
+      expect(e.state.stopping, isFalse);
+      expect(e.state.publisherLate, isFalse);
+      expect(e.pub.current.phase, PublisherPhase.stopped);
+      await f;
+    });
+
+    _liveTest('a status poll that hangs does not delay the stop', (tester) async {
+      final e = _Env('android');
+      await e.ctrl.startLive(kuliahId: null, youtube: false);
+      e.statusGate = Completer<void>();
+      var done = false;
+      final f = e.ctrl.stopLive().then((_) => done = true);
+      await tester.pump(const Duration(milliseconds: 500));
+      await _drain(tester);
+      expect(e.log, contains('POST /api/live/stop'));
+      expect(done, isTrue);
+      expect(e.state.sessionId, isNull);
+      expect(e.state.stopping, isFalse);
+      e.statusGate!.complete();
+      await _drain(tester);
+      expect(e.state.sessionId, isNull);
+      await f;
+    });
+
+    _liveTest('a stop with no answer is tried again after 1 s, 2 s, then every 5 s', (tester) async {
+      final e = _Env('android');
+      await e.ctrl.startLive(kuliahId: null, youtube: false);
+      e.status = _status(session: 's1');
+      e.stopStatus = 503;
+      await e.ctrl.stopLive();
+      expect(posts(e), 1);
+      await tester.pump(const Duration(milliseconds: 1000));
+      await _drain(tester);
+      expect(posts(e), 2);
+      await tester.pump(const Duration(milliseconds: 2000));
+      await _drain(tester);
+      expect(posts(e), 3);
+      await tester.pump(const Duration(seconds: 4));
+      await _drain(tester);
+      expect(posts(e), 3);
+      await tester.pump(const Duration(seconds: 1));
+      await _drain(tester);
+      expect(posts(e), 4);
+      e.stopStatus = 200;
+      await tester.pump(const Duration(seconds: 5));
+      await _drain(tester);
+      expect(posts(e), 5);
+      expect(e.state.sessionId, isNull);
+      await tester.pump(const Duration(seconds: 20));
+      await _drain(tester);
+      expect(posts(e), 5);
+    });
+
+    _liveTest('a retry also leaves when the app comes back to the front, and never two at once', (tester) async {
+      final e = _Env('android');
+      e.ctrl.attach();
+      await _drain(tester);
+      await e.ctrl.startLive(kuliahId: null, youtube: false);
+      e.ctrl.detach();
+      e.status = _status(session: 's1');
+      e.stopStatus = 503;
+      await e.ctrl.stopLive();
+      expect(posts(e), 1);
+      // the page is gone: the app comes back to the front
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await _drain(tester);
+      expect(posts(e), 2);
+      // a try that hangs (the next one, 2 s later): another return to the front sends nothing beside it
+      e.stopGate = Completer<void>();
+      await tester.pump(const Duration(seconds: 2));
+      await _drain(tester);
+      expect(posts(e), 3);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await _drain(tester);
+      expect(posts(e), 3);
+      // the hanging one ends without an answer: the one the return asked for follows at once
+      final gate = e.stopGate!;
+      e.stopGate = null;
+      gate.complete();
+      await _drain(tester);
+      expect(posts(e), 4);
+      e.stopStatus = 200;
+      await tester.pump(const Duration(seconds: 5));
+      await _drain(tester);
+      expect(posts(e), 5);
+      expect(e.state.sessionId, isNull);
+    });
+
+    _liveTest('a stop that met an expired session is sent again by itself once the person has unlocked', (tester) async {
+      final e = _Env('android');
+      await e.ctrl.startLive(kuliahId: null, youtube: false);
+      e.stopStatus = 401;
+      await e.ctrl.stopLive();
+      expect(posts(e), 1);
+      expect(e.state.stopFailed, isTrue);
+      e.stopStatus = 200;
+      // the unlock gives the app a new session and so a new gateway
+      e.container.invalidate(gatewayProvider);
+      e.container.read(gatewayProvider);
+      await tester.pump(const Duration(milliseconds: 100));
+      await _drain(tester);
+      expect(posts(e), 2);
+      expect(e.state.sessionId, isNull);
+    });
+
+    _liveTest('Berhenti while Sambung semula runs: the resumed publisher does not go on air after the stop', (tester) async {
+      final e = _Env('android');
+      e.status = _statusMine();
+      await e.ctrl.pollOnce();
+      await _drain(tester);
+      expect(e.state.resume, LiveResume.needed);
+      e.startGate = Completer<void>();
+      e.stopGate = Completer<void>();
+      final resuming = e.ctrl.resumeLive();
+      await _drain(tester);
+      expect(e.log, contains('POST /api/live/start'));
+      final stopping = e.ctrl.stopLive();
+      await _drain(tester);
+      expect(e.log, contains('POST /api/live/stop'), reason: 'the stop does not wait for the resume');
+      // the resume is answered first, then the stop
+      e.startGate!.complete();
+      await _drain(tester);
+      e.stopGate!.complete();
+      await _drain(tester);
+      await resuming;
+      await stopping;
+      expect(e.state.sessionId, isNull);
+      expect(e.pub.current.phase, isNot(PublisherPhase.live));
+      expect(e.state.notice, isNull);
+    });
+  });
 }
 
 class _FixedSettings extends SettingsNotifier {
@@ -1910,5 +2358,22 @@ class _ThrowingStopPublisher extends _LoggingPublisher {
   Future<void> stop() async {
     await super.stop();
     throw StateError('encoder gone');
+  }
+}
+
+/// A publisher whose stop finishes only when [release] completes (a recording still being written).
+class _SlowStopPublisher extends _LoggingPublisher {
+  _SlowStopPublisher(super.log);
+
+  final Completer<void> release = Completer<void>();
+
+  @override
+  Future<void> stop() async {
+    log.add('publisher.stop');
+    stops++;
+    emit(current.copyWith(phase: PublisherPhase.stopping));
+    await release.future;
+    log.add('publisher.stopped');
+    emit(current.copyWith(phase: PublisherPhase.stopped));
   }
 }

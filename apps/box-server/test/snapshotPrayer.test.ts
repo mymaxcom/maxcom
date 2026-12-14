@@ -138,7 +138,8 @@ describe('Plan 13 gap 1: a snapshot carries the prayer data', () => {
     (prayer.corrections as unknown[]).push({ date: '2026-02-30', prayer: 'subuh', time: '05:00', reason: 'tarikh palsu' }, 'not an object', { date: '2026-03-01', prayer: 'asar', time: '25:99', reason: 'masa palsu' });
     (prayer.imports as unknown[]).push({ record: { id: '01ARZ3NDEKTSV4RRFFQ69G5FAV', kind: 'csv', fileName: '../../x', sha256: 'z' }, days: [] }, 5);
     await runWithSnapshot(p, prayer);
-    expect(p.box.syncAgent!.status().lastError).toBeNull();
+    // the round went through, and the status says that something was refused (it is not hidden)
+    expect(p.box.syncAgent!.status().lastError).toBe('refused');
     expect(count(dbOf(p), "SELECT COUNT(*) AS n FROM prayer_days WHERE zone = 'ZZZ01'")).toBe(0);
     expect(count(dbOf(p), 'SELECT COUNT(*) AS n FROM prayer_corrections')).toBe(1);
     expect(count(dbOf(p), 'SELECT COUNT(*) AS n FROM prayer_imports')).toBe(1);

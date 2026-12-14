@@ -237,7 +237,7 @@ void main() {
     });
     expect(fake.beginBody, {'userId': 'u9', 'deviceName': 'Telefon Encik Rahman', 'ttlMinutes': 30});
     expect(find.text('Langkah 2 daripada 3'), findsOneWidget);
-    expect(find.text('Encik Rahman imbas kod ini dengan aplikasi MAXCOM'), findsOneWidget);
+    expect(find.text('Encik Rahman mengimbas kod ini dengan MAX Admin Client'), findsOneWidget);
     expect(find.text('KQ7M-2RTD-W5XA'), findsOneWidget);
     expect(find.text('WhatsApp kepada Encik Rahman'), findsOneWidget);
     await expectGoldens(tester, h.app, 'user_add_step2');
@@ -250,7 +250,7 @@ void main() {
     expect(find.text('Encik Rahman sudah masuk'), findsOneWidget);
     expect(find.text('U-0006'), findsOneWidget);
     expect(find.text('D-0006'), findsOneWidget);
-    expect(find.text('Dia boleh guna aplikasi sebagai Media dan AJK mulai sekarang.'), findsOneWidget);
+    expect(find.text('Dia boleh menggunakan aplikasi sebagai Media dan AJK mulai sekarang.'), findsOneWidget);
     expect(find.textContaining('Android, didaftarkan'), findsOneWidget);
     expect(find.byKey(const ValueKey('add-reuse')), findsNothing);
     expect(find.byKey(const ValueKey('add-bottom-bar')), findsNothing);
@@ -479,7 +479,7 @@ void main() {
     await tapKey(tester, 'add-wa');
     await tester.tap(find.text('Teruskan'));
     await settle(tester);
-    expect(find.text('WhatsApp tidak dapat dibuka. Guna Kongsi.'), findsOneWidget);
+    expect(find.text('WhatsApp tidak dapat dibuka. Gunakan Kongsi.'), findsOneWidget);
     expect(find.byKey(const ValueKey('add-share')), findsOneWidget);
   });
 
@@ -549,7 +549,7 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.text('Kunci aplikasi dimatikan. Hidupkan di Konfigurasi untuk keselamatan lebih.'),
+      find.text('Kunci aplikasi dimatikan. Hidupkan di Konfigurasi untuk keselamatan yang lebih baik.'),
       findsOneWidget,
     );
   });

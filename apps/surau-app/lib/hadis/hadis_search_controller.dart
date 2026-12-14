@@ -61,8 +61,9 @@ class HadisSearchState {
   final HadisJob? job;
   final Object? jobError;
 
-  /// Adding needs the box online; until the first answer it is allowed.
-  bool get canAdd => !statusLoaded || status.online;
+  /// Adding needs the box online or its catalog filled (it builds the hadis
+  /// from that copy); until the first answer it is allowed.
+  bool get canAdd => !statusLoaded || status.canBrowse;
 
   bool get categoryHasMore => categoryItems.length < categoryTotal;
 

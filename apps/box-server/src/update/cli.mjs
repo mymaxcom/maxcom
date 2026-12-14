@@ -31,6 +31,8 @@ function main() {
       ...process.env,
       SURAU_DB: join(dataDir, 'surau.db'),
       SURAU_DATA_DIR: dataDir,
+      // the live tools of the install (ffmpeg), as the Box itself and the installer use them: `maxcom capability` needs them
+      SURAU_LIVE_TOOLS: process.env.SURAU_LIVE_TOOLS ?? join(root, 'tools', 'live'),
     },
     stdio: 'inherit',
   });

@@ -5,7 +5,7 @@
 // the WebView (T95: 960x540 CSS px at DPR 2), plus one contact sheet per scenario (all templates side by side).
 // Same offline method as ui-preview.mjs / template-shots.mjs: Vite dev server + seeded cache, /api aborted.
 //
-//   node scripts/uiux-matrix.mjs <outDir> [scenarioFilter] [templates] [WxH@dpr]
+//   node scripts/uiux-matrix.mjs <outDir> [scenarioFilter[,another]] [templates] [WxH@dpr]
 //
 // Files: <outDir>/<scenario>/<template>.png and <outDir>/sheet-<scenario>.png. Prints one line per shot plus
 // layout warnings (text clipped by its box, elements outside the stage, overlaps of key boxes).
@@ -21,8 +21,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, '..');
 const appDir = resolve(repo, 'apps/kiosk-display');
 const outDir = resolve(process.argv[2] ?? resolve(repo, 'ui-preview/matrix'));
-const filter = process.argv[3] && process.argv[3] !== '-' ? process.argv[3] : '';
-const ALL = ['default', 'colourful', 'creative', 'oldschool', 'minimal', 'bar', 'flipboard'];
+const filters = process.argv[3] && process.argv[3] !== '-' ? process.argv[3].split(',') : [];
+const ALL = ['default', 'colourful', 'creative', 'oldschool', 'minimal', 'arabic', 'bar', 'flipboard'];
 const templates = process.argv[4] && process.argv[4] !== '-' ? process.argv[4].split(',') : ALL;
 const vp = /^(\d+)x(\d+)@(\d+(?:\.\d+)?)$/.exec(process.argv[5] ?? '960x540@2');
 const W = Number(vp[1]);
@@ -50,6 +50,10 @@ function daysFor(emergency) {
 
 const T = '2026-11-03T15:52:00+08:00';
 const LONG_NAME = { surauInfo: { name: 'Masjid Jamek Sultan Hisamuddin Alam Shah Kampung Baru' } };
+// The longest name the settings take (core: text, 80 characters), in Latin and in Arabic letters. Invented names.
+const MAX_NAME = { surauInfo: { name: 'Masjid Jamek Al-Hidayah Wal-Barakah Taman Seri Murni Perdana Fasa Dua Kota Indah' } };
+const MAX_NAME_AR = { surauInfo: { name: 'مسجد الهداية والبركة الجامع في حي الرياض السعيدة الكبرى المرحلة الثانية الشرقية' } };
+const AR = { language: { lang: 'ar' } };
 /** @type {{ name: string; now: string; content?: string; card?: string; settings?: object; emergency?: boolean; noCache?: boolean; pair?: boolean; wait?: string }[]} */
 const SCEN = [
   { name: '01-kuliah', now: T, content: 'islamic', card: 'kuliahCard', wait: '[data-card]' },
@@ -72,7 +76,8 @@ const SCEN = [
   { name: '18-solat', now: '2026-11-03T16:35:00+08:00' },
   { name: '19-khutbah', now: '2026-11-06T13:05:00+08:00' },
   { name: '20-tarawih', now: '2026-11-04T20:50:00+08:00', settings: { tarawih: { hijriMonth: 5 } } },
-  { name: '21-zikir', now: '2026-11-03T16:50:00+08:00', content: 'islamic', wait: '[data-layer="zikir"]' },
+  // Asar 4:20, iqamah 10 min, solat 15 min: the five items of 20 s run for 100 s from the end of the solat.
+  { name: '21-zikir', now: '2026-11-03T16:45:20+08:00', content: 'islamic', wait: '[data-layer="zikir"]' },
   { name: '22-emergency', now: T, content: 'islamic', card: 'pengumuman', emergency: true, wait: '[data-testid="emergency-band"]' },
   { name: '22b-emergency-idle', now: T, emergency: true, wait: '[data-testid="emergency-band"]' },
   { name: '22c-emergency-idle-5', now: T, emergency: true, settings: { prayerBar: { showImsak: false, showSyuruk: false } }, wait: '[data-testid="emergency-band"]' },
@@ -84,9 +89,49 @@ const SCEN = [
   // stream fires, so LiveLayer goes on air through its own code path (video and scrim visible, .has-live).
   { name: '25-live', now: T, content: 'islamic', live: true, wait: '[data-testid="live-video"]' },
   { name: '25b-live-emergency', now: T, content: 'islamic', live: true, emergency: true, wait: '[data-testid="live-video"]' },
+  { name: '26-live-long', now: T, live: 'long', settings: LONG_NAME, wait: '[data-testid="live-video"]' },
+  { name: '26b-live-max', now: T, live: 'long', settings: { ...MAX_NAME, clock: { showSeconds: true } }, wait: '[data-testid="live-video"]' },
+  { name: '26c-live-bright', now: T, live: true, frame: 'bright', wait: '[data-testid="live-video"]' },
+  { name: '26k-live-slide', now: T, live: true, frame: 'slide', settings: LONG_NAME, wait: '[data-testid="live-video"]' },
+  { name: '26l-live-slide-syuruk', now: '2026-11-03T06:52:00+08:00', live: true, frame: 'slide', settings: { syurukWarning: { enabled: true } }, wait: '[data-testid="live-video"]' },
+  // The surau's own background list is on: it is under the live picture and must not recolour what lies over it.
+  { name: '26m-live-own-background', now: T, live: true, frame: 'slide', background: true, wait: '[data-testid="live-video"]' },
+  { name: '26d-live-dark', now: T, live: true, frame: 'dark', wait: '[data-testid="live-video"]' },
+  { name: '26e-live-ar', now: T, live: 'ar', settings: { ...MAX_NAME_AR, ...AR }, wait: '[data-testid="live-video"]' },
+  { name: '26f-live-syuruk', now: '2026-11-03T06:52:00+08:00', live: true, settings: { syurukWarning: { enabled: true } }, wait: '[data-testid="live-video"]' },
+  // No picture yet: a TV keeps its normal screen until one flows; the live screen with its waiting words is the preview's.
+  { name: '26g-live-waiting', now: T, live: true, hold: true, preview: true, wait: '[data-testid="live-waiting"]' },
+  { name: '26h-live-lost', now: T, live: 'lost', wait: '[data-testid="live-video"]' },
+  { name: '26i-live-blurred', now: '2026-11-03T16:19:20+08:00', live: true, settings: LONG_NAME, wait: '[data-testid="live-video"]' },
+  { name: '26j-live-second', now: T, live: 'long', settings: LONG_NAME, second: true, wait: '[data-testid="live-video"]' },
+  // An uploaded theme over each base (PACK_CSS is its stylesheet): it keeps the live layout its base had when packs were
+  // first made, and the health check must still pass it (the line prints pack=ready, or pack=failed).
+  { name: '27-pack-live', now: T, live: true, pack: true, wait: '[data-testid="live-video"]' },
+  { name: '27b-pack-kuliah', now: T, content: 'islamic', card: 'kuliahCard', pack: true, wait: '[data-card]' },
+  { name: '27c-pack-idle', now: T, pack: true },
+  // The surau's name in full, at the length limit, on every kind of screen.
+  { name: '30-max-idle', now: T, settings: MAX_NAME },
+  { name: '30b-max-idle-ar', now: T, settings: { ...MAX_NAME_AR, ...AR } },
+  { name: '30c-max-idle-emergency', now: T, emergency: true, settings: MAX_NAME, wait: '[data-testid="emergency-band"]' },
+  { name: '31-max-kuliah', now: T, content: 'long', card: 'kuliahCard', wait: '[data-card]', settings: MAX_NAME },
+  { name: '31b-max-kuliah-ar', now: T, content: 'long', card: 'kuliahCard', wait: '[data-card]', settings: { ...MAX_NAME_AR, ...AR } },
+  { name: '31c-max-takwim', now: T, content: 'long', card: 'takwim', wait: '[data-card]', settings: MAX_NAME },
+  { name: '32-max-poster', now: T, content: 'default', card: 'posters', wait: '[data-card]', settings: MAX_NAME },
+  { name: '33-max-iqamah', now: '2026-11-03T16:25:00+08:00', settings: MAX_NAME },
+  { name: '33b-max-azanfull', now: '2026-11-03T16:12:00+08:00', settings: { ...MAX_NAME, azanCountdown: { fullScreen: true } } },
+  { name: '33c-max-nodata', now: '2027-01-01T09:00:00+08:00', settings: MAX_NAME },
+  { name: '34-tabung', now: T, content: 'islamic', card: 'tabungCard', wait: '[data-card]', settings: LONG_NAME },
 ];
 
 const LIVE = { live: true, since: '2026-11-03T15:30:00+08:00', kuliah: { label: 'Kuliah Maghrib', penceramah: 'Ustaz Ahmad Fauzi bin Hassan', topic: 'Adab menuntut ilmu' }, audio: false, volume: 50 };
+const PACK = 'tema-ujian';
+const PACK_CSS = `.stage[data-theme='${PACK}'] .region-brand { color: #c2410c; }`;
+const packRecord = (base) => ({ assetId: 'a'.repeat(64), version: 1, title: 'Tema ujian', base, contract: 1, bytes: 1, fonts: [], screens: [], images: {}, defaults: {} });
+const LIVES = {
+  long: { ...LIVE, kuliah: { label: 'Kuliah Maghrib', penceramah: 'Ustaz Dr. Muhammad Hafizuddin bin Abdul Rahman Al-Hafiz Al-Azhari', topic: 'Syarah Kitab Riyadhus Solihin: Bab Keikhlasan dan Niat dalam Setiap Amalan Zahir dan Batin (siri 12)' } },
+  ar: { ...LIVE, kuliah: { label: 'درس المغرب', penceramah: 'الأستاذ الدكتور محمد حفيظ الدين بن عبد الرحمن', topic: 'شرح كتاب رياض الصالحين: باب الإخلاص وإحضار النية' } },
+  lost: { ...LIVE, waiting: true },
+};
 // A stand-in camera frame: a lit hall with windows, a speaker in white at a dark lectern. Mixed light and dark
 // on purpose, so text that relies on the template's own background shows up as unreadable here.
 const LIVE_FRAME = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 900'>
@@ -100,6 +145,14 @@ const LIVE_FRAME = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://
 <path d='M610 900q10-420 190-470 180 50 190 470z' fill='#f2f2ee'/>
 <path d='M660 560h280l40 340H620z' fill='#3a2614'/><rect x='640' y='545' width='320' height='30' fill='#5a3d22'/>
 </svg>`)}`;
+const svgFrame = (body) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 900'>${body}</svg>`)}`;
+// The two ends: a white hall in full light (nothing but near white under the overlays) and a hall with the lamps off.
+const FRAMES = {
+  bright: svgFrame("<rect width='1600' height='900' fill='#fbfbf8'/><g fill='#ffffff' stroke='#dfe3e0' stroke-width='6'><path d='M80 60h260v520H80z'/><path d='M1260 60h260v520h-260z'/></g><rect y='700' width='1600' height='200' fill='#eceae2'/><ellipse cx='800' cy='330' rx='70' ry='86' fill='#c99a74'/><path d='M610 900q10-400 190-470 180 70 190 470z' fill='#ffffff' stroke='#d5d8d4' stroke-width='5'/>"),
+  // A lecture slide: white, dark words under every overlay and down to the foot. None of them may show through.
+  slide: svgFrame(`<rect width='1600' height='900' fill='#ffffff'/><g font-family='Arial' fill='#10201c'>${[40, 85, 130, 175].map((y) => `<text x='20' y='${y}' font-size='34' font-weight='700'>Adab di dalam majlis ilmu: ikhlaskan niat, datang awal, dengar dahulu, kemudian bertanya dan catat</text>`).join('')}${[270, 350, 430, 510, 590].map((y, i) => `<text x='110' y='${y}' font-size='46'>${i + 1}. Dengar dahulu, kemudian bertanya kepada guru</text>`).join('')}${[690, 735, 780, 825, 870].map((y) => `<text x='20' y='${y}' font-size='36' font-weight='700'>Kuliah Maghrib, rujukan kitab dan nota kaki slaid yang panjang sampai ke hujung baris 4 / 12</text>`).join('')}</g>`),
+  dark: svgFrame("<rect width='1600' height='900' fill='#070809'/><rect x='520' y='80' width='560' height='420' fill='#101417'/><ellipse cx='800' cy='330' rx='70' ry='86' fill='#5d4332'/><path d='M610 900q10-400 190-470 180 70 190 470z' fill='#23282b'/><rect y='760' width='1600' height='140' fill='#030404'/>"),
+};
 
 /** In-page layout audit: text overflowing its own box, boxes leaving the stage, key boxes overlapping. */
 const AUDIT = () => {
@@ -118,8 +171,35 @@ const AUDIT = () => {
     if (clips && (el.scrollWidth > el.clientWidth + 2 || el.scrollHeight > el.clientHeight + 2) && el.textContent.trim()) {
       out.push(`clip ${name(el)} ${el.scrollWidth}x${el.scrollHeight}>${el.clientWidth}x${el.clientHeight} "${el.textContent.trim().slice(0, 40)}"`);
     }
+    if (el.matches('.ident__name, .brand-name, .live-strip__who')) {
+      // The surau's name and the speaker's name show whole: no clamp, no ellipsis, nothing past the box, 18px at 1080p.
+      const fs = (parseFloat(s.fontSize) * 1920) / vw;
+      if (fs < 17.9) out.push(`name-small ${name(el)} ${fs.toFixed(1)}px`);
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const tr = range.getBoundingClientRect();
+      for (let p = el; p && !p.matches('.stage'); p = p.parentElement) {
+        const ps = getComputedStyle(p);
+        if (ps.overflow === 'visible') continue;
+        const pr = p.getBoundingClientRect();
+        if (tr.right > pr.right + 1 || tr.left < pr.left - 1 || tr.bottom > pr.bottom + 2 || tr.top < pr.top - 2) out.push(`name-cut ${name(el)} in ${name(p)}`);
+      }
+    }
     if (r.right > vw + 1 || r.bottom > vh + 1 || r.left < -1 || r.top < -1) {
       if (!el.closest('.ticker')) out.push(`offstage ${name(el)} ${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.right)},${Math.round(r.bottom)}`);
+    }
+  }
+  const live = document.querySelector('.screen--live');
+  if (live) {
+    // The overlays of the live: how much of the picture they cover, and that no two of them touch.
+    const parts = ['.live-screen__ident', '.live-screen__time', '.next--chip', '.live-strip, .live-notice'].map((q) => ({ q, r: live.querySelector(q)?.getBoundingClientRect() })).filter((x) => x.r && x.r.width > 0);
+    const pic = document.querySelector('.live--clear')?.getBoundingClientRect();
+    const cover = parts.reduce((a, p) => a + p.r.width * p.r.height, 0) / (vw * vh);
+    out.push(`live picture ${pic ? Math.round((pic.width / vw) * 100) : 0}% wide, overlays ${(cover * 100).toFixed(1)}%`);
+    for (let i = 0; i < parts.length; i++) for (let j = i + 1; j < parts.length; j++) {
+      const a = parts[i].r;
+      const b = parts[j].r;
+      if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1) out.push(`live overlap ${parts[i].q} x ${parts[j].q}`);
     }
   }
   const boxes = ['.ident', '.clock', '.next', '[data-layer="content"] [data-card]', '.ticker', '.pbar', '.source-footer', '.emergency-band', '.zikir', '.phase__centre', '.poster-strip']
@@ -161,10 +241,10 @@ const browser = await chromium.launch();
 const done = [];
 try {
   for (const sc of SCEN) {
-    if (filter && !sc.name.includes(filter)) continue;
+    if (filters.length > 0 && !filters.some((f) => sc.name.includes(f))) continue;
     mkdirSync(resolve(outDir, sc.name), { recursive: true });
     for (const template of templates) {
-      const settings = core.resolveSettings({ surauInfo: { name: 'Surau Al-Hidayah' }, ...(sc.live ? { liveOnKiosk: { enabled: true } } : {}), ...(sc.settings ?? {}), kioskTemplate: { templateId: template } });
+      const settings = core.resolveSettings({ surauInfo: { name: 'Surau Al-Hidayah' }, ...(sc.live ? { liveOnKiosk: { enabled: true } } : {}), ...(sc.settings ?? {}), kioskTemplate: { templateId: sc.pack ? PACK : template }, ...(sc.background ? { backgrounds: { images: [Object.values(assetIds)[0]] } } : {}), ...(sc.pack ? { themeStyle: { styles: {}, packs: { [PACK]: packRecord(template) } } } : {}) });
       const bundle = { version: 1, zone: 'SGR01', days: daysFor(sc.emergency === true), settings, serverTime: new Date().toISOString() };
       const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: DPR });
       const content = sc.content ? JSON.stringify({ content: makeContent(assetIds, sc.content), fetchedAt: Date.now() }) : null;
@@ -175,11 +255,13 @@ try {
       await ctx.route('**/api/**', (route) => route.abort());
       if (sc.live) {
         // Registered after the catch-all, so these win for their own paths.
-        await ctx.route('**/api/kiosk/live', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(LIVE) }));
+        await ctx.route('**/api/kiosk/live', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(LIVES[sc.live] ?? LIVE) }));
         // The WHEP offer never gets an answer here: the player stays 'connecting' (no retry inside its 8 s
         // POST timeout) while the shot is taken. The pending request dies with the context.
         await ctx.route('**/api/kiosk/live/whep**', () => undefined);
       }
+      if (sc.preview) await ctx.route('**/api/kiosk/bundle', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(bundle) }));
+      if (sc.pack) await ctx.route(`**/themes/${PACK}/**/bundle.css`, (route) => route.fulfill({ status: 200, contentType: 'text/css', body: PACK_CSS }));
       await ctx.route('**/assets/*', (route) => {
         const id = new URL(route.request().url()).pathname.split('/').pop() ?? '';
         const hit = assets.get(id);
@@ -188,12 +270,20 @@ try {
       const page = await ctx.newPage();
       const errors = [];
       page.on('pageerror', (e) => errors.push(String(e)));
+      page.on('request', (q) => { if (q.url().endsWith('/api/kiosk/theme-health')) errors.push(`health ${q.postData()}`); });
       const card = sc.card ? `&card=${sc.card}` : '';
-      await page.goto(`${base}/?now=${encodeURIComponent(sc.now)}${card}`, { waitUntil: 'networkidle' });
+      await page.goto(`${base}/?now=${encodeURIComponent(sc.now)}${card}${sc.preview ? '&preview=1' : ''}`, { waitUntil: 'networkidle', timeout: 90_000 });
+      if (sc.preview) {
+        // What the editor's host page sends: a token, then the theme and the screen to show.
+        await page.evaluate((theme) => {
+          window.postMessage({ type: 'surau-preview', token: 'shots' }, location.origin);
+          window.postMessage({ type: 'surau-preview-theme', theme, screen: 'live', entry: { semua: {}, skrin: {} } }, location.origin);
+        }, template);
+      }
       await page.waitForSelector('.stage[data-phase]');
       await page.evaluate(() => document.fonts.ready);
       if (sc.wait) await page.waitForSelector(sc.wait, { timeout: 8000 }).catch(() => errors.push(`wait ${sc.wait} timed out`));
-      if (sc.live) {
+      if (sc.live && !sc.hold) {
         // Let the player reach its pending POST (ICE gathering is capped at 2 s), then go on air.
         await page.waitForTimeout(2500);
         const ok = await page.evaluate((frame) => {
@@ -202,30 +292,42 @@ try {
           v.setAttribute('poster', frame);
           v.dispatchEvent(new Event('playing'));
           return true;
-        }, LIVE_FRAME);
+        }, FRAMES[sc.frame] ?? LIVE_FRAME);
         if (!ok) errors.push('live video missing');
         await page.waitForSelector('.live[data-playing="true"]', { timeout: 3000 }).catch(() => errors.push('live never on air'));
       }
+      if (sc.second) {
+        // Where a small second picture would sit: 26 % of the width, 16:9, at the inline end over the strip.
+        await page.evaluate(() => {
+          const strip = document.querySelector('.live-screen__strip').getBoundingClientRect();
+          const w = innerWidth * 0.26;
+          const box = document.createElement('div');
+          box.style.cssText = `position:absolute;z-index:9;width:${w}px;height:${(w * 9) / 16}px;left:${strip.right - w}px;top:${strip.top - (w * 9) / 16 - innerWidth * 0.01}px;border:2px dashed #f0f;background:#f0f3`;
+          document.querySelector('.stage').append(box);
+        });
+      }
       await page.waitForFunction(() => [...document.images].every((i) => i.complete));
-      await page.waitForTimeout(1300);
+      // (a pack: the health check looks once the layout has settled, and again 3 s after a first failure)
+      await page.waitForTimeout(sc.pack ? 7000 : 1300);
       const file = resolve(outDir, sc.name, `${template}.png`);
       await page.screenshot({ path: file });
       const warn = await page.evaluate(AUDIT);
       const phase = await page.getAttribute('.stage', 'data-phase');
-      console.log(`${sc.name}/${template} phase=${phase}${errors.length ? ` ERRORS ${errors.join(' | ')}` : ''}${warn.length ? `\n    ${warn.join('\n    ')}` : ''}`);
+      const pack = sc.pack ? ` pack=${await page.getAttribute('.stage', 'data-pack')} live-layout=${await page.getAttribute('.stage', 'data-live-layout')}` : '';
+      console.log(`${sc.name}/${template} phase=${phase}${pack}${errors.length ? ` ERRORS ${errors.join(' | ')}` : ''}${warn.length ? `\n    ${warn.join('\n    ')}` : ''}`);
       await ctx.close();
     }
     done.push(sc.name);
   }
-  // Contact sheets: 3 x 2 grid of 640x360 tiles with a label.
-  const ctx = await browser.newContext({ viewport: { width: 1920, height: 760 }, deviceScaleFactor: 1 });
+  // Contact sheets: two columns of 800x450 tiles with a label (four rows for the eight templates).
+  const ctx = await browser.newContext({ viewport: { width: 1600, height: 472 * Math.ceil(templates.length / 2) + 30 }, deviceScaleFactor: 1 });
   const page = await ctx.newPage();
   for (const name of done) {
     const tiles = templates.map((t) => {
       const b64 = readFileSync(resolve(outDir, name, `${t}.png`)).toString('base64');
-      return `<figure><img src="data:image/png;base64,${b64}"><figcaption>${t}</figcaption></figure>`;
+      return `<figure><figcaption>${t}</figcaption><img src="data:image/png;base64,${b64}"></figure>`;
     }).join('');
-    await page.setContent(`<style>body{margin:0;background:#222;font:600 16px system-ui;color:#fff}main{display:grid;grid-template-columns:repeat(3,640px)}figure{margin:0;position:relative}img{width:640px;height:360px;display:block}figcaption{position:absolute;left:6px;top:6px;background:#000c;padding:2px 8px;border-radius:4px}h1{position:absolute;right:16px;bottom:8px;margin:0;font-size:22px}</style><main>${tiles}</main><h1>${name} @ ${W}x${H}@${DPR}</h1>`);
+    await page.setContent(`<style>body{margin:0;background:#222;font:600 16px system-ui;color:#fff}main{display:grid;grid-template-columns:repeat(2,800px)}figure{margin:0;position:relative}img{width:800px;height:450px;display:block}figcaption{height:22px;box-sizing:border-box;padding:1px 8px}h1{position:absolute;right:16px;bottom:6px;margin:0;font-size:18px}</style><main>${tiles}</main><h1>${name} @ ${W}x${H}@${DPR}</h1>`);
     await page.waitForFunction(() => [...document.images].every((i) => i.complete));
     await page.screenshot({ path: resolve(outDir, `sheet-${name}.png`) });
   }

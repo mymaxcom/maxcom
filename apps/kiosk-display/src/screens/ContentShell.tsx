@@ -5,6 +5,7 @@ import { surauNameOf } from '../i18n.ts';
 import type { Lang } from '../i18n.ts';
 import { Clock } from '../ui/Clock.tsx';
 import { nameShownOf, SurauLogo } from '../ui/Logo.tsx';
+import { nameStepClass } from '../ui/nameStep.ts';
 import { NextChip } from '../ui/NextChip.tsx';
 
 export interface ContentShellProps {
@@ -29,13 +30,9 @@ export function ContentShell({ view, lang, children, hideClock = false }: Conten
   const timeFormat = settings.prayerBar.timeFormat === '24h' ? '24h' : '12h';
   const showSeconds = settings.clock.showSeconds === true;
   const nameText = showName ? surauNameOf(settings, lang) : '';
-  const letters = Array.from(nameText).length;
-  // A long name steps its size and tracking down (contract.css .name-t1/.name-t2); an Arabic one is not tracked at all.
-  const nameStep = letters > 22 ? ' name-t2' : letters > 16 ? ' name-t1' : '';
-  const nameArabic = Array.from(nameText).some((c) => c.charCodeAt(0) >= 0x600 && c.charCodeAt(0) <= 0x6ff) ? ' name-ar' : '';
   return (
     <>
-      <div class={`region-brand brand has-logo${nameStep}${nameArabic}`}>
+      <div class={`region-brand brand has-logo${nameStepClass(nameText)}`}>
         <SurauLogo src={logo} class="ident__logo" />
         <div class="brand-text">
           {showName ? <span class="brand-name free-text">{nameText}</span> : null}

@@ -5,6 +5,9 @@ import Fastify from 'fastify';
 import { SURAHS } from '@surau/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { fetchEveryAyahSurah, fetchQuranEnc } from '../src/islamic/fetch.ts';
+
+/** No pause between surahs: the real 200 ms would make every full fetch in these tests take 23 s. */
+const FAST = { pauseMs: 0 };
 import {
   AYAT_COUNTS,
   DAILY_CHUNKS,
@@ -13,6 +16,7 @@ import {
   SURAH_NAMES,
   ayatForDay,
   getAyat,
+  countAyat,
   loadQuran,
   saveQuran,
 } from '../src/islamic/quranStore.ts';
@@ -21,6 +25,8 @@ import { registerIslamicRoutes } from '../src/islamic/routes.ts';
 import { runCli } from '../src/cli/fetchIslamic.ts';
 import { ayatDailyAnchor } from '../src/kioskContent.ts';
 import { DatabaseSync } from 'node:sqlite';
+import { buildApp } from '../src/app.ts';
+import { FOLLOW_REL } from '../src/link/setAside.ts';
 
 interface Row { id: string; sura: string; aya: string; arabic_text: string; translation: string; footnotes: null }
 const fixture = JSON.parse(
@@ -60,7 +66,7 @@ function completeFetch(counter?: { n: number }): typeof fetch {
       return json({ result });
     }
     if (url.endsWith('/translations/list')) {
-      return json({ translations: [{ key: 'malay_basumayyah', version: '1.0.9', title: 'Terjemahan Basmeih' }] });
+      return json({ translations: [{ key: 'english_saheeh', version: '1.0.9', title: 'English Translation - Noor International Center' }] });
     }
     return new Response('not found', { status: 404 });
   };
@@ -88,11 +94,15 @@ function audioFetch(perFile: number, calls?: string[]): typeof fetch {
 }
 
 let dir: string;
+/** An empty folder for the shipped texts: these tests are about the QuranEnc file in the data folder alone. */
+let noBundle: string;
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'surau-islamic-'));
+  noBundle = mkdtempSync(join(tmpdir(), 'surau-nobundle-'));
 });
 afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
+  rmSync(noBundle, { recursive: true, force: true });
 });
 
 describe('constants', () => {
@@ -116,12 +126,12 @@ describe('constants', () => {
 
 describe('fetchQuranEnc', () => {
   it('throws incomplete when a surah comes back with only the 5-ayat excerpt', async () => {
-    await expect(fetchQuranEnc(fixtureFetch)).rejects.toThrow(/incomplete/);
+    await expect(fetchQuranEnc(fixtureFetch, undefined, undefined, undefined, FAST)).rejects.toThrow(/incomplete/);
   });
 
   it('stores a complete set verbatim with the listed version', async () => {
     const calls = { n: 0 };
-    const q = await fetchQuranEnc(completeFetch(calls));
+    const q = await fetchQuranEnc(completeFetch(calls), undefined, undefined, undefined, FAST);
     expect(calls.n).toBe(114);
     expect(q.version).toBe('1.0.9');
     expect(q.surahs[2]?.ayat[254]?.aya).toBe(255);
@@ -141,24 +151,63 @@ describe('fetchQuranEnc', () => {
     expect(called).toBe(false);
   });
 
-  it('keeps an unlisted translation usable (version "unlisted")', async () => {
+  it('keeps a translation that is missing from the service list usable, with an unknown (null) version', async () => {
     const inner = completeFetch();
+    // like the real list for malay_basumayyah on 9 Dec: other translations, but not the one fetched
     const noList: typeof fetch = async (input, init) =>
-      String(input).endsWith('/translations/list') ? json({ translations: [] }) : inner(input, init);
-    expect((await fetchQuranEnc(noList)).version).toBe('unlisted');
+      String(input).endsWith('/translations/list')
+        ? json({ translations: [{ key: 'english_rwwad', version: '1.2.3', title: 'Rowwad' }] })
+        : inner(input, init);
+    const q = await fetchQuranEnc(noList, undefined, undefined, undefined, FAST);
+    expect(q.version).toBeNull();
+    expect(q.title).toMatch(/Noor International Center/);
+  });
+
+  it('retries a surah once: a single refused answer for surah 57 does not fail the download', async () => {
+    const inner = completeFetch();
+    let failed = 0;
+    const flaky: typeof fetch = async (input, init) => {
+      if (String(input).endsWith('/translation/sura/english_saheeh/57') && failed < 1) {
+        failed += 1;
+        return new Response('busy', { status: 503 });
+      }
+      return inner(input, init);
+    };
+    const q = await fetchQuranEnc(flaky, undefined, undefined, undefined, FAST);
+    expect(failed).toBe(1);
+    expect(countAyat(q)).toBe(6236);
+  });
+
+  it('fails (all or nothing) when a surah is refused twice', async () => {
+    const inner = completeFetch();
+    const dead: typeof fetch = async (input, init) =>
+      String(input).endsWith('/translation/sura/english_saheeh/57') ? new Response('busy', { status: 503 }) : inner(input, init);
+    await expect(fetchQuranEnc(dead, undefined, undefined, undefined, FAST)).rejects.toThrow(/HTTP 503/);
+  });
+
+  it('waits between surahs and before the retry (200 ms by default)', async () => {
+    const inner = completeFetch();
+    const times: number[] = [];
+    const timed: typeof fetch = async (input, init) => {
+      if (/\/translation\/sura\//.test(String(input))) times.push(Date.now());
+      return inner(input, init);
+    };
+    const q = fetchQuranEnc(timed, undefined, undefined, undefined, { pauseMs: 5, stopIf: () => times.length >= 6 });
+    await expect(q).rejects.toThrow(/paused/);
+    for (let i = 1; i < times.length; i += 1) expect(times[i]! - times[i - 1]!).toBeGreaterThanOrEqual(4);
   });
 });
 
 describe('quranStore', () => {
   let quran: QuranText;
   beforeEach(async () => {
-    quran = await fetchQuranEnc(completeFetch());
+    quran = await fetchQuranEnc(completeFetch(), undefined, undefined, undefined, FAST);
   });
 
   it('round-trips through saveQuran and loadQuran', () => {
-    expect(loadQuran(dir)).toBeNull();
+    expect(loadQuran(dir, noBundle)).toBeNull();
     saveQuran(dir, quran);
-    const back = loadQuran(dir);
+    const back = loadQuran(dir, noBundle);
     expect(back?.version).toBe('1.0.9');
     expect(back?.surahs[2]?.ayat).toHaveLength(286);
   });
@@ -305,7 +354,11 @@ describe('fetchEveryAyahSurah', () => {
 });
 
 describe('islamic routes', () => {
-  async function build(fetchImpl: typeof fetch = completeFetch(), cacheMaxMb = 300) {
+  async function build(
+    fetchImpl: typeof fetch = completeFetch(),
+    cacheMaxMb = 300,
+    extra: Partial<Parameters<typeof registerIslamicRoutes>[1]> = {},
+  ) {
     const app = Fastify();
     // the authorisation hook of the real app gives every tenant route its surau; this bare app plays that part
     app.decorateRequest('tenant', null);
@@ -319,6 +372,9 @@ describe('islamic routes', () => {
       getReciter: () => 'Husary_64kbps',
       getCacheMaxMb: () => cacheMaxMb,
       logChange: (actor, action, detail) => logs.push(`${actor} ${action} ${detail}`),
+      quranPauseMs: 0,
+      bundleDir: noBundle,
+      ...extra,
     });
     await app.ready();
     return { app, logs };
@@ -355,6 +411,43 @@ describe('islamic routes', () => {
     const status = (await app.inject({ method: 'GET', url: '/api/islamic/status' })).json() as { quran: Record<string, unknown> };
     expect(status.quran).toMatchObject({ present: true, version: '1.0.9', ayatCount: 6236 });
     expect(logs).toEqual(['local islamic.fetch quran']);
+    await app.close();
+  });
+
+  it('status says absent for a partial file (5 surahs), never present', async () => {
+    const full = await fetchQuranEnc(completeFetch(), undefined, undefined, undefined, FAST);
+    const partial: QuranText = { ...full, surahs: { 1: full.surahs[1]!, 2: full.surahs[2]!, 112: full.surahs[112]!, 113: full.surahs[113]!, 114: full.surahs[114]! } };
+    saveQuran(dir, partial);
+    const { app } = await build();
+    const status = (await app.inject({ method: 'GET', url: '/api/islamic/status' })).json() as { quran: Record<string, unknown> };
+    expect(status.quran).toEqual({ present: false });
+    expect(loadQuran(dir, noBundle)).toBeNull();
+    await app.close();
+  });
+
+  it('status says absent for a damaged file and for one with a surah one ayah short', async () => {
+    mkdirSync(join(dir, 'islamic', 'quran'), { recursive: true });
+    writeFileSync(join(dir, 'islamic', 'quran', 'english_saheeh.json'), '{"key":');
+    const { app } = await build();
+    const get = async (): Promise<Record<string, unknown>> =>
+      ((await app.inject({ method: 'GET', url: '/api/islamic/status' })).json() as { quran: Record<string, unknown> }).quran;
+    expect(await get()).toEqual({ present: false });
+    const full = await fetchQuranEnc(completeFetch(), undefined, undefined, undefined, FAST);
+    const short = structuredClone(full);
+    short.surahs[3]!.ayat.pop();
+    short.surahs[4]!.ayat.push({ aya: 177, arabic: 'x', translation: 'y' }); // total still 6236
+    saveQuran(dir, short);
+    expect(await get()).toEqual({ present: false });
+    await app.close();
+  });
+
+  it('status never puts the word unlisted on the wire: an old file with it reads as version null', async () => {
+    const full = await fetchQuranEnc(completeFetch(), undefined, undefined, undefined, FAST);
+    saveQuran(dir, { ...full, version: 'unlisted' as unknown as null });
+    const { app } = await build();
+    const body = (await app.inject({ method: 'GET', url: '/api/islamic/status' })).body;
+    expect(body).not.toContain('unlisted');
+    expect((JSON.parse(body) as { quran: Record<string, unknown> }).quran).toMatchObject({ present: true, version: null, ayatCount: 6236 });
     await app.close();
   });
 
@@ -448,9 +541,9 @@ describe('fetchIslamic CLI', () => {
     const audio = audioFetch(512);
     const both: typeof fetch = async (input, init) =>
       String(input).includes('everyayah') ? audio(input, init) : quranFetch(input, init);
-    expect(await runCli(['--data', dir, '--quran', '--audio', '112,113'], both, (l) => lines.push(l))).toBe(0);
+    expect(await runCli(['--data', dir, '--quran', '--pause-ms', '0', '--audio', '112,113'], both, (l) => lines.push(l))).toBe(0);
     expect(lines.some((l) => /^sha256 [0-9a-f]{64}$/.test(l))).toBe(true);
-    expect(loadQuran(dir)?.version).toBe('1.0.9');
+    expect(loadQuran(dir, noBundle)?.version).toBe('1.0.9');
     expect(existsSync(join(dir, 'islamic', 'audio', 'Husary_64kbps', '113', 'index.json'))).toBe(true);
   });
 });
@@ -462,7 +555,7 @@ describe('outbound fetch hardening (S6)', () => {
       inits.push(init);
       return fixtureFetch(input, init);
     };
-    await fetchQuranEnc(spy, 'malay_basumayyah').catch(() => undefined);
+    await fetchQuranEnc(spy, 'malay_basumayyah', undefined, undefined, FAST).catch(() => undefined);
     expect(inits.length).toBeGreaterThan(0);
     for (const init of inits) expect(init?.redirect).toBe('error');
     const audioInits: (RequestInit | undefined)[] = [];
@@ -505,5 +598,166 @@ describe('outbound fetch hardening (S6)', () => {
     const text = 'ا'.repeat(3_000_000);
     const multi: typeof fetch = async () => new Response(text, { status: 200 });
     await expect(fetchQuranEnc(multi, 'malay_basumayyah')).rejects.toThrow(/too large/);
+  });
+});
+
+describe('quran first-internet fetch (by itself)', () => {
+  const wait = async (ok: () => boolean, ms = 3000): Promise<void> => {
+    for (let t = 0; t < ms && !ok(); t += 10) await new Promise((r) => setTimeout(r, 10));
+  };
+  async function build(fetchImpl: typeof fetch, auto: { isLive?: () => boolean; firstMs?: number; everyMs?: number; retryMs?: number } = {}) {
+    const app = Fastify();
+    app.decorateRequest('tenant', null);
+    app.addHook('onRequest', async (request) => {
+      request.tenant = { surauId: 'sdm' };
+    });
+    const logs: string[] = [];
+    registerIslamicRoutes(app, {
+      dataDir: dir,
+      fetchImpl,
+      getReciter: () => 'Husary_64kbps',
+      getCacheMaxMb: () => 300,
+      logChange: (actor, action, detail) => logs.push(`${actor} ${action} ${detail}`),
+      quranPauseMs: 0,
+      bundleDir: noBundle,
+      autoQuran: { firstMs: 10, everyMs: 30, retryMs: 20, isLive: () => false, ...auto },
+    });
+    await app.ready();
+    return { app, logs };
+  }
+
+  it('fetches the Quran once by itself when none is saved, and then stops asking', async () => {
+    const calls = { n: 0 };
+    const { app, logs } = await build(completeFetch(calls));
+    await wait(() => loadQuran(dir, noBundle) !== null);
+    expect(loadQuran(dir, noBundle)?.version).toBe('1.0.9');
+    await new Promise((r) => setTimeout(r, 150));
+    expect(calls.n).toBe(114);
+    expect(logs).toEqual(['system:quran-auto islamic.fetch quran']);
+    await app.close();
+  });
+
+  it('does nothing when the Quran is already saved', async () => {
+    saveQuran(dir, await fetchQuranEnc(completeFetch(), undefined, undefined, undefined, FAST));
+    const calls = { n: 0 };
+    const { app } = await build(completeFetch(calls));
+    await new Promise((r) => setTimeout(r, 120));
+    expect(calls.n).toBe(0);
+    await app.close();
+  });
+
+  it('does not start during a live, and starts when the live is over', async () => {
+    const calls = { n: 0 };
+    let live = true;
+    const { app } = await build(completeFetch(calls), { isLive: () => live });
+    await new Promise((r) => setTimeout(r, 120));
+    expect(calls.n).toBe(0);
+    live = false;
+    await wait(() => loadQuran(dir, noBundle) !== null);
+    expect(loadQuran(dir, noBundle)).not.toBeNull();
+    await app.close();
+  });
+
+  it('stops part-way when a live starts, saves nothing, and tries again later', async () => {
+    const inner = completeFetch();
+    let live = false;
+    let seen = 0;
+    const f: typeof fetch = async (input, init) => {
+      if (/\/translation\/sura\//.test(String(input))) {
+        seen += 1;
+        if (seen === 5) {
+          live = true;
+          setTimeout(() => {
+            live = false;
+          }, 80);
+        }
+      }
+      return inner(input, init);
+    };
+    const { app } = await build(f, { isLive: () => live });
+    await wait(() => loadQuran(dir, noBundle) !== null);
+    expect(loadQuran(dir, noBundle)).not.toBeNull();
+    expect(seen).toBeGreaterThan(114); // the first attempt was cut, a second one ran whole
+    await app.close();
+  });
+
+  it('with no internet it fails quietly, saves nothing, and succeeds on a later try', async () => {
+    const inner = completeFetch();
+    let up = false;
+    let tries = 0;
+    const f: typeof fetch = async (input, init) => {
+      tries += 1;
+      if (!up) throw new TypeError('fetch failed');
+      return inner(input, init);
+    };
+    const { app } = await build(f);
+    await wait(() => tries >= 4);
+    expect(loadQuran(dir, noBundle)).toBeNull();
+    up = true;
+    await wait(() => loadQuran(dir, noBundle) !== null);
+    expect(loadQuran(dir, noBundle)).not.toBeNull();
+    await app.close();
+  });
+
+  it('does not run when the option is absent (a follower Box passes none)', async () => {
+    const calls = { n: 0 };
+    const app = Fastify();
+    registerIslamicRoutes(app, { dataDir: dir, bundleDir: noBundle, fetchImpl: completeFetch(calls), getReciter: () => 'Husary_64kbps', getCacheMaxMb: () => 300 });
+    await app.ready();
+    await new Promise((r) => setTimeout(r, 100));
+    expect(calls.n).toBe(0);
+    await app.close();
+  });
+
+  describe('in the app', () => {
+    const quranCalls = async (over: Parameters<typeof buildApp>[1], before?: () => void): Promise<number> => {
+      before?.();
+      // every QuranEnc request counts, the list included (a Box with the bundled text only asks the list)
+      const calls = { n: 0 };
+      const inner = completeFetch();
+      const counted: typeof fetch = async (input, init) => {
+        if (String(input).includes('quranenc')) calls.n += 1;
+        return inner(input, init);
+      };
+      const app = buildApp(join(dir, 'test.db'), { dataDir: dir, hadisTimers: { firstMs: 10 }, fetchImpl: counted, ...over });
+      await app.ready();
+      await new Promise((r) => setTimeout(r, 150));
+      await app.close();
+      return calls.n;
+    };
+
+    it('a Box (the bundled text in hand) checks QuranEnc on its own timer: the list only, nothing newer listed', async () => {
+      const seen: string[] = [];
+      const inner = completeFetch();
+      const app = buildApp(join(dir, 'test.db'), {
+        dataDir: dir, hadisTimers: { firstMs: 10 },
+        fetchImpl: async (input, init) => {
+          if (String(input).includes('quranenc')) seen.push(String(input));
+          return inner(input, init);
+        },
+      });
+      await app.ready();
+      for (let t = 0; t < 2000 && seen.length === 0; t += 10) await new Promise((r) => setTimeout(r, 10));
+      await new Promise((r) => setTimeout(r, 100));
+      await app.close();
+      expect(seen).toEqual(['https://quranenc.com/api/v1/translations/list']);
+    });
+
+    it('a follower Box does not', async () => {
+      expect(
+        await quranCalls({}, () => {
+          mkdirSync(join(dir, 'secret'), { recursive: true });
+          writeFileSync(join(dir, FOLLOW_REL), '{}');
+        }),
+      ).toBe(0);
+    });
+
+    it('the cloud role does not', async () => {
+      expect(await quranCalls({ role: 'cloud' })).toBe(0);
+    });
+
+    it('nothing starts unless the timers are asked for', async () => {
+      expect(await quranCalls({ hadisTimers: undefined })).toBe(0);
+    });
   });
 });

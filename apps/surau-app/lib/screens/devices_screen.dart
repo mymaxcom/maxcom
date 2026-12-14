@@ -31,7 +31,7 @@ import '../features/sync/live_only_dialog.dart';
 import '../features/sync/sync_actions.dart';
 import '../l10n/generated/s.dart';
 import '../sync/sync_engine.dart' show SyncState;
-import '../sync/sync_providers.dart' show syncViewProvider;
+import '../sync/sync_providers.dart' show awayFromSurauProvider, syncViewProvider;
 import 'device_sheet.dart';
 import 'users_screen.dart' show parseUsers, usersPath;
 import 'widgets/box_read.dart';
@@ -211,7 +211,7 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
 
     // Away from the surau no enrolment code can be made (the cloud answers
     // `box_only`), and the box's activity flags are not shown.
-    final away = ref.watch(syncViewProvider).value?.via == 'cloud';
+    final away = ref.watch(awayFromSurauProvider);
     final activity = away ? null : ref.watch(peopleActivityProvider).value;
     final codes = activity == null ? null : ref.watch(openCodesProvider).value;
     final result = _removeResult;

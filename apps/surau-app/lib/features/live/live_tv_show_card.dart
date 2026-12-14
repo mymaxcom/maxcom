@@ -18,7 +18,6 @@ class TvShowRow {
     required this.kindLabel,
     required this.server,
     required this.show,
-    this.cpuLine,
     this.busy = false,
   });
 
@@ -29,14 +28,11 @@ class TvShowRow {
   /// The kind of device under the name ("Kotak TV Android", "PC mini Windows").
   final String kindLabel;
 
-  /// This box serves the live to the others: it gets the badge and the CPU line.
+  /// This box serves the live to the others: it gets the badge.
   final bool server;
 
   /// The box's TV shows the live (the switch is on).
   final bool show;
-
-  /// The finished CPU sentence of the server row; null when the box gives no figure.
-  final String? cpuLine;
 
   /// A save of this row is in flight: its switch waits.
   final bool busy;
@@ -148,7 +144,9 @@ class _TvRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final enabled = onChanged != null && !row.busy;
-    return ConstrainedBox(
+    return InkWell(
+      onTap: enabled ? () => onChanged!(row.tvId, !row.show) : null,
+      child: ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 68),
       child: Padding(
         padding: const EdgeInsetsDirectional.fromSTEB(16, 10, 8, 10),
@@ -192,11 +190,6 @@ class _TvRow extends StatelessWidget {
                         ),
                       ),
                     ),
-                  if (row.server && row.cpuLine != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Text(row.cpuLine!, style: text.bodySmall!.copyWith(color: SurauColors.muted)),
-                    ),
                   if (!row.show)
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
@@ -222,6 +215,7 @@ class _TvRow extends StatelessWidget {
           ],
         ),
       ),
+    ),
     );
   }
 }

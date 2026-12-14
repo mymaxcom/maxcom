@@ -9,7 +9,9 @@
 // (a bursty publisher alone moves timestamps by 0.3 to 1 s).
 //
 // CLI: node fake-camera.mjs --mediamtx <exe> --ffmpeg <exe> [--port 18654] [--variants h264aac,h264g711,noaudio,h265]
-//        [--seconds 600] [--size 1280x720] [--stop-after <ms>]   (stop-after: stops every publisher mid-run)
+//        [--seconds 600] [--size 1280x720] [--stop-after <ms>] [--freeze-after <ms>]
+//        (stop-after: stops every publisher mid-run; freeze-after: suspends every publisher mid-run WITHOUT closing its
+//         connection, a silent stall: the connection stays open and no byte arrives)
 // Prints the URLs and the signal epoch. Everything it started is stopped on exit.
 
 import { spawn, spawnSync } from 'node:child_process';
@@ -34,6 +36,30 @@ function killTree(pid) {
   else {
     try { process.kill(pid, 'SIGKILL'); } catch { /* gone */ }
   }
+}
+
+/**
+ * Suspends (or resumes) a process without ending it: its network connection stays open and goes silent. Windows has no
+ * signal for this, so NtSuspendProcess / NtResumeProcess are called from a short PowerShell (about 1 s to start, run
+ * asynchronously so the caller's event loop is not held). Elsewhere SIGSTOP / SIGCONT. Resolves when the call is done.
+ */
+export function setSuspended(pid, suspended) {
+  if (!pid) return Promise.resolve();
+  if (process.platform !== 'win32') {
+    try { process.kill(pid, suspended ? 'SIGSTOP' : 'SIGCONT'); } catch { /* gone */ }
+    return Promise.resolve();
+  }
+  const fn = suspended ? 'NtSuspendProcess' : 'NtResumeProcess';
+  const ps = [
+    "Add-Type -Name N -Namespace W -MemberDefinition '[DllImport(\"ntdll.dll\")] public static extern int NtSuspendProcess(System.IntPtr h); [DllImport(\"ntdll.dll\")] public static extern int NtResumeProcess(System.IntPtr h);'",
+    `$p = [System.Diagnostics.Process]::GetProcessById(${Number(pid)})`,
+    `[void][W.N]::${fn}($p.Handle)`,
+  ].join('; ');
+  return new Promise((resolve) => {
+    const c = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { stdio: 'ignore', windowsHide: true });
+    c.once('error', () => resolve());
+    c.once('exit', () => resolve());
+  });
 }
 
 /** The MediaMTX config of the fake camera: loopback only, RTSP with a view-only login, publishers from localhost. */
@@ -83,7 +109,8 @@ export function publisherArgs(variant, o) {
 /**
  * Starts the fake camera. Options: mediamtx, ffmpeg (paths), port (default 18654), variants (default h264aac, h264g711,
  * noaudio), seconds (length of the speech signal, default 600), wav (an existing speech wav, else one is made in `dir`),
- * dir, size, stopAfterMs (every publisher is stopped that long after the start: a camera that dies mid-run).
+ * dir, size, stopAfterMs (every publisher is stopped that long after the start: a camera that dies mid-run),
+ * freezeAfterMs (every publisher is suspended that long after the start, connection open: a silent stall).
  */
 export async function startFakeCamera(o) {
   const port = o.port ?? 18654;
@@ -129,6 +156,12 @@ export async function startFakeCamera(o) {
       for (const p of procs.filter((x) => x.name !== 'mediamtx')) killTree(p.c.pid);
     }, o.stopAfterMs);
   }
+  let freezeTimer = null;
+  if (o.freezeAfterMs !== undefined) {
+    freezeTimer = setTimeout(() => {
+      for (const p of procs.filter((x) => x.name !== 'mediamtx')) void setSuspended(p.c.pid, true);
+    }, o.freezeAfterMs);
+  }
   const urlOf = (v, user = VIEW_USER, pass = VIEW_PASS) => `rtsp://${user}:${pass}@127.0.0.1:${port}/${VARIANTS[v]}`;
   return {
     port,
@@ -144,8 +177,17 @@ export async function startFakeCamera(o) {
     stopPublishers() {
       for (const p of procs.filter((x) => x.name !== 'mediamtx')) killTree(p.c.pid);
     },
+    /** A silent stall: every publisher is suspended, its connection stays open. Resolves when all are suspended. */
+    async freezePublishers() {
+      await Promise.all(procs.filter((x) => x.name !== 'mediamtx').map((p) => setSuspended(p.c.pid, true)));
+    },
+    /** Ends a freeze: the publishers run on (their pictures catch up in a burst). */
+    async resumePublishers() {
+      await Promise.all(procs.filter((x) => x.name !== 'mediamtx').map((p) => setSuspended(p.c.pid, false)));
+    },
     async stop() {
       if (stopTimer !== null) clearTimeout(stopTimer);
+      if (freezeTimer !== null) clearTimeout(freezeTimer);
       killAll();
       await new Promise((r) => setTimeout(r, 200));
     },
@@ -166,7 +208,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const mediamtx = a.mediamtx ?? process.env.LIVE_IT_MEDIAMTX;
   const ffmpeg = a.ffmpeg ?? process.env.LIVE_IT_FFMPEG;
   if (!mediamtx || !ffmpeg || !existsSync(mediamtx) || !existsSync(ffmpeg)) {
-    console.error('usage: fake-camera.mjs --mediamtx <exe> --ffmpeg <exe> [--port 18654] [--variants h264aac,h264g711,noaudio,h265] [--stop-after ms]');
+    console.error('usage: fake-camera.mjs --mediamtx <exe> --ffmpeg <exe> [--port 18654] [--variants h264aac,h264g711,noaudio,h265] [--stop-after ms] [--freeze-after ms]');
     process.exit(2);
   }
   const variants = (a.variants ?? 'h264aac,h264g711,noaudio').split(',').filter((v) => v in VARIANTS);
@@ -176,6 +218,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     seconds: Number(a.seconds ?? 600),
     size: a.size,
     stopAfterMs: a['stop-after'] !== undefined ? Number(a['stop-after']) : undefined,
+    freezeAfterMs: a['freeze-after'] !== undefined ? Number(a['freeze-after']) : undefined,
   });
   console.log(`fake camera up, signal epoch ${cam.epochMs}`);
   for (const v of variants) console.log(`${v}: ${cam.url(v)}   (wrong password: ${cam.wrongPasswordUrl(v)})`);

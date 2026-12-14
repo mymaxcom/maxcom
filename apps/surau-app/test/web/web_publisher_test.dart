@@ -18,6 +18,9 @@ import 'package:web/web.dart' as web;
 // ---- fakes ----
 
 class FakeCapture implements CaptureStream {
+  FakeCapture({this.hasVideo = true});
+  @override
+  final bool hasVideo;
   final endedC = StreamController<void>.broadcast();
   bool stopped = false;
   bool audioOn = true;
@@ -47,6 +50,9 @@ class FakePeer implements PeerLink {
   bool closed = false;
   String? answer;
   int? bitrate;
+  bool offeredVideoOnly = false;
+  bool offeredWithVideo = false;
+  bool failAnswer = false;
 
   @override
   Stream<String> get connectionStates => statesC.stream;
@@ -55,13 +61,20 @@ class FakePeer implements PeerLink {
   Future<OfferResult> createOffer(
     CaptureStream s, {
     required int maxBitrateBps,
+    bool videoOnly = false,
   }) async {
     bitrate = maxBitrateBps;
+    offeredVideoOnly = videoOnly;
+    offeredWithVideo = s.hasVideo;
     return OfferResult('v=0 offer', h264First: h264);
   }
 
   @override
-  Future<void> applyAnswer(String sdp) async => answer = sdp;
+  Future<void> applyAnswer(String sdp) async {
+    if (failAnswer) throw StateError('bad answer');
+    answer = sdp;
+  }
+
   @override
   Future<PeerStats> stats() async =>
       const PeerStats(bitrateKbps: 2000, fps: 30, rttMs: 12, lost: 1);
@@ -187,12 +200,13 @@ class Rig {
       getUserMedia: (c) async {
         constraints.add(c);
         if (failMedia) throw StateError('denied');
-        final cap = FakeCapture();
+        final cap = FakeCapture(hasVideo: c.containsKey('video'));
         captures.add(cap);
         return cap;
       },
       peerFactory: () {
-        final p = FakePeer();
+        final p = FakePeer()..failAnswer = nextPeerFailsAnswer;
+        nextPeerFailsAnswer = false;
         peers.add(p);
         return p;
       },
@@ -205,7 +219,8 @@ class Rig {
         requests.add(r);
         final h = postHandler;
         if (r.method == 'POST' && r.path == WebPublisher.whepPath) {
-          if (whepRefused) return const WhipReply(409, '{"error":"preview_off"}');
+          if (whepRefused)
+            return const WhipReply(409, '{"error":"preview_off"}');
           return WhipReply(201, 'v=0 whep answer', location: whepLocation);
         }
         if (r.method == 'POST') {
@@ -215,7 +230,10 @@ class Rig {
         return const WhipReply(200, '');
       },
       store: store,
-      freeBytes: () async => free ?? 10 * 1000 * 1000 * 1000,
+      freeBytes: () async {
+        await freeGate?.future;
+        return free ?? 10 * 1000 * 1000 * 1000;
+      },
       page: page,
       receiverFactory: () {
         final r = FakeReceiver();
@@ -241,7 +259,11 @@ class Rig {
   final savedOffsets = <(String, int)>[];
   Object? audioError;
   bool failMedia = false;
+  bool nextPeerFailsAnswer = false;
   bool silentRecorder = false;
+
+  /// Holds the storage look of a start (a stop can come meanwhile).
+  Completer<void>? freeGate;
   String? whepLocation = '/api/live/preview/whep/prev-1';
 
   /// The box answers 409 preview_off to the preview request (a box-pulled live shows this device no picture).
@@ -383,6 +405,177 @@ void main() {
       expect(rig.deletes.single.headers['Authorization'], 'Bearer tok-123');
       expect(rig.peers.single.closed, isTrue);
       expect(rig.publisher.current.phase, PublisherPhase.stopped);
+    });
+
+    testWidgets(
+      'the phone as the small picture: a second WHIP carries the picture only and goes with its own Location',
+      (t) async {
+        final rig = Rig();
+        rig.postHandler = (r) => r.path.contains('track=picture')
+            ? const WhipReply(
+                201,
+                'v=0 picture answer',
+                location: '/api/live/whip/pic-1?track=picture',
+              )
+            : WhipReply(201, 'v=0 answer', location: rig.location);
+        await rig.publisher.prepare(const PublisherConfig());
+        await rig.publisher.start(
+          const PublisherTargets(
+            outputs: LiveOutputs(kiosk: true, youtube: false),
+            pictureUrl: WebPublisher.pictureTrackPath,
+          ),
+        );
+        expect(rig.publisher.pictureTrackOpen, isFalse);
+        expect(await rig.publisher.openPictureTrack(), isTrue);
+        final post = rig.posts.last;
+        expect(post.path, '/api/live/whip?track=picture');
+        expect(
+          rig.peers.last.offeredVideoOnly,
+          isTrue,
+          reason: 'the sound stays on its own path',
+        );
+        expect(rig.peers.first.offeredVideoOnly, isFalse);
+        await rig.publisher.closePictureTrack();
+        expect(rig.deletes.last.path, '/api/live/whip/pic-1?track=picture');
+        expect(rig.peers.last.closed, isTrue);
+        expect(rig.publisher.pictureTrackOpen, isFalse);
+      },
+    );
+
+    testWidgets(
+      'a saved-source main (audio only): the small picture opens its own back camera and closes it with the track',
+      (t) async {
+        final rig = Rig();
+        rig.postHandler = (r) => r.path.contains('track=picture')
+            ? const WhipReply(
+                201,
+                'v=0 picture answer',
+                location: '/api/live/whip/pic-1?track=picture',
+              )
+            : WhipReply(201, 'v=0 answer', location: rig.location);
+        await rig.publisher.prepareExternal(
+          const PublisherConfig(),
+          mix: mixOf(mic: true),
+        );
+        await rig.publisher.start(
+          const PublisherTargets(
+            outputs: LiveOutputs(kiosk: true, youtube: false),
+            ingestUrl: '/api/live/whip',
+            pictureUrl: WebPublisher.pictureTrackPath,
+          ),
+        );
+        await t.pump();
+        expect(await rig.publisher.openPictureTrack(), isTrue);
+        expect(rig.posts.last.path, '/api/live/whip?track=picture');
+        expect(rig.peers.last.offeredVideoOnly, isTrue);
+        expect(
+          rig.peers.last.offeredWithVideo,
+          isTrue,
+          reason: 'the offer carries a video track',
+        );
+        final cam = rig.captures.last;
+        expect(cam.hasVideo, isTrue);
+        expect(
+          rig.constraints.last.containsKey('audio'),
+          isFalse,
+          reason: 'a picture-only camera',
+        );
+        expect(
+          (rig.constraints.last['video'] as Map)['facingMode'],
+          'environment',
+        );
+        expect(cam.stopped, isFalse);
+        await rig.publisher.closePictureTrack();
+        expect(
+          cam.stopped,
+          isTrue,
+          reason: 'the camera goes off with the picture track',
+        );
+        expect(rig.publisher.pictureTrackOpen, isFalse);
+        await rig.publisher.stop();
+      },
+    );
+
+    testWidgets(
+      'a saved-source main: no camera for the small picture returns false',
+      (t) async {
+        final rig = Rig();
+        await rig.publisher.prepareExternal(
+          const PublisherConfig(),
+          mix: mixOf(mic: true),
+        );
+        await rig.publisher.start(
+          const PublisherTargets(
+            outputs: LiveOutputs(kiosk: true, youtube: false),
+            ingestUrl: '/api/live/whip',
+            pictureUrl: WebPublisher.pictureTrackPath,
+          ),
+        );
+        await t.pump();
+        rig.failMedia = true;
+        expect(await rig.publisher.openPictureTrack(), isFalse);
+        expect(rig.publisher.pictureTrackOpen, isFalse);
+        await rig.publisher.stop();
+      },
+    );
+
+    testWidgets(
+      'the picture peer failing deletes its Location and lets the next status reopen it',
+      (t) async {
+        final rig = Rig();
+        rig.postHandler = (r) => r.path.contains('track=picture')
+            ? const WhipReply(
+                201,
+                'v=0 picture answer',
+                location: '/api/live/whip/pic-1?track=picture',
+              )
+            : WhipReply(201, 'v=0 answer', location: rig.location);
+        await rig.publisher.prepare(const PublisherConfig());
+        await rig.publisher.start(
+          const PublisherTargets(
+            outputs: LiveOutputs(kiosk: true, youtube: false),
+            pictureUrl: WebPublisher.pictureTrackPath,
+          ),
+        );
+        expect(await rig.publisher.openPictureTrack(), isTrue);
+        final peer = rig.peers.last;
+        peer.emit('failed');
+        await t.pump();
+        expect(peer.closed, isTrue);
+        expect(rig.publisher.pictureTrackOpen, isFalse);
+        expect(rig.deletes.last.path, '/api/live/whip/pic-1?track=picture');
+        expect(
+          await rig.publisher.openPictureTrack(),
+          isTrue,
+          reason: 'reopened',
+        );
+        await rig.publisher.stop();
+      },
+    );
+
+    testWidgets('an answer the browser refuses deletes the picture Location', (
+      t,
+    ) async {
+      final rig = Rig();
+      rig.postHandler = (r) => r.path.contains('track=picture')
+          ? const WhipReply(
+              201,
+              'v=0 picture answer',
+              location: '/api/live/whip/pic-1?track=picture',
+            )
+          : WhipReply(201, 'v=0 answer', location: rig.location);
+      await rig.publisher.prepare(const PublisherConfig());
+      await rig.publisher.start(
+        const PublisherTargets(
+          outputs: LiveOutputs(kiosk: true, youtube: false),
+          pictureUrl: WebPublisher.pictureTrackPath,
+        ),
+      );
+      rig.nextPeerFailsAnswer = true;
+      expect(await rig.publisher.openPictureTrack(), isFalse);
+      expect(rig.publisher.pictureTrackOpen, isFalse);
+      expect(rig.deletes.last.path, '/api/live/whip/pic-1?track=picture');
+      await rig.publisher.stop();
     });
 
     testWidgets('only the box WHIP path is accepted as a target', (t) async {
@@ -548,6 +741,23 @@ void main() {
       expect(segs.first.bytes, 15);
       expect(rig.recorders[1].stopped, isTrue);
     });
+
+    testWidgets(
+      'a stop while the start sets up the recording: no piece is begun and nothing goes on air',
+      (t) async {
+        final rig = Rig()..freeGate = Completer<void>();
+        await rig.publisher.prepare(const PublisherConfig());
+        final starting = rig.publisher.start(Rig.targets);
+        await t.pump();
+        await rig.publisher.stop();
+        rig.freeGate!.complete();
+        await starting;
+        await t.pump();
+        expect(rig.recorders, isEmpty);
+        expect(rig.publisher.current.phase, PublisherPhase.stopped);
+        expect(rig.whipPosts, isEmpty);
+      },
+    );
 
     testWidgets('a thrown WHIP POST does not stop the recorder', (t) async {
       final rig = Rig()..postHandler = (r) => throw StateError('network down');
@@ -727,7 +937,10 @@ void main() {
       expect(rig.whipPosts, hasLength(1));
       expect(rig.whepPosts, hasLength(1));
       expect(rig.publisher.externalState.previewSound, isFalse);
-      expect(rig.publisher.current.outputs.kiosk!.phase, OutputPhase.connecting);
+      expect(
+        rig.publisher.current.outputs.kiosk!.phase,
+        OutputPhase.connecting,
+      );
       rig.peers.single.emit('connected');
       await t.pump();
       expect(rig.publisher.externalState.mic, ExternalMic.ok);
@@ -737,85 +950,103 @@ void main() {
       expect(rig.captures.single.stopped, isTrue);
     });
 
-    testWidgets('409 preview_off is asked once and never again (no retry loop)', (t) async {
-      final rig = Rig()..whepRefused = true;
-      await rig.goLiveExternal();
-      await t.pump();
-      expect(rig.whepPosts, hasLength(1));
-      expect(rig.publisher.previewRefused, isTrue);
-      await t.pump(const Duration(seconds: 120));
-      expect(rig.whepPosts, hasLength(1));
-      expect(rig.publisher.externalState.preview, ExternalPreview.idle);
-      await rig.publisher.stop();
-    });
+    testWidgets(
+      '409 preview_off is asked once and never again (no retry loop)',
+      (t) async {
+        final rig = Rig()..whepRefused = true;
+        await rig.goLiveExternal();
+        await t.pump();
+        expect(rig.whepPosts, hasLength(1));
+        expect(rig.publisher.previewRefused, isTrue);
+        await t.pump(const Duration(seconds: 120));
+        expect(rig.whepPosts, hasLength(1));
+        expect(rig.publisher.externalState.preview, ExternalPreview.idle);
+        await rig.publisher.stop();
+      },
+    );
 
-    testWidgets('Rakam off files the running piece, Rakam on starts a new one', (t) async {
-      final rig = Rig();
-      await rig.goLiveExternal();
-      rig.receivers[0].emit('connected');
-      await t.pump();
-      expect(rig.recorders, hasLength(1));
-      await rig.publisher.setRecording(false);
-      expect(rig.recorders[0].stopped, isTrue);
-      expect(rig.publisher.current.recording.on, isFalse);
-      await rig.publisher.setRecording(true);
-      await t.pump();
-      // the reader was closed with the recording: Rakam on opens a new one, and the new piece starts when it connects
-      expect(rig.receivers, hasLength(2));
-      rig.receivers[1].emit('connected');
-      await t.pump();
-      expect(rig.recorders, hasLength(2));
-      expect(rig.publisher.current.recording.on, isTrue);
-      await rig.publisher.stop();
-    });
+    testWidgets(
+      'Rakam off files the running piece, Rakam on starts a new one',
+      (t) async {
+        final rig = Rig();
+        await rig.goLiveExternal();
+        rig.receivers[0].emit('connected');
+        await t.pump();
+        expect(rig.recorders, hasLength(1));
+        await rig.publisher.setRecording(false);
+        expect(rig.recorders[0].stopped, isTrue);
+        expect(rig.publisher.current.recording.on, isFalse);
+        await rig.publisher.setRecording(true);
+        await t.pump();
+        // the reader was closed with the recording: Rakam on opens a new one, and the new piece starts when it connects
+        expect(rig.receivers, hasLength(2));
+        rig.receivers[1].emit('connected');
+        await t.pump();
+        expect(rig.recorders, hasLength(2));
+        expect(rig.publisher.current.recording.on, isTrue);
+        await rig.publisher.stop();
+      },
+    );
 
-    testWidgets('the reader of the box stream exists only for the recording; the hidden element goes with it', (t) async {
-      final rig = Rig();
-      await rig.publisher.prepareExternal(const PublisherConfig(recording: false));
-      await rig.publisher.start(Rig.targets);
-      await t.pump();
-      // no Rakam: no reader of the box stream at all, and nothing hidden is held
-      expect(rig.whepPosts, isEmpty);
-      expect(rig.receivers, isEmpty);
-      expect(rig.publisher.sinkHeld, isFalse);
-      // Rakam switched on during the live: the reader opens, the hidden element holds the stream
-      await rig.publisher.setRecording(true);
-      await t.pump();
-      expect(rig.whepPosts, hasLength(1));
-      expect(rig.publisher.sinkHeld, isTrue);
-      rig.receivers.single.emit('connected');
-      await t.pump();
-      // Rakam off: the reader is closed and deleted, the element lets go
-      await rig.publisher.setRecording(false);
-      expect(rig.receivers.single.closed, isTrue);
-      expect(rig.deletes.single.path, '/api/live/preview/whep/prev-1');
-      expect(rig.publisher.sinkHeld, isFalse);
-      // Rakam on again, then the live ends: the element is released on stop
-      await rig.publisher.setRecording(true);
-      await t.pump();
-      expect(rig.receivers, hasLength(2));
-      expect(rig.publisher.sinkHeld, isTrue);
-      await rig.publisher.stop();
-      expect(rig.publisher.sinkHeld, isFalse);
-    });
+    testWidgets(
+      'the reader of the box stream exists only for the recording; the hidden element goes with it',
+      (t) async {
+        final rig = Rig();
+        await rig.publisher.prepareExternal(
+          const PublisherConfig(recording: false),
+        );
+        await rig.publisher.start(Rig.targets);
+        await t.pump();
+        // no Rakam: no reader of the box stream at all, and nothing hidden is held
+        expect(rig.whepPosts, isEmpty);
+        expect(rig.receivers, isEmpty);
+        expect(rig.publisher.sinkHeld, isFalse);
+        // Rakam switched on during the live: the reader opens, the hidden element holds the stream
+        await rig.publisher.setRecording(true);
+        await t.pump();
+        expect(rig.whepPosts, hasLength(1));
+        expect(rig.publisher.sinkHeld, isTrue);
+        rig.receivers.single.emit('connected');
+        await t.pump();
+        // Rakam off: the reader is closed and deleted, the element lets go
+        await rig.publisher.setRecording(false);
+        expect(rig.receivers.single.closed, isTrue);
+        expect(rig.deletes.single.path, '/api/live/preview/whep/prev-1');
+        expect(rig.publisher.sinkHeld, isFalse);
+        // Rakam on again, then the live ends: the element is released on stop
+        await rig.publisher.setRecording(true);
+        await t.pump();
+        expect(rig.receivers, hasLength(2));
+        expect(rig.publisher.sinkHeld, isTrue);
+        await rig.publisher.stop();
+        expect(rig.publisher.sinkHeld, isFalse);
+      },
+    );
 
-    testWidgets('the received picture is always muted in box-pull mode, whatever the preview sound switch holds', (t) async {
-      final rig = Rig();
-      await t.pumpWidget(
-        Directionality(
-          textDirection: TextDirection.ltr,
-          child: SizedBox(width: 120, height: 80, child: Builder(builder: rig.publisher.preview)),
-        ),
-      );
-      await t.pump(const Duration(milliseconds: 200));
-      await rig.goLiveExternal();
-      await t.pump(const Duration(milliseconds: 200));
-      rig.publisher.setPreviewSound(true);
-      await t.pump();
-      expect(rig.publisher.externalState.previewSound, isTrue);
-      expect(rig.publisher.previewMuted ?? true, isTrue);
-      await rig.publisher.stop();
-    });
+    testWidgets(
+      'the received picture is always muted in box-pull mode, whatever the preview sound switch holds',
+      (t) async {
+        final rig = Rig();
+        await t.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: SizedBox(
+              width: 120,
+              height: 80,
+              child: Builder(builder: rig.publisher.preview),
+            ),
+          ),
+        );
+        await t.pump(const Duration(milliseconds: 200));
+        await rig.goLiveExternal();
+        await t.pump(const Duration(milliseconds: 200));
+        rig.publisher.setPreviewSound(true);
+        await t.pump();
+        expect(rig.publisher.externalState.previewSound, isTrue);
+        expect(rig.publisher.previewMuted ?? true, isTrue);
+        await rig.publisher.stop();
+      },
+    );
 
     testWidgets('a WHEP Location off the WHEP path is never used', (t) async {
       final rig = Rig()..whepLocation = '/api/live/whip/x';
@@ -846,19 +1077,14 @@ void main() {
       expect(rig.recorders, hasLength(2));
       expect(rig.recorders[0].stopped, isTrue);
       final sid = rig.publisher.sessionId!;
-      expect(
-        (await rig.store.forSession(sid)).map((e) => e.index),
-        [0],
-      );
+      expect((await rig.store.forSession(sid)).map((e) => e.index), [0]);
       await rig.publisher.stop();
-      expect(
-        (await rig.store.forSession(sid)).map((e) => e.index),
-        [0, 1],
-      );
+      expect((await rig.store.forSession(sid)).map((e) => e.index), [0, 1]);
     });
 
-    testWidgets('the received stream is recorded into the existing store',
-        (t) async {
+    testWidgets('the received stream is recorded into the existing store', (
+      t,
+    ) async {
       final rig = Rig();
       await rig.goLiveExternal();
       rig.receivers.single.emit('connected');
@@ -867,8 +1093,7 @@ void main() {
       expect(rig.publisher.externalState.recording, ExternalRecording.running);
       expect(rig.publisher.current.recording.on, isTrue);
       await rig.publisher.stop();
-      final segs =
-          await rig.store.forSession(rig.publisher.sessionId!);
+      final segs = await rig.store.forSession(rig.publisher.sessionId!);
       expect(segs.single.bytes, 15);
     });
 
@@ -935,8 +1160,7 @@ void main() {
     });
 
     testWidgets('adding the iPad microphone: the box is told first, then '
-        'the microphone is published; removing it stops the WHIP',
-        (t) async {
+        'the microphone is published; removing it stops the WHIP', (t) async {
       final rig = Rig();
       await rig.goLiveExternal();
       await rig.publisher.setExternalMix(mixOf(mic: true));
@@ -979,8 +1203,9 @@ void main() {
     });
 
     testWidgets('microphone lost (Safari hidden): the live goes on with the '
-        'camera audio, the microphone comes back when the page does',
-        (t) async {
+        'camera audio, the microphone comes back when the page does', (
+      t,
+    ) async {
       final rig = Rig();
       await rig.goLiveExternal(mix: mixOf(camera: 40, mic: true));
       rig.peers[0].emit('connected');
@@ -993,7 +1218,7 @@ void main() {
       expect(e.mic, ExternalMic.lost);
       expect(
         e.notice,
-        'Mikrofon iPad terputus. Siaran diteruskan dengan audio kamera.',
+        'Mikrofon iPad terputus. Siaran diteruskan dengan bunyi kamera.',
       );
       expect(e.noticeHint, externalMicLostHint());
       expect(rig.peers[0].closed, isTrue);
@@ -1017,13 +1242,18 @@ void main() {
     testWidgets('microphone permission refused, camera without sound: the '
         'live is silent and says so', (t) async {
       final rig = Rig()..failMedia = true;
-      await rig.publisher.prepareExternal(const PublisherConfig(),
-          mix: mixOf(mic: true), cameraHasAudio: false);
+      await rig.publisher.prepareExternal(
+        const PublisherConfig(),
+        mix: mixOf(mic: true),
+        cameraHasAudio: false,
+      );
       await rig.publisher.start(Rig.targets);
       await t.pump();
       expect(rig.publisher.externalMix.camera.enabled, isFalse);
-      expect(rig.publisher.externalState.notice,
-          externalMicRefusedMessage(cameraHasAudio: false));
+      expect(
+        rig.publisher.externalState.notice,
+        externalMicRefusedMessage(cameraHasAudio: false),
+      );
       await rig.publisher.stop();
     });
 
@@ -1036,7 +1266,7 @@ void main() {
       await t.pump();
       expect(
         rig.publisher.externalState.notice,
-        'Mikrofon iPad terputus. Siaran diteruskan dengan audio kamera.',
+        'Mikrofon iPad terputus. Siaran diteruskan dengan bunyi kamera.',
       );
       await rig.publisher.stop();
     });
@@ -1064,7 +1294,10 @@ void main() {
       expect(e.source('camera')!.volume, 40);
       expect(e.source('deviceMic')!.alignState, 'failed');
       expect(e.canUseMicOnly, isTrue);
-      expect(e.notice, startsWith('Penyelarasan automatik belum berjaya, jadi'));
+      expect(
+        e.notice,
+        startsWith('Penyelarasan automatik belum berjaya, jadi'),
+      );
 
       await rig.publisher.useMicOnly();
       expect(rig.audioCalls.last.camera.volume, 0);
@@ -1086,7 +1319,12 @@ void main() {
       rig.publisher.applyBoxStatus({
         'audio': {
           'sources': [
-            {'id': 'deviceMic', 'enabled': true, 'volume': 100, 'state': 'lost'},
+            {
+              'id': 'deviceMic',
+              'enabled': true,
+              'volume': 100,
+              'state': 'lost',
+            },
           ],
         },
       });
@@ -1157,7 +1395,10 @@ void main() {
       expect(rig.audioOffsets.last, 350);
       rig.publisher.setFallbackOffset(350);
       await t.pump();
-      expect(rig.audioOffsets.length, before + 1); // unchanged value: not sent again
+      expect(
+        rig.audioOffsets.length,
+        before + 1,
+      ); // unchanged value: not sent again
       await rig.publisher.stop();
     });
 
@@ -1181,7 +1422,7 @@ void main() {
       expect(rig.savedOffsets.single, ('deviceMic', 700));
       expect(
         rig.publisher.externalState.notice,
-        "Kamera ini tiada audio. Tekan 'Tambah audio' untuk memilih "
+        "Kamera ini tiada bunyi. Tekan 'Tambah bunyi' untuk memilih "
         'mikrofon, atau siaran tiada bunyi.',
       );
     });
@@ -1266,28 +1507,34 @@ void main() {
   });
 
   group('loudness lift on the iPad', () {
-    Map<String, Object?> audioOf(Map<String, Object?> c) => c['audio']! as Map<String, Object?>;
+    Map<String, Object?> audioOf(Map<String, Object?> c) =>
+        c['audio']! as Map<String, Object?>;
 
-    testWidgets('the lift is on by default and switching it off opens the microphone again without the automatic gain', (t) async {
-      final rig = Rig();
-      await rig.publisher.prepare(const PublisherConfig());
-      expect(audioOf(rig.constraints.last)['autoGainControl'], isTrue);
-      final before = rig.constraints.length;
-      await rig.publisher.setLift('deviceMic', false);
-      expect(rig.constraints.length, before + 1);
-      expect(audioOf(rig.constraints.last)['autoGainControl'], isFalse);
-      // the same value again opens nothing
-      await rig.publisher.setLift('deviceMic', false);
-      expect(rig.constraints.length, before + 1);
-      // switched on again: the gain returns
-      await rig.publisher.setLift('deviceMic', true);
-      expect(audioOf(rig.constraints.last)['autoGainControl'], isTrue);
-      // the camera's own sound is not captured here
-      await rig.publisher.setLift('camera', false);
-      expect(rig.constraints.length, before + 2);
-    });
+    testWidgets(
+      'the lift is on by default and switching it off opens the microphone again without the automatic gain',
+      (t) async {
+        final rig = Rig();
+        await rig.publisher.prepare(const PublisherConfig());
+        expect(audioOf(rig.constraints.last)['autoGainControl'], isTrue);
+        final before = rig.constraints.length;
+        await rig.publisher.setLift('deviceMic', false);
+        expect(rig.constraints.length, before + 1);
+        expect(audioOf(rig.constraints.last)['autoGainControl'], isFalse);
+        // the same value again opens nothing
+        await rig.publisher.setLift('deviceMic', false);
+        expect(rig.constraints.length, before + 1);
+        // switched on again: the gain returns
+        await rig.publisher.setLift('deviceMic', true);
+        expect(audioOf(rig.constraints.last)['autoGainControl'], isTrue);
+        // the camera's own sound is not captured here
+        await rig.publisher.setLift('camera', false);
+        expect(rig.constraints.length, before + 2);
+      },
+    );
 
-    testWidgets('a microphone that cannot be opened keeps the old lift', (t) async {
+    testWidgets('a microphone that cannot be opened keeps the old lift', (
+      t,
+    ) async {
       final rig = Rig();
       await rig.publisher.prepare(const PublisherConfig());
       rig.failMedia = true;

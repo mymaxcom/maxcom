@@ -30,9 +30,9 @@ class DoctorReport(val lines: List<DoctorLine>, val logTail: List<String> = empt
             logLines.filter { it.contains("WARNING") || it.contains("failed") }.takeLast(n).map { DoctorLine.clean(it) }
 
         fun certDays(daysLeft: Long): DoctorLine =
-            if (daysLeft >= WARN_DAYS) DoctorLine(true, "Pensijil sah $daysLeft hari lagi.")
-            else if (daysLeft >= 0) DoctorLine(false, "Pensijil tinggal $daysLeft hari (kurang daripada $WARN_DAYS).")
-            else DoctorLine(false, "Pensijil telah tamat tempoh.")
+            if (daysLeft >= WARN_DAYS) DoctorLine(true, "Sijil sah $daysLeft hari lagi.")
+            else if (daysLeft >= 0) DoctorLine(false, "Sijil tinggal $daysLeft hari (kurang daripada $WARN_DAYS).")
+            else DoctorLine(false, "Sijil telah tamat tempoh.")
 
         /**
          * The local name line. [newRoot] false: a legacy root keeps IP access only (the name is not in its leaf).

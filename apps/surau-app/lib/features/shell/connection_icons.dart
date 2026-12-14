@@ -55,9 +55,16 @@ bool isNetworkSyncError(String? code) =>
 /// box exchange, which says nothing about the cloud (B13).
 bool boxSyncFailed(SyncView v) => v.state == SyncState.offline && v.lastError != null && v.failedVia == 'box';
 
+/// The engine stopped without a network fault: it needs a new unlock or its
+/// session ended. It reports itself idle, so the icons must not read that as
+/// fine (H4).
+bool syncBlocked(SyncView v) =>
+    v.lastError == 'needs_unlock' || v.lastError == 'session_expired';
+
 /// The cloud as the sync engine sees it, most urgent first.
 LinkState cloudStateOf(SyncView v) {
   if (v.state == SyncState.waking) return LinkState.connecting;
+  if (syncBlocked(v)) return LinkState.error;
   // A sync that failed against the BOX is the box icon's to show: the cloud
   // was not asked, so its icon is never turned red by it.
   if (boxSyncFailed(v)) return v.lastSync == null ? LinkState.connecting : LinkState.connected;

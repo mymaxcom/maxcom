@@ -46,8 +46,8 @@ export const STRINGS: Record<Lang, Record<string, string>> = {
     tabungQrTitle: 'Imbas untuk menderma',
     tabungQrName: 'DuitNow QR',
     tabungQrHint: 'Boleh guna mana-mana aplikasi bank atau e-dompet',
-    tabungNew: 'Baru',
-    tabungNewTitle: 'Sumbangan baru diterima',
+    tabungNew: 'Baharu',
+    tabungNewTitle: 'Sumbangan baharu diterima',
     tabungThanks: 'Terima kasih. Semoga Allah membalas kebaikan anda.',
     tabungOthers: 'Tabung lain',
     tabungAll: 'Semua tabung ({n})',
@@ -56,6 +56,9 @@ export const STRINGS: Record<Lang, Record<string, string>> = {
     batal: 'DIBATALKAN',
     today: 'Hari ini',
     daysLeftWord: 'hari lagi',
+    daysLeftOne: 'hari lagi',
+    daysLeftTwo: 'hari lagi',
+    daysLeftMany: 'hari lagi',
     // Plan 2 Task 10: hadis, world times, tugasan, ayat, zikir, ticker.
     hadis: 'Hadis',
     bahagian: 'Bahagian',
@@ -80,6 +83,8 @@ export const STRINGS: Record<Lang, Record<string, string>> = {
     yesterdayWord: 'semalam',
     tickerCap: 'Makluman',
     timesWord: 'kali',
+    timesTwo: 'kali',
+    timesFew: 'kali',
     // Plan 3 Task 6: kiosk pairing screen and the not-paired badge.
     pairTitle: 'Padankan skrin TV ini',
     // No-break spaces inside the menu path: it must never split across two lines on the TV.
@@ -90,17 +95,18 @@ export const STRINGS: Record<Lang, Record<string, string>> = {
     pairRetrying: 'Mencuba semula secara automatik',
     pairDone: 'Skrin dipadankan',
     pairBadge: 'Belum dipadankan',
-    // Plan 5 Task 6: the live layer.
-    liveNow: 'SIARAN LANGSUNG',
-    liveRunning: 'Siaran langsung sedang berjalan',
+    // Plan 5 Task 6: the live layer. The badge reads LIVE in every language and the state word is the phone's.
+    liveNow: 'LIVE',
+    liveRunning: 'Bersiaran',
     liveResuming: 'Siaran akan bersambung sebentar lagi',
+    liveEnded: 'Siaran telah tamat',
     previewNoContent: 'Tiada kandungan untuk skrin ini lagi',
     // Plan 14 Tasks 8 and 9: the box states and the network check.
     setupSub: 'Persediaan pertama',
     boxLangLabel: 'Bahasa',
     setupTitle: 'Sediakan MAXCOM ini',
     setupLead: 'Imbas dengan aplikasi MAX Admin Client untuk menjadi Pentadbir pertama.',
-    setupLead2: 'Tidak perlukan internet. Telefon dan MAXCOM ini mesti di rangkaian yang sama.',
+    setupLead2: 'Internet tidak diperlukan. Telefon dan MAXCOM ini mesti berada dalam rangkaian yang sama.',
     setupStep1: 'Pastikan telefon di Wi-Fi utama surau (bukan Wi-Fi tetamu).',
     setupStep2: 'Buka aplikasi MAX Admin Client dan pilih Imbas kod QR.',
     setupStep3: 'Imbas kod di sebelah, kemudian isi nama surau dan nama anda.',
@@ -111,18 +117,18 @@ export const STRINGS: Record<Lang, Record<string, string>> = {
     setupBoxName: 'Nama',
     setupBoxId: 'ID',
     setupNoHttps: 'MAXCOM ini belum ada sijil HTTPS: pemasang perlu melengkapkan pemasangan',
-    setupNeedsCamera: 'Persediaan perlukan telefon atau iPad dengan kamera',
+    setupNeedsCamera: 'Persediaan memerlukan telefon atau iPad dengan kamera',
     setupNetCheck: 'Semakan rangkaian',
     setupNetHint: 'Tekan OK',
-    setupApp: 'Aplikasi MAXCOM: {url}',
+    setupApp: 'Aplikasi MAX Admin Client: {url}',
     setupHttpsOn: 'HTTPS aktif',
-    recoveryTitleNoAdmin: 'Surau ini perlukan Pentadbir baharu',
+    recoveryTitleNoAdmin: 'Surau ini memerlukan Pentadbir baharu',
     recoveryTitleDamaged: 'Data surau perlu dipulihkan',
     recoveryWhyNoAdmin: 'Tiada Pentadbir aktif lagi untuk {surau}.',
     recoveryWhyDamaged: 'Pangkalan data di MAXCOM ini rosak dan tidak dapat dibaca.',
     recoveryHowLinked: 'MAXCOM ini dipautkan ke awan MAXCOM',
     recoveryHowUnlinked: 'MAXCOM ini tidak dipautkan ke awan',
-    recoveryLinked1: 'Bakal Pentadbir imbas kod ini dengan aplikasi MAX Admin Client.',
+    recoveryLinked1: 'Bakal Pentadbir mengimbas kod ini dengan aplikasi MAX Admin Client.',
     recoveryLinked2: 'Masukkan kod pemulihan di telefon, atau minta Pentadbir MAXCOM meluluskan Pentadbir baharu.',
     recoveryLinked3: 'Skrin kembali seperti biasa selepas selesai.',
     recoveryUnlinked1: 'Imbas kod ini dengan aplikasi MAX Admin Client.',
@@ -157,7 +163,7 @@ export const STRINGS: Record<Lang, Record<string, string>> = {
     netPhoneSeen: 'Telefon sampai ke MAXCOM ini pada {time}',
     netPhoneNone: 'Tiada telefon sampai dalam 10 minit terakhir',
     netCloud: 'Awan MAXCOM',
-    netLinked: 'Dipautkan, Diselaraskan {time}',
+    netLinked: 'Dipautkan, diselaraskan {time}',
     netLinkedNever: 'Dipautkan, belum diselaraskan',
     netLinkedShort: 'Dipautkan',
     netUnlinked: 'Tidak dipautkan',
@@ -189,7 +195,7 @@ export const STRINGS: Record<Lang, Record<string, string>> = {
     factAfter: 'After',
     factAfterPrayer: '{prayer} prayer',
     factBook: 'Book',
-    azanIn: 'Azan {prayer} in',
+    azanIn: '{prayer} azan in',
     masukWaktu: 'It is now time for {prayer}',
     iqamahIn: 'Iqamah in',
     solatNow: 'Prayer in progress',
@@ -198,12 +204,12 @@ export const STRINGS: Record<Lang, Record<string, string>> = {
     khutbahCalm: 'Please listen quietly',
     syurukIn: 'Sunrise in',
     subuhEnding: 'Fajr time is ending soon',
-    isyraq: 'Isyraq time',
+    isyraq: 'Ishraq time',
     dhuha: 'Dhuha time',
     tarawih: 'Tarawih prayer',
-    noData: 'No prayer time data. Set the surau location in the MAX Admin Client app.',
+    noData: 'No prayer time data. Set the musalla location in the MAX Admin Client app.',
     'kiosk.emergency': 'Temporary calculated times; no official JAKIM data for today',
-    surauName: 'Surau',
+    surauName: 'Musalla',
     barCaption: 'Prayer times',
     barNext: 'Next',
     barNow: 'Now',
@@ -232,6 +238,9 @@ export const STRINGS: Record<Lang, Record<string, string>> = {
     batal: 'CANCELLED',
     today: 'Today',
     daysLeftWord: 'days to go',
+    daysLeftOne: 'day to go',
+    daysLeftTwo: 'days to go',
+    daysLeftMany: 'days to go',
     hadis: 'Hadith',
     bahagian: 'Part',
     daripada: 'of',
@@ -255,6 +264,8 @@ export const STRINGS: Record<Lang, Record<string, string>> = {
     yesterdayWord: 'yesterday',
     tickerCap: 'Notice',
     timesWord: 'times',
+    timesTwo: 'times',
+    timesFew: 'times',
     pairTitle: 'Pair this TV screen',
     pairInstruction: 'Open the MAX Admin Client app, choose More > Users & devices > TV screens, and enter this code',
     pairExpiresIn: 'Code expires in {mmss}',
@@ -264,17 +275,18 @@ export const STRINGS: Record<Lang, Record<string, string>> = {
     pairDone: 'Screen paired',
     pairBadge: 'Not paired yet',
     liveNow: 'LIVE',
-    liveRunning: 'Live broadcast in progress',
+    liveRunning: 'On air',
     liveResuming: 'The broadcast will resume shortly',
+    liveEnded: 'The broadcast has ended',
     previewNoContent: 'No content for this screen yet',
     setupSub: 'First setup',
     boxLangLabel: 'Language',
     setupTitle: 'Set up this MAXCOM',
-    setupLead: 'Scan with the MAX Admin Client app to become the first Administrator.',
+    setupLead: 'Scan with the MAX Admin Client app to become the first Admin.',
     setupLead2: 'No internet needed. The phone and this MAXCOM must be on the same network.',
-    setupStep1: 'Make sure the phone is on the main surau Wi-Fi (not the guest Wi-Fi).',
+    setupStep1: 'Make sure the phone is on the main musalla Wi-Fi (not the guest Wi-Fi).',
     setupStep2: 'Open MAX Admin Client and choose Scan QR code.',
-    setupStep3: 'Scan the code on the right, then enter the surau name and your name.',
+    setupStep3: 'Scan the code on the right, then enter the musalla name and your name.',
     setupCodeOnce: 'One-time setup code',
     setupNewCodeIn: 'New code in {mmss}',
     setupFingerprint: 'Fingerprint',
@@ -287,18 +299,18 @@ export const STRINGS: Record<Lang, Record<string, string>> = {
     setupNetHint: 'Press OK',
     setupApp: 'MAX Admin Client: {url}',
     setupHttpsOn: 'HTTPS active',
-    recoveryTitleNoAdmin: 'This surau needs a new Administrator',
-    recoveryTitleDamaged: 'The surau data needs to be restored',
-    recoveryWhyNoAdmin: '{surau} no longer has an active Administrator.',
+    recoveryTitleNoAdmin: 'This musalla needs a new Admin',
+    recoveryTitleDamaged: 'The musalla data needs to be restored',
+    recoveryWhyNoAdmin: '{surau} no longer has an active Admin.',
     recoveryWhyDamaged: 'The database on this MAXCOM is damaged and cannot be read.',
     recoveryHowLinked: 'This MAXCOM is linked to the MAXCOM cloud',
     recoveryHowUnlinked: 'This MAXCOM is not linked to the cloud',
-    recoveryLinked1: 'The new Administrator scans this code with the MAX Admin Client app.',
+    recoveryLinked1: 'The new Admin scans this code with the MAX Admin Client app.',
     recoveryLinked2: 'Enter the recovery code on the phone, or ask the MAXCOM Administrator to approve them.',
     recoveryLinked3: 'The screen goes back to normal once this is done.',
     recoveryUnlinked1: 'Scan this code with the MAX Admin Client app.',
     recoveryUnlinked2: 'Enter the recovery code that was written down on paper at setup.',
-    recoveryUnlinked3: 'That phone becomes the new Administrator of this surau.',
+    recoveryUnlinked3: 'That phone becomes the new Admin of this musalla.',
     recoveryNoCode: 'No recovery code? This MAXCOM must be reinstalled and its data restored from a local backup.',
     recoveryNoCodeMade: 'No recovery code was made for this MAXCOM.',
     recoveryNoCodeContact: 'Please contact your MAXCOM installer.',
@@ -336,7 +348,7 @@ export const STRINGS: Record<Lang, Record<string, string>> = {
     netOkHint: 'Scan the enrolment code again in the MAX Admin Client app.',
     netIsolation: 'Possible cause: guest Wi-Fi or client isolation',
     netIsolation1: 'Make sure the phone is on the same Wi-Fi as this MAXCOM (not the guest Wi-Fi).',
-    netIsolation2: 'Turn off "client isolation" or "AP isolation" on the surau Wi-Fi router.',
+    netIsolation2: 'Turn off "client isolation" or "AP isolation" on the musalla Wi-Fi router.',
     netUnlinkedHint: 'This MAXCOM is not linked to the cloud, so the phone can only reach it over the same network.',
     netProbeTitle: 'Test the connection from a phone',
     netProbeHint: 'Scan with the MAX Admin Client app. If the phone gets through, the Phone row turns green.',
@@ -406,6 +418,9 @@ export const STRINGS: Record<Lang, Record<string, string>> = {
     batal: 'ملغى',
     today: 'اليوم',
     daysLeftWord: 'أيام متبقية',
+    daysLeftOne: 'يوم متبقٍّ',
+    daysLeftTwo: 'يومان متبقيان',
+    daysLeftMany: 'يومًا متبقيًا',
     hadis: 'حديث',
     bahagian: 'الجزء',
     daripada: 'من',
@@ -429,8 +444,10 @@ export const STRINGS: Record<Lang, Record<string, string>> = {
     yesterdayWord: 'أمس',
     tickerCap: 'إشعار',
     timesWord: 'مرة',
+    timesTwo: 'مرتان',
+    timesFew: 'مرات',
     pairTitle: 'اربط شاشة التلفاز هذه',
-    // The app's menu path is a value here ({path}, PAIR_MENU_PATH in i18n-box.ts), set left to right.
+    // The app's menu path is a value here ({path}, PAIR_MENU_PATH in i18n-box.ts), in the app's Arabic words.
     pairInstruction: 'افتح تطبيق MAX Admin Client، واختر {path}، ثم أدخل هذا الرمز',
     pairExpiresIn: 'ينتهي الرمز بعد {mmss}',
     pairRenewing: 'جارٍ طلب رمز جديد…',
@@ -438,9 +455,10 @@ export const STRINGS: Record<Lang, Record<string, string>> = {
     pairRetrying: 'تتم إعادة المحاولة تلقائيًا',
     pairDone: 'تم ربط الشاشة',
     pairBadge: 'لم تُربط بعد',
-    liveNow: 'بث مباشر',
-    liveRunning: 'البث المباشر جارٍ',
+    liveNow: 'LIVE',
+    liveRunning: 'على الهواء',
     liveResuming: 'سيُستأنف البث بعد قليل',
+    liveEnded: 'انتهى البث',
     previewNoContent: 'لا يوجد محتوى لهذه الشاشة بعد',
     setupSub: 'الإعداد الأول',
     boxLangLabel: 'اللغة',
@@ -624,6 +642,34 @@ const MONTHS_LONG: Record<Lang, string[]> = {
   en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
   ar: GREG_MONTH_AR,
 };
+
+/**
+ * The word shown after the day count on the Takwim card, in the form the number needs. Malay has one form; English
+ * has a singular; Arabic has singular (1), dual (2), plural (3 to 10) and accusative singular (11 and up).
+ */
+export function daysLeftLabel(n: number, lang: Lang): string {
+  if (lang === 'ar') {
+    // The noun follows the last part of the number: 100, 101 and 102 take the singular, singular and dual (100 يوم,
+    // 101 يوم, 102 يومان), 3 to 10 the plural, 11 to 99 the accusative singular. Zero reads as a plural.
+    if (n === 0) return t('daysLeftWord', lang);
+    const r = n % 100;
+    if (r === 1 || r === 0) return t('daysLeftOne', lang);
+    if (r === 2) return t('daysLeftTwo', lang);
+    return t(r >= 3 && r <= 10 ? 'daysLeftWord' : 'daysLeftMany', lang);
+  }
+  return t(n === 1 ? 'daysLeftOne' : 'daysLeftWord', lang);
+}
+
+/**
+ * The word after a repeat count ("×N"): Arabic has a dual (2), a plural (3 to 10) and the singular for the rest
+ * (مرة), like `daysLeftLabel`. Malay and English have one form.
+ */
+export function timesLabel(n: number, lang: Lang): string {
+  if (lang !== 'ar') return t('timesWord', lang);
+  const r = n % 100;
+  if (r === 2) return t('timesTwo', lang);
+  return t(r >= 3 && r <= 10 ? 'timesFew' : 'timesWord', lang);
+}
 
 /** The comma between two parts of a line: the Arabic comma in Arabic. */
 export function commaOf(lang: Lang): string {

@@ -19,6 +19,12 @@ object ResumableProtocol {
     const val CHUNK_BYTES = 8L * 1024 * 1024
     val BACKOFF_MS = longArrayOf(5_000, 15_000, 60_000, 300_000)
 
+    /**
+     * Failures in a row (about 26 minutes of waiting) after which one run ends and WorkManager retries later: the
+     * worker's dataSync service may run only 6 hours in 24 on Android 15 and later (audit 2 M10).
+     */
+    const val MAX_FAILS_IN_A_ROW = 8
+
     fun contentRange(from: Long, endExclusive: Long, total: Long) =
         "bytes $from-${endExclusive - 1}/$total"
 
@@ -125,8 +131,8 @@ class ResumableUploader(
         }
 
     /**
-     * Sends [source] from [offset] to the end. Network errors and 5xx wait and probe, without end,
-     * until [shouldStop] says so.
+     * Sends [source] from [offset] to the end. Network errors and 5xx wait and probe until [shouldStop] says so or
+     * [ResumableProtocol.MAX_FAILS_IN_A_ROW] failures came in a row; then the offset reached is returned (a retry).
      */
     fun upload(
         uri: String,
@@ -150,6 +156,7 @@ class ResumableUploader(
             }
             val c = r?.let { ResumableProtocol.classify(it.status, it.rangeHeader, it.body) }
             if (c == null || c is ResumableProtocol.Reply.Retry) {
+                if (attempt + 1 >= ResumableProtocol.MAX_FAILS_IN_A_ROW) return UploadResult.Offset(at)
                 sleep(backoffMs[minOf(attempt++, backoffMs.size - 1)])
                 needProbe = true
                 continue

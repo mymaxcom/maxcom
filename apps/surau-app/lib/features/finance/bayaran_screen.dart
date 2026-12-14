@@ -10,9 +10,11 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/decode_size.dart';
 import '../../app/shell.dart';
 import '../../app/theme.dart';
 import '../../content/asset_picker.dart' show pickImageProvider;
+import '../../content/image_bg.dart' show pictureSize;
 import '../../finance/finance_models.dart';
 import '../../finance/finance_repository.dart';
 import '../../finance/ledger.dart';
@@ -49,8 +51,8 @@ class _BayaranScreenState extends ConsumerState<BayaranScreen> {
   String? _error;
   FinanceEntry? _saved;
 
-  /// Months (`YYYY-MM`) that are closed in the local copy: nothing may be
-  /// dated into them, the box would refuse it after "saved".
+  /// Months (`YYYY-MM`) that are closed in the local copy. An entry may still
+  /// be dated into one: it is kept and marked as added after closing.
   Set<String> _closed = const {};
 
   @override
@@ -116,7 +118,7 @@ class _BayaranScreenState extends ConsumerState<BayaranScreen> {
   int? get _amountSen => parseRm(_amount.text);
 
   /// The date the entry is posted under: the kuliah's day when it falls in
-  /// this or last month (an older month may be closed), else today.
+  /// this or last month and is not still to come, else today.
   String _entryDate() {
     if (!_speaker) return _date ?? _today;
     final k = _kuliah;
@@ -124,19 +126,19 @@ class _BayaranScreenState extends ConsumerState<BayaranScreen> {
     final t = DateTime.parse('${_today}T00:00:00Z');
     final prev = finYmd(DateTime.utc(t.year, t.month - 1, 1)).substring(0, 7);
     return k.date.substring(0, 7).compareTo(prev) >= 0 &&
-            k.date.compareTo(_today) <= 0 &&
-            !_closed.contains(k.date.substring(0, 7))
+            k.date.compareTo(_today) <= 0
         ? k.date
         : _today;
   }
 
-  /// The kuliah's own month is closed, so the payment is dated today.
-  bool get _kuliahMonthClosed {
+  /// The month the payment is posted in is closed: it is kept and marked as
+  /// added after closing.
+  bool get _postedMonthClosed => _closed.contains(_entryDate().substring(0, 7));
+
+  /// The kuliah is still to come: the payment is posted today.
+  bool get _kuliahComing {
     final k = _kuliah;
-    return _speaker &&
-        k != null &&
-        _entryDate() != k.date &&
-        _closed.contains(k.date.substring(0, 7));
+    return _speaker && k != null && k.date.compareTo(_today) > 0;
   }
 
   bool _canReview(String? fundId, String? perihalId) {
@@ -144,7 +146,6 @@ class _BayaranScreenState extends ConsumerState<BayaranScreen> {
     if (sen == null || sen <= 0 || fundId == null || perihalId == null) {
       return false;
     }
-    if (_speaker && _kuliah == null) return false;
     if (!_speaker && _payee.text.trim().isEmpty) return false;
     if (_method != 'tunai' && _reference.text.trim().length < 3) return false;
     return true;
@@ -186,7 +187,8 @@ class _BayaranScreenState extends ConsumerState<BayaranScreen> {
           (s.finKuliahLabel, _kuliah!.title),
         ] else ...[
           (s.finPerihal, perihalLabel),
-          (s.finPayee, _payee.text.trim()),
+          if (!_speaker || _payee.text.trim().isNotEmpty)
+            (s.finPayee, _payee.text.trim()),
         ],
         (s.finPayMethod, finMethodLabel(s, _method)),
         (s.finAmount, formatRm(sen)),
@@ -223,10 +225,12 @@ class _BayaranScreenState extends ConsumerState<BayaranScreen> {
         'amountSen': sen,
         'method': _method,
         if (_method != 'tunai') 'reference': _reference.text.trim(),
-        if (_speaker) 'kuliahId': _kuliah!.kuliahId,
-        if (_speaker) 'penceramahId': _kuliah!.penceramahId,
-        if (_speaker) 'penceramahName': _kuliah!.penceramahName,
-        if (!_speaker) 'payee': _payee.text.trim(),
+        if (_speaker && _kuliah != null) 'kuliahId': _kuliah!.kuliahId,
+        if (_speaker && _kuliah != null) 'penceramahId': _kuliah!.penceramahId,
+        if (_speaker && _kuliah != null)
+          'penceramahName': _kuliah!.penceramahName,
+        if ((!_speaker || _kuliah == null) && _payee.text.trim().isNotEmpty)
+          'payee': _payee.text.trim(),
         if (_note.text.trim().isNotEmpty) 'note': _note.text.trim(),
       };
       final saved = await repo.appendPayment(input, photo: _photo);
@@ -289,7 +293,7 @@ class _BayaranScreenState extends ConsumerState<BayaranScreen> {
         ? speakerPerihal?.id
         : (_perihalId ?? (other.isEmpty ? null : other.first.id));
     final sen = _amountSen;
-    final balance = summary?.funds
+    final balance = [...?summary?.funds, ...?summary?.archived]
         .where((f) => f.fund.id == fundId)
         .map((f) => f.balanceSen)
         .firstOrNull;
@@ -364,12 +368,12 @@ class _BayaranScreenState extends ConsumerState<BayaranScreen> {
                                   tone: FinTone.gold,
                                 ),
                               ),
-                            if (_kuliahMonthClosed)
+                            if (_kuliahComing)
                               Padding(
                                 padding: const EdgeInsets.only(top: 8),
                                 child: FinInfoBox(
-                                  key: const Key('fin-closed-month-note'),
-                                  text: s.ra3ClosedMonthToday,
+                                  key: const Key('fin-kuliah-coming'),
+                                  text: s.finKuliahComingNote,
                                   tone: FinTone.gold,
                                 ),
                               ),
@@ -384,6 +388,18 @@ class _BayaranScreenState extends ConsumerState<BayaranScreen> {
                                 ),
                               ),
                           ],
+                        ),
+                      ),
+                    if (k == null)
+                      FinField(
+                        label: s.finPayee,
+                        trailing: s.finOptional,
+                        help: s.finNoKuliahHelp,
+                        child: TextField(
+                          key: const Key('fin-payee'),
+                          controller: _payee,
+                          inputFormatters: finTextFormatters(80),
+                          onChanged: (_) => setState(() {}),
                         ),
                       ),
                     if (speakerPerihal == null && outPerihal.isNotEmpty)
@@ -426,8 +442,6 @@ class _BayaranScreenState extends ConsumerState<BayaranScreen> {
                             initialDate: DateTime.parse(_date ?? today),
                             firstDate: DateTime(t.year, t.month - 1, 1),
                             lastDate: DateTime(t.year, t.month, t.day),
-                            selectableDayPredicate: (d) =>
-                                !_closed.contains(finYmd(d).substring(0, 7)),
                           );
                           if (picked != null) {
                             setState(() => _date = finYmd(picked));
@@ -447,6 +461,16 @@ class _BayaranScreenState extends ConsumerState<BayaranScreen> {
                       ),
                     ),
                   ],
+                  if (_postedMonthClosed)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: FinInfoBox(
+                        key: const Key('fin-closed-month-note'),
+                        text: s.finClosedMonthLateNote,
+                        icon: Icons.info_outline_rounded,
+                        tone: FinTone.gold,
+                      ),
+                    ),
                   FinField(
                     label: s.finAmount,
                     help: _speaker && _suggestedSen != null
@@ -499,8 +523,7 @@ class _BayaranScreenState extends ConsumerState<BayaranScreen> {
                       children: [
                         funds.isEmpty
                             ? Text(s.finNoFunds)
-                            : FinChips<String>(
-                                items: [for (final f in funds) (f.id, f.name)],
+                            : FinFundChips(
                                 value: fundId,
                                 onChanged: (v) => setState(() {
                                   _fundId = v;
@@ -512,9 +535,9 @@ class _BayaranScreenState extends ConsumerState<BayaranScreen> {
                             padding: const EdgeInsets.only(top: 8),
                             child: Text(
                               s.finBalanceAfter(
-                                funds
-                                    .where((f) => f.id == fundId)
-                                    .map((f) => f.name)
+                                [...?summary?.funds, ...?summary?.archived]
+                                    .where((f) => f.fund.id == fundId)
+                                    .map((f) => f.fund.name)
                                     .first,
                                 finLtr(s, formatRm(balance)),
                                 finLtr(s, formatRm(after)),
@@ -625,6 +648,8 @@ class _BayaranScreenState extends ConsumerState<BayaranScreen> {
                   width: 56,
                   height: 56,
                   fit: BoxFit.cover,
+                  // Only the thumbnail is decoded small; the bytes sent are the photo as prepared.
+                  cacheWidth: coverDecodePx(context, const Size(56, 56), pictureSize(photo)),
                 ),
               ),
               const SizedBox(width: 12),

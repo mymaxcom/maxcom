@@ -309,7 +309,7 @@ describe('done, set-private and the quota counter', () => {
 });
 
 describe('on a box', () => {
-  it('the box-leg routes exist in the table but answer 404; the catch-up routes answer on the box (2026.11.13)', async () => {
+  it('the old box-leg routes are gone and answer 404; the catch-up routes answer on the box (2026.11.13)', async () => {
     const app = buildApp(':memory:');
     closers.push(() => app.close());
     const admin = await loginAs(app, 'admin');

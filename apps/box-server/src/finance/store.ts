@@ -209,9 +209,7 @@ export function putFundIn(db: DatabaseSync, id: string, input: unknown, actor: s
       if (f.id !== id && nameKey(f.name) === nameKey(body.name)) throw new FinanceError(409, 'name_taken');
     }
   }
-  if (!trusted && body.archivedAt !== null && (before === null || before.archivedAt === null) && fundBalance(db, id, surauId) !== 0) {
-    throw new FinanceError(409, 'balance_not_zero');
-  }
+  // a tabung is archived at any balance: the money stays on it and every figure still counts it
   const now = new Date().toISOString();
   const editedAt = meta?.editedAt ?? now;
   const next: Fund = {
@@ -420,11 +418,6 @@ export function monthReportJson(db: DatabaseSync, ym: string, surauId: string): 
   return r !== undefined && typeof r.report_json === 'string' ? r.report_json : null;
 }
 
-/** True when a month after `ym` is closed (months close and reopen in order on this side). */
-function laterMonthClosed(db: DatabaseSync, ym: string, surauId: string): boolean {
-  return db.prepare("SELECT 1 AS ok FROM finance_months WHERE surau_id = ? AND ym > ? AND status = 'closed' LIMIT 1").get(surauId, ym) !== undefined;
-}
-
 export interface MonthCtx {
   now: Date;
   role: 'box' | 'cloud';
@@ -447,16 +440,7 @@ export function putMonthIn(
   const cur = db.prepare('SELECT * FROM finance_months WHERE surau_id = ? AND ym = ?').get(surauId, ym);
   const before = cur === undefined ? null : monthOf(cur);
   if ((before?.status ?? 'open') === status) return before ?? { ym, status: 'open', closedAt: null, closedBy: null, report: null };
-  if (status === 'open' && meta?.trusted !== true && laterMonthClosed(db, ym, surauId)) {
-    throw new FinanceError(409, 'later_month_closed', ['Bulan terkemudian sudah dimuktamadkan: buka semula bulan itu dahulu']);
-  }
-  if (status === 'closed' && meta?.trusted !== true) {
-    const start = `${ym}-01`;
-    const earlier = db.prepare('SELECT DISTINCT substr(entry_date, 1, 7) AS m FROM finance_entries WHERE surau_id = ? AND entry_date < ?').all(surauId, start);
-    for (const e of earlier) {
-      if (!isMonthClosed(db, String(e.m), surauId)) throw new FinanceError(409, 'month_order', ['close the earlier month first']);
-    }
-  }
+  // months close and reopen in any order
   const nowIso = ctx.now.toISOString();
   const editedAt = meta?.editedAt ?? nowIso;
   const rev = revOf(editedAt, meta);
@@ -526,7 +510,6 @@ export function appendEntryIn(
   const fund = (id: string): Fund => {
     const f = getFund(db, id, surauId);
     if (f === null) throw new FinanceError(400, 'invalid', ['unknown tabung']);
-    if (f.archivedAt !== null) throw new FinanceError(409, 'fund_archived');
     return f;
   };
 
@@ -540,17 +523,7 @@ export function appendEntryIn(
     const orig = entryRow(db, i.correctsId!, surauId);
     if (orig === null || orig.kind === 'adjust') throw new FinanceError(400, 'invalid', ['a correction must point at an original entry']);
     fundId = orig.fundId;
-    // a correction is dated on or after the day of the entry it corrects
-    if (i.entryDate < orig.entryDate) {
-      throw new FinanceError(409, 'correction_before_original', ['Pembetulan tidak boleh bertarikh sebelum catatan asal']);
-    }
-    // an amount or void correction changes what the original's tabung holds: not once that tabung is archived
-    if (i.correctionKind === 'amount' || i.correctionKind === 'void') {
-      const atFund = getEntry(db, orig.id, surauId)?.effective.effFundId ?? orig.fundId;
-      if (getFund(db, atFund, surauId)?.archivedAt != null) {
-        throw new FinanceError(409, 'fund_archived', ['Tabung catatan asal sudah diarkibkan']);
-      }
-    }
+    // a correction may be dated before its original: it takes effect from the day of the original (see `effective`)
     if (i.correctionKind === 'amount' && orig.kind !== 'opening' && i.amountSen <= 0) {
       throw new FinanceError(400, 'invalid', ['amountSen must be more than 0']);
     }
@@ -559,8 +532,6 @@ export function appendEntryIn(
       throw new FinanceError(409, 'already_voided', ['Catatan ini sudah dibatalkan']);
     }
     if (i.correctionKind === 'fund') {
-      // an opening balance stays in its tabung: moving it would let a second one be entered in the first
-      if (orig.kind === 'opening') throw new FinanceError(409, 'opening_fund_fixed', ['Baki awal tidak boleh dipindahkan ke tabung lain']);
       fund(i.toFundId!);
       const eff = getEntry(db, orig.id, surauId)?.effective;
       if (eff !== undefined && eff.effFundId === i.toFundId) throw new FinanceError(400, 'invalid', ['the entry is already in that tabung']);
@@ -568,26 +539,21 @@ export function appendEntryIn(
     perihalId = null;
   } else {
     fund(i.fundId);
-    if (i.kind === 'opening') {
-      // one opening balance per tabung: a second setup run must not double it (a cancelled one may be entered again)
-      for (const r of db.prepare("SELECT id FROM finance_entries WHERE surau_id = ? AND kind = 'opening' AND fund_id = ?").all(surauId, i.fundId)) {
-        if (getEntry(db, String(r.id), surauId)?.effective.voided !== true) throw new FinanceError(409, 'opening_exists', ['Baki awal tabung ini sudah ada']);
-      }
-    }
+    // a second opening balance in a tabung is kept: balances and reports add both, and a retry of the same id stays a no-op above
     if (i.kind === 'in' || i.kind === 'out') {
       const p = getPerihal(db, i.perihalId!, surauId);
       if (p === null) throw new FinanceError(400, 'invalid', ['unknown perihal']);
-      if (p.archivedAt !== null) throw new FinanceError(409, 'perihal_archived');
       if (p.direction !== i.kind) throw new FinanceError(400, 'invalid', ['perihal is for the other direction']);
       if (p.system === 'penceramah') {
         if (i.kind !== 'out') throw new FinanceError(400, 'invalid', ['penceramah is a payment perihal']);
-        if (i.kuliahId === null) throw new FinanceError(400, 'invalid', ['a penceramah payment needs a kuliah']);
-        const k = getItem(db, 'kuliah', i.kuliahId, surauId);
-        if (k === null) throw new FinanceError(404, 'kuliah_unknown');
-        if (k.date > todayKl) throw new FinanceError(409, 'kuliah_future');
-        kuliahId = k.id;
-        penceramahId = k.penceramahId;
-        penceramahName = getItem(db, 'penceramah', k.penceramahId, surauId)?.name ?? null;
+        // a kuliah is optional, and may be one that is still to come
+        if (i.kuliahId !== null) {
+          const k = getItem(db, 'kuliah', i.kuliahId, surauId);
+          if (k === null) throw new FinanceError(404, 'kuliah_unknown');
+          kuliahId = k.id;
+          penceramahId = k.penceramahId;
+          penceramahName = getItem(db, 'penceramah', k.penceramahId, surauId)?.name ?? null;
+        }
       } else if (i.kuliahId !== null) {
         throw new FinanceError(400, 'invalid', ['only a penceramah payment is linked to a kuliah']);
       }
@@ -602,11 +568,6 @@ export function appendEntryIn(
       }
     }
     if (errs.length > 0) throw new FinanceError(400, 'counter_unknown', errs);
-  }
-
-  if (isMonthClosed(db, i.entryDate.slice(0, 7), surauId)) throw new FinanceError(409, 'month_closed');
-  if (laterMonthClosed(db, i.entryDate.slice(0, 7), surauId)) {
-    throw new FinanceError(409, 'later_month_closed', ['Bulan selepas ini sudah dimuktamadkan']);
   }
 
   const nowIso = ctx.now.toISOString();
@@ -627,8 +588,24 @@ export function appendEntryIn(
   );
   const saved = entryRow(db, i.id, surauId)!;
   logChange(db, actor, 'finance:entry', i.id, undefined, saved, meta, surauId);
+  noteLateEntry(db, actor, saved, meta, surauId);
   bumpVersion(db, surauId);
   return saved;
+}
+
+/**
+ * An entry or correction dated in a month that is closed is kept, and the month says so beside its saved report
+ * (the report itself is never rewritten). A later closed month is told too: its saved opening no longer matches
+ * the ledger. The note carries no op id: the entry's own history row has it.
+ */
+function noteLateEntry(db: DatabaseSync, actor: string, e: FinanceEntry, meta: ChangeMeta | undefined, surauId: string): void {
+  const from = e.entryDate.slice(0, 7);
+  const lateMeta = meta === undefined ? undefined : (({ opId: _op, ...rest }) => rest)(meta);
+  const closed = db.prepare("SELECT ym FROM finance_months WHERE surau_id = ? AND status = 'closed' AND ym >= ? ORDER BY ym").all(surauId, from);
+  for (const m of closed) {
+    const ym = String(m.ym);
+    logChange(db, actor, 'finance:month', ym, undefined, { ym, lateEntry: { id: e.id, amountSen: e.amountSen } }, lateMeta, surauId);
+  }
 }
 
 const USER_PREFIX = /^user:/;
@@ -701,12 +678,7 @@ export function insertReplicatedEntry(
   const saved = entryRow(db, i.id, surauId)!;
   logChange(db, actor, 'finance:entry', i.id, undefined, saved, meta, surauId);
   // The entry exists on the other side, so it is kept even when its month was closed here; the month says so.
-  const ym = i.entryDate.slice(0, 7);
-  if (isMonthClosed(db, ym, surauId)) {
-    const { opId: _op, ...lateMeta } = meta;
-    void _op;
-    logChange(db, actor, 'finance:month', ym, undefined, { ym, lateEntry: { id: i.id, amountSen: i.amountSen } }, lateMeta, surauId);
-  }
+  noteLateEntry(db, actor, saved, meta, surauId);
   bumpVersion(db, surauId);
   return saved;
 }

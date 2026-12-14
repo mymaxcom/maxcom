@@ -159,7 +159,7 @@ function Compare-Manifests {
 
 function Get-BoxIdFromKey([string]$Root) {
   $bytes = [System.IO.File]::ReadAllBytes((Join-Path $Root 'secret\box.key'))
-  if ($bytes.Length -ne 32) { throw 'GAGAL: secret\box.key bukan 32 bait: sumber ini bukan data kotak yang sah' }
+  if ($bytes.Length -ne 32) { throw 'GAGAL: secret\box.key bukan 32 bait: sumber ini bukan data MAXCOM yang sah' }
   $sha = [System.Security.Cryptography.SHA256]::Create()
   try { $hex = ([BitConverter]::ToString($sha.ComputeHash($bytes))).Replace('-', '').ToLowerInvariant() } finally { $sha.Dispose() }
   return $hex.Substring(0, 16)
@@ -312,19 +312,19 @@ try {
   }
   if (-not $SkipAcl -and -not $DryRun -and -not (Test-MaxcomElevated)) { throw 'GAGAL: perlukan Run as administrator untuk menetapkan kebenaran folder data' }
   $boxId = Get-BoxIdFromKey $src
-  Write-Host "OK semakan sumber: $($scan.Count) fail, $([math]::Ceiling($scan.Size / 1MB)) MB, kotak $boxId"
+  Write-Host "OK semakan sumber: $($scan.Count) fail, $([math]::Ceiling($scan.Size / 1MB)) MB, Box $boxId"
 
   # ---- 2. Find the running box --------------------------------------------------------------
   $running = Get-BoxProcesses $Port
   if ($null -eq $running) {
-    Write-Host "OK port $Port tiada pendengar: kotak lama sudah dihentikan"
+    Write-Host "OK port $Port tiada pendengar: MAXCOM lama sudah dihentikan"
   } else {
     $o = $running.Owner
     Write-Host "Proses yang mendengar pada port $Port : PID $($o.Pid), $($o.Name), mula $($o.StartTime)"
     Write-Host "  arahan: $($o.CommandLine)"
     foreach ($k in $running.Children) { Write-Host "  anak: PID $($k.Pid), $($k.Name)" }
     if (-not $running.IsBox) {
-      throw "GAGAL: proses pada port $Port bukan kotak MAXCOM tangan (node.exe dengan main.ts); ia TIDAK dihentikan. Hentikan atau tukar port sendiri."
+      throw "GAGAL: proses pada port $Port bukan MAXCOM yang dijalankan secara manual (node.exe dengan main.ts); ia TIDAK dihentikan. Hentikan atau tukar port sendiri."
     }
     if ($Yes) {
       if ($StopPid -eq 0) { throw 'GAGAL: dengan -Yes, PID proses yang akan dihentikan mesti diberi sebagai -StopPid' }
@@ -338,7 +338,7 @@ try {
   if ($DryRun) {
     Write-Host "DRYRUN henti: $(if ($null -eq $running) { 'tiada proses' } else { 'PID ' + $running.Owner.Pid })"
     Write-Host "DRYRUN sandaran: $(Join-Path $bak ('pre-install-' + $script:Stamp))"
-    Write-Host "DRYRUN salin: $src -> $dst"
+    Write-Host "DRYRUN salin: $src ke $dst"
     Write-Host 'DRYRUN semak: sha256 setiap fail, PRAGMA integrity_check, sumber tidak berubah'
     Write-Host "BOXID $boxId"
     Write-Host 'Mod DRYRUN: tiada apa yang diubah.'
@@ -360,7 +360,7 @@ try {
     }
     $alive = @($ids | Where-Object { $null -ne (Get-Process -Id ([int]$_) -ErrorAction SilentlyContinue) })
     if ($alive.Count -gt 0) { throw "GAGAL: proses belum berhenti: $($alive -join ', ')" }
-    Write-Host "SET henti kotak lama: PID $($ids -join ', ')"
+    Write-Host "SET henti MAXCOM lama: PID $($ids -join ', ')"
   }
   Wait-DatabaseQuiet $src $Port
 
@@ -424,8 +424,8 @@ try {
   Write-Host "BOXID $boxId"
   Write-Host 'Penghijrahan data selesai.'
   Write-Host "Sandaran sebelum pemasangan: $backupDir"
-  Write-Host 'PENTING: jangan hidupkan kotak lama lagi selagi kotak yang dipasang berjalan (kunci penyelarasan yang sama di dua tempat kelihatan seperti kotak yang disalin).'
-  Write-Host 'Pemboleh ubah persekitaran yang digunakan kotak lama TIDAK dibawa (ia tiada dalam folder data): beri kepada pemasangan (-CloudUrl) atau edit box-config.json.'
+  Write-Host 'PENTING: jangan hidupkan MAXCOM lama lagi selagi MAXCOM yang dipasang berjalan (kunci penyelarasan yang sama di dua tempat kelihatan seperti MAXCOM yang disalin).'
+  Write-Host 'Pemboleh ubah persekitaran yang digunakan MAXCOM lama TIDAK dibawa (ia tiada dalam folder data): beri kepada pemasangan (-CloudUrl) atau edit box-config.json.'
   exit 0
 } catch {
   $msg = $_.Exception.Message
@@ -440,7 +440,7 @@ try {
       Write-Host "GAGAL: folder data sasaran tidak dapat dinamakan semula: $($_.Exception.Message)"
     }
   }
-  Write-Host 'Folder sumber tidak diubah. Kotak lama boleh dihidupkan dengan tangan seperti biasa.'
-  if ($script:BoxStopped) { Write-Host 'Kotak lama sudah dihentikan oleh skrip ini.' }
+  Write-Host 'Folder sumber tidak diubah. MAXCOM lama boleh dihidupkan secara manual seperti biasa.'
+  if ($script:BoxStopped) { Write-Host 'MAXCOM lama sudah dihentikan oleh skrip ini.' }
   exit 1
 }

@@ -148,7 +148,8 @@ class FinanceLocal {
   }) async {
     final entries = await allEntries();
     final funds = await this.funds();
-    final bal = balances(entries, funds);
+    final everyFund = await this.funds(includeArchived: true);
+    final bal = balances(entries, everyFund);
     final ym = todayKl.substring(0, 7);
     // "Masuk / Keluar bulan ini" are the monthly report's own figures (as
     // first posted; the report's corrections column carries the changes), so
@@ -166,6 +167,10 @@ class FinanceLocal {
     ).totals;
     return FinanceSummary(
       funds: [for (final f in funds) FundBalance(f, bal[f.id] ?? 0)],
+      archived: [
+        for (final f in everyFund)
+          if (f.archived && (bal[f.id] ?? 0) != 0) FundBalance(f, bal[f.id]!),
+      ],
       ym: ym,
       monthStatus: await monthStatus(ym),
       monthInSen: month.inSen,

@@ -22,9 +22,8 @@ import { YOUTUBE_AT_BOX_MSG } from './youtubeBoxCloud.ts';
  *    resumable session and hands the session address to that one device; the device PUTs the bytes straight to Google.
  *    No Google token ever leaves the box and the session address is never stored, logged or put in `change_log`. On
  *    the cloud there is no service, so `begin` answers 409 `youtube_at_box`.
- *  - for a box that has not updated since before 2026.11.13 (site identity): `POST /api/cloud/youtube/broadcast`,
- *    `POST /api/cloud/youtube/complete`, `GET /api/cloud/youtube/status`. The cloud serves no broadcast now: each
- *    answers 409 `youtube_at_box`, which that box shows as a refusal to start a YouTube live.
+ *  - the routes of a box from before 2026.11.13 (`/api/cloud/youtube/broadcast`, `/complete`, `/status`) were removed in
+ *    2026.12.1: such a box gets 404.
  *
  * Every route has a row in `ROUTE_PERMISSIONS`. A device session on a site route (and the reverse) gets 404 / 403.
  */
@@ -340,6 +339,36 @@ function claimUpload(a: {
   return { ok: true, superseded };
 }
 
+/**
+ * Is `videoId` a broadcast of the live `sessionId`? Only asked for a live this box has on record (`live_sessions`): its
+ * list, or the history row the box wrote when it made the broadcast for that live. A live with no record here (an older
+ * row, a browser's own recording id, the cloud) answers true: the surau-wide rule above is all there is to check.
+ */
+function ownBroadcast(db: DatabaseSync, surauId: string, sessionId: string, videoId: string): boolean {
+  let row: { broadcast_ids_json?: unknown } | undefined;
+  try {
+    row = db.prepare('SELECT broadcast_ids_json FROM live_sessions WHERE surau_id = ? AND id = ?').get(surauId, sessionId) as typeof row;
+  } catch {
+    // no such table (a database before the record of the lives)
+    return true;
+  }
+  if (row === undefined) return true;
+  try {
+    const ids: unknown = JSON.parse(String(row.broadcast_ids_json));
+    if (Array.isArray(ids) && ids.includes(videoId)) return true;
+  } catch {
+    /* a damaged list: the history decides */
+  }
+  const made = db.prepare("SELECT after_json AS j FROM change_log WHERE surau_id = ? AND entity = 'youtube/broadcast' AND entity_id = ?").all(surauId, videoId) as Array<{ j: unknown }>;
+  return made.some((m) => {
+    try {
+      return (JSON.parse(String(m.j)) as { sessionId?: unknown }).sessionId === sessionId;
+    } catch {
+      return false;
+    }
+  });
+}
+
 // ---- routes -----------------------------------------------------------------------------------------------
 
 export function registerYoutubeCloudRoutes(
@@ -386,18 +415,8 @@ export function registerYoutubeCloudRoutes(
     app.addHook('onClose', async () => clearInterval(timer));
   }
 
-  // ---- the old box leg: refused ------------------------------------------------------------------------------
-
-  // A box from before 2026.11.13 asks the cloud for its YouTube live. The cloud holds no sign-in, so it never serves
-  // one: a clear refusal code, never a served broadcast. A device session does not know these routes (404).
-  const oldBoxLeg = async (request: FastifyRequest, reply: FastifyReply): Promise<FastifyReply> => {
-    const site = siteOnly(request, reply);
-    if (site === null) return reply;
-    return reply.code(409).header('Cache-Control', 'no-store').send({ errors: [YOUTUBE_AT_BOX_MSG], code: 'youtube_at_box' });
-  };
-  app.post('/api/cloud/youtube/broadcast', gate, oldBoxLeg);
-  app.post('/api/cloud/youtube/complete', gate, oldBoxLeg);
-  app.get('/api/cloud/youtube/status', gate, oldBoxLeg);
+  // N9: the routes of a box from before 2026.11.13 (`/api/cloud/youtube/broadcast`, `/complete`, `/status`) are gone: such a
+  // box has been out of date for a long time and gets the common 404; the cloud never served a broadcast from them.
 
   // ---- the catch-up upload -----------------------------------------------------------------------------
 
@@ -428,6 +447,9 @@ export function registerYoutubeCloudRoutes(
     if (replace !== null && db.prepare("SELECT 1 AS x FROM change_log WHERE surau_id = ? AND entity = 'youtube/broadcast' AND entity_id = ?").get(surauId, replace) === undefined) {
       return reply.code(400).send({ errors: [MSG.unknownLive], code: 'unknown_live_video' });
     }
+    // a live this box has on record replaces only one of its own broadcasts. The link of an earlier live (a phone that
+    // showed the wrong one) is dropped, never refused: the recording still goes up and the earlier video stays as it is.
+    const replaceOwn = replace !== null && sessionId !== null && !ownBroadcast(db, surauId, sessionId as string, replace) ? null : replace;
     const meta = metaFor(db, kuliahId as string | null, now(), surauId);
     if (meta === 'not_found') return reply.code(404).send({ errors: ['Kuliah tidak ditemui'], code: 'kuliah_not_found' });
 
@@ -442,7 +464,7 @@ export function registerYoutubeCloudRoutes(
     let claim: Claim;
     db.exec('BEGIN IMMEDIATE');
     try {
-      claim = claimUpload({ db, role: deps.role, yt, surauId, deviceId, uploadId, kuliahId: kuliahId as string | null, bytes, replace, sessionId: sessionId as string | null, t0, now, reply });
+      claim = claimUpload({ db, role: deps.role, yt, surauId, deviceId, uploadId, kuliahId: kuliahId as string | null, bytes, replace: replaceOwn, sessionId: sessionId as string | null, t0, now, reply });
       db.exec(claim.ok ? 'COMMIT' : 'ROLLBACK');
     } catch (error) {
       db.exec('ROLLBACK');
@@ -454,7 +476,7 @@ export function registerYoutubeCloudRoutes(
     try {
       const session = await yt.createResumableUpload({ ...meta, title }, getSettings(db, surauId).liveYoutube.privacy, bytes);
       // the history knows who and how much, never the session address
-      logChange(db, actorOf(request), 'youtube/upload', uploadId, null, { uploadId, kuliahId: kuliahId as string | null, deviceId, bytes, ...(sessionId !== null ? { sessionId } : {}) }, { deviceId }, surauId);
+      logChange(db, actorOf(request), 'youtube/upload', uploadId, null, { uploadId, kuliahId: kuliahId as string | null, deviceId, bytes, ...(sessionId !== null ? { sessionId } : {}), ...(replaceOwn !== replace ? { replaceNotOwn: replace } : {}) }, { deviceId }, surauId);
       return reply.send({ uploadId, uploadUri: session.uploadUri, expiresAt: session.expiresAt, title });
     } catch (error) {
       // Google refused: the claim is released, so the live is free for this or another device at once

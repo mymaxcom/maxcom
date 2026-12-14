@@ -23,6 +23,7 @@ import '../../finance/ledger.dart';
 import '../../ops/fleet/surau_header.dart';
 import '../../ops/ops_build.dart';
 import '../../store/local_store.dart';
+import '../../sync/camera_relay_seal.dart' show RelaySigner;
 import '../../sync/live_only.dart';
 import '../../sync/sync_engine.dart';
 import 'read_cache.dart';
@@ -80,6 +81,7 @@ class BoxGateway {
     this.store,
     this.engine,
     this.actingSurau,
+    this.relaySigner,
   }) : client = forActingSurau(client, actingSurau),
        _cacheEpoch = cache.epoch;
 
@@ -90,6 +92,9 @@ class BoxGateway {
 
   /// The surau id this gateway acts for, ops build only; null otherwise.
   final String? actingSurau;
+
+  /// This phone's device id and key: a change relayed through the cloud is signed with them. Null: none is sent.
+  final RelaySigner? relaySigner;
 
   final BoxClient client;
   final String token;
@@ -283,8 +288,8 @@ class BoxGateway {
     return _send('POST', path, (c, t) => c.postRaw(path, bytes, contentType, token: t));
   }
 
-  Future<void> delete(String path) async {
-    if (_offlineFirst) {
+  Future<void> delete(String path, {Object? body}) async {
+    if (_offlineFirst && body == null) {
       final m = _contentItem.firstMatch(path);
       if (m != null) {
         await engine!.enqueue(
@@ -295,7 +300,7 @@ class BoxGateway {
         return;
       }
     }
-    return _send('DELETE', path, (c, t) => c.delete(path, token: t));
+    return _send('DELETE', path, (c, t) => c.delete(path, token: t, json: body));
   }
 
   /// A write that goes to the network, sent with a client and its token.

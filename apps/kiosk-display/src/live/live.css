@@ -87,10 +87,10 @@
 .stage[data-dim='true'] .live--blurred .live__veil { background: var(--live-veil-dim); }
 
 /* ---- The live screen ----------------------------------------------------------------------------------------
-   Two layouts, chosen by the theme (`data-live-layout` on the stage, themes/index.ts). Framed (the default of this
-   file): the video frame top-left, one side column to its right (brand, compact clock, next-prayer chip), the kuliah
-   strip under the frame. Full (Default, Creative): the video is the whole stage and the brand, the clock, the chip and
-   the strip sit over it on their own pills. The chip and the clock are never over a framed video (spec 6.12.6).
+   Two layouts (`data-live-layout` on the stage, themes/index.ts). Full, worn by every built-in theme: the video is the
+   whole stage and the brand, the clock, the chip and the strip sit over it on their own plates. Framed (first in this
+   file), for the uploaded themes made on it: the video frame top-left, one side column to its right (brand, compact
+   clock, next-prayer chip), the kuliah strip under the frame.
    The app's .live element takes the same box from the same custom properties either way. */
 .screen--live {
   display: grid;
@@ -189,8 +189,27 @@
   display: flex;
 }
 
-/* ---- Full-screen layout: the video is the stage; brand, clock, chip and strip are pills over it ---- */
-.stage[data-live-layout='full'] {
+/* ---- Full-screen layout: the video is the stage; brand, clock, chip and strip are a thin layer over it ----
+   What every theme shares is where the pieces sit: one block along the top edge (the brand at the inline start; the clock
+   at the inline end with the chip under it) and one along the foot (the strip). The middle of the picture and the inline
+   end above the strip stay free: a second picture of 26rem by 14.6rem fits there under the chip. Every piece has a solid
+   ground: the picture is often a white slide, and its words must never show through the name, the clock or the strip.
+   A theme sets these and dresses the pieces, it never moves them:
+     --live-edge-x, --live-edge-top, --live-edge-bottom   distance of the pieces from the picture's edges (TV overscan)
+     --live-stack-gap    between the clock and the chip under it
+     --live-plate        the ground of the brand and the clock
+     --live-name-fs, --live-name-ls   size and tracking of a short surau name (the steps below scale them) */
+.stage {
+  --live-edge-x: 2.5rem;
+  --live-edge-top: 1.9rem;
+  --live-edge-bottom: 2.083rem;
+  --live-stack-gap: 0.7rem;
+  --live-plate: rgb(var(--glass-rgb));
+  --live-name-fs: 1.35rem;
+  --live-name-ls: 0.16em;
+}
+/* (data-kind is on every stage: named here so these win over the framed sizes a theme sets for the packs on it) */
+.stage[data-kind][data-live-layout='full'] {
   --live-pad-top: 0rem;
   --live-pad-x: 0rem;
   --live-pad-bottom: 0rem;
@@ -199,63 +218,125 @@
   --live-frame-radius: 0;
   --live-frame-ring: transparent;
 }
-.stage[data-live-layout='full'] .screen--live { display: block; padding: 0; }
-.stage[data-live-layout='full'] .live-screen__frame { position: absolute; inset: 0; box-shadow: none; border-radius: 0; }
-.stage[data-live-layout='full'] .live-screen__side { display: contents; }
-.stage[data-live-layout='full'] .live-screen__ident {
+.stage[data-kind][data-live-layout='full'] .screen--live { display: block; padding: 0; }
+.stage[data-kind][data-live-layout='full'] .live-screen__frame { position: absolute; inset: 0; box-shadow: none; border-radius: 0; }
+.stage[data-kind][data-live-layout='full'] .live-screen__side {
   position: absolute;
-  inset-inline-start: 2.5rem;
-  top: 2.083rem;
+  top: var(--live-edge-top);
+  inset-inline-start: var(--live-edge-x);
+  inset-inline-end: var(--live-edge-x);
   z-index: 2;
-  max-width: 36rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  grid-template-areas:
+    'brand time'
+    'brand next';
+  column-gap: 2rem;
+  row-gap: var(--live-stack-gap);
+  align-items: start;
+  justify-items: end;
+  text-shadow: none;
+}
+.stage[data-kind][data-live-layout='full'] .live-screen__ident {
+  grid-area: brand;
+  justify-self: start;
+  max-width: 48rem;
+  min-height: 4.8rem;
   flex-wrap: nowrap;
-  padding: 0.7rem 1.4rem;
-  border-radius: 2.083rem;
-  background: rgb(var(--glass-rgb) / 0.86);
+  gap: 1rem;
+  padding: 0.6rem 0;
+  padding-inline-start: 0.9rem;
+  padding-inline-end: 1.6rem;
+  border-radius: 1.6rem;
+  background: var(--live-plate);
   border: 1px solid rgb(var(--accent-rgb) / 0.35);
+  text-align: start;
 }
-.stage[data-live-layout='full'] .live-screen__ident .brand-name { font-size: 1.25rem; }
-.stage[data-live-layout='full'] .live-screen__ident .ident__logo { height: min(3.2rem, var(--logo-cap, 999rem)); }
-.stage[data-live-layout='full'] .live-screen__time {
-  position: absolute;
-  inset-inline-end: 2.5rem;
-  top: 1.563rem;
-  z-index: 2;
-  padding: 0.3rem 1.5rem 0.5rem;
+.stage[data-kind][data-live-layout='full'] .screen--live .live-screen__ident .ident__logo { height: min(3.4rem, var(--logo-cap, 999rem)); max-width: 12rem; }
+/* The surau name in full: 80 letters take two lines (nameStep.ts counts them), never under 18px on a 1080p TV. */
+.stage[data-kind='live'][data-live-layout='full'] .screen--live .live-screen__ident .brand-name {
+  font-size: max(0.9375rem, calc(var(--live-name-fs) * var(--bn-fk, 1)));
+  letter-spacing: calc(var(--live-name-ls) * var(--bn-lk, 1));
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.live-screen__ident.name-t1 { --bn-lk: 0.7; }
+.live-screen__ident.name-t2 { --bn-fk: 0.96; --bn-lk: 0.45; }
+.live-screen__ident.name-t3 { --bn-fk: 0.92; --bn-lk: 0.3; }
+.live-screen__ident.name-t4 { --bn-fk: 0.88; --bn-lk: 0.2; }
+.live-screen__ident.name-ar { --bn-lk: 0; --bn-fk: 1.2; }
+/* (up to 60 letters: two even lines rather than one long and one word) */
+.stage[data-kind][data-live-layout='full'] .live-screen__ident.name-t3 { max-width: 40rem; }
+.stage[data-kind][data-live-layout='full'] .live-screen__time {
+  grid-area: time;
+  padding: 0.45rem 1.5rem 0.55rem;
   border-radius: 1.354rem;
-  background: rgb(var(--glass-rgb) / 0.86);
+  background: var(--live-plate);
   border: 1px solid rgb(var(--accent-rgb) / 0.35);
 }
-.stage[data-live-layout='full'] .screen--live .live-screen__time .region-clock { flex-direction: row; align-items: baseline; gap: 0.5rem; }
-.stage[data-live-layout='full'] .screen--live .live-screen__time .clock--compact .hm { font-size: 4.375rem; }
-.stage[data-live-layout='full'] .screen--live .live-screen__time .clock--compact small { margin-inline-start: 0.2rem; }
-.stage[data-live-layout='full'] .screen--live .next--chip {
-  position: absolute;
-  inset-inline-end: 2.5rem;
-  top: 7.5rem;
-  z-index: 2;
+.stage[data-kind='live'][data-live-layout='full'] .screen--live .live-screen__time .region-clock { flex-direction: row; align-items: baseline; gap: 0.5rem; margin: 0; }
+.stage[data-kind='live'][data-live-layout='full'] .screen--live .live-screen__time .clock--compact .hm { font-size: 4.375rem; }
+.stage[data-kind='live'][data-live-layout='full'] .screen--live .live-screen__time .clock--compact small { margin-inline-start: 0.2rem; }
+.stage[data-kind='live'][data-live-layout='full'] .screen--live .live-screen__dates { display: none; }
+.stage[data-kind][data-live-layout='full'] .screen--live .next--chip {
+  grid-area: next;
   flex-direction: row;
   align-items: center;
   gap: 0.833rem;
   height: 4.479rem;
-  padding: 0 0.573rem 0 1.563rem;
-  border-radius: 2.24rem;
+  margin: 0;
+  padding: 0;
+  padding-inline-start: 1.563rem;
+  padding-inline-end: 0.573rem;
+  text-align: start;
 }
-.stage[data-live-layout='full'] .screen--live .next--chip .chip-t { font-size: 2.188rem; line-height: 1; }
-.stage[data-live-layout='full'] .screen--live .next--chip .chip-cd { height: 3.385rem; margin-top: 0; }
-.stage[data-live-layout='full'] .screen--live .next--chip .chip-cd > b { font-size: 2.292rem; }
-.stage[data-live-layout='full'] .live-screen__strip {
+.stage[data-kind='live'][data-live-layout='full'] .screen--live .next--chip .chip-t { font-size: 2.188rem; line-height: 1; }
+.stage[data-kind='live'][data-live-layout='full'] .screen--live .next--chip .chip-cd { height: 3.385rem; margin-top: 0; }
+.stage[data-kind='live'][data-live-layout='full'] .screen--live .next--chip .chip-cd > b { font-size: 2.292rem; }
+.stage[data-kind][data-live-layout='full'] .live-screen__strip {
   position: absolute;
-  inset-inline-start: 2.5rem;
-  inset-inline-end: 2.5rem;
-  bottom: 2.083rem;
-  height: 6.6rem;
+  inset-inline-start: var(--live-edge-x);
+  inset-inline-end: var(--live-edge-x);
+  bottom: var(--live-edge-bottom);
+  min-height: 6.6rem;
   z-index: 2;
 }
-.stage[data-live-layout='full'] .live-screen__waiting { color: var(--text); }
+/* (two classes and the layout: a theme's own ground on its strip wins, and must be solid as well) */
+.stage[data-live-layout='full'] :is(.live-strip, .live-notice) { background: var(--live-plate); }
+.stage[data-live-layout='full'] .screen--live .next--chip { border-radius: 2.24rem; }
+/* The speaker's name is whole as well: a long one is set a step smaller and may take a second line; a long topic too. */
+.stage[data-kind][data-live-layout='full'] .live-strip__who { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+.stage[data-kind][data-live-layout='full'] .live-strip__who.is-long { font-size: 1.95rem; line-height: 1.16; }
+.stage[data-kind][data-live-layout='full'] .live-notice__title { line-height: 1.3; }
+.stage[data-kind][data-live-layout='full'] .live-strip__about { align-items: baseline; }
+.stage[data-kind][data-live-layout='full'] .live-strip__about .sep { align-self: flex-start; margin-top: 0.75rem; }
+.stage[data-kind][data-live-layout='full'] .live-strip__topic {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.stage[data-kind][data-live-layout='full'] .live-screen__waiting { color: var(--text); }
+/* The camera is lost: over the strip, and clear of the second picture's place. */
+.stage[data-kind][data-live-layout='full'] .live-screen__lost { bottom: 14rem; width: 43rem; max-width: none; padding: 1rem 1.4rem; font-size: 1.9rem; background: #000000; text-shadow: none; }
+
+/* ---- Two pictures (live--pip, from KioskLive.pip; mockup 6A) ------------------------------------------------
+   The Box lays a small picture into the finished picture. Its corners (pipRect, 1920x1080: left x=32, right x=1390,
+   top y=310, bottom picture edge y=910) sit between the name / clock / chip block above (nothing of it reaches y=300)
+   and the strip below, so the strip must keep its one-line height or it covers the foot of the small picture: its top
+   edge stays at y=913 of 1080 (height 6.6rem from the bottom edge 2.083rem) on every theme, with a long speaker name or
+   topic too (cut with an ellipsis, never wrapped). The panels are solid on every built-in theme (--live-plate and the
+   themes' own grounds carry no alpha; test/livePip.test.tsx holds that), so slide text never shows through them. */
+.stage[data-kind][data-live-layout='full'] .screen--live.live--pip .live-screen__strip { height: 6.6rem; max-height: 6.6rem; min-height: 0; }
+.stage[data-kind][data-live-layout='full'] .screen--live.live--pip :is(.live-strip, .live-notice) { max-height: 6.6rem; overflow: hidden; }
+.stage[data-kind][data-live-layout='full'] .screen--live.live--pip .live-strip__body { padding-top: 0.5rem; padding-bottom: 0.5rem; gap: 0.3rem; }
+.stage[data-kind][data-live-layout='full'] .screen--live.live--pip .live-strip__who { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stage[data-kind][data-live-layout='full'] .screen--live.live--pip .live-strip__topic { -webkit-line-clamp: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ---- The kuliah strip --------------------------------------------------------------------------------------
-   Under the video, as wide as it: the red tally block, then the penceramah large and the kuliah label and topic
+   Under a framed video, or along the foot of a full-screen one: the red tally block, then the penceramah large and the kuliah label and topic
    under it. Read from 3 m across the hall: nothing under about 28px at 1080p (1rem = 19.2px there). */
 .live-strip {
   flex: 1;
@@ -397,4 +478,27 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .live-notice { animation: none; }
+}
+
+/* ---- Siaran telah tamat (the Box says phase 'ended'; src/live/LiveEnded.tsx) --------------------------------
+   One solid card, centred over whatever screen the TV falls back to, for the few seconds the Box holds the phase. Solid
+   ground and the theme's own ink, no backdrop-filter (T95 Chrome 91). */
+.live-ended {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 60;
+  max-width: 70%;
+  padding: 1.6rem 3.4rem;
+  border-radius: 1.6rem;
+  background: rgb(var(--glass-rgb));
+  color: var(--text);
+  border: 0.2rem solid var(--accent);
+  box-shadow: 0 1rem 3rem rgb(0 0 0 / 0.35);
+  font-size: 3.2rem;
+  font-weight: 800;
+  line-height: 1.25;
+  text-align: center;
+  pointer-events: none;
 }

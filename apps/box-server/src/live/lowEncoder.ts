@@ -40,3 +40,20 @@ export async function probeLowEncoder(ffmpegPath: string, run: Runner = spawnRun
   }
   return null;
 }
+
+/**
+ * The first hardware H.264 encoder that encodes the probe picture to the end (the capability facts: two pictures need
+ * one), else null. The candidates are probed one after the other, like the low step's probe.
+ */
+export async function probeHardwareEncoder(ffmpegPath: string, run: Runner = spawnRunner, platform: string = process.platform): Promise<'h264_qsv' | 'h264_mf' | null> {
+  for (const enc of lowEncoderCandidates(platform)) {
+    if (enc === 'libx264') continue;
+    try {
+      const r = await run(ffmpegPath, probeArgs(enc), PROBE_MS);
+      if (r.ok && /(^|\s)video:\d+/.test(r.output) && !/Conversion failed|Error while opening encoder|Unknown encoder/i.test(r.output)) return enc;
+    } catch {
+      /* a probe that throws is a failed probe */
+    }
+  }
+  return null;
+}

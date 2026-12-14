@@ -42,6 +42,7 @@ import '../features/link/link_screen.dart';
 import '../features/link/move_flow.dart';
 import '../features/link/move_screen.dart';
 import '../features/live/live_screen.dart';
+import '../features/live_setup/live_audio_setup_page.dart';
 import '../features/screens/screens_list.dart';
 import '../features/screens/tv_editor.dart';
 import '../features/unlink/unlink_screen.dart';
@@ -163,6 +164,9 @@ abstract final class AppRoutes {
 
   /// A live feature's form: under Siaran langsung, so Back and the bottom bar stay with it.
   static String liveSettingsFor(String feature) => '/live/settings/$feature';
+
+  /// The page "Sumber audio" of the live settings (the microphone choice and test, the loudness lift).
+  static const String liveAudioSetup = '/live/settings/audio';
   static String themeEditorFor(String theme) => '/settings/templat/$theme';
   static String hadisDetailFor(String heId) => '/content/hadis/cari/$heId';
   static String contentFor(String kind) => '/content/$kind';
@@ -200,6 +204,10 @@ String? settingsFeatureRedirect(String? feature) {
   if (feature != null && hiddenFeatures.contains(feature)) return AppRoutes.settings;
   return customFeatureRoutes[feature];
 }
+
+/// Where Back goes from a form of the live settings: Konfigurasi when it was opened from its group "Siaran langsung"
+/// (the row says so), the live screen otherwise.
+String _liveBackTo(GoRouterState state) => state.extra == AppRoutes.settings ? AppRoutes.settings : AppRoutes.live;
 
 /// The router, rebuilt never: the guard reads the session, the enrolled
 /// box and the feature switches at each navigation, and is re-run when
@@ -572,12 +580,16 @@ GoRouter createRouter(
           // The live features' forms: the same screen as Konfigurasi's, with Back to Siaran langsung. A route of its
           // own (not a child of `/live`), so the live page is not built beneath the form.
           GoRoute(
+            path: AppRoutes.liveAudioSetup,
+            builder: (context, state) => LiveAudioSetupPage(backTo: _liveBackTo(state)),
+          ),
+          GoRoute(
             path: '${AppRoutes.liveSettings}/:feature',
             redirect: (context, state) =>
                 liveSettingsFeatureKeys.contains(state.pathParameters['feature']) ? null : AppRoutes.live,
             builder: (context, state) => SettingsFeatureScreen(
               featureKey: state.pathParameters['feature']!,
-              backTo: AppRoutes.live,
+              backTo: _liveBackTo(state),
             ),
           ),
           GoRoute(

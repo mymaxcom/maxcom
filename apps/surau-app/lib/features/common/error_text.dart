@@ -80,6 +80,9 @@ final Map<String, ErrorCodeText> kErrorCodeTexts = <String, ErrorCodeText>{
   'too_many_pairings': (s, d) => s.errorTooMany,
   'too_many': (s, d) => s.errorTooMany,
   'box_only': (s, d) => s.errcBoxOnly,
+  // The Box's capability limit and measurement (2026.12.1): a Box that measures nothing, and one still reading its facts.
+  'capability_unavailable': (s, d) => s.errcCapabilityUnavailable,
+  'capability_not_ready': (s, d) => s.errcCapabilityNotReady,
   // Users and devices.
   'user_not_found': (s, d) => s.errcUserNotFound,
   'device_not_found': (s, d) => s.errcDeviceNotFound,
@@ -113,6 +116,22 @@ final Map<String, ErrorCodeText> kErrorCodeTexts = <String, ErrorCodeText>{
   'id_mismatch': (s, d) => s.errcBadRequest,
   // Live, camera and audio.
   'live_busy': (s, d) => s.errcLiveBusy,
+  // The Box measures the sound delay (13 Dec 2026).
+  'measure_unsupported': (s, d) => s.errcMeasureUnsupported,
+  'measure_no_mic': (s, d) => s.errcMeasureNoMic,
+  'measure_busy': (s, d) => s.errcMeasureBusy,
+  'measure_no_camera_sound': (s, d) => s.errcMeasureNoCameraSound,
+  'measure_camera_unreachable': (s, d) => s.errcMeasureCameraUnreachable,
+  'measure_no_sound': (s, d) => s.errcMeasureNoSound,
+  'measure_out_of_range': (s, d) => s.errcMeasureOutOfRange,
+  'measure_rate': (s, d) => s.errcMeasureRate,
+  'measure_failed': (s, d) => s.errcMeasureFailed,
+  // Camera scan and control (2026.12.1 b2): nothing answered the scan; an action the camera cannot do; no camera saved.
+  'control_unsupported': (s, d) => s.errcControlUnsupported,
+  'not_supported': (s, d) => s.errcCameraActionNotSupported,
+  'no_camera': (s, d) => s.errcNoCamera,
+  'scan_running': (s, d) => s.errcScanRunning,
+  'camera_changed': (s, d) => s.errcCameraChanged,
   'bad_choice': (s, d) => s.errcBadChoice,
   'unusable': (s, d) => s.errcUnusable,
   'camera_error': (s, d) => s.errcCameraError,
@@ -128,6 +147,11 @@ final Map<String, ErrorCodeText> kErrorCodeTexts = <String, ErrorCodeText>{
   // The refusals of the 2026.11.15 live contracts (core `LIVE_REFUSALS`).
   'resume_mismatch': (s, d) => s.errcResumeMismatch,
   'camera_in_use': (s, d) => s.errcCameraInUse,
+  // Saved video sources (2026.12.1).
+  'source_in_use': (s, d) => s.errcSourceInUse,
+  'source_not_found': (s, d) => s.errcSourceNotFound,
+  'source_error': (s, d) => s.errcSourceError,
+  'box_old': (s, d) => s.errcBoxOld,
   'too_many_viewers': (s, d) => s.errcTooManyViewers,
   // MAXCOM cloud and linked sites.
   'bad_claim': (s, d) => s.errcBadClaim,

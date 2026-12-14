@@ -88,7 +88,7 @@ describe('POST /api/hadis/add', () => {
   it('refuses dhaif, maudhu and an unmapped grade with 400 grade_blocked and saves nothing', async () => {
     const c = await setup();
     for (const [id, gradeAr] of [['66599', 'ضعيف'], ['66598', 'موضوع'], ['66597', 'ضعيف جدا']] as const) {
-      c.fake.one.set(id, { ...fixture('one-66512'), id, grade: gradeAr });
+      c.fake.one.set(id, { ...fixture('one-66512'), id, grade: gradeAr, grade_ar: gradeAr });
       const r = await add(c, id);
       expect(r.statusCode, gradeAr).toBe(400);
       expect(r.json().code).toBe('grade_blocked');
@@ -398,7 +398,7 @@ describe('weekly update check and accept-update', () => {
   it('an update whose grade became dhaif is saved hidden and the answer says gradeBlocked', async () => {
     const c = await setup();
     await add(c, '66512');
-    c.fake.one.set('66512', { ...fixture('one-66512'), grade: 'ضعيف' });
+    c.fake.one.set('66512', { ...fixture('one-66512'), grade: 'ضعيف', grade_ar: 'ضعيف' });
     await checkProviderUpdates(c.app.surau.db, client(c.fake), () => AT, undefined, { pauseMs: 0 }, 'sdm');
     expect((await get(c, '/api/hadis/updates')).json().updates[0].changed).toEqual(['grade']);
     const acc = await post(c, '/api/hadis/hadeethenc-66512/accept-update', {});

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { BoxState, BoxStateView } from '@surau/core';
+import { confirmingBoxTime, timeQuestion } from './boxTime.ts';
 
 type Fetch = typeof fetch;
 const realFetch: Fetch = (...a) => globalThis.fetch(...a);
@@ -9,6 +10,9 @@ export function pollIntervalFor(state: BoxState | undefined): number {
   return state === 'active' ? 60_000 : 5_000;
 }
 
+/** While an answer about the time waits for others to confirm it, the box is asked this often. */
+const CONFIRM_TIME_MS = 5_000;
+
 export interface BoxStateResult {
   /** The last good answer; kept when a poll fails, so a hiccup never changes the screen. */
   view: BoxStateView | null;
@@ -17,7 +21,9 @@ export interface BoxStateResult {
 
 /** Asks the box which screen it is in. Throws on a failed or malformed answer (the hook keeps the previous view). */
 export async function fetchBoxState(fetchImpl: Fetch = realFetch): Promise<BoxStateView> {
+  const heard = timeQuestion();
   const res = await fetchImpl('/api/box/state', { credentials: 'same-origin', cache: 'no-store' });
+  const arrived = { at: Date.now(), steady: performance.now() };
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const j = (await res.json()) as Partial<BoxStateView>;
   if (
@@ -26,6 +32,7 @@ export async function fetchBoxState(fetchImpl: Fetch = realFetch): Promise<BoxSt
   ) {
     throw new Error('bad box state');
   }
+  heard(arrived, j.serverTime);
   return j as BoxStateView;
 }
 
@@ -56,7 +63,8 @@ export function useBoxState(opts: { fetchImpl?: Fetch; intervalMs?: (state: BoxS
   const last = useRef<BoxStateView | null>(null);
   useEffect(() => {
     const f = opts.fetchImpl ?? realFetch;
-    const next = opts.intervalMs ?? pollIntervalFor;
+    const every = opts.intervalMs ?? pollIntervalFor;
+    const next = (state: BoxState | undefined): number => (confirmingBoxTime() ? Math.min(CONFIRM_TIME_MS, every(state)) : every(state));
     let alive = true;
     let timer: ReturnType<typeof setTimeout> | null = null;
     const tick = (): void => {

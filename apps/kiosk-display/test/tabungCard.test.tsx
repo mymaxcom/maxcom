@@ -119,8 +119,8 @@ describe('TabungCard', () => {
     expect(hot.classList.contains('is-hot')).toBe(true);
     expect(c.querySelector('[data-fund="f2"]')!.classList.contains('is-hot')).toBe(false);
     expect(c.querySelectorAll('.is-hot')).toHaveLength(1);
-    expect(hot.textContent).toContain('Baru');
-    expect(hot.textContent).toContain('Sumbangan baru diterima');
+    expect(hot.textContent).toContain('Baharu');
+    expect(hot.textContent).toContain('Sumbangan baharu diterima');
     expect(hot.textContent).toContain('Terima kasih. Semoga Allah membalas kebaikan anda.');
     expect(hot.querySelector('.tabung__value, .tabung__pct, [role="progressbar"]')).toBeNull();
     expect(hot.textContent).not.toMatch(/RM|%/);

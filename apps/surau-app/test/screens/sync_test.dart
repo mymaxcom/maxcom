@@ -239,6 +239,11 @@ void main() {
       expect(chipKindOf(_synced().copyWith(state: SyncState.offline, lastError: 'unreachable')), SyncChipKind.offline);
     });
 
+    test('H4: chipKindOf shows a blocked sync as an error', () {
+      expect(chipKindOf(_synced().copyWith(lastError: 'needs_unlock')), SyncChipKind.error);
+      expect(chipKindOf(_synced().copyWith(pendingOut: 1, lastError: 'session_expired')), SyncChipKind.error);
+    });
+
     test('chipKindOf: the most urgent state wins', () {
       expect(chipKindOf(_synced()), SyncChipKind.synced);
       expect(chipKindOf(_synced(via: 'cloud')), SyncChipKind.viaCloud);
@@ -302,7 +307,7 @@ void main() {
       );
       await tester.tap(find.text('Selaraskan sekarang'));
       await settle(tester);
-      expect(find.text('Perlukan sambungan'), findsOneWidget);
+      expect(find.text('Perlu sambungan'), findsOneWidget);
       expect(find.byKey(const ValueKey('live-only-action')), findsOneWidget);
     });
   });
@@ -327,7 +332,7 @@ void main() {
       expect(find.text('Ditolak: tiada kebenaran'), findsOneWidget);
       expect(find.text('Ditolak: fail terlalu besar'), findsOneWidget);
       expect(
-        find.text('Guna versi saya semula'),
+        find.text('Gunakan versi saya semula'),
         findsOneWidget,
         reason: 'only the superseded edit can be sent again',
       );
@@ -342,7 +347,7 @@ void main() {
         conflicts: conflictsFixture(),
       );
       await _open(tester, fake, '/sync/conflicts');
-      await tester.tap(find.text('Guna versi saya semula'));
+      await tester.tap(find.text('Gunakan versi saya semula'));
       await settle(tester);
       expect(fake.reapplied.single['opId'], '01JC0000000000000000000003');
       expect(find.text('Versi anda dihantar semula'), findsOneWidget);
@@ -445,7 +450,7 @@ void main() {
       final h = await _open(tester, fake, '/devices');
       await tester.tap(find.byKey(const ValueKey('devices-enrol-new')));
       await settle(tester);
-      expect(find.text('Perlukan sambungan'), findsOneWidget);
+      expect(find.text('Perlu sambungan'), findsOneWidget);
       expect(
         tester
             .widget<Text>(find.byKey(const ValueKey('live-only-action')))
@@ -454,7 +459,7 @@ void main() {
       );
       expect(
         find.textContaining(
-          'Tindakan ini perlu sambungan ke MAXCOM di surau atau awan',
+          'Tindakan ini memerlukan sambungan ke MAXCOM di surau atau awan',
         ),
         findsOneWidget,
       );
@@ -463,7 +468,7 @@ void main() {
       await pumpAtSize(tester, h.app, GoldenSize.phone);
       await tester.tap(find.text('Faham'));
       await settle(tester);
-      expect(find.text('Perlukan sambungan'), findsNothing);
+      expect(find.text('Perlu sambungan'), findsNothing);
     });
 
     testWidgets('a LiveOnly error names its action from the list', (
@@ -483,7 +488,7 @@ void main() {
             .data,
         'Padam peranti',
       );
-      expect(LiveOnly.message, 'Perlukan sambungan ke MAXCOM atau awan');
+      expect(LiveOnly.message, 'Perlu sambungan ke MAXCOM atau awan');
       expect(liveOnlyLabelFor('/api/sync/run', sBm), 'Selaraskan sekarang');
     });
   });

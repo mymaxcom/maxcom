@@ -17,6 +17,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../app/providers.dart';
+import '../sync/sync_providers.dart' show awayFromSurauProvider;
 import '../app/shell.dart';
 import '../app/theme.dart';
 import '../box/payload.dart';
@@ -200,7 +201,7 @@ class _EnrolQrBodyState extends ConsumerState<_EnrolQrBody> {
     // A code made on the cloud never reaches the surau box: a surau person's
     // device is enrolled by the box, from the Surau Admin's phone on the
     // surau Wi-Fi. Only a Pentadbir MAXCOM person is enrolled on the cloud.
-    if (ref.watch(isCloudGatewayProvider) &&
+    if (ref.watch(awayFromSurauProvider) &&
         !u.roles.contains('superadmin')) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

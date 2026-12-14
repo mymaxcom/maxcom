@@ -12,7 +12,7 @@ void main() {
   });
 
   test('BM mic list retry has no double "lagi"', () {
-    expect(SMs().errcMicListFailed, 'Senarai Mic-in tidak dapat dibaca. Cuba semula sebentar lagi.');
+    expect(SMs().errcMicListFailed, 'Senarai input mikrofon tidak dapat dibaca. Cuba semula sebentar lagi.');
   });
 
   test('the save question and its answers exist in BM, EN and AR', () {

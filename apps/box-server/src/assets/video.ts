@@ -25,9 +25,9 @@ const MSG: Record<VideoErrorCode, string> = {
   too_big: 'Video terlalu besar (paling besar 300 MB dan 720p)',
   too_long: 'Video terlalu panjang (paling lama 10 minit)',
   not_h264: 'Video mesti MP4 dengan H.264',
-  no_space: 'Ruang storan kotak tidak mencukupi',
+  no_space: 'Ruang storan MAXCOM tidak mencukupi',
   upload_failed: 'Muat naik video gagal',
-  busy: 'Video lain sedang dimuat naik ke kotak. Cuba sebentar lagi.',
+  busy: 'Video lain sedang dimuat naik ke MAXCOM. Cuba sebentar lagi.',
 };
 
 const fail = (code: VideoErrorCode, status = 400): VideoError => new VideoError(code, MSG[code], status);

@@ -50,7 +50,11 @@ class IslamicStatus {
         : const <String, dynamic>{};
     return IslamicStatus(
       quranPresent: q['present'] == true,
-      quranVersion: q['version']?.toString(),
+      // An older box wrote the word `unlisted` when QuranEnc gave no version.
+      quranVersion: switch (q['version']?.toString()) {
+        null || '' || 'unlisted' => null,
+        final v => v,
+      },
       ayatCount: (q['ayatCount'] as num?)?.toInt(),
       reciter: a['reciter']?.toString() ?? '',
       surahs: [
@@ -258,7 +262,9 @@ class _IslamicScreenState extends ConsumerState<IslamicScreen> {
                                 ? t.islamicQuranPresent
                                 : t.islamicQuranAbsent,
                             detail: status.quranPresent
-                                ? t.islamicQuranDetail(status.ayatCount ?? 0, status.quranVersion ?? '')
+                                ? (status.quranVersion == null
+                                      ? t.islamicQuranCount(status.ayatCount ?? 0)
+                                      : t.islamicQuranDetail(status.ayatCount ?? 0, status.quranVersion!))
                                 : t.islamicQuranHint,
                           ),
                           if (canFetch) ...[

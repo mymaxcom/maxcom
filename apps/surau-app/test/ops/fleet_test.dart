@@ -99,7 +99,7 @@ void main() {
     testWidgets('a card shows the boxes, the last seen and the storage', (tester) async {
       await openCloud(tester);
       final card = find.byKey(_key('fleet-card-dwaqaf'));
-      expect(find.descendant(of: card, matching: find.textContaining('1 kotak')), findsOneWidget);
+      expect(find.descendant(of: card, matching: find.textContaining('1 Box')), findsOneWidget);
       expect(find.descendant(of: card, matching: find.textContaining('2 hari lalu')), findsOneWidget);
       expect(find.descendant(of: card, matching: find.text('1.71 GB / 2 GB')), findsOneWidget);
     });

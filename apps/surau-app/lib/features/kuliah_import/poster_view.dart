@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/decode_size.dart';
 import '../../app/theme.dart';
 import '../../l10n/generated/s.dart';
 import 'models.dart';
@@ -33,7 +34,14 @@ final kiFaceBytesProvider = FutureProvider.autoDispose.family<Uint8List, (String
 
 /// One page of the poster with an optional ring at [highlight] (in the page's own pixels).
 class KiPosterView extends ConsumerWidget {
-  const KiPosterView({super.key, required this.jobId, required this.pageIndex, required this.page, this.highlight});
+  const KiPosterView({
+    super.key,
+    required this.jobId,
+    required this.pageIndex,
+    required this.page,
+    this.highlight,
+    this.fullDecode = false,
+  });
 
   final String jobId;
 
@@ -41,6 +49,9 @@ class KiPosterView extends ConsumerWidget {
   final int pageIndex;
   final KiPage page;
   final KiRect? highlight;
+
+  /// The zoom dialog decodes the whole scan: it is pinched up to 6x to read the poster's small print.
+  final bool fullDecode;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -59,6 +70,7 @@ class KiPosterView extends ConsumerWidget {
           data: (b) => LayoutBuilder(
             builder: (context, c) {
               final scale = page.width <= 0 ? 1.0 : c.maxWidth / page.width;
+              final longSide = MediaQuery.sizeOf(context).longestSide;
               final r = highlight;
               return Stack(
                 clipBehavior: Clip.hardEdge,
@@ -69,6 +81,9 @@ class KiPosterView extends ConsumerWidget {
                       key: const ValueKey('kimp-poster-image'),
                       fit: BoxFit.fill,
                       gaplessPlayback: true,
+                      // Inline the page is drawn at most screen size: decode at the wider of its width and the
+                      // screen's long side. The zoom dialog ([fullDecode]) keeps the whole scan for its 6x pinch.
+                      cacheWidth: fullDecode ? null : decodePx(context, c.maxWidth > longSide ? c.maxWidth : longSide),
                     ),
                   ),
                   if (r != null)
@@ -120,7 +135,7 @@ Future<void> showKiPosterZoom(
       body: InteractiveViewer(
         maxScale: 6,
         child: Center(
-          child: KiPosterView(jobId: jobId, pageIndex: pageIndex, page: page, highlight: highlight),
+          child: KiPosterView(jobId: jobId, pageIndex: pageIndex, page: page, highlight: highlight, fullDecode: true),
         ),
       ),
     ),

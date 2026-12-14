@@ -15,7 +15,7 @@ import 'package:surau_app/features/live/live_destinations.dart';
 import 'package:surau_app/features/live/live_screen.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:surau_app/features/live/live_source.dart';
-import 'package:surau_app/features/live/live_source_widgets.dart' show BoxSyncBlock, BoxSyncMode, FoldSection;
+import 'package:surau_app/features/live/live_source_widgets.dart' show FoldSection;
 import 'package:surau_app/features/live/live_widgets.dart' show outputStatus;
 import 'package:surau_app/l10n/generated/s.dart';
 import 'package:surau_app/features/live/publisher.dart';
@@ -167,6 +167,13 @@ Future<_T> _open(
   h.container.invalidate(settingsProvider);
   h.router.go('/live');
   await settle(tester);
+  // the row "Sumber video" is closed until it is opened (revision 3, N3); these tests choose "Video diambil oleh" in it
+  final head = find.byKey(const ValueKey('live-section-video-head'));
+  if (head.evaluate().isNotEmpty) {
+    await tester.ensureVisible(head);
+    await tester.tap(head);
+    await settle(tester);
+  }
   return t;
 }
 
@@ -265,7 +272,8 @@ void main() {
       expect(k('live-control-card'), findsOneWidget);
       expect(k('live-shared-picture'), findsNothing);
       expect(k('live-control-time'), findsOneWidget);
-      expect(find.text('Bersambung, 3.1 Mbps'), findsOneWidget);
+      expect(find.text('Bersambung'), findsOneWidget);
+      expect(find.textContaining('Mbps'), findsNothing);
       expect(find.text('Video tidak dipaparkan pada peranti ini. Lihat pada TV atau YouTube.'), findsWidgets);
       expect(k('live-control-tv-count'), findsOneWidget);
       final paths = t.h.box.seen.map((r) => r.url.path).toSet();
@@ -291,7 +299,7 @@ void main() {
       await settle(tester);
       expect(k('live-no-video-note'), findsOneWidget);
       expect(find.text('Tutup aplikasi kamera semasa siaran.'), findsOneWidget);
-      expect(find.text('Dua pembaca menjatuhkan gambar kepada 4 hingga 6 bingkai sesaat.'), findsOneWidget);
+      expect(find.text('Apabila dua aplikasi menggunakan kamera serentak, gambar jatuh kepada 4 hingga 6 bingkai sesaat.'), findsOneWidget);
       expect(k('live-box-pull-idle'), findsNothing);
       // the phone's own camera: neither line
       await tester.tap(find.text('Telefon ini'));
@@ -328,7 +336,7 @@ void main() {
       final t = await _control(tester, () => _session(warnings: ['controller_quiet'], quiet: 720));
       expect(k('live-controller-quiet'), findsOneWidget);
       expect(find.text('Siaran masih berjalan, tiada peranti mengawal'), findsOneWidget);
-      expect(textHas('sejak 12 minit'), findsOneWidget);
+      expect(textHas('sudah 12 minit tidak dilihat'), findsOneWidget);
       await tester.ensureVisible(k('live-quiet-stop'));
       await tester.tap(k('live-quiet-stop'));
       await settle(tester);
@@ -476,7 +484,8 @@ void main() {
         device: 'ipad',
         publisher: pub,
         initial: ipadLive(),
-        box: const LiveBoxStatus(youtube: YoutubeAccount.signedIn('Surau Contoh'), canToggleKiosk: true, sessionKiosk: true),
+        // the box says this live does not send to YouTube (build 3: the buttons read what the live sends, one calculation)
+        box: const LiveBoxStatus(youtube: YoutubeAccount.signedIn('Surau Contoh'), canToggleKiosk: true, sessionKiosk: true, sessionYoutube: false),
       );
       await tester.tap(k('live-dest-recording'));
       await settle(tester);
@@ -588,8 +597,8 @@ void main() {
           ),
         ),
       );
-      expect(outputStatus(s, const OutputState(OutputPhase.retrying), live: true).$2, 'Mencuba semula');
-      expect(outputStatus(s, const OutputState(OutputPhase.retrying, retryInSec: 8), live: true).$2, 'Cuba lagi dalam 8 s');
+      expect(outputStatus(s, const OutputState(OutputPhase.retrying), live: true).$2, 'Menyambung semula');
+      expect(outputStatus(s, const OutputState(OutputPhase.retrying, retryInSec: 8), live: true).$2, 'Menyambung semula dalam 8 s');
     });
 
     test('the mic-lost reading follows the sources the box names', () {
@@ -645,29 +654,6 @@ void main() {
       expect(k('live-box-sync'), findsNothing);
       expect(k('live-box-sync-auto'), findsNothing);
       t.h.container.dispose();
-    });
-
-    testWidgets('the range line claims Disimpan only when the step is saved', (tester) async {
-      Widget block(bool saved) => MaterialApp(
-        locale: const Locale('ms'),
-        localizationsDelegates: S.localizationsDelegates,
-        supportedLocales: S.supportedLocales,
-        home: Scaffold(
-          body: BoxSyncBlock(
-            mode: BoxSyncMode.manual,
-            ms: 150,
-            saved: saved,
-            onManual: () {},
-            onAuto: () {},
-            onStep: (_) {},
-          ),
-        ),
-      );
-      await tester.pumpWidget(block(false));
-      expect(find.text('0 hingga 2000 ms, langkah 50 ms.'), findsOneWidget);
-      expect(find.textContaining('Disimpan'), findsNothing);
-      await tester.pumpWidget(block(true));
-      expect(find.textContaining('Disimpan untuk siaran seterusnya'), findsOneWidget);
     });
   });
 
@@ -889,13 +875,14 @@ void main() {
 
     testWidgets('the camera speed is read from the top level of the status', (tester) async {
       final t = await _control(tester, () => _session(extra: {'cameraKbps': 3100}));
-      expect(find.text('Bersambung, 3.1 Mbps'), findsOneWidget);
+      expect(find.text('Bersambung'), findsOneWidget);
+      expect(find.textContaining('Mbps'), findsNothing);
       t.h.container.dispose();
     });
 
     testWidgets('the quiet text names the starting device', (tester) async {
       final t = await _control(tester, () => _session(warnings: ['controller_quiet'], quiet: 720));
-      expect(textHas('Peranti yang memulakan siaran tidak dilihat sejak 12 minit'), findsOneWidget);
+      expect(textHas('Peranti yang memulakan siaran sudah 12 minit tidak dilihat'), findsOneWidget);
       t.h.container.dispose();
     });
   });
@@ -965,7 +952,7 @@ void main() {
         await settle(tester);
       }
       await reveal(tester, k('audio-row-boxInput'));
-      expect(k('audio-remove-boxInput'), findsOneWidget);
+      expect(k('audio-switch-boxInput'), findsOneWidget);
       t.h.container.dispose();
     });
   });
@@ -1022,6 +1009,32 @@ void main() {
       t.h.container.dispose();
     });
 
+    testWidgets('2026.12.1: tv_sound_failed shows its notice in BM and clears with the warning', (tester) async {
+      var warn = true;
+      final t = await _control(tester, () => _session(warnings: warn ? ['tv_sound_failed'] : const []));
+      expect(k('live-warn-tv-sound-failed'), findsOneWidget);
+      expect(find.text('Bunyi TV tidak dapat dipulihkan'), findsOneWidget);
+      expect(find.text('Gambar siaran masih berjalan. MAXCOM cuba memulihkan bunyi TV sendiri.'), findsOneWidget);
+      warn = false;
+      await (t.box as LiveController).pollOnce();
+      await settle(tester);
+      expect(k('live-warn-tv-sound-failed'), findsNothing);
+      t.h.container.dispose();
+    });
+
+    testWidgets('2026.12.1: reencode_stepped_down says the YouTube picture is now copied, and clears with the warning', (tester) async {
+      var warn = true;
+      final t = await _control(tester, () => _session(warnings: warn ? ['reencode_stepped_down'] : const []));
+      expect(k('live-warn-reencode-stepped-down'), findsOneWidget);
+      expect(find.text('Kod semula dihentikan'), findsOneWidget);
+      expect(find.text('Box tidak cukup pantas untuk kod semula. Gambar ke YouTube kini disalin terus sehingga siaran ini tamat.'), findsOneWidget);
+      warn = false;
+      await (t.box as LiveController).pollOnce();
+      await settle(tester);
+      expect(k('live-warn-reencode-stepped-down'), findsNothing);
+      t.h.container.dispose();
+    });
+
     testWidgets('build 6: upload_behind shows the seconds, quality_lowered shows 480p, and they clear with the warning', (tester) async {
       var warn = true;
       final t = await _control(
@@ -1059,7 +1072,8 @@ void main() {
     testWidgets('server_busy: the notice shows for a holder of live:settings, "Bukan sekarang" hides it', (tester) async {
       final t = await _control(tester, () => _session(warnings: ['server_busy'], extra: {'cpuPercent': 94}));
       expect(k('live-warn-server-busy'), findsOneWidget);
-      expect(textHas('terlalu sibuk (CPU 94%)'), findsOneWidget);
+      expect(textHas('terlalu sibuk'), findsOneWidget);
+      expect(textHas('CPU'), findsNothing);
       await tester.tap(k('live-busy-later'));
       await settle(tester);
       expect(k('live-warn-server-busy'), findsNothing);
@@ -1102,9 +1116,9 @@ void main() {
     testWidgets('box_mic_silent: the danger notice with the three hints and the button on the starting device', (tester) async {
       final t = await _control(tester, silent, mix: _mix(cam: 0, box: true));
       expect(k('live-warn-box-mic-silent'), findsOneWidget);
-      expect(textHas('Tiada bunyi dari Mikrofon MAXCOM'), findsOneWidget);
-      expect(textHas('sejak 3 minit'), findsOneWidget);
-      expect(textHas('Semak kabel mikrofon pada lubang mic-in MAXCOM.'), findsOneWidget);
+      expect(textHas('Tiada bunyi dari mikrofon MAXCOM'), findsOneWidget);
+      expect(textHas('Siaran sudah 3 minit ke udara tanpa bunyi daripada penceramah'), findsOneWidget);
+      expect(textHas('Semak kabel mikrofon pada lubang mikrofon MAXCOM.'), findsOneWidget);
       expect(k('live-mic-use-camera'), findsOneWidget);
       // every fact once: the banner says how long; the row of the box microphone says it only in short
       expect(textHas('Ke udara, tiada bunyi sejak'), findsNothing);
@@ -1204,12 +1218,15 @@ void main() {
       t.h.container.invalidate(settingsProvider);
       t.h.container.invalidate(screensDataProvider);
       await settle(tester);
+      // build 3: the card is on the gear's page
+      await tester.tap(k('live-setup-gear'));
+      await settle(tester);
       return t;
     }
 
     bool switchOn(WidgetTester tester, String id) => tester.widget<Switch>(k('live-tv-show-$id')).value;
 
-    testWidgets('the card is the first item of Tetapan siaran: one row per box that is not removed, show from the profile', (tester) async {
+    testWidgets('the card is the first item of the gear\'s page: one row per box that is not removed, show from the profile', (tester) async {
       final t = await tvShowOpen(tester);
       expect(k('live-tv-show'), findsOneWidget);
       expect(k('live-tv-show-self'), findsOneWidget);
@@ -1257,6 +1274,8 @@ void main() {
       });
       t.h.container.invalidate(screensDataProvider);
       await settle(tester);
+      await tester.tap(k('live-setup-gear'));
+      await settle(tester);
       expect(k('live-tv-show'), findsNothing);
       t.h.container.dispose();
     });
@@ -1268,6 +1287,8 @@ void main() {
         'code': 'lan_only',
       });
       t.h.container.invalidate(screensDataProvider);
+      await settle(tester);
+      await tester.tap(k('live-setup-gear'));
       await settle(tester);
       expect(k('live-tv-show-self'), findsOneWidget);
       expect(find.byWidgetPredicate((w) => w.key is ValueKey && (w.key! as ValueKey).value.toString().startsWith('live-tv-show-dev')), findsNothing);
@@ -1318,10 +1339,13 @@ void main() {
       return t;
     }
 
-    testWidgets('the start screen of a box-pulled live tests every input once and shows the result', (tester) async {
+    testWidgets('the page Sumber audio (behind the gear) tests every input once and shows the result', (tester) async {
       final t = await pullStart(tester);
+      expect(k('box-mic-test'), findsNothing, reason: 'no longer on the start screen (revision 3, S6)');
+      t.h.router.go('/live/settings/audio');
+      await settle(tester);
       expect(k('box-mic-test'), findsOneWidget);
-      expect(_posts.where((p) => p == 'test'), hasLength(1), reason: 'once, on the first build');
+      expect(_posts.where((p) => p == 'test'), hasLength(1), reason: 'once, when the page opens');
       expect(k('box-mic-test-row-0'), findsOneWidget);
       expect(k('box-mic-test-row-1'), findsOneWidget);
       expect(k('box-mic-test-silent'), findsOneWidget, reason: 'the chosen input tested silent');
@@ -1342,35 +1366,15 @@ void main() {
 
     testWidgets('a box without the test route (404): the card is not drawn', (tester) async {
       final t = await pullStart(tester, test: (r) async => jsonResponse(404, {'errors': ['tiada']}));
+      t.h.router.go('/live/settings/audio');
+      await settle(tester);
       expect(k('box-mic-test'), findsNothing);
+      expect(k('live-audio-no-mic'), findsOneWidget, reason: 'one plain line instead');
       t.h.container.dispose();
     });
 
-    testWidgets('the destinations summary of a box-pulled live: one line, no recording words in it', (tester) async {
-      final t = await pullStart(tester);
-      final first = tester.widget<Text>(k('live-out-summary')).data!;
-      expect(first, isNot(contains('rakaman')));
-      expect(first, startsWith('Skrin surau'));
-      // every fact once: the reason is told under "Video diambil oleh", not again in this card
-      expect(textHas('Rakaman: Tidak tersedia, video diambil oleh MAXCOM Kiosk Box'), findsNothing);
-      expect(k('live-out-summary-norec'), findsNothing);
-      t.h.container.dispose();
-    });
-
-    testWidgets('the destinations summary with the phone camera: the recording is named, no second line', (tester) async {
-      final t = await _open(tester, video: VideoSourceKind.phone, roles: const ['live']);
-      final first = tester.widget<Text>(k('live-out-summary')).data!;
-      expect(first, startsWith('Skrin surau'));
-      expect(first, contains('rakaman di telefon ini'));
-      expect(k('live-out-summary-norec'), findsNothing);
-      t.h.container.dispose();
-    });
-
-    testWidgets('the destinations summary on an iPad says iPad', (tester) async {
-      final t = await _open(tester, video: VideoSourceKind.phone, device: 'ipad', roles: const ['live']);
-      expect(tester.widget<Text>(k('live-out-summary')).data, contains('rakaman di iPad ini'));
-      t.h.container.dispose();
-    });
+    // build 3: the destinations summary went with the "Ke mana siaran pergi" card (findings 1, 28); the three buttons
+    // above Mula siaran say it (live_b3a_status_gear_test.dart)
   });
 
   group('goldens of the box-pull screens', () {
@@ -1500,7 +1504,7 @@ void main() {
     testWidgets('kiosk_restored shows the notice and the Skrin state from the status (A6)', (tester) async {
       final t = await _control(tester, () => _session(kiosk: true, warnings: const ['kiosk_restored']));
       expect(k('live-kiosk-restored'), findsOneWidget);
-      expect(find.text('YouTube tidak dapat disiarkan. Skrin surau dihidupkan semula supaya siaran tetap ke udara.'), findsOneWidget);
+      expect(find.text('YouTube tidak dapat disiarkan. TV surau dihidupkan semula supaya siaran tetap ke udara.'), findsOneWidget);
       expect((t.box as LiveController).state.sessionKiosk, isTrue);
       t.h.container.dispose();
     });

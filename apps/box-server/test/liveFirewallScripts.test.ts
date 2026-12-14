@@ -7,6 +7,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 const ensure = fileURLToPath(new URL('../../../scripts/ensure-live-firewall.ps1', import.meta.url));
 const install = fileURLToPath(new URL('../../../scripts/install-live-tools.ps1', import.meta.url));
+const setupDir = fileURLToPath(new URL('../../../scripts/setup/', import.meta.url));
+const androidDoctor = fileURLToPath(new URL('../../../scripts/android/doctor-android-box.ps1', import.meta.url));
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -25,20 +27,35 @@ describe('ensure-live-firewall.ps1 (static)', () => {
     for (const ch of text) expect(ch.charCodeAt(0)).toBeLessThan(128);
   });
 
-  it('keeps exactly three UDP rules, every profile, local subnet only, no TCP and no other port', () => {
+  it('keeps exactly three UDP rules and one TCP rule (1935), every profile, local subnet only, no other port', () => {
     expect(text).toContain('MAXCOM Live WebRTC');
     expect(text).toContain('MAXCOM Live SRT');
     expect(text).toContain('MAXCOM Live RTP');
+    expect(text).toContain('MAXCOM Live RTMP');
     expect(text).toMatch(/\$RtpPorts\s*=\s*'8000-8001'/);
     expect(text).toMatch(/\[int\]\$WebrtcPort\s*=\s*8189/);
     expect(text).toMatch(/\[int\]\$SrtPort\s*=\s*8890/);
-    expect(text).not.toMatch(/protocol=tcp/i);
-    const adds = text.split('\n').filter((l) => /add rule/.test(l));
+    expect(text).toMatch(/\[int\]\$RtmpPort\s*=\s*1935/);
+    // one add line for all four rules; the protocol is a validated parameter, never free text
+    const adds = text.split(/\r?\n/).filter((l) => /add rule/.test(l));
     expect(adds.length).toBe(1);
-    expect(adds[0]).toMatch(/dir=in action=allow protocol=udp localport=\$Port profile=any remoteip=localsubnet/);
+    expect(adds[0]).toMatch(/dir=in action=allow protocol=\$Protocol localport=\$Port profile=any remoteip=localsubnet/);
+    expect(text).toMatch(/\[ValidateSet\('udp', 'tcp'\)\]\[string\]\$Protocol/);
     expect(text).not.toMatch(/profile=(private|public|domain)/i);
-    // the only port numbers in the file are the two defaults
-    const ports = (text.match(/\b\d{4,5}\b/g) ?? []).filter((n) => !['8189', '8890', '8000', '8001'].includes(n));
+    expect(text).not.toMatch(/remoteip=(any|\*)/i);
+    // the three UDP rules are made as before, the one TCP rule is 1935 and nothing else
+    const sets = text.split(/\r?\n/).filter((l) => /^Set-LiveRule /.test(l));
+    expect(sets).toEqual([
+      "Set-LiveRule 'MAXCOM Live WebRTC' $WebrtcPort 'udp'",
+      "Set-LiveRule 'MAXCOM Live SRT' $SrtPort 'udp'",
+      "Set-LiveRule 'MAXCOM Live RTP' $RtpPorts 'udp'",
+      "Set-LiveRule 'MAXCOM Live RTMP' $RtmpPort 'tcp'",
+    ]);
+    expect(sets.filter((l) => /'tcp'/.test(l))).toHaveLength(1);
+    // an existing rule is judged on its protocol too: a UDP copy of the TCP rule is re-made
+    expect(text).toMatch(/Protocol:\\s\+\$\(\$Protocol\.ToUpperInvariant\(\)\)/);
+    // the only port numbers in the file are the defaults
+    const ports = (text.match(/\b\d{4,5}\b/g) ?? []).filter((n) => !['8189', '8890', '8000', '8001', '1935'].includes(n));
     expect(ports).toEqual([]);
   });
 
@@ -96,10 +113,20 @@ describe('install-live-tools.ps1 boot task (static)', () => {
     expect(text.indexOf('Get-UntrustedWriters', text.indexOf('function Get-UntrustedWriters') + 10)).toBeLessThan(reg);
   });
 
-  it('adds no TCP rule and no port beyond the two UDP ones', () => {
+  it('adds no firewall rule of its own and no port beyond the three the rules script owns (8189, 8890, 1935)', () => {
     expect(text).not.toMatch(/protocol=tcp/i);
-    const ports = (text.match(/\b\d{4,5}\b/g) ?? []).filter((n) => !['8189', '8890'].includes(n));
+    expect(text).not.toMatch(/&\s*netsh/);
+    // URLs are left out: the pinned ffmpeg download carries a date
+    const ports = (text.replace(/https:\/\/[^\s'"]+/g, '').match(/\b\d{4,5}\b/g) ?? []).filter((n) => !['8189', '8890', '8000', '8001', '1935'].includes(n));
     expect(ports).toEqual([]);
+  });
+
+  it('names the RTMP rule where it names the other two, and still passes the rules to ensure-live-firewall.ps1', () => {
+    expect(text).toContain('MAXCOM Live RTMP');
+    expect(text).toContain('TCP 1935');
+    expect(text).toMatch(/&\s*\$ensureScript\s*\r?\n\s*if \(\$LASTEXITCODE -ne 0\)/);
+    // the boot task is the same task, over the same admin-only copy
+    expect(text.match(/Register-ScheduledTask/g)).toHaveLength(1);
   });
 
   it('the SYSTEM task runs an admin-only copy under ProgramData, never the repo script the installing user can write', () => {
@@ -208,6 +235,7 @@ describe('install-live-tools.ps1 -SourceDir (static)', () => {
 });
 
 describe.runIf(process.platform === 'win32')('install-live-tools.ps1 -SourceDir (run)', () => {
+  const FF_URL = 'https://example.invalid/ffmpeg-release-essentials.zip';
   const SHA_A = 'a'.repeat(64);
   const SHA_B = 'b'.repeat(64);
   const run = (args: string[]): { status: number | null; out: string } => {
@@ -232,7 +260,7 @@ describe.runIf(process.platform === 'win32')('install-live-tools.ps1 -SourceDir 
   it('lists the bundle files it would use and changes nothing', () => {
     const b = bundle();
     const dest = join(b.base, 'live');
-    const r = run(['-Dest', dest, '-SourceDir', b.src, '-MediamtxSha256', SHA_A, '-FfmpegSha256', SHA_B, '-DryRun']);
+    const r = run(['-Dest', dest, '-FfmpegUrl', FF_URL, '-SourceDir', b.src, '-MediamtxSha256', SHA_A, '-FfmpegSha256', SHA_B, '-DryRun']);
     expect(r.status).toBe(0);
     expect(r.out).toContain('bundle');
     expect(r.out).toContain(b.mtx);
@@ -244,7 +272,7 @@ describe.runIf(process.platform === 'win32')('install-live-tools.ps1 -SourceDir 
     const b = bundle();
     rmSync(b.mtx);
     const dest = join(b.base, 'live');
-    const r = run(['-Dest', dest, '-SourceDir', b.src, '-MediamtxSha256', SHA_A, '-FfmpegSha256', SHA_B]);
+    const r = run(['-Dest', dest, '-FfmpegUrl', FF_URL, '-SourceDir', b.src, '-MediamtxSha256', SHA_A, '-FfmpegSha256', SHA_B]);
     expect(r.status).not.toBe(0);
     expect(r.out).toContain('mediamtx_v1.21.3_windows_amd64.zip');
     expect(existsSync(dest)).toBe(false);
@@ -254,7 +282,7 @@ describe.runIf(process.platform === 'win32')('install-live-tools.ps1 -SourceDir 
     const b = bundle();
     rmSync(b.ff);
     const dest = join(b.base, 'live');
-    const r = run(['-Dest', dest, '-SourceDir', b.src, '-MediamtxSha256', SHA_A, '-FfmpegSha256', SHA_B]);
+    const r = run(['-Dest', dest, '-FfmpegUrl', FF_URL, '-SourceDir', b.src, '-MediamtxSha256', SHA_A, '-FfmpegSha256', SHA_B]);
     expect(r.status).not.toBe(0);
     expect(r.out).toContain('ffmpeg-release-essentials.zip');
     expect(existsSync(dest)).toBe(false);
@@ -282,7 +310,7 @@ describe.runIf(process.platform === 'win32')('install-live-tools.ps1 -SourceDir 
       spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `(Get-FileHash -Algorithm SHA256 -LiteralPath '${f}').Hash`], { encoding: 'utf8' }).stdout.trim();
     const before = { mtx: hash(mtx), ff: hash(ff) };
     const dest = join(base, 'live');
-    const r = run(['-Dest', dest, '-SourceDir', src, '-MediamtxSha256', before.mtx, '-FfmpegSha256', before.ff, '-SkipFirewall']);
+    const r = run(['-Dest', dest, '-FfmpegUrl', FF_URL, '-SourceDir', src, '-MediamtxSha256', before.mtx, '-FfmpegSha256', before.ff, '-SkipFirewall']);
     expect(r.status).toBe(0);
     expect(existsSync(join(dest, 'mediamtx', 'mediamtx.exe'))).toBe(true);
     expect(existsSync(join(dest, 'ffmpeg', 'ffmpeg.exe'))).toBe(true);
@@ -294,9 +322,99 @@ describe.runIf(process.platform === 'win32')('install-live-tools.ps1 -SourceDir 
   it('still checks the sha256 of a bundle file, so a mismatch installs nothing', () => {
     const b = bundle();
     const dest = join(b.base, 'live');
-    const r = run(['-Dest', dest, '-SourceDir', b.src, '-MediamtxSha256', SHA_A, '-FfmpegSha256', SHA_B, '-SkipFirewall']);
+    const r = run(['-Dest', dest, '-FfmpegUrl', FF_URL, '-SourceDir', b.src, '-MediamtxSha256', SHA_A, '-FfmpegSha256', SHA_B, '-SkipFirewall']);
     expect(r.status).not.toBe(0);
     expect(r.out).toMatch(/sha256 (mismatch|tidak sepadan)/);
     expect(existsSync(dest)).toBe(false);
+  });
+});
+
+describe('the RTMP rule reaches the installer, uninstaller, doctor and setup (static)', () => {
+  const read = (f: string): string => readFileSync(join(setupDir, f), 'utf8');
+  const uninstall = read('uninstall.ps1');
+  const doctor = read('doctor.ps1');
+  const setup = read('setup.ps1');
+  const arJson = JSON.parse(readFileSync(join(setupDir, 'lang-ar.json'), 'utf8')) as Record<string, string>;
+
+  it('every changed script stays ASCII (PowerShell 5.1 reads a BOM-less file as ANSI)', () => {
+    for (const [name, text] of Object.entries({ uninstall, doctor, setup, androidDoctor: readFileSync(androidDoctor, 'utf8') })) {
+      for (const ch of text) expect(ch.charCodeAt(0), name).toBeLessThan(128);
+    }
+  });
+
+  it('uninstall removes MAXCOM Live RTMP beside the other media rules, and keeps the three UDP names', () => {
+    const line = uninstall.split(/\r?\n/).find((l) => l.startsWith('$RuleNames')) ?? '';
+    for (const n of ['MAXCOM Live WebRTC', 'MAXCOM Live SRT', 'MAXCOM Live RTP', 'MAXCOM Live RTMP', 'MAXCOM Box HTTPS', 'MAXCOM Box mDNS']) expect(line).toContain(`'${n}'`);
+  });
+
+  it('doctor checks fw_rtmp (TCP 1935): missing is a note, never a failure; a rule that is there but wrong is a failure', () => {
+    expect(doctor).toContain("Test-FirewallRule 'MAXCOM Live RTMP' 'TCP' 1935");
+    const at = doctor.indexOf("Test-Run 'fw_rtmp'");
+    expect(at).toBeGreaterThan(-1);
+    const body = doctor.slice(at, doctor.indexOf('Test-Run', at + 10));
+    expect(body).toMatch(/Add-Check 'fw_rtmp' 'ok' \(Get-Msg 'fw_open' 'TCP' 1935\)/);
+    expect(body).toMatch(/Add-Check 'fw_rtmp' 'skip' \(Get-Msg 'fw_rtmp_note'\)/);
+    expect(body).toMatch(/Add-Check 'fw_rtmp' 'fail' \$m/);
+    // the note is only for the "rule is missing" answer
+    expect(body).toMatch(/Get-Msg 'fw_none' 'MAXCOM Live RTMP'/);
+    // listed with the other firewall ids in the header and in the skipped list
+    expect(doctor).toMatch(/fw_webrtc, fw_srt, fw_rtmp, fw_https/);
+    expect(doctor).toMatch(/foreach \(\$id in @\('fw_webrtc', 'fw_srt', 'fw_rtmp', 'fw_https', 'tools'\)\)/);
+  });
+
+  it('the doctor note exists in Malay, English and Arabic', () => {
+    const m = /'fw_rtmp_note'\s*=\s*@\('([^']+)', '([^']+)'\)/.exec(doctor);
+    expect(m).not.toBeNull();
+    for (const s of [m![1]!, m![2]!, arJson.fw_rtmp_note ?? '']) {
+      expect(s.length).toBeGreaterThan(20);
+      expect(s).toContain('MAXCOM Live RTMP');
+      expect(s).toContain('1935');
+    }
+    expect(/[\u0600-\u06FF]/.test(arJson.fw_rtmp_note ?? '')).toBe(true);
+    // no dash or arrow in user text
+    for (const s of [m![1]!, m![2]!, arJson.fw_rtmp_note ?? '']) expect(s).not.toMatch(/[\u2013\u2014\u2192\u2248]| - /);
+  });
+
+  it('another program on TCP 1935 is only a warning: never a preflight problem, and the three port checks are unchanged', () => {
+    const at = setup.indexOf('function Get-PortProblems');
+    const body = setup.slice(at, setup.indexOf('\nfunction ', at + 10));
+    expect(body.split(/\r?\n/).filter((l) => !l.trim().startsWith('#')).join('\n')).not.toMatch(/1935/);
+    expect(body).toMatch(/foreach \(\$pt in @\(\$S\.Port, \$S\.HttpsPort\)\)/);
+    expect(body).toMatch(/foreach \(\$up in @\(8189, 8890\)\)/);
+    const nAt = setup.indexOf('function Get-RtmpPortNotes');
+    expect(nAt).toBeGreaterThan(-1);
+    const note = setup.slice(nAt, setup.indexOf('\nfunction ', nAt + 10));
+    expect(note).toContain('Get-PortOwner 1935');
+    expect(note).toContain('$P.LiveTools');
+    expect(note).toMatch(/mediamtx\.exe/);
+    expect(note).toMatch(/RTMP/);
+    // the notes go to the warnings list of the preflight, not to the problems list
+    const pre = setup.slice(setup.indexOf('function Invoke-Preflight'), setup.indexOf('\nfunction ', setup.indexOf('function Invoke-Preflight') + 10));
+    expect(pre).toMatch(/foreach \(\$n in @\(Get-RtmpPortNotes\)\) \{ \[void\]\$warns\.Add\(\$n\) \}/);
+    expect(pre).not.toMatch(/\$probs\.Add\(\$n\)/);
+  });
+
+  it('an update through the installer adds the rule: the live tools step also runs when the RTMP rule or the repair copy is not current', () => {
+    expect(setup).toMatch(/function Test-LiveFirewallCurrent/);
+    const fn = setup.slice(setup.indexOf('function Test-LiveFirewallCurrent'), setup.indexOf('\nfunction ', setup.indexOf('function Test-LiveFirewallCurrent') + 10));
+    expect(fn).toContain("'MAXCOM Live RTMP'");
+    expect(fn).toContain('$P.FirewallCopy');
+    expect(fn).toContain('Get-Sha256Of');
+    const step = setup.slice(setup.indexOf('function Step-RuntimeTools'), setup.indexOf('\nfunction ', setup.indexOf('function Step-RuntimeTools') + 10));
+    expect(step).toMatch(/-not \$toolsOk -or -not \(Test-LiveFirewallCurrent\)/);
+    // when only the firewall is stale (the tools are current) a failure of the rule step is a warning, not a failed update
+    expect(step).toMatch(/\$toolsOk = Test-ToolsCurrent/);
+    expect(step).toMatch(/if \(\$toolsOk\) \{[\s\S]*catch[\s\S]*AMARAN/);
+    // the Box is stopped only when the tools themselves need replacing, not for a firewall rule or repair copy alone
+    expect(step).not.toMatch(/if \(-not \$toolsOk -or -not \(Test-LiveFirewallCurrent\)\) \{\s*Stop-BoxIfRunning/);
+    expect(step).toMatch(/if \(-not \$toolsOk\) \{ Stop-BoxIfRunning \}/);
+    // still only in a real install, never in layout-only mode
+    expect(step.indexOf('LayoutOnly')).toBeLessThan(step.indexOf('Test-LiveFirewallCurrent'));
+  });
+
+  it('the Android box doctor says that an Android box has no Windows firewall for RTMP', () => {
+    const text = readFileSync(androidDoctor, 'utf8');
+    expect(text).toMatch(/RTMP/);
+    expect(text).toMatch(/1935/);
   });
 });

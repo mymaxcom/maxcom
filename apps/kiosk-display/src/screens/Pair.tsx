@@ -6,6 +6,7 @@ import { useNow } from '../data/clock.ts';
 import { usePairing } from '../data/pairing.ts';
 import { PAIR_MENU_PATH, surauNameBox, tb, tbx } from '../i18n-box.ts';
 import { LangSwitch } from '../ui/LangSwitch.tsx';
+import { MxText } from '../ui/MxText.tsx';
 import { BoxClock, BoxLogo, textAttrs } from './BoxChrome.tsx';
 import type { BoxLangProps } from './BoxChrome.tsx';
 
@@ -82,7 +83,9 @@ export function Pair({ lang, onLang, focus, settings, reload, pairing }: PairPro
     case 'error':
       centre = (
         <>
-          <p class="pair__status">{tb('pairUnreachable', lang)}</p>
+          <p class="pair__status">
+            <MxText text={tb('pairUnreachable', lang)} />
+          </p>
           <p class="pair__sub">{tb('pairRetrying', lang)}</p>
         </>
       );

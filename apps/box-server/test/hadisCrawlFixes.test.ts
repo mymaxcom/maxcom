@@ -125,7 +125,7 @@ describe('group 2: a crawl does not stall on deterministic failures', () => {
     expect(getHadith(db, '80001')).not.toBeNull();
     expect(stateGet(db, 'hadeethenc.lastFullRefresh')).toBe(NOW.toISOString());
     // the good id was not fetched again, only the failed one
-    const ones = fake.calls.slice(before).filter((u) => u.includes('/hadeeths/one/'));
+    const ones = fake.calls.slice(before).filter((u) => u.includes('/hadeeths/one/?language=ms'));
     expect(ones).toHaveLength(1);
   });
 
@@ -403,6 +403,7 @@ describe('group 2: the weekly check', () => {
       firstMs: 100, everyMs: 1_000_000, retryMs: 5_000, check: { pauseMs: 0 },
     })!;
     stateSet(db, 'hadeethenc.lastFullRefresh', NOW.toISOString());
+    stateSet(db, 'hadeethenc.en.lastFullRefresh', NOW.toISOString());
     await vi.advanceTimersByTimeAsync(200);
     const first = fake.calls.filter((u) => u.includes('/hadeeths/one/')).length;
     expect(first).toBe(8);
@@ -415,7 +416,7 @@ describe('group 2: the weekly check', () => {
     const db = newDb();
     const { client, fake } = setup();
     const list = saved(db, 3);
-    for (const id of list) fake.one.set(id, { ...fixture('one-66512'), id, grade: 'ضعيف جدا', attribution: 'رواه فلان' });
+    for (const id of list) fake.one.set(id, { ...fixture('one-66512'), id, grade: 'ضعيف جدا', grade_ar: 'ضعيف جدا', attribution: 'رواه فلان', attribution_ar: 'رواه فلان' });
     const logs: string[] = [];
     const job = mkJob(db, client, (a, d) => logs.push(`${a}:${d}`));
     const opts = { pauseMs: 0, noteUnknown: job.noteUnknown };
@@ -427,7 +428,7 @@ describe('group 2: the weekly check', () => {
   it('with no shared noter one call still logs each text once, not once per hadis', async () => {
     const db = newDb();
     const { client, fake } = setup();
-    for (const id of saved(db, 3)) fake.one.set(id, { ...fixture('one-66512'), id, grade: 'ضعيف جدا' });
+    for (const id of saved(db, 3)) fake.one.set(id, { ...fixture('one-66512'), id, grade: 'ضعيف جدا', grade_ar: 'ضعيف جدا' });
     const logs: string[] = [];
     await checkProviderUpdates(db, client, () => NOW, (a, d) => logs.push(`${a}:${d}`), { pauseMs: 0 }, 'sdm');
     expect(logs.filter((l) => l.startsWith('hadis.gradeUnknown'))).toHaveLength(1);

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import type { IncomingMessage } from 'node:http';
 import { THEME_BUNDLE_FORMAT, THEME_CONTRACT, isThemeName } from '@surau/core';
 import type { KioskLive } from '@surau/core';
+import { BOX_NAME_RE } from '../boxName.ts';
 import type { ChangeBus } from '../events.ts';
 import type { PinnedClient } from '../link/peerClient.ts';
 import { LINK_VERSION_HEADER } from '../link/versionNote.ts';
@@ -36,6 +37,8 @@ export interface MirrorState {
 export interface Mirror {
   start(): void;
   stop(): Promise<void>;
+  /** An accepted order was not carried out: follow again, as if no order had come. */
+  resume(): void;
   state(): MirrorState;
   /** The master address in use (or last in use), or null. */
   origin(): string | null;
@@ -236,6 +239,8 @@ export function createMirror(d: MirrorDeps): Mirror {
   let running = false;
   let removed = false;
   let ordered = false;
+  let resuming = false;
+  let stops = 0;
   let connected = false;
   let ctl: AbortController | null = null;
   let loop: Promise<void> | null = null;
@@ -287,6 +292,36 @@ export function createMirror(d: MirrorDeps): Mirror {
     if (r.status === 401 || r.status === 403) throw new Revoked(origin);
     if (r.status !== 200 || r.json === null) throw new Down(`status ${r.status}`);
     return r.json;
+  };
+
+  /**
+   * After a connection: keep the address that worked first, and learn the master's local name, so a master whose
+   * address changed is found again. The master must prove itself first: the connection was made through the pinned
+   * root of the link, and its own info must carry the key and box id stored at link time. Anything else changes nothing.
+   */
+  const learned = new Set<string>();
+  const learn = async (rec: FollowRecord, origin: string): Promise<void> => {
+    if (learned.has(origin)) return;
+    learned.add(origin);
+    try {
+      const r = await d.client.json(origin, rec.masterCa, { path: '/api/box/info', ...(ctl ? { signal: ctl.signal } : {}) });
+      if (r.status !== 200 || !isObj(r.json)) return;
+      const j = r.json;
+      const pub = isObj(j.pub) ? j.pub : null;
+      if (j.boxId !== rec.masterBoxId || j.keyFp !== rec.masterKeyFp || pub === null || pub.x !== rec.masterPub.x || pub.y !== rec.masterPub.y) return;
+      const now = d.follow.read();
+      if (now === null || now.linkId !== rec.linkId) return;
+      const list = [origin, ...now.addresses.filter((a) => a !== origin)];
+      if (typeof j.localName === 'string' && BOX_NAME_RE.test(j.localName)) {
+        const port = new URL(origin).port;
+        const named = `https://${j.localName}${port === '' ? '' : `:${port}`}`;
+        if (!list.includes(named)) list.push(named);
+      }
+      const next = list.slice(0, 8);
+      if (next.join() !== now.addresses.join()) d.follow.setAddresses(next);
+    } catch {
+      // a convenience: the stored addresses stay as they were
+    }
   };
 
   /** One file of the master into the cache: 'ok', 'skip' (gone or does not fit: not tried again soon), 'retry'. */
@@ -392,6 +427,7 @@ export function createMirror(d: MirrorDeps): Mirror {
     connected = true;
     touch();
     d.log('connected', { origin });
+    void learn(rec, origin);
 
     let revoked: Revoked | null = null;
     let syncing = false;
@@ -586,7 +622,22 @@ export function createMirror(d: MirrorDeps): Mirror {
         connected = false;
       });
     },
+    resume() {
+      if (!removed || resuming) return;
+      resuming = true;
+      const prev = loop;
+      const epoch = stops;
+      void Promise.resolve(prev).then(() => {
+        resuming = false;
+        // a stop() in between (shutdown) cancels the restart
+        if (epoch !== stops) return;
+        removed = false;
+        ordered = false;
+        this.start();
+      });
+    },
     async stop() {
+      stops++;
       running = false;
       ctl?.abort();
       await loop;

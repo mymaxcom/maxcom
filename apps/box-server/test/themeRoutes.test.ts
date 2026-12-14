@@ -274,7 +274,7 @@ Connection: close
     expect(inUse.json()).toMatchObject({ code: 'in_use', errors: ['Tema ini sedang digunakan. Pilih tema lain dahulu.'] });
     const built = await app.inject({ method: 'DELETE', url: '/api/themes/creative', headers: admin });
     expect(built.statusCode).toBe(400);
-    expect(built.json()).toMatchObject({ code: 'built_in', errors: ['Tema bawaan MAXCOM tidak boleh dipadam.'] });
+    expect(built.json()).toMatchObject({ code: 'built_in', errors: ['Tema terbina dalam MAXCOM tidak boleh dipadam.'] });
     expect((await app.inject({ method: 'DELETE', url: '/api/themes/tiada', headers: admin })).statusCode).toBe(404);
     expect((await app.inject({ method: 'DELETE', url: '/api/themes/Bad%20Name', headers: admin })).statusCode).toBe(404);
     putFeature(app.surau.db, 'kioskTemplate', { templateId: 'creative' }, 'test', undefined, LOCAL_SURAU_ID);

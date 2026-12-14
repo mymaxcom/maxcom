@@ -126,7 +126,7 @@ function checkReferences(db: DatabaseSync, kind: ContentKind, item: Plain, surau
       errors.push(`${field} refers to an asset that does not exist`);
     } else if (!surauHoldsAsset(db, serverRoleOf(db), surauId, value)) {
       // the bytes are stored (another surau holds them) but this surau has not uploaded them
-      errors.push(`${field} refers to an asset this surau does not hold`);
+      errors.push(`${field} refers to an asset this musalla does not hold`);
     }
   }
   if (errors.length > 0) {
@@ -136,7 +136,7 @@ function checkReferences(db: DatabaseSync, kind: ContentKind, item: Plain, surau
 }
 
 /** The fields of a hadis that HadeethEnc serves; only the box's own add and accept-update paths may write them. */
-export const HADIS_PROVIDER_FIELDS = ['textMs', 'textAr', 'intro', 'title', 'source', 'grade', 'ext'] as const;
+export const HADIS_PROVIDER_FIELDS = ['textMs', 'textAr', 'intro', 'textEn', 'introEn', 'title', 'source', 'grade', 'ext'] as const;
 
 const PROVIDER_ERROR = 'provider fields are read-only; use /api/hadis/add';
 /** Row ids of saved HadeethEnc hadis (`providerItemId`); an item without `ext` may not take one. */

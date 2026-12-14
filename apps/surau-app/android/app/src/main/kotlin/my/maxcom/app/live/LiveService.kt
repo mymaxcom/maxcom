@@ -13,6 +13,8 @@ import android.os.IBinder
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import my.maxcom.app.NotificationTexts
+import my.maxcom.app.NotificationTextsStore
 
 /**
  * Keeps the process, the camera and the microphone alive while a live runs, also with the screen locked, the app in
@@ -25,7 +27,7 @@ import androidx.core.content.ContextCompat
  * an empty restarted service would only be a lie in the notification bar. What keeps the live alive instead: the
  * service outlives the task ([onTaskRemoved]), holds a wake lock and a Wi-Fi lock, and is never stopped because a
  * type refresh was refused ([LiveForeground.onRefused]). The notification names the app, nothing about the stream,
- * and carries one action, "Hentikan siaran".
+ * and carries one action, stop (its words come from [NotificationTexts], in the language chosen in the app).
  */
 class LiveService : Service() {
     companion object {
@@ -34,7 +36,8 @@ class LiveService : Service() {
         // A kuliah is short; the locks are released at stop and, as a backstop, after 8 hours.
         private const val WAKE_LOCK_MS = 8L * 60 * 60 * 1000
         const val ACTION_STOP = "my.maxcom.app.live.STOP"
-        const val STOP_LABEL = "Hentikan siaran"
+        /** Bahasa Malaysia, the fallback; the notification shows the language the person chose ([NotificationTexts]). */
+        const val STOP_LABEL = NotificationTexts.LIVE_STOP
 
         /** The live the engine was started for; null facts when there is none. Owned here, read by the channel. */
         val session = LiveSessionHolder()
@@ -48,8 +51,23 @@ class LiveService : Service() {
          * Starts the foreground service with only the types the live uses: see [LiveForeground].
          */
         fun start(context: Context, needs: ForegroundNeeds = ForegroundNeeds.BOTH) {
-            ContextCompat.startForegroundService(context, intentFor(context, needs))
+            stopPending = false
+            startPending = true
+            try {
+                ContextCompat.startForegroundService(context, intentFor(context, needs))
+            } catch (e: RuntimeException) {
+                startPending = false
+                throw e
+            }
         }
+
+        /** A start intent is on its way and the service has not handled it yet. Main thread. */
+        @Volatile
+        private var startPending = false
+
+        /** A stop came while [startPending]: the service stops itself once it is in the foreground. */
+        @Volatile
+        private var stopPending = false
 
         /**
          * A source or microphone change during the live: the service takes the types of what is in use now. Nothing
@@ -71,6 +89,10 @@ class LiveService : Service() {
         var onForegroundFailed: ((String) -> Unit)? = null
 
         fun stop(context: Context) {
+            if (LiveForeground.stopAfterForeground(startPending)) {
+                stopPending = true
+                return
+            }
             context.stopService(Intent(context, LiveService::class.java))
         }
     }
@@ -83,17 +105,23 @@ class LiveService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         Diag.init(this)
         if (intent?.action == ACTION_STOP) {
+            startPending = false
             stopFromNotification()
             return START_NOT_STICKY
         }
+        startPending = false
         Diag.log("service_start")
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        // Read at every start or refresh: the texts of the last `start` call, or Bahasa Malaysia when none was saved.
+        val texts = NotificationTextsStore.load(this)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            // Android makes the channel once per install; creating it again with the same id and a new name renames
+            // it (the importance stays), so the channel list shows the language chosen now.
             nm.createNotificationChannel(
-                NotificationChannel(CHANNEL, "Siaran langsung", NotificationManager.IMPORTANCE_LOW),
+                NotificationChannel(CHANNEL, texts.liveChannel, NotificationManager.IMPORTANCE_LOW),
             )
         }
-        val notification = buildNotification()
+        val notification = buildNotification(texts)
         val already = foregroundTypes != null
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val needs = ForegroundNeeds(
@@ -107,15 +135,28 @@ class LiveService : Service() {
                 "camera=${LiveForeground.hasCamera(types)} mic=${LiveForeground.hasMicrophone(types)} " +
                     "device=${LiveForeground.hasConnectedDevice(types)} refresh=$already",
             )
-            if (!enterForeground(already, types) { startForeground(NOTIFICATION_ID, notification, types) }) return START_NOT_STICKY
+            if (!enterForeground(already, types) { startForeground(NOTIFICATION_ID, notification, types) }) {
+                stopPending = false
+                return START_NOT_STICKY
+            }
         } else {
-            if (!enterForeground(already, 0) { startForeground(NOTIFICATION_ID, notification) }) return START_NOT_STICKY
+            if (!enterForeground(already, 0) { startForeground(NOTIFICATION_ID, notification) }) {
+                stopPending = false
+                return START_NOT_STICKY
+            }
+        }
+        if (stopPending) {
+            // the start failed after the service was asked for: it has reached the foreground, now it may go
+            stopPending = false
+            Diag.log("service_stop_after_start")
+            stopSelf()
+            return START_NOT_STICKY
         }
         holdLocks()
         return START_NOT_STICKY
     }
 
-    private fun buildNotification(): Notification {
+    private fun buildNotification(texts: NotificationTexts): Notification {
         val open = packageManager.getLaunchIntentForPackage(packageName)?.let {
             PendingIntent.getActivity(this, 0, it, PendingIntent.FLAG_IMMUTABLE)
         }
@@ -124,12 +165,12 @@ class LiveService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         return NotificationCompat.Builder(this, CHANNEL)
-            .setContentTitle("MAXCOM sedang bersiaran")
+            .setContentTitle(texts.liveTitle)
             .setSmallIcon(applicationInfo.icon)
             .setOngoing(true)
             .setContentIntent(open)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
-            .addAction(android.R.drawable.ic_media_pause, STOP_LABEL, stop)
+            .addAction(android.R.drawable.ic_media_pause, texts.liveStop, stop)
             .build()
     }
 

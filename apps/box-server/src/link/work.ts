@@ -46,6 +46,7 @@ const FOLLOW_SEAL_LABEL = 'maxcom-link-commit-v1';
 const SEALED = sealedRe(48 * 1024);
 /** A follower's token does not run out by time: it ends when the master revokes the device row. */
 const TOKEN_TTL_MS = 100 * 365 * 24 * 3600_000;
+/** How long a waiting box tolerates silence from the other box; every call from it starts the wait over. */
 const WORK_TIMEOUT_MS = 10 * 60 * 1000;
 /** Cases X / N-X: how long the giver may take to copy and hash its store before the link gives up. */
 const LIST_TIMEOUT_MS = 30 * 60 * 1000;
@@ -100,6 +101,8 @@ export interface LinkWork {
   onAgreed(s: LinkSessionRow): void;
   onCommit(s: LinkSessionRow, body: Record<string, unknown>): boolean;
   recoverAgreed(s: LinkSessionRow): string;
+  /** The other box called for this session (store list or file): the wait for its commit starts over. */
+  peerActive(linkId: string): void;
   progress(): LinkProgress | null;
   /** Resolves when no work is running (tests). */
   idle(): Promise<void>;
@@ -114,6 +117,21 @@ export function caseOf(s: LinkSessionRow): LinkCase | null {
   return linkCase(s.answers, b.show, b.scan);
 }
 
+/**
+ * Bytes taken by the peer count as it being at work: `touch` runs at most once per `everyMs` while data flows, and
+ * never while the transfer is stalled (a paused stream emits nothing), so a stuck transfer still times out.
+ */
+export function countActivity(stream: NodeJS.ReadableStream, touch: () => void, everyMs = 5000, now: () => number = Date.now): void {
+  let last = now();
+  stream.on('data', () => {
+    const t = now();
+    if (t - last >= everyMs) {
+      last = t;
+      touch();
+    }
+  });
+}
+
 const commitAad = (linkId: string, followerBoxId: string, masterBoxId: string): string => `${linkId}|${followerBoxId}|${masterBoxId}`;
 
 export function createLinkWork(d: LinkWorkDeps): LinkWork {
@@ -123,6 +141,8 @@ export function createLinkWork(d: LinkWorkDeps): LinkWork {
   /** Cases X / N-X: the master starts again after the commit, so the adopt runs before its database opens. */
   let restartAfter = false;
   const iso = (): string => d.now().toISOString();
+  /** The follower's wait for the master's commit: one timer, started again by each call of the master. */
+  let wait: { id: string; arm: () => void } | null = null;
 
   const removeFollowerRows = (deviceId: string, linkId: string): void => {
     tx(db, () => {
@@ -356,13 +376,24 @@ export function createLinkWork(d: LinkWorkDeps): LinkWork {
       // The follower waits for the master's signed commit; without one in time nothing changed here.
       if (!d.sessions().markWorking(s.id)) return;
       progress = { linkId: s.id, step: 'commit', stepNo: 3, steps: 4, percent: null };
-      const timer = setTimeout(() => {
-        if (d.sessions().current()?.id === s.id) {
-          d.sessions().finish('failed');
-          progress = null;
-        }
-      }, WORK_TIMEOUT_MS);
-      timer.unref();
+      let timer: ReturnType<typeof setTimeout> | null = null;
+      const arm = (): void => {
+        if (timer !== null) clearTimeout(timer);
+        timer = setTimeout(() => {
+          if (wait?.id === s.id) wait = null;
+          if (d.sessions().current()?.id === s.id) {
+            d.sessions().finish('failed');
+            progress = null;
+          }
+        }, WORK_TIMEOUT_MS);
+        timer.unref();
+      };
+      wait = { id: s.id, arm };
+      arm();
+    },
+
+    peerActive(linkId) {
+      if (wait?.id === linkId && d.sessions().current()?.id === linkId) wait.arm();
     },
 
     onCommit(s, body) {

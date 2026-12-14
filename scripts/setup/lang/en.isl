@@ -18,7 +18,7 @@ ClickFinish=Click Finish to close setup.
 SetupAborted=Setup did not finish.%n%nYour surau data was not removed. Run this setup again.
 
 [CustomMessages]
-BadValue=The value for %1 is not valid: it must not contain quotation marks or line breaks.
+BadValue=The value for %1 is not valid: it must not contain quotation marks or line breaks, or start with a dash (-).
 BadKiosk=The value for /KIOSK is not valid. Use khas, kongsi or tiada.
 RunNoStart=MAX Kiosk Server setup could not start (%1). Run this setup again.
 RunDirExists=The setup work folder already exists: %1.%n%nSetup stopped to keep this computer safe. Run this setup again.
@@ -61,7 +61,7 @@ StepOf=Step %1 of %2
 Stage0=Checking this computer
 Stage1=Copying files
 Stage2=Preparing the secure connection
-Stage3=Opening the network door for phones
+Stage3=Opening the network port for phones
 Stage4=Setting up automatic start
 Stage5=Starting and checking MAXCOM
 ShowDetails=Show details
@@ -89,6 +89,11 @@ SmStop=Stop MAXCOM display
 SmRemoveHint=surau data is kept
 SmStopHint=until the next sign-in
 FinNet=Network name of this computer: %1
+CapLine=MAXCOM capability level: %1.
+CapBasic=Basic
+CapReencode=Re-encode
+CapPip=Two pictures
+CapNone=MAXCOM capability level: not measured yet.
 FinOpen=Open the MAXCOM display now
 FinOpenServer=Open the MAXCOM display now, to link the first phone
 

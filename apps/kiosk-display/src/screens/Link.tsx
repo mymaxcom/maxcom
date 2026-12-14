@@ -8,6 +8,8 @@ import type { BoxLang } from '../i18n-box.ts';
 import { PROGRESS_STEPS, reasonKeyOf, secondsLeftAt } from '../data/linkState.ts';
 import type { FollowerInfo, LinkScreenKind, LinkView } from '../data/linkState.ts';
 import { Qr, qrPath } from '../ui/Qr.tsx';
+import { MxText } from '../ui/MxText.tsx';
+import type { QrLevel } from '../ui/Qr.tsx';
 import { qrPixelSize } from '../ui/QrCard.tsx';
 import { fmtMmSs } from './Pair.tsx';
 import { BoxLogo, textAttrs } from './BoxChrome.tsx';
@@ -25,8 +27,8 @@ export function useServerNow(offsetMs: number): number {
 }
 
 /** Edge of a code in rem of the kiosk grid, converted to whole device pixels per module. */
-function useQrPx(text: string, rem: number): number {
-  const modules = useMemo(() => qrPath(text)?.modules ?? 0, [text]);
+function useQrPx(text: string, rem: number, level: QrLevel): number {
+  const modules = useMemo(() => qrPath(text, 4, level)?.modules ?? 0, [text, level]);
   const unit = Math.min(window.innerWidth, (window.innerHeight * 16) / 9) / 100;
   return qrPixelSize(rem * unit, modules, window.devicePixelRatio || 1);
 }
@@ -38,17 +40,19 @@ export function LinkQr({
   offsetMs,
   rem,
   lang,
+  level = 'M',
 }: {
   payload: string;
   expiresAt: string;
   offsetMs: number;
   rem: number;
   lang: BoxLang;
+  level?: QrLevel;
 }) {
   const nowMs = useServerNow(offsetMs);
   const left = secondsLeftAt(expiresAt, nowMs);
-  const px = useQrPx(payload, rem);
-  const code = useMemo(() => (px > 0 ? <Qr text={payload} size={px} lang={lang} /> : null), [payload, px, lang]);
+  const px = useQrPx(payload, rem, level);
+  const code = useMemo(() => (px > 0 ? <Qr text={payload} size={px} lang={lang} level={level} /> : null), [payload, px, lang, level]);
   const showCode = code !== null && left !== 0;
   return (
     <div class="linkqr" data-testid="link-qr">
@@ -253,7 +257,7 @@ export function FollowerMarks({
     <div class="fmarks" data-testid="follower-marks" lang={lang} dir={dirOf(lang)}>
       {lostSince !== null ? (
         <span class="fmark fmark--lost" data-mark="lost" role="status">
-          {tl('linkMasterLost', lang, { time: fmtLostSince(lostSince, nowMs, timeFormat, tz, lang) })}
+          <MxText text={tl('linkMasterLost', lang, { time: fmtLostSince(lostSince, nowMs, timeFormat, tz, lang) })} />
         </span>
       ) : null}
       {info.needsUpdate ? (
@@ -265,7 +269,13 @@ export function FollowerMarks({
   );
 }
 
-/** The link QR and its two labels for the never-set-up box: "Pautkan ke surau sedia ada" and the app path line. */
+/** Edge of the link code on the setup screen: 3 device pixels a module at 1280x720, 5 at 1920x1080, for the usual payload. */
+const SETUP_LINK_REM = 26.4;
+
+/**
+ * The other way to start for the never-set-up box, "Pautkan ke surau sedia ada": a white card beside the setup code with
+ * the link QR, its countdown and where to find it in the app. Without a link QR only the app line, in the text column.
+ */
 export function SetupLinkBlock({
   qr,
   offsetMs,
@@ -275,15 +285,21 @@ export function SetupLinkBlock({
   offsetMs: number;
   lang: BoxLang;
 }) {
+  const line = <p class="setuplink__line">
+      <MxText text={tl('setupHasMaxcom', lang)} />
+    </p>;
+  if (qr === null) {
+    return (
+      <div class="setuplink" data-testid="setup-link">
+        {line}
+      </div>
+    );
+  }
   return (
-    <div class="setuplink" data-testid="setup-link">
-      {qr !== null ? (
-        <div class="setuplink__qr">
-          <LinkQr payload={qr.payload} expiresAt={qr.expiresAt} offsetMs={offsetMs} rem={17} lang={lang} />
-          <div class="setuplink__label">{tl('setupExisting', lang)}</div>
-        </div>
-      ) : null}
-      <p class="setuplink__line">{tl('setupHasMaxcom', lang)}</p>
+    <div class="qrcard setuplink setuplink--card" data-testid="setup-link" {...textAttrs(lang)}>
+      <div class="qrcard__hint">{tl('setupExisting', lang)}</div>
+      <LinkQr payload={qr.payload} expiresAt={qr.expiresAt} offsetMs={offsetMs} rem={SETUP_LINK_REM} lang={lang} level="L" />
+      {line}
     </div>
   );
 }

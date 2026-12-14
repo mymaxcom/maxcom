@@ -95,7 +95,7 @@ void main() {
     testWidgets('the control names the rows and the month, and is off until chosen', (tester) async {
       await open(tester);
       expect(find.text('Masa (wajib)'), findsOneWidget);
-      expect(find.text('Guna masa ini untuk 2 baris Januari'), findsOneWidget);
+      expect(find.text('Gunakan masa ini untuk 2 baris Januari'), findsOneWidget);
       expect(tester.widget<Switch>(_k('kimp-use-time-month')).value, isFalse);
       expect(find.text('Simpan masa'), findsOneWidget);
     });
@@ -104,7 +104,7 @@ void main() {
       final app = await open(tester);
       await tester.enterText(_k('kimp-edit-time'), '19:30');
       await tester.pump();
-      expect(find.text('Guna masa ini untuk 2 baris Januari'), findsOneWidget, reason: 'it stays while typing');
+      expect(find.text('Gunakan masa ini untuk 2 baris Januari'), findsOneWidget, reason: 'it stays while typing');
       await tester.ensureVisible(_k('kimp-use-time-month'));
       await tester.tap(_k('kimp-use-time-month'));
       await tester.pump();

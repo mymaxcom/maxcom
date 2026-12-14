@@ -25,10 +25,20 @@ const CAM_USER = 'camuser';
 const CAM_PASS = 'Cam-Pa55word9';
 const CAM_URL = `rtsp://${CAM_USER}:${CAM_PASS}@10.168.1.60:554/stream1`;
 
+/** Sessions built beside the app's own: shut down before the database closes, like the app's (no timer into a closed database). */
+const extraSessions: LiveSessions[] = [];
+class TrackedSessions extends LiveSessions {
+  constructor(deps: ConstructorParameters<typeof LiveSessions>[0]) {
+    super(deps);
+    extraSessions.push(this);
+  }
+}
+
 const harnesses: LiveHarness[] = [];
 const minis: FastifyInstance[] = [];
 afterEach(async () => {
   vi.restoreAllMocks();
+  for (const x of extraSessions.splice(0)) await x.shutdown().catch(() => undefined);
   for (const m of minis.splice(0)) await m.close();
   for (const h of harnesses.splice(0)) await h.close();
 });
@@ -189,7 +199,7 @@ async function rig(o: { camera?: Partial<Rig['camera']>; combiner?: NonNullable<
   const camera: Rig['camera'] = { record: { url: CAM_URL }, lastTest: LAST_TEST, ...(o.camera ?? {}) };
   const source: CameraSource = { get: () => camera.record, get lastTest() { return camera.lastTest; } };
   const inputAvailable: Rig['inputAvailable'] = { v: null };
-  const s = new LiveSessions({
+  const s = new TrackedSessions({
     db: h.app.surau.db,
     now: h.clock.now,
     runtime,
@@ -289,6 +299,93 @@ describe('box-pull topology (iPad or web with Kamera luaran)', () => {
     const p = await rig({ extra: { onExternalCameraLive: () => void calls++ } });
     await p.start({ video: 'phone', source: 'android', youtubeVia: 'device' }, 'dev-phone');
     expect(calls).toBe(1);
+  });
+
+  it('the source-worked hook fires once when the pulled camera first becomes ready, not on a later ready blip, and never for the phone', async () => {
+    const seen: string[] = [];
+    const r = await rig({ extra: { onSourceLiveReady: (id: string) => void seen.push(id) } });
+    await r.start({ audio: MIX_MIC });
+    await r.tick();
+    expect(seen).toEqual([]); // the camera is not up yet
+    cameraUp(r);
+    await r.tick();
+    expect(seen).toEqual(['external']);
+    await r.tick(1000);
+    r.api.ready.delete('surau-cam');
+    await r.tick(1000);
+    r.api.ready.add('surau-cam');
+    await r.tick(1000);
+    expect(seen).toEqual(['external']);
+    const p = await rig({ extra: { onSourceLiveReady: (id: string) => void seen.push(id) } });
+    await p.start({ video: 'phone', source: 'android', youtubeVia: 'device' }, 'dev-phone');
+    p.api.ready.add('surau-cam');
+    p.api.ready.add('surau');
+    await p.tick();
+    expect(seen).toEqual(['external']);
+  });
+
+  it('the source-worked hook is not fired for a camera that sends only H.265', async () => {
+    const seen: string[] = [];
+    const r = await rig({ extra: { onSourceLiveReady: (id: string) => void seen.push(id) } });
+    await r.start({ audio: MIX_MIC });
+    cameraUp(r);
+    r.api.tracks['surau-cam'] = ['H265', 'MPEG-4 Audio'];
+    await r.tick();
+    await r.tick(1000);
+    expect(seen).toEqual([]);
+  });
+
+  it('the source-worked hook waits for the tracks: a ready unit with none is not reported, one with H.264 is, once', async () => {
+    const seen: string[] = [];
+    const r = await rig({ extra: { onSourceLiveReady: (id: string) => void seen.push(id) } });
+    await r.start({ audio: MIX_MIC });
+    cameraUp(r);
+    r.api.tracks['surau-cam'] = [];
+    await r.tick();
+    await r.tick(1000);
+    expect(seen).toEqual([]);
+    r.api.tracks['surau-cam'] = ['H264', 'MPEG-4 Audio'];
+    await r.tick(1000);
+    expect(seen).toEqual(['external']);
+    await r.tick(1000);
+    expect(seen).toEqual(['external']);
+  });
+
+  it('switching the main picture to a second saved camera in the same live reports the second camera once', async () => {
+    const seen: string[] = [];
+    const A = 's11111111';
+    const B = 's22222222';
+    const list: Record<string, string> = { [A]: 'rtsp://10.168.1.61:554/a', [B]: 'rtsp://10.168.1.62:554/b' };
+    const r = await rig({ extra: { onSourceLiveReady: (id: string) => void seen.push(id) } });
+    r.s.attachSources({
+      camera: (id: string) => (list[id] === undefined ? null : { get: () => ({ url: list[id]! }) as never, lastTest: LAST_TEST as never }),
+      pull: (id: string, transport: string) => (list[id] === undefined ? null : { patch: { source: list[id]!, sourceOnDemand: false, rtspTransport: transport }, secrets: [] }),
+      name: (id: string) => id,
+      offered: (id: string) => list[id] !== undefined,
+    } as never);
+    await r.start({ audio: MIX_MIC, sourceId: A });
+    cameraUp(r);
+    await r.tick();
+    expect(seen).toEqual([A]);
+    await r.s.setMain(B);
+    r.api.ready.add('surau-cam');
+    await r.tick(1000);
+    await r.tick(1000);
+    expect(seen).toEqual([A, B]);
+  });
+
+  it('a hook that throws does not break the live', async () => {
+    const r = await rig({
+      extra: {
+        onSourceLiveReady: () => {
+          throw new Error('store down');
+        },
+      },
+    });
+    await r.start({ audio: MIX_MIC });
+    cameraUp(r);
+    await r.tick();
+    expect(r.s.current()).not.toBeNull();
   });
 
   it('pulls the camera into surau-cam through the API only, gives the iPad a surau-mic publisher and the combiner its own user', async () => {
@@ -1284,7 +1381,7 @@ describe('A4: box pull for an Android phone, the camera-in-use flag, bitrate and
     };
     const r = await rig({ extra: { youtube: yt, youtubeGraceMs: 0 } });
     // the rig has no data folder until it is given one: the relay needs it
-    const withRelay = new LiveSessions({
+    const withRelay = new TrackedSessions({
       db: r.h.app.surau.db,
       now: r.h.clock.now,
       runtime: r.runtime,

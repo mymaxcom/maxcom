@@ -484,7 +484,8 @@ describe('case X end to end (both boxes set up)', () => {
     await w.restartAll();
     expect(snap(m)).toEqual(mBefore);
     expect(snap(g)).toEqual(gBefore);
-    expect(treeOf(m.dir).filter((f) => !f.endsWith('-wal') && !f.endsWith('-shm'))).toEqual(filesBefore);
+    // logs/ (the request timing log) is not part of the store a link moves (setAside.ts)
+    expect(treeOf(m.dir).filter((f) => !f.endsWith('-wal') && !f.endsWith('-shm') && !f.startsWith('logs/'))).toEqual(filesBefore.filter((f) => !f.startsWith('logs/')));
     expect(existsSync(join(m.dir, 'linkundo'))).toBe(false);
     // M's phone token still works (its session was never cleared)
     const again = await m.call('GET', '/api/users', undefined, { as: mAdmin });

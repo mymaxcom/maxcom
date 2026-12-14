@@ -15,7 +15,6 @@ import 'package:surau_app/app/app_lang.dart';
 import 'package:surau_app/app/providers.dart' show settingsProvider;
 import 'package:surau_app/features/common/bidi.dart';
 import 'package:surau_app/features/live/fake_publisher.dart';
-import 'package:surau_app/features/live/live_controller.dart' show LiveResume;
 import 'package:surau_app/features/live/live_destinations.dart';
 import 'package:surau_app/l10n/s_lookup.dart' show sBm;
 import 'package:surau_app/features/live/live_notice_box.dart' show liveBoxNoticeProvider;
@@ -80,20 +79,20 @@ Future<_Live> _open(
 
 Finder get _start => find.byKey(const ValueKey('live-start'));
 Finder get _stop => find.byKey(const ValueKey('live-stop'));
-/// Opens the idle section [key] (`video`, `audio`, `out`, `set`) when it is folded.
-Future<void> _openSection(WidgetTester tester, String key) async {
-  final body = find.byKey(ValueKey('live-section-$key'));
-  await reveal(tester, body);
-  final head = find.byKey(ValueKey('live-section-$key-head'));
-  await tester.ensureVisible(head);
-  await tester.tap(head);
+Finder get _youtubeChip => find.byKey(const ValueKey('live-dest-youtube'));
+
+/// The gear (build 3): the live settings page with the YouTube account card, over the live screen.
+Future<void> _openSetup(WidgetTester tester) async {
+  await tester.tap(find.byKey(const ValueKey('live-setup-gear')));
   await settle(tester);
 }
 
-Finder get _youtubeChip => find.byKey(const ValueKey('live-dest-youtube'));
+/// The badge of a destination pill (`on`, `warn`, `off`, `unknown`) is [state].
+Finder _badge(String dest, String state) =>
+    find.descendant(of: find.byKey(ValueKey('live-dest-$dest')), matching: find.byKey(ValueKey('live-dest-badge-$state')));
 
 /// The YouTube pill's spoken text when the surau chose screen only (signed in).
-const _offSpoken = 'YouTube: Tidak. YouTube tidak dipilih: siaran hanya ke skrin surau.';
+const _offSpoken = 'YouTube: Tidak. YouTube tidak dipilih: siaran hanya ke TV surau.';
 Finder get _destSheet => find.byKey(const ValueKey('live-dest-sheet'));
 Finder get _youtubeSwitch => find.byKey(const ValueKey('live-dest-youtube-switch'));
 
@@ -148,11 +147,28 @@ PublisherState _running({
 );
 
 const _blocked =
-    'Port media disekat oleh firewall komputer MAXCOM. Video tidak sampai '
-    'ke kiosk atau YouTube. Jalankan pemasangan sebagai pentadbir.';
+    'Port media disekat oleh tembok api komputer MAXCOM. Video tidak sampai '
+    'ke TV surau atau YouTube. Jalankan pemasangan sebagai pentadbir.';
 const _noVideo =
-    'Video belum sampai ke MAXCOM. Semak Wi-Fi telefon dan komputer MAXCOM '
-    'berada pada rangkaian yang sama.';
+    'Video belum sampai ke MAXCOM. Pastikan telefon dan komputer MAXCOM '
+    'berada pada rangkaian Wi-Fi yang sama.';
+
+/// A "Sambung semula" that does not finish (a slow box, a camera prompt).
+class _SlowResume extends LiveBoxNotifier {
+  _SlowResume(super.initial);
+
+  final Completer<void> gate = Completer<void>();
+  int stops = 0;
+
+  @override
+  Future<void> resumeLive() => gate.future;
+
+  @override
+  Future<void> stopLive({String? notice, String path = 'user'}) async {
+    stops++;
+    logStop(path);
+  }
+}
 
 class _RetryProbe extends LiveBoxNotifier {
   _RetryProbe(super.initial);
@@ -253,7 +269,7 @@ void main() {
         warnings: {'camera_bitrate_high', 'camera_h265'},
       ),
     );
-    expect(find.text('Strim kamera terlalu besar untuk YouTube. Turunkan kepada 720p, 3 hingga 4 Mbps pada kamera.'), findsOneWidget);
+    expect(find.text('Aliran video kamera terlalu besar untuk YouTube. Turunkan kepada 720p, 3 hingga 4 Mbps pada kamera.'), findsOneWidget);
     expect(find.text('Kamera menghantar video H.265, yang tidak dapat disiarkan melalui MAXCOM. Tukar kamera kepada H.264.'), findsOneWidget);
   });
 
@@ -324,8 +340,11 @@ void main() {
 
   testWidgets('no internet disables YouTube with the reason', (tester) async {
     final t = await _open(tester, box: _signedIn.copyWith(internet: false));
-    await _openSection(tester, 'out');
-    expect(find.text('Tiada internet: YouTube dimatikan'), findsOneWidget);
+    // the "!" on the YouTube button, the reason in its sheet (build 3: the rows card is gone)
+    expect(_badge('youtube', 'warn'), findsOneWidget);
+    await _openDest(tester);
+    expect(find.descendant(of: _destSheet, matching: find.text('Tiada internet: YouTube dimatikan')), findsOneWidget);
+    await _closeDest(tester);
     // the choice is the surau's: a block never greys it
     expect(await _chipTappable(tester), isTrue);
     await tester.tap(_start);
@@ -366,10 +385,10 @@ void main() {
     tester,
   ) async {
     await _open(tester, box: const LiveBoxStatus());
-    await _openSection(tester, 'out');
-    expect(find.text('Log masuk YouTube dahulu'), findsOneWidget);
+    expect(_badge('youtube', 'warn'), findsOneWidget);
     expect(find.text('Minta Pentadbir log masuk YouTube'), findsNothing);
     expect(await _chipTappable(tester), isTrue);
+    await _openSetup(tester);
     await reveal(tester, find.byKey(const ValueKey('live-youtube-account')));
     expect(find.byKey(const ValueKey('live-youtube-account')), findsOneWidget);
   });
@@ -382,8 +401,8 @@ void main() {
       roles: const ['admin'],
       box: const LiveBoxStatus(),
     );
-    await _openSection(tester, 'out');
-    expect(find.text('Log masuk YouTube dahulu'), findsOneWidget);
+    expect(_badge('youtube', 'warn'), findsOneWidget);
+    await _openSetup(tester);
     await reveal(tester, find.text('Log masuk YouTube'));
     await tester.tap(find.text('Log masuk YouTube'));
     await settle(tester);
@@ -421,6 +440,7 @@ void main() {
       ),
     );
     await settle(tester);
+    await _openSetup(tester);
     await reveal(tester, find.byKey(const ValueKey('live-signin-waiting')));
     expect(find.text('BQXR-TKMW'), findsOneWidget);
     expect(find.text('Buka halaman Google'), findsOneWidget);
@@ -435,6 +455,7 @@ void main() {
       ),
     );
     await settle(tester);
+    await _openSetup(tester);
     await reveal(tester, find.text('Buka halaman Google'));
     await tester.tap(find.text('Buka halaman Google'));
     await settle(tester);
@@ -447,6 +468,7 @@ void main() {
     final t = await _open(tester, roles: const ['admin'], box: const LiveBoxStatus());
     t.box.set(const LiveBoxStatus(youtube: YoutubeAccount.signingIn(byAdmin: true)));
     await settle(tester);
+    await _openSetup(tester);
     await reveal(tester, find.byKey(const ValueKey('live-signin-by-admin')));
     expect(find.text('Log masuk YouTube sedang dibuat oleh pentadbir.'), findsOneWidget);
     expect(find.byKey(const ValueKey('live-signin-code')), findsNothing);
@@ -472,8 +494,7 @@ void main() {
     await tester.pump();
     expect(find.text('YouTube disambungkan: ${bidiIsolate('Surau Contoh')}'), findsOneWidget);
     await settle(tester);
-    await reveal(tester, find.byKey(const ValueKey('live-settings-summary-connected')));
-    expect(find.byKey(const ValueKey('live-settings-summary-connected')), findsOneWidget);
+    await _openSetup(tester);
     await reveal(tester, find.byKey(const ValueKey('live-youtube-channel')));
     expect(find.text('YouTube disambungkan'), findsOneWidget);
     expect(find.byKey(const ValueKey('live-youtube-channel')), findsOneWidget);
@@ -483,6 +504,7 @@ void main() {
 
   testWidgets('Tukar saluran / Log keluar asks first and says the next live will not reach YouTube', (tester) async {
     final t = await _open(tester, roles: const ['admin']);
+    await _openSetup(tester);
     await reveal(tester, find.byKey(const ValueKey('live-youtube-signout')));
     await tester.tap(find.byKey(const ValueKey('live-youtube-signout')));
     await settle(tester);
@@ -504,7 +526,8 @@ void main() {
         roles: const ['admin'],
         box: LiveBoxStatus(youtube: YoutubeAccount.signedOut(reason: c.$1)),
       );
-        await reveal(tester, find.byKey(const ValueKey('live-signin-outcome')));
+      await _openSetup(tester);
+      await reveal(tester, find.byKey(const ValueKey('live-signin-outcome')));
       expect(find.text(c.$2), findsOneWidget);
       expect(find.text('Log masuk YouTube'), findsOneWidget);
     });
@@ -516,14 +539,12 @@ void main() {
       _running(youtube: const OutputState(OutputPhase.retrying, retryInSec: 5)),
     );
     await settle(tester);
-    t.unfold(); // the legs are listed in the unfolded screen
+    t.unfold(); // the legs are shown in the unfolded screen
     await settle(tester);
-    expect(find.text('Cuba lagi dalam 5 s'), findsOneWidget);
-    expect(
-      find.text('Bersiaran'),
-      findsWidgets,
-      reason: 'kiosk leg and the on-air pill',
-    );
+    // build 3: a retrying leg is the "!" on its button (the countdown row went with the rows card)
+    expect(_badge('youtube', 'warn'), findsOneWidget);
+    expect(_badge('kiosk', 'on'), findsOneWidget);
+    expect(find.text('Bersiaran'), findsWidgets, reason: 'the on-air pill');
     expect(_stop, findsOneWidget);
   });
 
@@ -531,7 +552,7 @@ void main() {
     final t = await _open(tester, box: _signedIn.copyWith(boxReachable: false));
     expect(
       find.text(
-        'MAXCOM tidak dapat dihubungi. Siaran ke skrin surau tidak boleh dimulakan.',
+        'MAXCOM tidak dapat dihubungi. Siaran ke TV surau tidak boleh dimulakan.',
       ),
       findsOneWidget,
     );
@@ -594,6 +615,31 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('live-mine-stop')));
       await settle(tester);
       expect(find.byKey(const ValueKey('live-stop-dialog')), findsOneWidget);
+    });
+
+    testWidgets('iPhone F3: Berhenti can be pressed while Sambung semula runs', (tester) async {
+      final probe = _SlowResume(_signedIn.copyWith(sessionId: 's1', resume: LiveResume.needed));
+      final h = await pumpShell(
+        tester,
+        roles: const ['live'],
+        overrides: [
+          livePublisherProvider.overrideWithValue(FakePublisher()),
+          liveBoxProvider.overrideWith(() => probe),
+        ],
+      );
+      h.router.go('/live');
+      await settle(tester);
+      await tester.tap(find.byKey(const ValueKey('live-mine-resume')));
+      await settle(tester);
+      final stop = find.byKey(const ValueKey('live-mine-stop'));
+      expect(tester.widget<OutlinedButton>(stop).onPressed, isNotNull);
+      await tester.tap(stop);
+      await settle(tester);
+      await tester.tap(find.byKey(const ValueKey('live-stop-confirm')));
+      await settle(tester);
+      expect(probe.stops, 1);
+      probe.gate.complete();
+      await settle(tester);
     });
 
     testWidgets('[B9] the phone still sends the picture: the screen says so', (tester) async {
@@ -1282,7 +1328,7 @@ void main() {
       expect(tester.widget<Switch>(_youtubeSwitch).value, isFalse);
       expect(find.descendant(of: _destSheet, matching: find.text('YouTube: Tidak')), findsOneWidget);
       expect(
-        find.text('YouTube tidak dipilih: siaran hanya ke skrin surau.'),
+        find.text('YouTube tidak dipilih: siaran hanya ke TV surau.'),
         findsOneWidget,
         reason: 'a screen-only start is a visible choice',
       );
@@ -1343,7 +1389,7 @@ void main() {
         await _open(tester);
         await _openDest(tester, k);
         expect(find.text('Destinasi siaran'), findsOneWidget);
-        expect(find.descendant(of: _destSheet, matching: find.text('Skrin surau')), findsOneWidget);
+        expect(find.descendant(of: _destSheet, matching: find.text('TV surau')), findsOneWidget);
         expect(find.descendant(of: _destSheet, matching: find.text(channelOn)), findsOneWidget);
         expect(find.descendant(of: _destSheet, matching: find.text('Rakaman: Ya')), findsOneWidget);
         expect(_youtubeSwitch, findsOneWidget);
@@ -1457,17 +1503,18 @@ void main() {
         tester.getSemantics(chip('youtube')),
         matchesSemantics(label: channelOn, hint: 'Ketik untuk butiran.', isButton: true, hasTapAction: true),
       );
-      expect(tester.getSemantics(chip('kiosk')), matchesSemantics(label: 'Skrin surau', hint: 'Ketik untuk butiran.', isButton: true, hasTapAction: true));
+      expect(tester.getSemantics(chip('kiosk')), matchesSemantics(label: 'TV surau', hint: 'Ketik untuk butiran.', isButton: true, hasTapAction: true));
       expect(tester.getSemantics(chip('recording')), matchesSemantics(label: 'Rakaman: Ya', hint: 'Ketik untuk butiran.', isButton: true, hasTapAction: true));
       handle.dispose();
     });
 
-    testWidgets('[PP-L2] the open sheet closes itself when the strip goes (another device starts a live)', (
+    testWidgets('[PP-L2] the open sheet closes itself when the strip goes (another device starts a live the box pulls)', (
       tester,
     ) async {
       final t = await _open(tester);
       await _openDest(tester);
-      const other = OtherLive(sessionId: 's9', starter: 'iPad Ustaz Ali', video: 'phone');
+      // build 3: another device's own live keeps the strip (finding 15); a live the box pulls has its control card
+      const other = OtherLive(sessionId: 's9', starter: 'iPad Ustaz Ali', video: 'external', videoPath: 'box', boxPulled: true);
       t.box.set(_signedIn.copyWith(otherLive: other));
       await settle(tester);
       expect(_destSheet, findsNothing);
@@ -1536,7 +1583,7 @@ void main() {
       await settle(tester);
       t.unfold();
       await settle(tester);
-      expect(find.text('Ke skrin surau dan YouTube'), findsOneWidget);
+      expect(find.text('Ke TV surau dan YouTube'), findsOneWidget);
       // the pills stay during the live: Skrin and Rakam can be switched there (YouTube only turned on)
       expect(find.byKey(const ValueKey('live-destinations')), findsOneWidget);
     });
@@ -1550,11 +1597,15 @@ void main() {
       expect(tester.getSize(chip('youtube')).height, greaterThanOrEqualTo(48));
     });
 
-    testWidgets('[PP-L2] another device live: read only, no chips', (tester) async {
+    testWidgets('[PP-L2] another device live: the buttons show what it sends, nothing can be switched (finding 15)', (tester) async {
       const other = OtherLive(sessionId: 's9', starter: 'iPad Ustaz Ali', video: 'phone');
-      await _open(tester, box: _signedIn.copyWith(otherLive: other));
-      expect(find.byKey(const ValueKey('live-destinations')), findsNothing);
-      expect(chip('youtube'), findsNothing);
+      await _open(tester, box: _signedIn.copyWith(otherLive: other, sessionKiosk: true, sessionYoutube: false));
+      expect(find.byKey(const ValueKey('live-destinations')), findsOneWidget);
+      expect(_badge('kiosk', 'on'), findsOneWidget);
+      expect(_badge('youtube', 'off'), findsOneWidget);
+      await _openDest(tester, 'kiosk');
+      expect(tester.widget<Switch>(find.byKey(const ValueKey('live-dest-kiosk-switch'))).onChanged, isNull);
+      expect(_youtubeSwitch, findsNothing, reason: 'the YouTube row of a running live has no switch');
     });
 
     testWidgets('[PP-L2] no internet: the YouTube chip stays tappable (the choice is not greyed)', (tester) async {
@@ -1568,7 +1619,7 @@ void main() {
       await settle(tester);
       t.unfold();
       await settle(tester);
-      expect(find.text('Ke skrin surau sahaja'), findsOneWidget);
+      expect(find.text('Ke TV surau sahaja'), findsOneWidget);
     });
 
     testWidgets('[PP-L2] an off choice stays off through a sign-out and a new sign-in (a block never changes it)', (
@@ -1698,7 +1749,7 @@ void main() {
       );
       await tester.tap(_start);
       await settle(tester);
-      expect(find.textContaining('Mulakan siaran ke skrin surau sahaja?'), findsOneWidget);
+      expect(find.textContaining('Mulakan siaran ke TV surau sahaja?'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('live-youtube-ask-cancel')));
       await settle(tester);
       expect(t.pub.started, isEmpty, reason: 'no silent TV-only start');
@@ -1737,7 +1788,8 @@ void main() {
   group('[PP-L1] the live notice button', () {
     const watch = 'https://www.youtube.com/watch?v=AAAAAAAAAAA';
     Finder banner() => find.byKey(const ValueKey('live-notice-banner'));
-    Finder share() => find.byKey(const ValueKey('live-notice-share'));
+    // build 3 (finding 7): one "Kongsi", the banner's; the second button under the rows is gone
+    Finder share() => find.byKey(const ValueKey('live-notice-banner-share'));
 
     // A tall window builds the whole list, so "absent" means absent and not just off screen.
     Future<void> tall(WidgetTester tester) async {

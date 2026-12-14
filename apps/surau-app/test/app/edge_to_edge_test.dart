@@ -81,7 +81,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Lagi'));
     await settle(tester);
-    await tester.tap(find.text('Perlukan bantuan?'));
+    await tester.tap(find.text('Perlu bantuan?'));
     await settle(tester);
 
     expect(find.byType(TechnicalDetails), findsOneWidget);

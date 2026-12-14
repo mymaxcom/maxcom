@@ -503,15 +503,13 @@ class LiveSourceLogicTest {
         assertFalse(t.update(0.0f, 7000))
     }
 
-    // ---- clap test ----
+    // ---- the fallback offset ----
 
     @Test
     fun theFallbackOffsetIsClampedToSteps() {
-        assertEquals(0, ClapPlan.clampOffset(-5))
-        assertEquals(0, ClapPlan.clampOffset(24))
-        assertEquals(50, ClapPlan.clampOffset(25))
-        assertEquals(2000, ClapPlan.clampOffset(9999))
-        assertEquals(650L, ClapPlan.soundStartDelayMs(640))
-        assertEquals(5000L, ClapPlan.CAPTURE_MS)
+        assertEquals(0, AvOffset.clamp(-5))
+        assertEquals(0, AvOffset.clamp(24))
+        assertEquals(50, AvOffset.clamp(25))
+        assertEquals(2000, AvOffset.clamp(9999))
     }
 }

@@ -549,6 +549,26 @@ class AutoFetchDto {
   final String? lastError;
 }
 
+/// `autoFrame` of the health answer: `enabled` (the row is usable), `on` (the switch) and, when it is not usable, the code
+/// of the one reason (`android`, `platform`, `level`, `not_checked`, `detector_missing`, `detector_slow`, `detector_failed`).
+/// A reason this app does not know is kept as sent and has only the general words.
+class AutoFrameDto {
+  const AutoFrameDto({required this.enabled, required this.on, this.reason});
+
+  static AutoFrameDto? maybe(Object? j) {
+    if (j is! Map || j['enabled'] is! bool) return null;
+    return AutoFrameDto(
+      enabled: j['enabled'] as bool,
+      on: j['on'] == true,
+      reason: j['reason'] is String ? j['reason'] as String : null,
+    );
+  }
+
+  final bool enabled;
+  final bool on;
+  final String? reason;
+}
+
 /// `GET /api/health`. Anonymous callers only get `ok` and `version`.
 class HealthDto {
   const HealthDto({
@@ -568,6 +588,8 @@ class HealthDto {
     this.themeHealth,
     this.features,
     this.now,
+    this.capability,
+    this.autoFrame,
   });
 
   factory HealthDto.fromJson(Map<String, dynamic> j) {
@@ -593,8 +615,17 @@ class HealthDto {
       themeHealth: j['themeHealth'] is Map<String, dynamic> ? ThemeHealth.fromJson(j['themeHealth'] as Map<String, dynamic>) : null,
       features: j['features'] is List ? [for (final f in j['features'] as List) if (f is String) f] : null,
       now: j['now'] is String ? DateTime.tryParse(j['now'] as String) : null,
+      capability: CapabilityDto.maybe(j['capability']),
+      autoFrame: AutoFrameDto.maybe(j['autoFrame']),
     );
   }
+
+  /// The row state of the automatic framing switch (signed-in answer of a Box that has the feature); null on an older Box,
+  /// on the cloud and in the anonymous answer: the gear page then shows no row.
+  final AutoFrameDto? autoFrame;
+
+  /// What level of work this Box may do (2026.12.1); null on an older box, which sends none: nothing is then said about levels.
+  final CapabilityDto? capability;
 
   /// The server's own clock at the answer (ISO `now`), when it says so: the
   /// app learns its clock offset against the box from it (G3). Null on a
@@ -634,6 +665,157 @@ class HealthDto {
 
   /// Whether the box has [feature]; an older box (no `features`) has none of them.
   bool supports(String feature) => features?.contains(feature) ?? false;
+}
+
+/// The levels of a Box, lowest first (`basic`, `reencode`, `pip`): the one ladder of the capability block.
+const List<String> capabilityLevels = ['basic', 'reencode', 'pip'];
+
+/// One level the Box does not reach and the code of the one reason why. The reason is kept as sent: a code this app does
+/// not know simply has no words ([capabilityReasonWords]).
+class CapabilityRefusalDto {
+  const CapabilityRefusalDto({required this.level, required this.reason});
+
+  final String level;
+  final String reason;
+}
+
+/// The numbers of one trial (`numbers.reencode`, `numbers.pip`), shown only to the MAXCOM Administrator.
+class CapabilityTrialDto {
+  const CapabilityTrialDto({
+    required this.outcome,
+    this.encoder,
+    this.framesIn,
+    this.framesOut,
+    this.longestGapMs,
+    this.loopDelayP99Ms,
+    this.healthWorstMs,
+    this.freeMemoryMinBytes,
+  });
+
+  static CapabilityTrialDto? maybe(Object? j) {
+    if (j is! Map || j['outcome'] is! String) return null;
+    num? n(String k) => j[k] is num ? j[k] as num : null;
+    return CapabilityTrialDto(
+      outcome: j['outcome'] as String,
+      encoder: j['encoder'] is String ? j['encoder'] as String : null,
+      framesIn: n('framesIn')?.toInt(),
+      framesOut: n('framesOut')?.toInt(),
+      longestGapMs: n('longestGapMs'),
+      loopDelayP99Ms: n('loopDelayP99Ms'),
+      healthWorstMs: n('healthWorstMs'),
+      freeMemoryMinBytes: n('freeMemoryMinBytes')?.toInt(),
+    );
+  }
+
+  /// `done`, `timeout` or `error`.
+  final String outcome;
+  final String? encoder;
+  final int? framesIn;
+  final int? framesOut;
+  final num? longestGapMs;
+  final num? loopDelayP99Ms;
+  final num? healthWorstMs;
+  final int? freeMemoryMinBytes;
+}
+
+/// What the Box read of itself: processors, installed memory and which hardware video encoder opened.
+class CapabilityFactsDto {
+  const CapabilityFactsDto({required this.processors, required this.memoryMb, required this.hardwareEncoder});
+
+  static CapabilityFactsDto? maybe(Object? j) {
+    if (j is! Map || j['processors'] is! num || j['memoryMb'] is! num) return null;
+    return CapabilityFactsDto(
+      processors: (j['processors'] as num).toInt(),
+      memoryMb: (j['memoryMb'] as num).toInt(),
+      hardwareEncoder: j['hardwareEncoder'] is String ? j['hardwareEncoder'] as String : 'unknown',
+    );
+  }
+
+  final int processors;
+  final int memoryMb;
+
+  /// `h264_qsv`, `h264_mf`, `none` or `unknown`.
+  final String hardwareEncoder;
+}
+
+/// The `capability` block of the signed-in `GET /api/health` (2026.12.1): the level this Box may work at, why it does
+/// not reach the others, when it was measured and the admin's lower limit. On the cloud only the level the Box last
+/// reported ([reported]). Null where the box sends none or a level this app does not know.
+class CapabilityDto {
+  const CapabilityDto({
+    required this.level,
+    this.refused = const [],
+    this.measuredAt,
+    this.limit,
+    this.unreliable = false,
+    this.measuring,
+    this.reencodeTrial,
+    this.pipTrial,
+    this.facts,
+    this.reported = false,
+  });
+
+  static CapabilityDto? maybe(Object? j) {
+    if (j is! Map) return null;
+    final level = j['level'];
+    if (level is! String || !capabilityLevels.contains(level)) return null;
+    final limit = j['limit'];
+    final measuring = j['measuring'];
+    final numbers = j['numbers'];
+    return CapabilityDto(
+      level: level,
+      refused: [
+        for (final r in (j['refused'] is List ? j['refused'] as List : const []))
+          if (r is Map && r['level'] is String && capabilityLevels.contains(r['level']) && r['reason'] is String)
+            CapabilityRefusalDto(level: r['level'] as String, reason: r['reason'] as String),
+      ],
+      measuredAt: j['measuredAt'] is String ? DateTime.tryParse(j['measuredAt'] as String) : null,
+      limit: limit is String && capabilityLevels.contains(limit) ? limit : null,
+      unreliable: j['unreliable'] == true,
+      measuring: measuring == 'queued' || measuring == 'running' ? measuring as String : null,
+      reencodeTrial: numbers is Map ? CapabilityTrialDto.maybe(numbers['reencode']) : null,
+      pipTrial: numbers is Map ? CapabilityTrialDto.maybe(numbers['pip']) : null,
+      facts: CapabilityFactsDto.maybe(j['facts']),
+      reported: j['reported'] == true,
+    );
+  }
+
+  /// The level the Box may work at now (after the admin's limit and the unreliable mark).
+  final String level;
+
+  /// One entry per level above [level], in ladder order.
+  final List<CapabilityRefusalDto> refused;
+
+  /// When the kept trials were measured; null when none is kept.
+  final DateTime? measuredAt;
+
+  /// The admin's lower limit (`basic` or `reencode`); null: as measured.
+  final String? limit;
+  final bool unreliable;
+
+  /// `queued` (asked, waiting for the Box to be idle) or `running`; null when no trial is asked for.
+  final String? measuring;
+  final CapabilityTrialDto? reencodeTrial;
+  final CapabilityTrialDto? pipTrial;
+  final CapabilityFactsDto? facts;
+
+  /// The cloud's answer: the level the Box last reported, with no reasons and no numbers.
+  final bool reported;
+
+  bool get hasNumbers => reencodeTrial != null || pipTrial != null || facts != null;
+
+  /// The highest level that was measured, before the admin's limit or the unreliable mark lowered it: [level], or the
+  /// highest level refused only for those two reasons. The admin's limit may be set up to this and never above it.
+  String get measuredLevel {
+    var best = capabilityLevels.indexOf(level);
+    for (final r in refused) {
+      if (r.reason == 'limited_by_admin' || r.reason == 'unreliable') {
+        final i = capabilityLevels.indexOf(r.level);
+        if (i > best) best = i;
+      }
+    }
+    return capabilityLevels[best];
+  }
 }
 
 /// The last health report of an uploaded theme: did the clock, the prayer
@@ -958,6 +1140,7 @@ class LiveStartResult {
     this.srt,
     this.youtube,
     this.warnings = const [],
+    this.pictureWhip,
   });
 
   factory LiveStartResult.fromJson(Map<String, dynamic> j) {
@@ -984,8 +1167,12 @@ class LiveStartResult {
             )
           : null,
       warnings: _strings(j['warnings']),
+      pictureWhip: _str(_map(ingest['picture'])['whip']),
     );
   }
+
+  /// The second WHIP of a phone that is the small picture (`ingest.picture.whip`); null when the Box gave none.
+  final String? pictureWhip;
 
   final String sessionId;
   final String whip;
@@ -995,6 +1182,160 @@ class LiveStartResult {
 
   @override
   String toString() => 'LiveStartResult($sessionId)';
+}
+
+/// One picture of a running live as the box names it (`picture.main`, 2026.12.1): `ref` is `phone` or a saved source id,
+/// `state` is `received` or `lost` (a small picture may also be `hidden`).
+class LivePictureRefDto {
+  const LivePictureRefDto({required this.ref, required this.name, required this.state});
+
+  static LivePictureRefDto? maybe(Object? j) {
+    if (j is! Map || j['ref'] is! String) return null;
+    return LivePictureRefDto(
+      ref: j['ref'] as String,
+      name: j['name'] is String ? j['name'] as String : '',
+      state: j['state'] is String ? j['state'] as String : 'received',
+    );
+  }
+
+  final String ref;
+  final String name;
+  final String state;
+
+  bool get lost => state == 'lost';
+}
+
+/// `picture` of the live status (2026.12.1): the main picture, and the facts of two pictures (read by Task 15b). Null
+/// on a box that does not send it.
+class LivePictureDto {
+  const LivePictureDto({required this.main, this.small, this.corner = 'br', this.show = false, this.canPip = false, this.pipReason, this.preview = false, this.phoneTrack = false});
+
+  static LivePictureDto? maybe(Object? j) {
+    if (j is! Map) return null;
+    final main = LivePictureRefDto.maybe(j['main']);
+    if (main == null) return null;
+    return LivePictureDto(
+      main: main,
+      small: LivePictureRefDto.maybe(j['small']),
+      corner: j['corner'] is String ? j['corner'] as String : 'br',
+      show: j['show'] == true,
+      canPip: j['canPip'] == true,
+      pipReason: j['pipReason'] is String ? j['pipReason'] as String : null,
+      preview: j['preview'] == true,
+      phoneTrack: j['phoneTrack'] == true,
+    );
+  }
+
+  /// The phone is the small picture and must publish its picture on a second WHIP (`status.picture.phoneTrack`).
+  final bool phoneTrack;
+
+  final LivePictureRefDto main;
+  final LivePictureRefDto? small;
+  final String corner;
+  final bool show;
+  final bool canPip;
+
+  /// Why two pictures are not offered: `android`, `encoder` (older boxes) or a capability reason code (2026.12.1). Any
+  /// other word is carried as it came; [capabilityReasonWords] has no words for it.
+  final String? pipReason;
+  final bool preview;
+}
+
+/// One part of `LiveStatus.parts` (2026.12.1): its `state` word and the display name the Box already shows.
+class LivePartDto {
+  const LivePartDto({required this.state, this.name = '', this.source, this.count});
+
+  static LivePartDto? maybe(Object? j) {
+    if (j is! Map || j['state'] is! String) return null;
+    return LivePartDto(
+      state: j['state'] as String,
+      name: j['name'] is String ? j['name'] as String : '',
+      source: j['source'] is String ? j['source'] as String : null,
+      count: j['count'] is num ? (j['count'] as num).toInt() : null,
+    );
+  }
+
+  final String state;
+  final String name;
+
+  /// Sound only: `camera`, `deviceMic` or `boxInput`.
+  final String? source;
+
+  /// TV only: the TVs watching.
+  final int? count;
+}
+
+/// `LiveStatus.parts` (2026.12.1): the state of each part of the live. With no live it describes the next live.
+class LivePartsDto {
+  const LivePartsDto({required this.picture, this.small, this.sound, this.tv, this.youtube, this.recording});
+
+  static LivePartsDto? maybe(Object? j) {
+    if (j is! Map) return null;
+    final picture = LivePartDto.maybe(j['picture']);
+    if (picture == null) return null;
+    return LivePartsDto(
+      picture: picture,
+      small: LivePartDto.maybe(j['small']),
+      sound: LivePartDto.maybe(j['sound']),
+      tv: LivePartDto.maybe(j['tv']),
+      youtube: LivePartDto.maybe(j['youtube']),
+      recording: LivePartDto.maybe(j['recording']),
+    );
+  }
+
+  final LivePartDto picture;
+  final LivePartDto? small;
+  final LivePartDto? sound;
+  final LivePartDto? tv;
+  final LivePartDto? youtube;
+  final LivePartDto? recording;
+}
+
+/// `LiveStatus.nextLive` / `GET` and `PUT /api/live/next` (2026.12.1): the surau's choices for its next live, kept on the Box.
+class LiveNextLiveDto {
+  const LiveNextLiveDto({
+    required this.picture,
+    this.sound,
+    this.tv = true,
+    this.youtube = true,
+    this.recording = false,
+    this.smallOffered = false,
+    this.small,
+    this.corner = 'br',
+  });
+
+  static LiveNextLiveDto? maybe(Object? j) {
+    if (j is! Map || j['picture'] is! String) return null;
+    final sound = j['sound'];
+    return LiveNextLiveDto(
+      picture: j['picture'] as String,
+      sound: sound == 'camera' || sound == 'deviceMic' || sound == 'boxInput' ? sound as String : null,
+      tv: j['tv'] != false,
+      youtube: j['youtube'] != false,
+      recording: j['recording'] == true,
+      smallOffered: j.containsKey('small') && j.containsKey('corner'),
+      small: j['small'] is String ? j['small'] as String : null,
+      corner: j['corner'] is String && const ['tl', 'tr', 'bl', 'br'].contains(j['corner']) ? j['corner'] as String : 'br',
+    );
+  }
+
+  /// The Box keeps the small picture and its corner (a Box before 13 Dec 2026 answers without them: the phone's copy stays).
+  final bool smallOffered;
+
+  /// The small picture of the next live: `phone`, a saved source id, or null for one picture.
+  final String? small;
+
+  /// `tl`, `tr`, `bl` or `br`.
+  final String corner;
+
+  /// `phone` or a saved source id.
+  final String picture;
+
+  /// `camera`, `deviceMic`, `boxInput`; null lets the Box use its default order.
+  final String? sound;
+  final bool tv;
+  final bool youtube;
+  final bool recording;
 }
 
 /// `GET /api/live/status`.
@@ -1041,6 +1382,12 @@ class LiveStatusDto {
     this.relayBehindSeconds,
     this.relayQuality,
     this.relayRestarts = 0,
+    this.picture,
+    this.phase,
+    this.parts,
+    this.headline,
+    this.nextLive,
+    this.audioMeasure,
   });
 
   factory LiveStatusDto.fromJson(Map<String, dynamic> j) {
@@ -1098,6 +1445,13 @@ class LiveStatusDto {
       youtubeSignInHere: yt['signInHere'] != false,
       warnings: _strings(j['warnings']),
       video: _str(j['video']),
+      // 2026.12.1, additive: an older box sends none
+      picture: LivePictureDto.maybe(j['picture']),
+      phase: _str(j['phase']),
+      parts: LivePartsDto.maybe(j['parts']),
+      headline: _str(j['headline']),
+      nextLive: LiveNextLiveDto.maybe(j['nextLive']),
+      audioMeasure: j['audioMeasure'] is Map && (j['audioMeasure'] as Map)['state'] is String ? (j['audioMeasure'] as Map)['state'] as String : null,
       noticeRev: j['noticeRev'] is num ? (j['noticeRev'] as num).toInt() : null,
       viewers: [
         for (final v in (j['viewers'] is List ? j['viewers'] as List : const []))
@@ -1113,6 +1467,20 @@ class LiveStatusDto {
 
   /// The picture source of the running live (`phone` or `external`); null while the box does not say.
   final String? video;
+
+  /// The pictures of the running live (2026.12.1); null while the box does not say.
+  final LivePictureDto? picture;
+
+  /// The status model of 2026.12.1 (package N1), all null on a box that does not send it: `ready`, `starting`, `live`,
+  /// `attention`, `ending` or `ended`; the state of each part; the one most important warning code; the surau's choices
+  /// for its next live.
+  final String? phase;
+  final LivePartsDto? parts;
+  final String? headline;
+  final LiveNextLiveDto? nextLive;
+
+  /// `audioMeasure.state` (`idle`, `running`, `done`, `failed`): present only on a Box that measures the sound delay itself.
+  final String? audioMeasure;
 
   /// Whole-machine CPU of the live server, 0 to 100, average of the last 30 s; null when the box gives no figure.
   final int? cpuPercent;

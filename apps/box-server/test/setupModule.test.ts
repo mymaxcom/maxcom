@@ -708,13 +708,17 @@ J ([ordered]@{ a = $a; b = $b; c = $c; ran = $script:ran; d = $d })`);
       const r = ps(`
 $o = @(Get-PortOwner ${port})
 $free = @(Get-PortOwner 1)
-J ([ordered]@{ owners = $o; free = $free.Count; ips = @(Get-PrivateIPv4) })`);
+J ([ordered]@{ owners = $o; free = $free.Count; ips = @(Get-PrivateIPv4); gw = @(Get-PrivateIPv4 -GatewayOnly) })`);
       expect(r.status).toBe(0);
       expect(r.json.owners.length).toBeGreaterThanOrEqual(1);
       expect(r.json.owners[0].Pid).toBe(process.pid);
       expect(r.json.owners[0].Name.toLowerCase()).toBe('node.exe');
       expect(r.json.owners[0].CommandLine).not.toBe('');
       expect(r.json.free).toBe(0);
+      // -GatewayOnly is the leading part of the full list (gateway adapters come first)
+      const all = r.json.ips as string[];
+      const gw = r.json.gw as string[];
+      expect(all.slice(0, gw.length)).toEqual(gw);
       for (const ip of r.json.ips as string[]) {
         expect(ip).toMatch(/^(10\.|192\.16[8]\.|172\.(1[6-9]|2\d|3[01])\.)\d+\.\d+(\.\d+)?$/);
       }

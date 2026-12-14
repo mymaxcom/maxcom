@@ -6,9 +6,12 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:surau_app/box/box_client.dart';
+import 'package:surau_app/box/device_key.dart' show unB64url;
+import 'package:surau_app/box/device_key_software.dart';
 import 'package:surau_app/features/shell/box_gateway.dart';
 import 'package:surau_app/features/shell/live_camera_gateway.dart';
 import 'package:surau_app/features/shell/read_cache.dart';
+import 'package:surau_app/sync/camera_relay_seal.dart';
 
 import 'fakes.dart';
 
@@ -126,6 +129,33 @@ void main() {
     expect(r.control.enabled, isTrue);
   });
 
+  test('build 2: scan POSTs to /control/scan and reads the capability; power and wakeOnLive travel; no protocol is sent', () async {
+    final rig = _rig((m, p, b) async => p.endsWith('/scan')
+        ? {'capability': {'protocol': 'visca', 'found': ['visca'], 'actions': ['power', 'preset'], 'presets': 2, 'power': 'standby', 'model': 'X1', 'checkedAt': '2026-12-10T01:42:00.000Z'}}
+        : {'sent': true, 'confirmed': false});
+    final r = await rig.gateway.scanLiveCamera();
+    final c = r.capability;
+    expect(r.enabled, isNull);
+    expect(rig.box.seen.single.method, 'POST');
+    expect(rig.box.seen.single.url.path, '/api/live/camera/control/scan');
+    expect((c.protocol, c.power, c.presets, c.model, c.can('power'), c.can('focus')), ('visca', 'standby', 2, 'X1', true, false));
+    await rig.gateway.controlLiveCamera(power: true);
+    expect(jsonDecode(rig.box.seen.last.body), {'action': 'power', 'on': true});
+    await rig.gateway.setLiveCameraControl(wakeOnLive: true);
+    expect(jsonDecode(rig.box.seen.last.body), {'wakeOnLive': true});
+  });
+
+  test('build 2: the scan answer carries what the box kept and whether control is on; the power read is a GET of the power route alone', () async {
+    final rig = _rig((m, p, b) async => p.endsWith('/scan')
+        ? {'capability': {'protocol': 'visca', 'actions': ['power'], 'power': 'standby', 'reachable': false, 'loginFailed': true}, 'enabled': true}
+        : {'power': 'on'});
+    final r = await rig.gateway.scanLiveCamera();
+    expect((r.enabled, r.capability.reachable, r.capability.loginFailed, r.capability.power), (true, false, true, 'standby'));
+    expect(await rig.gateway.liveCameraPower(), 'on');
+    expect(rig.box.seen.last.method, 'GET');
+    expect(rig.box.seen.last.url.path, '/api/live/camera/control/power');
+  });
+
   test('controlLiveCamera POSTs one fixed action each and reads sent and confirmed', () async {
     final rig = _rig((m, p, b) async => {'sent': true, 'confirmed': b!['action'] == 'preset'});
     final g = rig.gateway;
@@ -203,6 +233,76 @@ void main() {
     await rig.gateway.clearLiveCamera();
     expect(rig.box.seen.single.method, 'DELETE');
     expect(rig.box.seen.single.url.path, '/api/live/camera');
+  });
+
+  group('over the cloud: sealed to the box and signed by this phone', () {
+    // the box key of test/sync/camera_relay_seal_test.dart
+    const boxKey = {
+      'kty': 'EC',
+      'crv': 'P-256',
+      'x': '_3cj-DakG4KtizzNP0ZmsiA6N2jVMtLgLYY9iZNxEUg',
+      'y': 'RsoTz1uetxQljH94us22AGtsGHfpQERE_jECHeqtlN0',
+      'd': 'Mgiv-LvGFamfSh93EKF5BuhllvQSDIO-GKY9TTdPZ98',
+    };
+    const boxId = 'aaaa000000000001';
+    final relay = CameraRelayTarget(boxId: boxId, key: {for (final e in boxKey.entries) if (e.key != 'd') e.key: e.value}, seq: 5);
+    final phone = SoftwareDeviceKey.random();
+    const cleared = {'configured': false, 'url': '', 'username': null, 'hasPassword': false, 'lastTest': null, 'pending': true};
+
+    BoxGateway signedBy(BoxGateway g, {bool key = true}) => BoxGateway(
+          client: g.client,
+          token: 'tok-1',
+          cache: ReadCache(),
+          reach: _Reach(),
+          now: () => DateTime.utc(2026, 12, 10, 10),
+          onSessionExpired: () {},
+          relaySigner: key ? RelaySigner(deviceId: 'dev-1', key: phone) : null,
+        );
+
+    Future<Map<String, dynamic>> opened(String sealed) async {
+      final w = jsonDecode(openCameraRelay(boxPrivateJwk: boxKey, sealed: sealed, aad: cameraRelayAad(boxId, 5))) as Map<String, dynamic>;
+      expect(w['v'], 2);
+      final body = w['body'] as String;
+      expect(verifyP256(await phone.publicJwk(), relaySigMessage(RelayKind.camera, body), unB64url(w['sig'] as String)), isTrue);
+      return jsonDecode(body) as Map<String, dynamic>;
+    }
+
+    test('clearLiveCameraViaCloud sends DELETE with only boxId, seq and a sealed clear signed by this phone', () async {
+      final rig = _rig((m, p, b) async => cleared);
+      await signedBy(rig.gateway).clearLiveCameraViaCloud(relay: relay);
+      final r = rig.box.seen.single;
+      expect(r.method, 'DELETE');
+      expect(r.url.path, '/api/live/camera');
+      final body = jsonDecode(r.body) as Map<String, dynamic>;
+      expect(body.keys.toSet(), {'boxId', 'seq', 'sealed'});
+      expect(body['seq'], 5);
+      expect(await opened(body['sealed'] as String), {'seq': 5, 'boxId': boxId, 'op': 'delete', 'boxKey': relayKeyThumbprint(boxKey), 'deviceId': 'dev-1'});
+    });
+
+    test('with no device key nothing is sent', () async {
+      final rig = _rig((m, p, b) async => cleared);
+      await expectLater(
+        signedBy(rig.gateway, key: false).clearLiveCameraViaCloud(relay: relay),
+        throwsA(isA<BoxError>().having((e) => e.code, 'code', 'unsigned')),
+      );
+      expect(rig.box.seen, isEmpty);
+    });
+
+    test('the longest legal camera change fits; a text over the cap is refused before anything is sent', () async {
+      final rig = _rig((m, p, b) async => _masked);
+      const head = 'rtsp://10.168.1.20:65535/';
+      final url = head + 'a' * (400 - head.length);
+      final login = '"' * 128;
+      await signedBy(rig.gateway).saveLiveCameraViaCloud(relay: relay, url: url, username: login, password: login);
+      final sealed = (jsonDecode(rig.box.seen.single.body) as Map<String, dynamic>)['sealed'] as String;
+      expect(sealed.split('.')[3].length, lessThanOrEqualTo(relayCiphertextMax));
+      expect(await opened(sealed), containsPair('password', login));
+      await expectLater(
+        signedBy(rig.gateway).saveLiveCameraViaCloud(relay: relay, url: 'rtsp://10.168.1.20:554/${'a' * 3700}'),
+        throwsFormatException,
+      );
+      expect(rig.box.seen, hasLength(1));
+    });
   });
 
   test('testLiveCamera POSTs the transport and reads the code, audio and codecs', () async {

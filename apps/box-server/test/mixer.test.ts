@@ -1229,3 +1229,27 @@ describe('mixArgs: AAC rendition for YouTube (ytOutputPath)', () => {
     expect(procs[0]!.args.join(' ')).toContain('/surau-yt');
   });
 });
+
+describe('mixArgs: two pictures (picturePath)', () => {
+  it('without picturePath the arguments are unchanged, also with the extra delay set', () => {
+    for (const over of [{}, { added: [mic] }, { added: [mic, box], deviceName: 'Line In' }]) {
+      const a = mixArgs({ ...base, ...over });
+      expect(mixArgs({ ...base, ...over, picturePath: undefined, pictureExtraDelayMs: 300 })).toEqual(a);
+      expect(a).not.toContain('surau-pip');
+    }
+  });
+
+  it('with picturePath the picture is the LAST input from that path and every picture map points at it; the camera still gives the sound', () => {
+    const a = mixArgs({ ...base, added: [mic], rtspUser: 'mix-test1', rtspPass: 'Passw0rdPassw0rd', ytOutputPath: 'surau-yt', picturePath: 'surau-pip', pictureExtraDelayMs: 200 });
+    const ins = inputs(a);
+    expect(ins[ins.length - 1]).toBe('rtsp://mix-test1:Passw0rdPassw0rd@127.0.0.1:8554/surau-pip');
+    expect(ins[ins.length - 2]).toContain('/surau-cam');
+    // inputs: mic (0), the camera (1), the finished picture (2)
+    const maps = a.flatMap((x, i) => (x === '-map' ? [a[i + 1] as string] : []));
+    expect(maps.filter((m) => m.endsWith(':v'))).toEqual(['2:v', '2:v']);
+    expect(graph(a)).toContain('[1:a]asplit=2[m0][r0]');
+    // the camera's sound waits the extra time for the later picture; the picture keeps the plain headroom
+    const offsets = a.flatMap((x, i) => (x === '-itsoffset' ? [a[i + 1] as string] : []));
+    expect(offsets).toEqual(['1.700', '1.500']);
+  });
+});

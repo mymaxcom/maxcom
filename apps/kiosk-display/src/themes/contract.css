@@ -33,7 +33,7 @@
   align-self: start;
   position: relative;
   z-index: 2;
-  max-width: 34rem;
+  max-width: 38rem;
   margin: 2.708rem 0 0;
   padding-bottom: 0.6rem;
   display: flex;
@@ -46,36 +46,70 @@
   min-width: 0;
   --bn-fs: 1.563rem;
   --bn-ls: 0.3em;
-  font-size: calc(var(--bn-fs) * var(--bn-fk, 1));
+  font-size: max(0.9375rem, calc(var(--bn-fs) * var(--bn-fk, 1)));
   font-weight: 800;
   letter-spacing: calc(var(--bn-ls) * var(--bn-lk, 1));
   line-height: 1.25;
   text-transform: uppercase;
 }
-/* A long surau name (ContentShell counts its characters): the size and the tracking shrink in steps so it stays on one
-   line when it can (17 to 22 letters); a longer one may take two lines and the head grows. The template sets --bn-fs and
-   --bn-ls, the steps only scale them. An Arabic name gets no tracking (it would break the joined letters). */
+/* A long surau name (ui/nameStep.ts counts its letters) is always shown whole: the size and the tracking shrink in steps
+   so it stays on one line when it can (17 to 22 letters); a longer one takes two lines and the head grows. 80 letters
+   (the longest the settings take) are the last step. The template sets --bn-fs and --bn-ls (or the size of its
+   .ident__name), the steps only scale them, and no step goes under 18px on a 1080p TV. An Arabic name gets no tracking
+   (it would break the joined letters) and stays a step larger: Naskh sits smaller and runs shorter than capitals. */
 .stage[data-kind='content'] .region-brand.name-t1 .brand-name { --bn-fk: 0.93; --bn-lk: 0.4; }
 .stage[data-kind='content'] .region-brand.name-t2 .brand-name { --bn-fk: 0.86; --bn-lk: 0.25; }
-.stage[data-kind='content'] .region-brand.name-ar .brand-name { --bn-lk: 0; }
+.stage[data-kind='content'] .region-brand.name-t3 .brand-name { --bn-fk: 0.84; --bn-lk: 0.15; }
+.stage[data-kind='content'] .region-brand.name-t4 .brand-name { --bn-fk: 0.78; --bn-lk: 0.1; }
+.stage[data-kind='content'] .region-brand.name-ar .brand-name { --bn-lk: 0; --bn-fk: 1.15; }
+.stage[data-kind='content'] .region-brand.name-t3 { max-width: 38rem; }
+.stage[data-kind='content'] .region-brand.name-t4 { max-width: 45rem; }
+/* The same steps for the name on the main and prayer screens, where a name has the width of the stage: the small names
+   keep their size and lose only the tracking, the themes with a large name scale it themselves. A long one wraps beside
+   the logo. */
+.ident__head.name-t1 { --bn-lk: 0.8; }
+.ident__head.name-t2 { --bn-lk: 0.5; }
+.ident__head.name-t3 { --bn-lk: 0.25; }
+.ident__head.name-t4 { --bn-lk: 0.15; }
+.ident__head.name-ar { --bn-lk: 0; --bn-fk: 1.25; }
+.ident__head.has-logo:is(.name-t2, .name-t3, .name-t4) { flex-wrap: nowrap; }
+.ident__head:is(.name-t2, .name-t3, .name-t4) .ident__name { line-height: 1.3; }
+.stage .phase__head { align-items: center; gap: 2.4rem; }
+.phase__head .ident__head { min-width: 0; }
+.phase__head .phase__clock { flex: none; }
 /* The name over the day's dates (Gregorian, then Hijri when Tetapan gives one). The date is the quiet line: body
-   case, the text colour, one size under the name; it keeps one line and may run past the name's width, never under the
-   chip (the head leaves it about 48 rem). */
+   case, the text colour, one size under the name. The brand block stops about 33 rem of text short of the chip (the
+   widest chip and clock leave that much), so a date too long for it, the longest English one for example, breaks
+   between the Gregorian and the Hijri part onto a second line; neither part is ever split or cut. */
 .stage[data-kind='content'] .brand-text { display: flex; flex-direction: column; min-width: 0; }
 .stage[data-kind='content'] .shell-date {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.9rem;
+  column-gap: 0.9rem;
   margin-top: 0.4rem;
   font-size: 1.625rem;
   font-weight: 600;
   line-height: 1.2;
   letter-spacing: 0.01em;
-  white-space: nowrap;
   color: var(--text);
   opacity: 0.86;
 }
+.stage[data-kind='content'] .shell-date > :is(.shell-greg, .shell-hijri) { white-space: nowrap; }
 .stage[data-kind='content'] .shell-date .sep { flex: none; width: 0.43rem; height: 0.43rem; border-radius: 50%; background: var(--accent); }
+/* On a second line the dot would be left hanging at the end of the first, so in the themes that show it the dot opens
+   the Hijri part instead (it leads the second line like a bullet and sits between the two parts on one line). */
+.stage[data-kind='content']:not([data-template='bar']):not([data-template='flipboard']) .shell-date .sep { display: none; }
+.stage[data-kind='content']:not([data-template='bar']):not([data-template='flipboard']) .shell-hijri::before {
+  content: '';
+  display: inline-block;
+  width: 0.43rem;
+  height: 0.43rem;
+  margin-inline-end: 0.9rem;
+  border-radius: 50%;
+  background: var(--accent);
+  vertical-align: middle;
+}
 .stage[data-kind='content'] .shell-top {
   position: absolute;
   top: 1.563rem;
@@ -145,11 +179,11 @@
   flex-direction: row;
   align-items: center;
   justify-content: center;
-  gap: 0.833rem;
-  padding: 0 0.5rem;
+  gap: 0.6rem;
+  padding: 0 0.4rem;
 }
-.stage[data-kind='content'] .strip .pcell-label { font-size: 1.146rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; opacity: 0.9; white-space: nowrap; }
-.stage[data-kind='content'] .strip .pcell-time { font-size: 2.604rem; font-weight: 800; line-height: 1; white-space: nowrap; }
+.stage[data-kind='content'] .strip .pcell-label { font-size: 1.146rem; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; opacity: 0.9; white-space: nowrap; }
+.stage[data-kind='content'] .strip .pcell-time { font-size: 2.5rem; font-weight: 800; line-height: 1; white-space: nowrap; }
 .stage[data-kind='content'] .strip .pcell.is-minor .pcell-time { font-size: 2.188rem; opacity: 0.78; }
 .stage[data-kind='content'] .strip .pcell.is-current { background: var(--accent); color: var(--ink); }
 
@@ -501,7 +535,7 @@
 }
 /* relative, not static: the harakat layer of the Arabic (Hk) is drawn over it by position */
 .zk-text > .zk-ar, .zk-text > .zk-ms { position: relative; inset: auto; transform: none; margin: 0; max-width: 100%; }
-.zk-side { position: absolute; inset-inline-start: 1.042rem; top: 50%; transform: translateY(-50%); width: 21.875rem; }
+.zk-side { position: absolute; inset-inline-start: 3.4rem; top: 50%; transform: translateY(-50%); width: 21.875rem; }
 .zk-pg { display: block; margin-top: 0.8rem; font-size: 1.4rem; font-weight: 700; opacity: 0.8; }
 .zk-count { position: absolute; inset-inline-end: 2.083rem; top: 50%; transform: translateY(-50%); width: 17.708rem; text-align: center; }
 .zk-count b { display: block; font-size: 10.417rem; font-weight: 800; line-height: 1; color: var(--accent); }
@@ -566,6 +600,9 @@
     calc(var(--gw) * -1) calc(var(--gw) * -1) 0 var(--outline-gold),
     var(--glow, 0 0 0 transparent);
 }
+
+/* Not on a long name that has stepped down: without its tracking the outline fills the letters. */
+.stage[data-template][data-kind]:not([data-picture]) .region-brand:is(.name-t2, .name-t3, .name-t4) :is(.brand-name, .ident__name) { text-shadow: none; }
 
 /* ---- Flap cells (theme trait `digits: 'cells'`, and `flip`): structure only, no colour. A theme with cell digits sets
    --flap-bg, --flap-fg, --flap-gap, --flap-gap-h and --flap-r, and the cell's own width, height, font-size and

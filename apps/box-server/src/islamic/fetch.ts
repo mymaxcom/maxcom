@@ -19,7 +19,7 @@ const MAX_TEXT_BYTES = 5 * 1024 * 1024;
 const MAX_AUDIO_BYTES = 8 * 1024 * 1024;
 const KEY_RE = /^[a-z0-9_]{3,64}$/;
 const RECITER_RE = /^[A-Za-z0-9_]{3,64}$/;
-const DEFAULT_TITLE = 'Terjemahan Al-Quran oleh Abdullah Muhammad Basmeih (QuranEnc)';
+const DEFAULT_TITLE = 'English Translation - Noor International Center';
 
 type FetchImpl = typeof fetch;
 
@@ -68,7 +68,7 @@ function parseRows(surah: number, json: unknown): QuranAyah[] {
   return rows;
 }
 
-async function lookupVersion(fetchImpl: FetchImpl, base: string, key: string): Promise<{ version: string; title: string }> {
+async function lookupVersion(fetchImpl: FetchImpl, base: string, key: string): Promise<{ version: string | null; title: string }> {
   try {
     const json: unknown = JSON.parse(await getText(fetchImpl, `${base}/translations/list`, MAX_TEXT_BYTES));
     const list = isObj(json) && Array.isArray(json.translations) ? json.translations : [];
@@ -80,12 +80,41 @@ async function lookupVersion(fetchImpl: FetchImpl, base: string, key: string): P
   } catch {
     // The list is informational; the text itself is what matters.
   }
-  return { version: 'unlisted', title: DEFAULT_TITLE };
+  // QuranEnc's public list no longer carries this key: the version is unknown, not a word to show.
+  return { version: null, title: DEFAULT_TITLE };
 }
 
 /**
+ * The version QuranEnc lists for `key` now (one request): null when the list does not carry the key. Throws when the
+ * list cannot be read (no internet, a refusal), so "no answer" is never taken for "nothing newer".
+ */
+export async function listedVersion(
+  fetchImpl: FetchImpl,
+  key: string = QURAN_KEY,
+  sourceUrl: string = DEFAULT_SOURCE_URLS.quranText,
+): Promise<string | null> {
+  const base = baseOf(sourceUrl, 'Quran text');
+  const json: unknown = JSON.parse(await getText(fetchImpl, `${base}/translations/list`, MAX_TEXT_BYTES));
+  if (!isObj(json) || !Array.isArray(json.translations)) throw new Error('QuranEnc list: unexpected response shape');
+  for (const entry of json.translations) {
+    if (isObj(entry) && entry.key === key && typeof entry.version === 'string') return entry.version;
+  }
+  return null;
+}
+
+export interface QuranFetchOptions {
+  /** Wait between two surahs and before the one retry; default 200 ms, so a run is gentle on the service. */
+  pauseMs?: number;
+  /** Checked before every surah: true stops the run (nothing is saved), e.g. a live has started. */
+  stopIf?: () => boolean;
+}
+
+const QURAN_PAUSE_MS = 200;
+const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+
+/**
  * Downloads the whole translation (114 surahs) and checks it is complete before returning.
- * `onProgress` receives (surahsDone, 114).
+ * `onProgress` receives (surahsDone, 114). One retry per surah after a short pause; still all or nothing.
  */
 export async function fetchQuranEnc(
   fetchImpl: FetchImpl,
@@ -93,15 +122,28 @@ export async function fetchQuranEnc(
   onProgress?: (done: number, total: number) => void,
   /** `dataSources.quranText.url`; the QuranEnc default when absent. */
   sourceUrl: string = DEFAULT_SOURCE_URLS.quranText,
+  options: QuranFetchOptions = {},
 ): Promise<QuranText> {
   if (!KEY_RE.test(key)) throw new Error(`invalid translation key "${key}"`);
   const base = baseOf(sourceUrl, 'Quran text');
   const surahs: QuranText['surahs'] = {};
   let total = 0;
   const problems: string[] = [];
+  const pauseMs = options.pauseMs ?? QURAN_PAUSE_MS;
+  const readSurah = async (n: number): Promise<QuranAyah[]> =>
+    parseRows(n, JSON.parse(await getText(fetchImpl, `${base}/translation/sura/${key}/${n}`, MAX_TEXT_BYTES)) as unknown);
   for (let n = 1; n <= 114; n += 1) {
-    const json: unknown = JSON.parse(await getText(fetchImpl, `${base}/translation/sura/${key}/${n}`, MAX_TEXT_BYTES));
-    const ayat = parseRows(n, json);
+    if (options.stopIf?.()) throw new Error('QuranEnc download paused');
+    if (n > 1 && pauseMs > 0) await sleep(pauseMs);
+    let ayat: QuranAyah[];
+    try {
+      ayat = await readSurah(n);
+    } catch (err) {
+      // an answer over the size cap is not a passing fault: no second read of it
+      if (err instanceof Error && /too large/.test(err.message)) throw err;
+      if (pauseMs > 0) await sleep(pauseMs);
+      ayat = await readSurah(n); // one retry
+    }
     const expected = AYAT_COUNTS[n - 1] ?? 0;
     const contiguous = ayat.every((a, i) => a.aya === i + 1);
     if (ayat.length !== expected || !contiguous) problems.push(`${n}:${ayat.length}/${expected}`);

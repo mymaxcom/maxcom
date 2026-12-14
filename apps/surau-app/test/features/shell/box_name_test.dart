@@ -109,7 +109,7 @@ void main() {
   group('goldens', () {
     for (final (name, lang, hint) in [
       ('bm', AppLang.ms, 'Nama ini mengikut nama surau melainkan anda menukarnya sendiri.'),
-      ('en', AppLang.en, 'This name follows the surau name unless you change it yourself.'),
+      ('en', AppLang.en, 'This name follows the musalla name unless you change it yourself.'),
       ('ar', AppLang.ar, 'يتبع هذا الاسم اسم المصلى ما لم تغيّره بنفسك.'),
     ]) {
       testWidgets('the rename dialog, $name', (tester) async {

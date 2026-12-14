@@ -178,18 +178,22 @@ describe('months per surau', () => {
     expect(monthStatus(db, '2026-10', B)).toBe('open');
     expect(monthReportJson(db, '2026-10', A)).toBe('{"frozen":true}');
     expect(monthReportJson(db, '2026-10', B)).toBeNull();
-    // B can still write into October; A cannot
+    // a late entry in A is kept and noted in A only; B writes into October as before
     expect(appendEntry(db, entry('b1', 100, { entryDate: '2026-10-06' }), 'user:u1', box, undefined, B).entryDate).toBe('2026-10-06');
-    expect(() => appendEntry(db, entry('a2', 100, { entryDate: '2026-10-06' }), 'user:u1', box, undefined, A)).toThrow(FinanceError);
+    expect(appendEntry(db, entry('a2', 100, { entryDate: '2026-10-06' }), 'user:u1', box, undefined, A).entryDate).toBe('2026-10-06');
+    expect(listMonths(db, A)[0]!.lateEntries).toEqual(['a2']);
+    expect(listMonths(db, B)).toEqual([]);
   });
 
-  it('the month order rule looks at the surau\'s own earlier entries only', () => {
+  it('closing in any order stays inside the surau: a late note never reaches the other surau', () => {
     const db = setup();
     const ctx = { ...box, freeze: () => '{}' };
     appendEntry(db, entry('a1', 100, { entryDate: '2026-10-05' }), 'user:u1', box, undefined, A);
-    // A has an open October, so November cannot close there; B has nothing, so it can
-    expect(() => putMonthIn(db, '2026-11', { status: 'closed' }, 'user:u1', ctx, undefined, A)).toThrow(FinanceError);
+    expect(putMonthIn(db, '2026-11', { status: 'closed' }, 'user:u1', ctx, undefined, A).status).toBe('closed');
     expect(putMonthIn(db, '2026-11', { status: 'closed' }, 'user:u1', ctx, undefined, B).status).toBe('closed');
+    appendEntry(db, entry('a3', 100, { entryDate: '2026-10-07' }), 'user:u1', box, undefined, A);
+    expect(listMonths(db, A)[0]!.lateEntries).toEqual(['a3']);
+    expect(listMonths(db, B)[0]!.lateEntries).toBeUndefined();
   });
 });
 

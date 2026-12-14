@@ -9,7 +9,7 @@
 
   Before registering, the script refuses unless <root>\bin and start-kiosk.ps1 exist and only SYSTEM,
   Administrators and TrustedInstaller can write them: the kiosk user must not be able to change the script
-  its own task runs. The kiosk user must be a real account (not SYSTEM, LOCAL SERVICE or NETWORK SERVICE).
+  its own task runs. The kiosk user must be a person's account (no service account, well-known SID or group).
   Running the script again replaces the task.
 
 .PARAMETER InstallRoot  The MAXCOM install root. Required unless -Uninstall.
@@ -61,20 +61,11 @@ $root = [System.IO.Path]::GetFullPath($InstallRoot).TrimEnd('\')
 $binDir = Join-Path $root 'bin'
 $script = Join-Path $binDir 'start-kiosk.ps1'
 
-# The kiosk user must be a real interactive account.
-$userSid = ''
-try {
-  $userSid = (New-Object System.Security.Principal.NTAccount($User)).Translate([System.Security.Principal.SecurityIdentifier]).Value
-} catch {
-  if (-not $DryRun) { throw "GAGAL: akaun tidak dijumpai pada PC ini: $User (account not found)" }
-}
-$refusedSids = @('S-1-5-18', 'S-1-5-19', 'S-1-5-20', 'S-1-1-0', 'S-1-5-32-544')
-if ($userSid -ne '' -and $refusedSids -contains $userSid) {
-  throw "GAGAL: $User bukan akaun pengguna skrin yang sesuai. (not a usable kiosk user)"
-}
-if ($User -match '^(NT AUTHORITY\\)?(SYSTEM|LOCAL SERVICE|NETWORK SERVICE)$') {
-  throw "GAGAL: $User bukan akaun pengguna skrin yang sesuai. (not a usable kiosk user)"
-}
+# The kiosk user must be a real interactive account (the same rule as setup.ps1).
+Import-Module -Name (Join-Path $PSScriptRoot 'MaxcomSetup.psm1') -Force -DisableNameChecking
+$why = Get-MaxcomKioskAccountProblem $User
+if ($why -eq 'tiada' -and -not $DryRun) { throw "GAGAL: akaun tidak dijumpai pada PC ini: $User (account not found)" }
+if ($why -eq 'bukan') { throw "GAGAL: $User bukan akaun pengguna skrin yang sesuai. (not a usable kiosk user)" }
 
 foreach ($need in @($root, $binDir, $script)) {
   if (-not (Test-Path -LiteralPath $need)) {

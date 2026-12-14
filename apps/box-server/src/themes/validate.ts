@@ -130,7 +130,7 @@ function* validateSteps(buf: Buffer, ctx: ValidateContext): Generator<void, Vali
       if (!overBudget) {
         overBudget = true;
         errors.push(issue('bad_image', path, null,
-          `Gambar dalam tema ini terlalu besar bersama: lebih ${Math.round(maxPixels / 1_000_000)} megapiksel semuanya.`,
+          `Jumlah saiz gambar dalam tema ini terlalu besar: melebihi ${Math.round(maxPixels / 1_000_000)} megapiksel.`,
           `The pictures of this theme are too large together: more than ${Math.round(maxPixels / 1_000_000)} megapixels in all.`));
       }
       continue;
@@ -142,7 +142,7 @@ function* validateSteps(buf: Buffer, ctx: ValidateContext): Generator<void, Vali
         if (!overBudget) {
           overBudget = true;
           errors.push(issue('bad_image', path, null,
-            'Gambar dalam tema ini terlalu besar bersama selepas disimpan semula.', 'The pictures of this theme are too large together once saved again.'));
+            'Jumlah saiz gambar dalam tema ini terlalu besar selepas disimpan semula.', 'The pictures of this theme are too large together once saved again.'));
         }
         continue;
       }

@@ -77,7 +77,7 @@ export function issueLinkCode(
   o: { boxId: string; name: string; target?: ApprovalTarget },
   actor = 'local',
 ): LinkCode & { surauId: string; created: boolean } {
-  if (!BOX_ID_RE.test(o.boxId)) throw new ApprovalError('bad_args', 'ID kotak tidak sah');
+  if (!BOX_ID_RE.test(o.boxId)) throw new ApprovalError('bad_args', 'ID Box tidak sah');
   const name = cleanText(o.name, 120);
   if (name === '') throw new ApprovalError('bad_args', 'Nama diperlukan');
   // a code names its surau; there is no default (Plan 14 Task 8)
@@ -288,11 +288,11 @@ function resolveTarget(db: DatabaseSync, boxId: string, name: string, target: Ap
   const site = db.prepare('SELECT surau_id FROM sites WHERE box_id = ?').get(boxId);
   if ('surauId' in target) {
     if (!surauExists(db, target.surauId)) throw new ApprovalError('surau_not_found', 'Surau tidak dijumpai');
-    if (site !== undefined && site.surau_id !== target.surauId) throw new ApprovalError('foreign_surau', 'Kotak ini milik surau lain; ia tidak boleh dipindahkan');
-    if (surauHasOtherBox(db, target.surauId, boxId)) throw new ApprovalError('surau_has_box', 'Surau ini sudah ada kotak yang aktif');
+    if (site !== undefined && site.surau_id !== target.surauId) throw new ApprovalError('foreign_surau', 'Box ini milik surau lain; ia tidak boleh dipindahkan');
+    if (surauHasOtherBox(db, target.surauId, boxId)) throw new ApprovalError('surau_has_box', 'Surau ini sudah ada Box yang aktif');
     return { surauId: target.surauId, created: false };
   }
-  if (site !== undefined) throw new ApprovalError('foreign_surau', 'Kotak ini sudah milik surau lain; gunakan --surau dengan surau asalnya');
+  if (site !== undefined) throw new ApprovalError('foreign_surau', 'Box ini sudah milik surau lain; gunakan --surau dengan surau asalnya');
   // approving the same box into a new surau again reuses the surau of its earlier, still unclaimed approval: never an orphan
   const waiting = db.prepare('SELECT surau_id FROM site_approvals WHERE box_id = ? AND claimed_at IS NULL').get(boxId);
   if (waiting !== undefined && surauExists(db, waiting.surau_id)) return { surauId: waiting.surau_id, created: false };
@@ -311,13 +311,13 @@ export function approveSite(
   actor = 'local',
 ): { surauId: string; created: boolean } {
   const name = cleanText(o.name, 120);
-  if (!BOX_ID_RE.test(o.boxId) || !CLAIM_HASH_RE.test(o.claimHash) || name === '') throw new ApprovalError('bad_args', 'ID kotak, nama atau cincangan tidak sah');
+  if (!BOX_ID_RE.test(o.boxId) || !CLAIM_HASH_RE.test(o.claimHash) || name === '') throw new ApprovalError('bad_args', 'ID Box, nama atau cincangan tidak sah');
   const target = o.target;
   if (target === undefined || target === null) throw new ApprovalError('surau_required', 'Sasaran diperlukan: --new-surau atau --surau <id>');
   const now = deps.now();
   try {
     return tx(deps.db, () => {
-      if (liveSite(deps.db, o.boxId)) throw new ApprovalError('linked', 'Kotak ini sudah dipautkan; batalkan tapaknya dahulu');
+      if (liveSite(deps.db, o.boxId)) throw new ApprovalError('linked', 'Box ini sudah dipautkan; batalkan tapaknya dahulu');
       const { surauId, created } = resolveTarget(deps.db, o.boxId, name, target, actor, now);
       deps.db
         .prepare(
@@ -536,7 +536,7 @@ export function createClaimHandler(
       if (error instanceof ClaimRevoked) {
         // the registration is kept for MAXCOM to see; nothing else is written
         authLog(deps.db, deps.now(), 'site_claim', false, { detail: 'box_revoked' });
-        return { status: 403, body: { errors: ['Kotak ini telah dibatalkan oleh MAXCOM'], code: 'box_revoked' } };
+        return { status: 403, body: { errors: ['Box ini telah dibatalkan oleh MAXCOM'], code: 'box_revoked' } };
       }
       if (error instanceof LinkError) return badClaim;
       throw error;
@@ -605,8 +605,8 @@ export function revokeSite(deps: SitesDeps, boxId: string, actor = 'system'): bo
 export function unrevokeSite(deps: { db: DatabaseSync; now: () => Date }, boxId: string, actor = 'local'): { surauId: string } {
   return tx(deps.db, () => {
     const site = BOX_ID_RE.test(boxId) ? deps.db.prepare('SELECT surau_id, revoked_at FROM sites WHERE box_id = ?').get(boxId) : undefined;
-    if (site === undefined) throw new ApprovalError('not_found', 'Kotak tidak dijumpai');
-    if (site.revoked_at === null) throw new ApprovalError('not_revoked', 'Kotak ini tidak dibatalkan');
+    if (site === undefined) throw new ApprovalError('not_found', 'Box tidak dijumpai');
+    if (site.revoked_at === null) throw new ApprovalError('not_revoked', 'Box ini tidak dibatalkan');
     const surauId = String(site.surau_id);
     setState(deps.db, UNREVOKE_PREFIX + boxId, deps.now().toISOString());
     logChange(deps.db, actor, 'site', boxId, undefined, { event: 'unrevoke', boxId }, undefined, surauId);

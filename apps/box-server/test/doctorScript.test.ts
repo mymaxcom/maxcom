@@ -15,8 +15,8 @@ const cmd = readFileSync(cmdPath, 'utf8');
 const isWin = process.platform === 'win32';
 
 const CHECK_IDS = [
-  'health_http', 'theme', 'mic_access', 'health_https', 'release', 'cert_days', 'fw_webrtc', 'fw_srt', 'fw_https', 'tools', 'task_box',
-  'task_renew', 'task_firewall', 'task_kiosk', 'box_account', 'acl_data', 'acl_root', 'disk', 'log_warnings', 'box_id',
+  'health_http', 'theme', 'mic_access', 'health_https', 'release', 'cert_days', 'fw_webrtc', 'fw_srt', 'fw_rtmp', 'fw_https', 'tools', 'task_box',
+  'task_renew', 'task_firewall', 'task_kiosk', 'box_account', 'acl_data', 'acl_root', 'disk', 'log_warnings', 'box_id', 'capability',
 ];
 const PFX_PASS = 'SECRET-PFX-PASS-9f3a1c7e-do-not-print';
 
@@ -58,7 +58,7 @@ describe('doctor.ps1 static checks', () => {
 
   it('reports an invalid theme in the same health answer, with the exact BM sentences', () => {
     // the Malay text is the first entry of its message in the table; the check names the key
-    expect(src).toContain("'theme_bad'      = @('Tema tidak sah: TV memakai tema asas. Buka apl MAXCOM, Tetapan, Templat paparan.',");
+    expect(src).toContain("'theme_bad'      = @('Tema tidak sah: TV memakai tema asas. Buka aplikasi MAX Admin Client, Tetapan, Templat paparan.',");
     expect(src).toContain("'theme_ok'       = @('tema paparan sah',");
     expect(src).toContain("'theme_none'     = @('tema paparan: tiada laporan',");
     expect(src).toContain("Add-Check 'theme' 'fail' (Get-Msg 'theme_bad')");
@@ -214,7 +214,7 @@ describe.runIf(isWin)('doctor.ps1 runs', () => {
     expect(byId(rep, 'health_http').state).toBe('ok');
     expect(byId(rep, 'release').state).toBe('ok');
     expect(byId(rep, 'release').text).toContain('2026.11.1');
-    for (const id of ['health_https', 'cert_days', 'fw_webrtc', 'fw_srt', 'fw_https', 'tools', 'task_box', 'task_renew', 'task_firewall', 'task_kiosk', 'box_account', 'acl_data', 'acl_root', 'disk', 'log_warnings']) {
+    for (const id of ['health_https', 'cert_days', 'fw_webrtc', 'fw_srt', 'fw_rtmp', 'fw_https', 'tools', 'task_box', 'task_renew', 'task_firewall', 'task_kiosk', 'box_account', 'acl_data', 'acl_root', 'disk', 'log_warnings']) {
       expect(byId(rep, id).state, id).toBe('skip');
     }
     expect(byId(rep, 'box_id').state).toBe('skip');
@@ -231,9 +231,9 @@ describe.runIf(isWin)('doctor.ps1 runs', () => {
     await startFakeBox(bad, '2026.11.1', { themeOk: false });
     const r = runDoctor(['-InstallRoot', bad.root, '-Json', '-SkipSystemChecks']);
     expect(r.status).toBe(1);
-    expect(byId(parse(r.out), 'theme')).toMatchObject({ state: 'fail', text: 'Tema tidak sah: TV memakai tema asas. Buka apl MAXCOM, Tetapan, Templat paparan.' });
+    expect(byId(parse(r.out), 'theme')).toMatchObject({ state: 'fail', text: 'Tema tidak sah: TV memakai tema asas. Buka aplikasi MAX Admin Client, Tetapan, Templat paparan.' });
     const text = runDoctor(['-InstallRoot', bad.root, '-SkipSystemChecks']);
-    expect(text.out).toContain('GAGAL: theme: Tema tidak sah: TV memakai tema asas. Buka apl MAXCOM, Tetapan, Templat paparan.');
+    expect(text.out).toContain('GAGAL: theme: Tema tidak sah: TV memakai tema asas. Buka aplikasi MAX Admin Client, Tetapan, Templat paparan.');
   }, 120_000);
 
   it('the mic_access check: sound arrives is ok; denied fails with the fix; no devices seen while Windows lists one fails; none anywhere is ok', async () => {
@@ -252,7 +252,7 @@ describe.runIf(isWin)('doctor.ps1 runs', () => {
     expect(denied.check.text).toContain('Windows tidak membenarkan MAXCOM menggunakan Mic-in.');
     const hidden = await run({ devices: 0, code: 'no_device' }, '2');
     expect(hidden.check.state).toBe('fail');
-    expect(hidden.check.text).toContain('Windows menyenaraikan 2 peranti rakaman tetapi kotak tidak melihat satu pun');
+    expect(hidden.check.text).toContain('Windows menyenaraikan 2 peranti rakaman tetapi MAXCOM tidak melihat satu pun');
     const none = await run({ devices: 0, code: 'no_device' }, '0');
     expect(none.check).toMatchObject({ state: 'ok', text: 'Mic-in: tiada peranti rakaman pada PC ini' });
     const untested = await run({ devices: 1, code: 'untested' }, '1');
@@ -274,7 +274,7 @@ describe.runIf(isWin)('doctor.ps1 runs', () => {
     expect(noTool.text).not.toContain('Windows tidak membenarkan');
     const listFailed = await run({ devices: 0, code: 'list_failed' }, '1');
     expect(listFailed.state).toBe('fail');
-    expect(listFailed.text).toContain('senarai peranti rakaman kotak tidak dapat dibaca');
+    expect(listFailed.text).toContain('senarai peranti rakaman MAXCOM tidak dapat dibaca');
     expect(listFailed.text).not.toContain('Windows tidak membenarkan');
     const busy = await run({ devices: 1, code: 'device_unavailable' }, '1');
     expect(busy.state).toBe('fail');
@@ -409,6 +409,110 @@ describe.runIf(isWin)('doctor.ps1 runs', () => {
     expect(result('far').text).toMatch(/\b(39[89]|400) hari/);
   }, 240_000);
 
+  describe('renewal task when the root key is on another PC', () => {
+    const fn = (name: string): string => {
+      const m = new RegExp(`function ${name}[\\s\\S]*?\\r?\\n\\}\\r?\\n`).exec(src);
+      return must(m, `function ${name} in doctor.ps1`)[0];
+    };
+    const runPs = (script: string, env: Record<string, string> = {}) =>
+      spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { encoding: 'utf8', timeout: 120_000, env: { ...process.env, ...env } });
+
+    it('a turned-off SYSTEM task with the root key elsewhere and a valid leaf is a warning; any other state is judged as before', () => {
+      const r = runPs([
+        fn('Get-RenewTaskVerdict'),
+        "'A=' + (Get-RenewTaskVerdict 'off' $true $true $true $true)",
+        "'B=' + (Get-RenewTaskVerdict 'off' $true $true $false $true)",
+        "'C=' + (Get-RenewTaskVerdict '' $false $true $false $true)",
+        "'D=' + (Get-RenewTaskVerdict 'user' $false $true $true $true)",
+        "'E=' + (Get-RenewTaskVerdict 'none' $false $false $true $true)",
+        "'F=' + (Get-RenewTaskVerdict 'off' $true $false $true $true)",
+        "'G=' + (Get-RenewTaskVerdict 'off' $true $true $true $false)",
+      ].join('\n'));
+      expect(r.status, `${r.stdout}${r.stderr}`).toBe(0);
+      const out = r.stdout;
+      expect(out).toContain('A=elsewhere');
+      expect(out).toContain('B=fail');
+      expect(out).toContain('C=ok');
+      expect(out).toContain('D=fail');
+      expect(out).toContain('E=fail');
+      expect(out).toContain('F=fail');
+      expect(out).toContain('G=fail');
+    });
+
+    it('Test-RootKeyElsewhere: true when the key is not in the store list, false when it is (fake list, no store writes) or there is no root file', () => {
+      const base = tmp();
+      mkdirSync(join(base, 'pki'));
+      const script = [
+        fn('Test-RootKeyElsewhere'),
+        "$k = [System.Security.Cryptography.RSA]::Create(2048)",
+        "$r = New-Object System.Security.Cryptography.X509Certificates.CertificateRequest('CN=Uji Root', $k, [System.Security.Cryptography.HashAlgorithmName]::SHA256, [System.Security.Cryptography.RSASignaturePadding]::Pkcs1)",
+        "$c = $r.CreateSelfSigned((Get-Date).AddDays(-1), (Get-Date).AddDays(30))",
+        "'NOFILE=' + (Test-RootKeyElsewhere $env:UJI_PKI @())",
+        "[System.IO.File]::WriteAllBytes((Join-Path $env:UJI_PKI 'root-ca.cer'), $c.Export('Cert'))",
+        "'EMPTY=' + (Test-RootKeyElsewhere $env:UJI_PKI @())",
+        "$other = [pscustomobject]@{ Thumbprint = 'AB' * 20; HasPrivateKey = $true }",
+        "'OTHER=' + (Test-RootKeyElsewhere $env:UJI_PKI @($other))",
+        "$noKey = [pscustomobject]@{ Thumbprint = $c.Thumbprint; HasPrivateKey = $false }",
+        "'NOKEY=' + (Test-RootKeyElsewhere $env:UJI_PKI @($noKey))",
+        "$here = [pscustomobject]@{ Thumbprint = $c.Thumbprint; HasPrivateKey = $true }",
+        "'PRESENT=' + (Test-RootKeyElsewhere $env:UJI_PKI @($other, $here))",
+      ].join('\n');
+      const r = runPs(script, { UJI_PKI: join(base, 'pki') });
+      expect(r.status, `${r.stdout}${r.stderr}`).toBe(0);
+      expect(r.stdout).toContain('NOFILE=False');
+      expect(r.stdout).toContain('EMPTY=True');
+      expect(r.stdout).toContain('OTHER=True');
+      expect(r.stdout).toContain('NOKEY=True');
+      expect(r.stdout).toContain('PRESENT=False');
+    });
+
+    it('a dedicated PC with no screen account recorded is a warning in every language, so an unattended setup does not fail', () => {
+      expect(src).toContain("'kiosk_noaccount' = @('AMARAN: ");
+      expect(src).toMatch(/'kiosk_noaccount' = @\('AMARAN: [^\r\n]*-KioskUser[^\r\n]*, 'WARNING: [^\r\n]*-KioskUser/);
+      const ar = JSON.parse(readFileSync(fileURLToPath(new URL('../../../scripts/setup/lang-ar.json', import.meta.url)), 'utf8')) as Record<string, string>;
+      expect(ar['kiosk_noaccount']).toMatch(/[\u0600-\u06ff]/);
+      expect(ar['kiosk_noaccount']).toContain('-KioskUser');
+      const i = src.indexOf("Test-Run 'task_kiosk'");
+      const block = src.slice(i, src.indexOf("Test-Run 'box_account'"));
+      expect(block).toContain("if ([string]$state.kioskUser -eq '') { Add-Check 'task_kiosk' 'ok' (Get-KioskNoAccountText (Get-ScheduledTask -TaskName 'MAXCOM Kiosk' -ErrorAction SilentlyContinue)); return }");
+      expect(block).toContain("Add-Check 'task_kiosk' 'fail' (Get-Msg 'kiosk_nouser')");
+    });
+
+    it('no account recorded but a MAXCOM Kiosk task is there: the warning names the account of the task, in every language', () => {
+      const r = runPs([
+        'function Get-Msg($k, $v) { "$k|$v" }',
+        fn('Get-KioskNoAccountText'),
+        "'A=' + (Get-KioskNoAccountText $null)",
+        "'B=' + (Get-KioskNoAccountText ([pscustomobject]@{ Principal = [pscustomobject]@{ UserId = 'PC\\Skrin' } }))",
+        "'C=' + (Get-KioskNoAccountText ([pscustomobject]@{ Principal = [pscustomobject]@{ UserId = '' } }))",
+      ].join('\n'));
+      expect(r.status, `${r.stdout}${r.stderr}`).toBe(0);
+      expect(r.stdout).toMatch(/A=kiosk_noaccount\|\r?\n/);
+      expect(r.stdout).toContain('B=kiosk_noaccount_task|PC\\Skrin');
+      expect(r.stdout).toMatch(/C=kiosk_noaccount\|\r?\n/);
+      expect(src).toMatch(/'kiosk_noaccount_task' = @\('AMARAN: [^\r\n]*\{0\}[^\r\n]*-KioskUser[^\r\n]*, 'WARNING: [^\r\n]*\{0\}[^\r\n]*-KioskUser/);
+      const ar = JSON.parse(readFileSync(fileURLToPath(new URL('../../../scripts/setup/lang-ar.json', import.meta.url)), 'utf8')) as Record<string, string>;
+      expect(ar['kiosk_noaccount_task']).toMatch(/[\u0600-\u06ff]/);
+      expect(ar['kiosk_noaccount_task']).toContain('{0}');
+      expect(ar['kiosk_noaccount_task']).toContain('-KioskUser');
+    });
+
+    it('the warning has a message in every language, wires into task_renew and keeps GAGAL for the other states', () => {
+      expect(src).toContain("'task_renew_elsewhere' = @('AMARAN: kunci sijil akar ada di PC lain; sijil MAXCOM tidak boleh diperbaharui di PC ini. Sijil sah hingga {0}: buat sijil akar baharu sebelum tarikh itu.', 'WARNING: the root certificate key is on another PC, so this PC cannot renew the MAXCOM certificate. It is valid until {0}: make a new root before then.')");
+      const ar = JSON.parse(readFileSync(fileURLToPath(new URL('../../../scripts/setup/lang-ar.json', import.meta.url)), 'utf8')) as Record<string, string>;
+      expect(ar['task_renew_elsewhere']).toContain('{0}');
+      expect(ar['task_renew_elsewhere']).toMatch(/[\u0600-\u06ff]/);
+      const i = src.indexOf("Test-Run 'task_renew'");
+      const block = src.slice(i, src.indexOf("Test-Run 'task_firewall'"));
+      expect(block).toContain("Get-RenewTaskVerdict $m $off $principalOk $elsewhere $leafValid");
+      expect(block).toContain("Add-Check 'task_renew' 'fail' $m");
+      expect(block).toContain("Add-Check 'task_renew' 'ok' (Get-Msg 'task_renew_elsewhere' $until)");
+      // one read of the task, and a normal spacing of the t_missing key
+      expect((block.match(/Get-ScheduledTask /g) ?? []).length).toBe(1);
+      expect(src).toContain("'t_missing'      = @(");
+    });
+  });
+
   it('changes nothing: the install and data trees are identical before and after', async () => {
     const e = await makeEnv();
     await startFakeBox(e);
@@ -480,6 +584,102 @@ describe.runIf(process.platform === 'win32')('doctor.ps1 tools check on an insta
     expect(bad.state).toBe('fail');
     expect(bad.text).toContain('ffmpeg tidak sama dengan versi pin');
   }, 180_000);
+});
+
+describe.runIf(process.platform === 'win32')('doctor.ps1 capability check (reads the stored Box level with the command --show)', () => {
+  /** The installed command: a copy of node as the installed node.exe, and a fake cli\capability.ts in the current release. */
+  function addCapability(e: Env, cliBody: string | null, withNode = true): void {
+    if (withNode) {
+      const nodeExe = join(e.root, 'runtime', 'node', 'node.exe');
+      mkdirSync(dirname(nodeExe), { recursive: true });
+      copyFileSync(process.execPath, nodeExe);
+    }
+    const cur = join(e.root, 'current');
+    writeFileSync(join(cur, 'package.json'), '{"type":"module"}');
+    if (cliBody !== null) {
+      const dir = join(cur, 'apps', 'box-server', 'src', 'cli');
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, 'capability.ts'), cliBody);
+    }
+  }
+  const showLines = (argvFile: string): string =>
+    [
+      "import { appendFileSync } from 'node:fs';",
+      `appendFileSync(${JSON.stringify(argvFile)}, process.argv.slice(2).join(' ') + '\\n');`,
+      "console.log('level: reencode');",
+      "console.log('refused: pip box_slow');",
+      "console.log('measured: 2026-12-09T10:00:00.000Z');",
+      "console.log('facts: processors 2 memory 3800 MB hardware encoder none');",
+      "console.log('reencode trial: done libx264 frames 250/250 gap 56 ms loop p99 22 ms health - ms free 1800 MB');",
+      "console.log('pip trial: not_measured');",
+    ].join('\n');
+
+  it('prints the level in words, then the reasons, the time and the trial numbers, and only ever asks for --show', async () => {
+    const e = await makeEnv();
+    await startFakeBox(e);
+    const argvFile = join(e.base, 'argv.txt');
+    addCapability(e, showLines(argvFile));
+    const r = runDoctor(['-InstallRoot', e.root, '-Json', '-SkipSystemChecks']);
+    expect(r.status, r.out + r.err).toBe(0);
+    const c = byId(parse(r.out), 'capability');
+    expect(c.state).toBe('ok');
+    expect(c.text.startsWith('Tahap keupayaan MAXCOM: Kod semula. | ')).toBe(true);
+    for (const s of [
+      'refused: pip box_slow',
+      'measured: 2026-12-09T10:00:00.000Z',
+      'facts: processors 2 memory 3800 MB hardware encoder none',
+      'reencode trial: done libx264 frames 250/250 gap 56 ms loop p99 22 ms health - ms free 1800 MB',
+      'pip trial: not_measured',
+    ]) {
+      expect(c.text, s).toContain(s);
+    }
+    expect(c.text).not.toContain('level: reencode');
+    const asked = readFileSync(argvFile, 'utf8').trim().split(/\r?\n/);
+    expect(asked.length).toBe(1);
+    expect(asked[0]).toContain('--show');
+    expect(asked[0]).not.toContain('--measure');
+    // English and Arabic: the same lines; a captured Arabic run prints the English text (the console cannot draw Arabic)
+    const en = byId(parse(runDoctor(['-InstallRoot', e.root, '-Json', '-SkipSystemChecks', '-Lang', 'en']).out), 'capability');
+    expect(en.text.startsWith('MAXCOM capability level: Re-encode. | ')).toBe(true);
+    const ar = byId(parse(runDoctor(['-InstallRoot', e.root, '-Json', '-SkipSystemChecks', '-Lang', 'ar']).out), 'capability');
+    expect(ar.text.startsWith('MAXCOM capability level: Re-encode. | ')).toBe(true);
+    const plain = runDoctor(['-InstallRoot', e.root, '-SkipSystemChecks', '-Lang', 'ms']);
+    expect(plain.out).toMatch(/^OK capability Tahap keupayaan MAXCOM: Kod semula\. \| refused: pip box_slow \| /m);
+  }, 180_000);
+
+  it('a Box that was never measured is said so (ok, not a failure)', async () => {
+    const e = await makeEnv();
+    await startFakeBox(e);
+    addCapability(e, "console.log('level: not_measured');");
+    const r = runDoctor(['-InstallRoot', e.root, '-Json', '-SkipSystemChecks']);
+    expect(r.status, r.out + r.err).toBe(0);
+    expect(byId(parse(r.out), 'capability')).toMatchObject({ state: 'ok', text: 'Tahap keupayaan MAXCOM: belum diukur.' });
+  }, 180_000);
+
+  it('a missing node, a missing command or a failing command is one line (LANGKAU) and never a failed check or a changed exit code', async () => {
+    const noNode = await makeEnv();
+    await startFakeBox(noNode);
+    addCapability(noNode, "console.log('level: pip');", false);
+    const a = runDoctor(['-InstallRoot', noNode.root, '-Json', '-SkipSystemChecks']);
+    expect(a.status, a.out + a.err).toBe(0);
+    expect(byId(parse(a.out), 'capability')).toMatchObject({ state: 'skip', text: 'tahap keupayaan MAXCOM tidak dapat dibaca (no_node)' });
+
+    const noCli = await makeEnv();
+    await startFakeBox(noCli);
+    addCapability(noCli, null);
+    const b = runDoctor(['-InstallRoot', noCli.root, '-Json', '-SkipSystemChecks']);
+    expect(b.status, b.out + b.err).toBe(0);
+    expect(byId(parse(b.out), 'capability')).toMatchObject({ state: 'skip', text: 'tahap keupayaan MAXCOM tidak dapat dibaca (no_cli)' });
+
+    const failing = await makeEnv();
+    await startFakeBox(failing);
+    addCapability(failing, "console.log('level: pip');\nprocess.exit(5);");
+    const c = runDoctor(['-InstallRoot', failing.root, '-Json', '-SkipSystemChecks', '-Lang', 'en']);
+    expect(c.status, c.out + c.err).toBe(0);
+    expect(byId(parse(c.out), 'capability')).toMatchObject({ state: 'skip', text: 'The capability level of MAXCOM cannot be read (exit_5).' });
+    const text = runDoctor(['-InstallRoot', failing.root, '-SkipSystemChecks']);
+    expect(text.out).toMatch(/^LANGKAU capability: tahap keupayaan MAXCOM tidak dapat dibaca \(exit_5\)$/m);
+  }, 240_000);
 });
 
 describe.runIf(process.platform === 'win32')('doctor.ps1 languages (ms, en, ar)', () => {
@@ -613,11 +813,11 @@ describe('doctor.ps1 and Buang/Semak: the Arabic data file and the setup that ca
   it('has an Arabic text for every message a window can show, with the same placeholders as the English text', () => {
     for (const src of [src_(), uninstallSrc]) {
       for (const m of src.matchAll(/^ {2}'([a-z_0-9]+)'\s+= @\((?:\$null|'(?:[^']|'')*'), '((?:[^']|'')*)'\)/gm)) {
-        const key = m[1];
+        const key = m[1]!;
         if (consoleOnly.has(key)) continue;
         expect(data[key], key).toBeDefined();
         const ph = (t: string) => [...t.matchAll(/\{(\d+)[:}]/g)].map((x) => x[1]).sort().join(',');
-        expect(ph(data[key] as string), key).toBe(ph(m[2] as string));
+        expect(ph(data[key] as string), key).toBe(ph(m[2]!));
       }
     }
     for (const k of ['sc_check', 'sc_remove', 'sc_display', 'sc_stop']) expect(data[k], k).toBeDefined();

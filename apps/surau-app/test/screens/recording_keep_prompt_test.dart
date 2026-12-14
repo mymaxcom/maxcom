@@ -69,7 +69,7 @@ void main() {
   for (final (name, locale, title, keep, del) in [
     ('bm', const Locale('ms'), 'Simpan rakaman di peranti?', 'Simpan', 'Padam'),
     ('en', const Locale('en'), 'Keep the recording on this device?', 'Keep', 'Delete'),
-    ('ar', const Locale('ar'), 'هل تريد حفظ التسجيل على هذا الجهاز؟', 'احتفاظ', 'حذف'),
+    ('ar', const Locale('ar'), 'هل تريد حفظ التسجيل على هذا الجهاز؟', 'الاحتفاظ به', 'حذف'),
   ]) {
     testWidgets('the question, $name', (tester) async {
       await pumpAtSize(tester, _wrap(const KeepRecordingDialog(), locale: locale), GoldenSize.phone);

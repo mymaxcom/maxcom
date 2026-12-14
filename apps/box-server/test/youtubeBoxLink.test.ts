@@ -401,6 +401,8 @@ describe('the flag', () => {
     // another linked box holds the handover of this surau
     const other = insertSite(r.cloud.app.surau.db, { boxId: 'cccc000000000001' });
     r.cloud.app.surau.db.prepare('UPDATE sites SET public_jwk = ? WHERE box_id = ?').run(JSON.stringify(generateSyncKeyPair().publicJwk), other.boxId);
+    // the other box was seen just now (a holder unseen for 30 days no longer holds the flag; the cloud clock is the real one)
+    r.cloud.app.surau.db.prepare('UPDATE sites SET last_seen_at = ? WHERE box_id = ?').run(new Date().toISOString(), other.boxId);
     r.cloud.app.surau.db
       .prepare("INSERT OR REPLACE INTO youtube_handover (surau_id, box_id, handover_id, state, offered_at, acked_at) VALUES ('sdm', 'cccc000000000001', 'ho_other00001', 'acked', ?, ?)")
       .run(new Date().toISOString(), new Date().toISOString());

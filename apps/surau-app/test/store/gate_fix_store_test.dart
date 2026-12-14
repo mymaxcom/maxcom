@@ -12,6 +12,7 @@ import 'package:surau_app/store/local_store_android.dart';
 class CountingSealer implements LocalSealer {
   int seals = 0;
   int resets = 0;
+  int failOpens = 0;
   static const _mark = 0xA7;
 
   @override
@@ -22,6 +23,10 @@ class CountingSealer implements LocalSealer {
 
   @override
   Future<Uint8List> open(String boxId, Uint8List sealed) async {
+    if (failOpens > 0) {
+      failOpens--;
+      throw StateError('busy');
+    }
     if (sealed.isEmpty || sealed[0] != _mark) throw StateError('keystore');
     return Uint8List.fromList(sealed.skip(1).map((b) => b ^ 0x5a).toList());
   }
@@ -80,6 +85,33 @@ void main() {
     final meta = await b.meta();
     expect(meta[metaNeedsSnapshot], '1');
     expect(meta.containsKey(metaOutboxUnreadable), isFalse);
+  });
+
+  test('M13: one failed read is a passing error: the data is read on the second try, nothing is replaced', () async {
+    final a = await open();
+    await a.putDoc('uploadJobs', 'j1', {'id': 'j1'});
+    final b = await open();
+    sealer.failOpens = 1;
+    expect(await b.list('uploadJobs'), hasLength(1));
+    expect(file('uploadJobs.bin').existsSync(), isTrue);
+    expect((await b.meta()).containsKey(metaNeedsSnapshot), isFalse);
+  });
+
+  test('M13: an unreadable ordinary file is kept aside too, so the next save cannot overwrite it', () async {
+    final a = await open();
+    await a.putDoc('uploadJobs', 'j1', {'id': 'j1'});
+    final garbage = Uint8List.fromList([9, 9, 9]);
+    await file('uploadJobs.bin').writeAsBytes(garbage);
+    final b = await open();
+    expect(await b.list('uploadJobs'), isEmpty);
+    await b.putDoc('uploadJobs', 'j2', {'id': 'j2'});
+    final aside = file('uploadJobs.bin').parent
+        .listSync()
+        .whereType<File>()
+        .where((f) => f.path.contains('uploadJobs.bin.unreadable-'))
+        .toList();
+    expect(aside, hasLength(1));
+    expect(await aside.single.readAsBytes(), garbage);
   });
 
   test('a sealed file copied to another collection does not open', () async {

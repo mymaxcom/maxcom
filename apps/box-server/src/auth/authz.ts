@@ -98,6 +98,9 @@ export const ROUTE_PERMISSIONS: readonly RouteRule[] = [
   { method: 'GET', pattern: /^\/api\/settings$/, permission: 'settings:read', sample: '/api/settings', tenant: 'required' },
   { method: 'PUT', pattern: /^\/api\/settings\/[^/]+$/, permission: 'settings:write', sample: '/api/settings/clock', tenant: 'required' },
   { method: 'PUT', pattern: /^\/api\/box\/name$/, permission: 'settings:write', sample: '/api/box/name', tenant: 'required' },
+  // 2026.12.1 Box capability: the admin's lower limit ("Had Box ini") is a setting of the Box; a new trial is for the MAXCOM Administrator
+  { method: 'PUT', pattern: /^\/api\/box\/capability\/limit$/, permission: 'settings:write', sample: '/api/box/capability/limit', tenant: 'required' },
+  { method: 'POST', pattern: /^\/api\/box\/capability\/measure$/, permission: 'system:write', sample: '/api/box/capability/measure', tenant: 'required' },
   { method: 'POST', pattern: /^\/api\/settings\/test-source$/, permission: 'system:write', sample: '/api/settings/test-source', tenant: 'required' },
   { method: 'POST', pattern: /^\/api\/prayer\/import$/, permission: 'prayer:import', sample: '/api/prayer/import', tenant: 'required' },
 
@@ -269,6 +272,9 @@ export const ROUTE_PERMISSIONS: readonly RouteRule[] = [
   { method: 'GET', pattern: /^\/api\/live\/recordings\/dl\/[^/]+$/, permission: 'public', sample: '/api/live/recordings/dl/0000000000000000000000000000000000000000000000000000000000000000', tenant: 'none' },
   { method: 'DELETE', pattern: /^\/api\/live\/recordings\/[^/]+$/, permission: 'live:control', sample: '/api/live/recordings/abcdef123456', tenant: 'required' },
   { method: 'GET', pattern: /^\/api\/live\/status$/, permission: 'live:control', sample: '/api/live/status', tenant: 'required' },
+  // N1: the choices for the next live (picture, sound, TV, YouTube, recording), kept on the Box
+  { method: 'GET', pattern: /^\/api\/live\/next$/, permission: 'live:control', sample: '/api/live/next', tenant: 'required' },
+  { method: 'PUT', pattern: /^\/api\/live\/next$/, permission: 'live:control', sample: '/api/live/next', tenant: 'required' },
   // 2026.11.15: the last lives of this box (no secret, no device id)
   { method: 'GET', pattern: /^\/api\/live\/sessions\/recent$/, permission: 'live:control', sample: '/api/live/sessions/recent', tenant: 'required' },
   // the surau's live notice: any live:control holder reads and edits it (last edit wins); the frame is one still of the running picture
@@ -279,6 +285,9 @@ export const ROUTE_PERMISSIONS: readonly RouteRule[] = [
   { method: 'POST', pattern: /^\/api\/live\/outputs$/, permission: 'live:control', sample: '/api/live/outputs', tenant: 'required' },
   // the starting device changes the audio mix of a running live (the route refuses every other device)
   { method: 'POST', pattern: /^\/api\/live\/audio$/, permission: 'live:control', sample: '/api/live/audio', tenant: 'required' },
+  { method: 'POST', pattern: /^\/api\/live\/picture$/, permission: 'live:control', sample: '/api/live/picture', tenant: 'required' },
+  // the names and states of the offered sources, for the picker of a person who runs a live but may not change settings (no address, no login)
+  { method: 'GET', pattern: /^\/api\/live\/picture\/sources$/, permission: 'live:control', sample: '/api/live/picture/sources', tenant: 'required' },
   // the starting device's preview of the combined stream (the route refuses every other device)
   { method: 'POST', pattern: /^\/api\/live\/preview\/whep$/, permission: 'live:control', sample: '/api/live/preview/whep', tenant: 'required' },
   { method: 'DELETE', pattern: /^\/api\/live\/preview\/whep\/[^/]+$/, permission: 'live:control', sample: '/api/live/preview/whep/x', tenant: 'required' },
@@ -290,6 +299,10 @@ export const ROUTE_PERMISSIONS: readonly RouteRule[] = [
   { method: 'POST', pattern: /^\/api\/live\/audio-inputs\/test$/, permission: 'live:control', sample: '/api/live/audio-inputs/test', tenant: 'required' },
   { method: 'GET', pattern: /^\/api\/live\/audio-inputs\/test$/, permission: 'live:control', sample: '/api/live/audio-inputs/test', tenant: 'required' },
   { method: 'PUT', pattern: /^\/api\/live\/tv-show$/, permission: 'live:settings', sample: '/api/live/tv-show', tenant: 'required' },
+  // 2026.12.1: the switch "Besarkan penceramah secara automatik" (the Box refuses it with 409 when it cannot crop)
+  { method: 'PUT', pattern: /^\/api\/live\/auto-frame$/, permission: 'live:settings', sample: '/api/live/auto-frame', tenant: 'required' },
+  // 2026.12.1 N6: the Box measures the sound delay of its microphone against the camera sound (never during a live)
+  { method: 'POST', pattern: /^\/api\/live\/audio\/measure$/, permission: 'live:settings', sample: '/api/live/audio/measure', tenant: 'required' },
   // external camera (plan 4.2, 4.3): configuration, test and discovery are live:settings; the phone reads the full address with live:control
   { method: 'GET', pattern: /^\/api\/live\/camera$/, permission: 'live:settings', sample: '/api/live/camera', tenant: 'required' },
   { method: 'PUT', pattern: /^\/api\/live\/camera$/, permission: 'live:settings', sample: '/api/live/camera', tenant: 'required' },
@@ -297,11 +310,29 @@ export const ROUTE_PERMISSIONS: readonly RouteRule[] = [
   { method: 'POST', pattern: /^\/api\/live\/camera\/test$/, permission: 'live:settings', sample: '/api/live/camera/test', tenant: 'required' },
   { method: 'POST', pattern: /^\/api\/live\/camera\/discover$/, permission: 'live:settings', sample: '/api/live/camera/discover', tenant: 'required' },
   { method: 'POST', pattern: /^\/api\/live\/camera\/discover\/fill$/, permission: 'live:settings', sample: '/api/live/camera/discover/fill', tenant: 'required' },
+  { method: 'POST', pattern: /^\/api\/live\/sources\/discover$/, permission: 'live:settings', sample: '/api/live/sources/discover', tenant: 'required' },
+  { method: 'POST', pattern: /^\/api\/live\/sources\/discover\/fill$/, permission: 'live:settings', sample: '/api/live/sources/discover/fill', tenant: 'required' },
   { method: 'GET', pattern: /^\/api\/live\/camera\/source$/, permission: 'live:control', sample: '/api/live/camera/source', tenant: 'required' },
   // Lane X: network control of the camera. The opt-in is a setting; the actions are for the people running the live
   { method: 'PUT', pattern: /^\/api\/live\/camera\/control$/, permission: 'live:settings', sample: '/api/live/camera/control', tenant: 'required' },
   { method: 'POST', pattern: /^\/api\/live\/camera\/control$/, permission: 'live:control', sample: '/api/live/camera/control', tenant: 'required' },
+  // 2026.12.1 build 2: the read-only capability scan of the saved camera (same right as the control opt-in)
+  { method: 'POST', pattern: /^\/api\/live\/camera\/control\/scan$/, permission: 'live:settings', sample: '/api/live/camera/control/scan', tenant: 'required' },
+  { method: 'GET', pattern: /^\/api\/live\/camera\/control\/power$/, permission: 'live:control', sample: '/api/live/camera/control/power', tenant: 'required' },
   { method: 'POST', pattern: /^\/api\/live\/camera\/release$/, permission: 'live:control', sample: '/api/live/camera/release', tenant: 'required' },
+  // 2026.12.1: the saved video sources. Lists, changes, tests, the inbound key and the control opt-in are live:settings; the control actions and the phone's own pull are live:control
+  { method: 'GET', pattern: /^\/api\/live\/sources$/, permission: 'live:settings', sample: '/api/live/sources', tenant: 'required' },
+  { method: 'POST', pattern: /^\/api\/live\/sources$/, permission: 'live:settings', sample: '/api/live/sources', tenant: 'required' },
+  { method: 'PUT', pattern: /^\/api\/live\/sources\/[^/]+$/, permission: 'live:settings', sample: '/api/live/sources/external', tenant: 'required' },
+  { method: 'DELETE', pattern: /^\/api\/live\/sources\/[^/]+$/, permission: 'live:settings', sample: '/api/live/sources/external', tenant: 'required' },
+  { method: 'POST', pattern: /^\/api\/live\/sources\/[^/]+\/test$/, permission: 'live:settings', sample: '/api/live/sources/external/test', tenant: 'required' },
+  { method: 'GET', pattern: /^\/api\/live\/sources\/[^/]+\/ingest$/, permission: 'live:settings', sample: '/api/live/sources/s1a2b3c4d/ingest', tenant: 'required' },
+  { method: 'POST', pattern: /^\/api\/live\/sources\/[^/]+\/key$/, permission: 'live:settings', sample: '/api/live/sources/s1a2b3c4d/key', tenant: 'required' },
+  { method: 'PUT', pattern: /^\/api\/live\/sources\/[^/]+\/control$/, permission: 'live:settings', sample: '/api/live/sources/external/control', tenant: 'required' },
+  { method: 'POST', pattern: /^\/api\/live\/sources\/[^/]+\/control$/, permission: 'live:control', sample: '/api/live/sources/external/control', tenant: 'required' },
+  { method: 'POST', pattern: /^\/api\/live\/sources\/[^/]+\/control\/scan$/, permission: 'live:settings', sample: '/api/live/sources/external/control/scan', tenant: 'required' },
+  { method: 'GET', pattern: /^\/api\/live\/sources\/[^/]+\/control\/power$/, permission: 'live:control', sample: '/api/live/sources/external/control/power', tenant: 'required' },
+  { method: 'GET', pattern: /^\/api\/live\/sources\/[^/]+\/source$/, permission: 'live:control', sample: '/api/live/sources/external/source', tenant: 'required' },
   { method: 'POST', pattern: /^\/api\/live\/whip$/, permission: 'live:control', sample: '/api/live/whip', tenant: 'required' },
   { method: 'DELETE', pattern: /^\/api\/live\/whip\/[^/]+$/, permission: 'live:control', sample: '/api/live/whip/x', tenant: 'required' },
   { method: 'GET', pattern: /^\/api\/live\/youtube\/ingest$/, permission: 'live:control', sample: '/api/live/youtube/ingest', tenant: 'required' },
@@ -313,14 +344,16 @@ export const ROUTE_PERMISSIONS: readonly RouteRule[] = [
   { method: 'POST', pattern: /^\/api\/live\/youtube\/signin\/poll$/, permission: 'live:settings', sample: '/api/live/youtube/signin/poll', tenant: 'required' },
   { method: 'POST', pattern: /^\/api\/live\/youtube\/signout$/, permission: 'live:settings', sample: '/api/live/youtube/signout', tenant: 'required' },
 
-  { method: 'POST', pattern: /^\/api\/cloud\/youtube\/broadcast$/, permission: 'session_or_site', sample: '/api/cloud/youtube/broadcast', tenant: 'required' },
-  { method: 'POST', pattern: /^\/api\/cloud\/youtube\/complete$/, permission: 'session_or_site', sample: '/api/cloud/youtube/complete', tenant: 'required' },
-  { method: 'GET', pattern: /^\/api\/cloud\/youtube\/status$/, permission: 'session_or_site', sample: '/api/cloud/youtube/status', tenant: 'required' },
   { method: 'PUT', pattern: /^\/api\/sync\/camera-secret$/, permission: 'session_or_site', sample: '/api/sync/camera-secret', tenant: 'required' },
   { method: 'GET', pattern: /^\/api\/sync\/camera-secret$/, permission: 'session_or_site', sample: '/api/sync/camera-secret', tenant: 'required' },
   { method: 'DELETE', pattern: /^\/api\/sync\/camera-secret$/, permission: 'session_or_site', sample: '/api/sync/camera-secret', tenant: 'required' },
   { method: 'GET', pattern: /^\/api\/sync\/camera-relay$/, permission: 'session_or_site', sample: '/api/sync/camera-relay', tenant: 'required' },
   { method: 'POST', pattern: /^\/api\/sync\/camera-relay\/ack$/, permission: 'session_or_site', sample: '/api/sync/camera-relay/ack', tenant: 'required' },
+  // 2026.12.1: the same for the other saved video sources (the cloud's sealed backup, and the sealed changes relayed to the box)
+  { method: 'PUT', pattern: /^\/api\/sync\/source-secret$/, permission: 'session_or_site', sample: '/api/sync/source-secret', tenant: 'required' },
+  { method: 'GET', pattern: /^\/api\/sync\/source-secret$/, permission: 'session_or_site', sample: '/api/sync/source-secret', tenant: 'required' },
+  { method: 'GET', pattern: /^\/api\/sync\/source-relay$/, permission: 'session_or_site', sample: '/api/sync/source-relay', tenant: 'required' },
+  { method: 'POST', pattern: /^\/api\/sync\/source-relay\/ack$/, permission: 'session_or_site', sample: '/api/sync/source-relay/ack', tenant: 'required' },
   { method: 'POST', pattern: /^\/api\/sync\/youtube\/handover$/, permission: 'session_or_site', sample: '/api/sync/youtube/handover', tenant: 'required' },
   { method: 'POST', pattern: /^\/api\/sync\/youtube\/handover\/ack$/, permission: 'session_or_site', sample: '/api/sync/youtube/handover/ack', tenant: 'required' },
   { method: 'PUT', pattern: /^\/api\/sync\/youtube\/flag$/, permission: 'session_or_site', sample: '/api/sync/youtube/flag', tenant: 'required' },
@@ -604,7 +637,10 @@ export function createLimiters(now?: () => number): Limiters {
   const min = 60_000;
   return {
     general: createRateLimiter({ windowMs: min, max: 600, ...c }),
-    authIp: createRateLimiter({ windowMs: 5 * min, max: 20, ...c }),
+    // operator 9 Dec: an admin reopening the app often must never be locked out. Per address, every challenge and unlock
+    // counts (60 = about 30 reopens in 5 min); per phone only FAILED unlocks count (a good one never does). Wrong PINs also
+    // lock the person by the PIN rule (sessions.ts), whatever these limits say.
+    authIp: createRateLimiter({ windowMs: 5 * min, max: 60, ...c }),
     authDevice: createRateLimiter({ windowMs: 5 * min, max: 10, ...c }),
     enrolIp: createRateLimiter({ windowMs: 10 * min, max: 5, ...c }),
     pairBegin: createRateLimiter({ windowMs: 10 * min, max: 3, ...c }),
@@ -674,7 +710,7 @@ export function bearerToken(request: FastifyRequest): string | null {
 }
 
 const MSG_SUSPENDED = 'Surau ini digantung oleh MAXCOM';
-const MSG_ASLEEP = 'Salinan awan surau ini dibekukan kerana kotaknya kini dipautkan kepada kotak lain';
+const MSG_ASLEEP = 'Salinan awan surau ini dibekukan kerana Box surau ini kini dipautkan kepada Box lain';
 
 /** What a phone of a suspended surau may still call on the cloud: who am I, sign out, leave. */
 const SUSPENDED_MAY_CALL = new Set(['GET /api/auth/me', 'POST /api/auth/logout', 'POST /api/auth/leave']);

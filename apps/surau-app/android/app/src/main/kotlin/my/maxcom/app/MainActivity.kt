@@ -2,7 +2,7 @@ package my.maxcom.app
 
 import android.content.Intent
 import android.os.Bundle
-import androidx.activity.enableEdgeToEdge
+import androidx.core.view.WindowCompat
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -17,9 +17,10 @@ class MainActivity : FlutterFragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         Diag.init(this)
         Diag.log("activity_create")
-        // Android 15 draws every app under the system bars; opt in on every version so the look matches.
-        // The bars stay transparent and the Dart screens pad for them (SafeArea / view padding).
-        enableEdgeToEdge()
+        // The app draws under the system bars on every version; Android 15+ does this by itself for
+        // targetSdk 35+. The bar colours and the cutout mode come from the theme (styles.xml), so no
+        // deprecated Window colour/cutout calls are made. The Dart screens pad for the bars.
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         super.onCreate(savedInstanceState)
     }
 

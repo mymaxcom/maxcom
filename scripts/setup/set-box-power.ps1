@@ -51,6 +51,10 @@ function Get-AcValue([string]$Scheme, [string]$Sub, [string]$Set) {
     $out = (& powercfg.exe /query $Scheme $Sub $Set) -join "`n"
     if ($LASTEXITCODE -ne 0) { return $null }
     if ($out -match 'Current AC Power Setting Index:\s*0x([0-9a-fA-F]+)') { return [Convert]::ToInt64($Matches[1], 16) }
+    # powercfg translates the labels on a Windows that is not English, never the numbers: the answer always ends with
+    # the AC index then the DC index, so the second last hex value is the AC one.
+    $hex = @([regex]::Matches($out, '(?m):\s*0x([0-9a-fA-F]+)\s*$'))
+    if ($hex.Count -ge 2) { return [Convert]::ToInt64($hex[$hex.Count - 2].Groups[1].Value, 16) }
   } catch { }
   return $null
 }
@@ -82,6 +86,11 @@ if ($Apply) {
       }
     }
     exit 0
+  }
+
+  # nothing read is not "nothing to change": say so instead of a success line over a PC that still sleeps
+  if (@($settings | Where-Object { $null -ne $current[$_.Name] }).Count -eq 0) {
+    throw 'GAGAL: tiada nilai kuasa dapat dibaca daripada powercfg; tiada apa diubah. (no power value could be read; nothing changed)'
   }
 
   if (-not $keep) {

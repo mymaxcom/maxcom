@@ -163,9 +163,9 @@ describe('Y8: a complete that failed is tried again without a box restart', () =
     await expect(b.svc.complete(made.broadcastId)).rejects.toMatchObject({ reason: 'network' });
     expect(b.svc.hasOpenBroadcast()).toBe(true);
     await vi.advanceTimersByTimeAsync(60_000);
-    expect(b.svc.hasOpenBroadcast()).toBe(true); // still no internet
+    expect(b.svc.hasOpenBroadcast()).toBe(true); // still no internet; the next try waits 2 minutes
     b.g.intercept = null;
-    await vi.advanceTimersByTimeAsync(60_000);
+    await vi.advanceTimersByTimeAsync(120_000);
     expect(b.svc.hasOpenBroadcast()).toBe(false);
     expect(b.g.count('POST', '/liveBroadcasts/transition')).toBe(3);
     expect(b.svc.status()).toMatchObject({ state: 'complete', lastError: null });
@@ -202,7 +202,9 @@ describe('Y8: a complete that failed is tried again without a box restart', () =
     b.g.intercept = (c) => (c.path.endsWith('/liveBroadcasts/transition') ? 'network' : undefined);
     await expect(b.svc.complete(made.broadcastId)).rejects.toBeInstanceOf(YoutubeError);
     b.g.intercept = null;
-    // the record survives a restart with its mark, and that start closes it
+    // the record survives a restart with its mark and its wait; the first wait is a minute, and that start closes it
+    b.svc.shutdown();
+    await vi.advanceTimersByTimeAsync(60_000);
     const again = b.reopen();
     await again.recover();
     expect(again.hasOpenBroadcast()).toBe(false);

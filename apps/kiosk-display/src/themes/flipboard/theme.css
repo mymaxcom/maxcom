@@ -97,18 +97,34 @@
   min-width: 0;
   margin: 0;
   color: var(--text);
-  font-size: 2.6rem;
+  font-size: max(0.9375rem, calc(2.6rem * var(--bn-fk, 1)));
   font-weight: 800;
   line-height: 1.1;
-  letter-spacing: 0.03em;
+  letter-spacing: calc(0.03em * var(--bn-lk, 1));
   text-transform: uppercase;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
-.stage[data-template='flipboard'] .screen--main.is-idle .ident__name { font-size: 2.6rem; margin: 0; }
+.stage[data-template='flipboard'] .screen--main.is-idle .ident__name { font-size: max(0.9375rem, calc(2.6rem * var(--bn-fk, 1))); margin: 0; }
 .stage[data-template='flipboard'][data-kind='content'] .brand-name { --bn-fs: 2.6rem; --bn-ls: 0.03em; }
 .stage[data-template='flipboard'][data-kind='content'] .brand-text { position: static; display: block; min-width: 0; }
+
+/* A long name is whole on two lines of the top row; the dates keep the inline end (24rem). */
+.stage[data-template='flipboard'] :is(.screen--shell, .screen--phase:not(.screen--azanfull)) .region-brand { grid-column: 1 / -1; max-width: 66rem; }
+.stage[data-template='flipboard'] .region-brand.name-t2 { --bn-fk: 0.8; }
+.stage[data-template='flipboard'] .region-brand.name-t3 { --bn-fk: 0.7; }
+.stage[data-template='flipboard'] .region-brand.name-t4 { --bn-fk: 0.64; }
+.stage[data-template='flipboard'][data-kind='content'] .region-brand.name-t2 .brand-name { --bn-fk: 0.8; }
+.stage[data-template='flipboard'][data-kind='content'] .region-brand.name-t3 .brand-name { --bn-fk: 0.7; }
+.stage[data-template='flipboard'][data-kind='content'] .region-brand.name-t4 .brand-name { --bn-fk: 0.64; }
+.stage[data-template='flipboard'] .region-brand.live-screen__ident:is(.name-t1, .name-t2) { --bn-fk: 0.96; }
+.stage[data-template='flipboard'] .region-brand.live-screen__ident.name-t3 { --bn-fk: 0.9; }
+.stage[data-template='flipboard'] .region-brand.live-screen__ident.name-t4 { --bn-fk: 0.82; }
+.stage[data-template='flipboard'] .screen--azanfull .region-brand:is(.name-t3, .name-t4) { --bn-fk: 0.54; max-width: 36rem; }
+.stage[data-template='flipboard'] .screen--azanfull .region-brand.name-ar { --bn-fk: 0.75; }
+
+.stage[data-template='flipboard'] .region-brand.name-ar { --bn-fk: 0.95; }
+.stage[data-template='flipboard'][data-kind='content'] .region-brand.name-ar .brand-name { --bn-fk: 0.95; }
+.stage[data-template='flipboard'] .region-brand.live-screen__ident.name-ar { --bn-fk: 1; }
 
 /* Dates: two lines at the inline end of the top row, the Hijri date quieter. */
 .stage[data-template='flipboard'] :is(.ident__dates, .phase__dates, .shell-date) {
@@ -131,11 +147,12 @@
 .stage[data-template='flipboard'] .screen--main.is-idle .ident__dates { margin: 0; gap: 0; font-size: 2.08rem; }
 .stage[data-template='flipboard'] :is(.ident__dates, .phase__dates, .shell-date) .sep { display: none; }
 .stage[data-template='flipboard'] :is(.ident__hijri, .phase__hijri, .shell-hijri) { color: var(--muted); font-weight: 700; opacity: 1; }
-/* The content shell keeps the dates inside the brand block: they are placed on the top row's inline end. */
+/* The content shell keeps the dates inside the brand block: they are placed on the top row's inline end (the offsets are
+   the dates' own grid cell, so they stand exactly where the main and prayer screens have them). */
 .stage[data-template='flipboard'][data-kind='content'] .shell-date {
   position: absolute;
-  top: 1.771rem;
-  inset-inline-end: 3.125rem;
+  top: 0;
+  inset-inline-end: 0;
   height: 5.208rem;
   justify-content: center;
   margin: 0;
@@ -390,14 +407,14 @@
   border-radius: var(--radius-md);
   background: var(--hair);
   color: var(--text);
-  font-size: 4.3rem;
+  font-size: 4.05rem;
   font-weight: 800;
   line-height: 1;
   letter-spacing: -0.02em;
   white-space: nowrap;
   opacity: 1;
 }
-.stage[data-template='flipboard'][data-phase] :is(.screen .pbar, .screen .strip.region-prayers) .pcell.is-minor :is(.pcell__time, .pcell-time) { padding: 0; font-size: 3.6rem; opacity: 1; }
+.stage[data-template='flipboard'][data-phase] :is(.screen .pbar, .screen .strip.region-prayers) .pcell.is-minor :is(.pcell__time, .pcell-time) { padding: 0; font-size: 3.5rem; opacity: 1; }
 .stage[data-template='flipboard'][data-phase] :is(.screen .pbar, .screen .strip.region-prayers) .pcell.is-current { background: none; color: var(--text); }
 .stage[data-template='flipboard'][data-phase] :is(.screen .pbar, .screen .strip.region-prayers) .pcell.is-current :is(.pcell__label, .pcell-label) { color: var(--accent); opacity: 1; }
 .stage[data-template='flipboard'][data-phase] :is(.screen .pbar, .screen .strip.region-prayers) .pcell.is-current :is(.pcell__time, .pcell-time) { background: var(--accent); color: var(--ink); }
@@ -409,8 +426,8 @@
   inset-inline-start: 0;
   inset-inline-end: 0;
   top: calc(50% + 1.3rem);
-  height: 0.16rem;
-  margin-top: -0.08rem;
+  height: 0.06rem; /* a hairline: at this size a full cut reads as struck-through figures */
+  margin-top: -0.03rem;
   background: var(--flap-gap);
   pointer-events: none;
 }
@@ -423,7 +440,7 @@
 .stage[data-template='flipboard'] :is(.screen--shell, .screen--phase) { grid-template-columns: 38rem minmax(0, 1fr); column-gap: 2.1rem; }
 .stage[data-template='flipboard'] :is(.screen--shell, .screen--phase) [data-flaps='hm'] { --cw: 7rem; --ch: 10.8rem; --cfs: 9rem; --cg: 0.5rem; --sepw: 1.9rem; --sepfs: 6.5rem; --flap-r: 0.6rem; --flap-gap-h: 0.16rem; }
 .stage[data-template='flipboard'] :is(.screen--shell, .screen--phase) [data-flaps='s'] { --cw: 2.75rem; --ch: 4rem; --cfs: 3.2rem; --cg: 0.3rem; --flap-r: 0.36rem; --flap-gap-h: 0.1rem; }
-.stage[data-template='flipboard'] :is(.screen--shell, .screen--phase) [data-flaps='cd'] { --cw: 4.6rem; --ch: 6.7rem; --cfs: 5.7rem; --cg: 0.3rem; --sepw: 2.1rem; --sepfs: 4.5rem; --flap-r: 0.5rem; --flap-gap-h: 0.13rem; }
+.stage[data-template='flipboard'] :is(.screen--shell, .screen--phase) [data-flaps='cd'] { --cw: 4.35rem; --ch: 6.4rem; --cfs: 5.4rem; --cg: 0.3rem; --sepw: 1.85rem; --sepfs: 4.3rem; --flap-r: 0.5rem; --flap-gap-h: 0.13rem; }
 .stage[data-template='flipboard'] :is(.screen--shell .clock--compact, .screen--phase .phase__clock) { column-gap: 0.6rem; row-gap: 0.5rem; }
 .stage[data-template='flipboard'] :is(.screen--shell .clock--compact .ap, .screen--phase .phase__clock > small:not(.num)) { font-size: 2.3rem; }
 /* The clock and the count stay one group, as on the main screen, centred on the panel's height (the clock row and the
@@ -432,7 +449,7 @@
 .stage[data-template='flipboard'] :is(.screen--shell .clock--compact, .screen--phase .phase__clock) { align-self: end; }
 .stage[data-template='flipboard'] :is(.screen--shell, .screen--phase) .next--chip { align-self: start; margin-top: 1.8rem; }
 .stage[data-template='flipboard'] :is(.screen--shell, .screen--phase) :is(.chip-k, .chip-t) { font-size: 2.3rem; }
-.stage[data-template='flipboard'] :is(.screen--shell, .screen--phase) .chip-cd--now { height: 6.7rem; font-size: 3.4rem; }
+.stage[data-template='flipboard'] :is(.screen--shell, .screen--phase) .chip-cd--now { height: 6.4rem; font-size: 3.4rem; }
 
 /* ---- Azan on the whole screen (Tetapan: Skrin penuh). screens/azan-full.css names the stage twice and loads after the
    themes; these rules name it once more so the Flipboard grid holds: the plate across the middle, the clock on small flaps
@@ -507,6 +524,13 @@
 .stage[data-template='flipboard'] .screen--main.is-idle .next .num { margin-top: 0.9rem; font-size: 1rem; }
 .stage[data-template='flipboard'] .screen--main.is-idle .next [data-flaps='cd'] { --cw: 6.6rem; --ch: 9.7rem; --cfs: 8.25rem; --sepw: 3.2rem; --sepfs: 6.4rem; }
 
+/* With the emergency band the idle hero steps down, so the count stays clear of the band. */
+.stage[data-template='flipboard'] .screen--main.is-idle.has-emergency .clock { margin-top: 1.1rem; }
+.stage[data-template='flipboard'] .screen--main.is-idle.has-emergency .next { margin-top: 1.2rem; }
+.stage[data-template='flipboard'] .screen--main.is-idle.has-emergency .next .num { margin-top: 0.6rem; }
+.stage[data-template='flipboard'] .screen--main.is-idle.has-emergency [data-flaps='hm'] { --cw: 9.2rem; --ch: 13.4rem; --cfs: 11.4rem; --sepfs: 8.2rem; }
+.stage[data-template='flipboard'] .screen--main.is-idle.has-emergency .next [data-flaps='cd'] { --cw: 5.5rem; --ch: 7.9rem; --cfs: 6.8rem; --sepw: 2.6rem; --sepfs: 5.2rem; }
+
 /* ---- Phases: the plate is the panel, white with black words --------------------------------------------------------- */
 .stage[data-template='flipboard'] .screen--phase .phase__centre {
   display: flex;
@@ -522,7 +546,7 @@
 .stage[data-template='flipboard'] .screen--phase .phase__big { margin: 0.6rem 0 0; color: var(--ink); font-size: 11rem; font-weight: 800; line-height: 1; letter-spacing: -0.02em; }
 .stage[data-template='flipboard'] .screen--phase .phase__big.is-warning { animation: none; padding: 0 1.6rem; border-radius: var(--radius-md); background: var(--accent); color: var(--ink); }
 .stage[data-template='flipboard'] .screen--phase .phase__sub { margin: 1rem 0 0; color: var(--ink); font-size: calc(2.2rem * var(--scale, 1)); font-weight: 800; opacity: 1; }
-.stage[data-template='flipboard'] .screen--phase .phase__time { margin: 0.8rem 0 0; color: var(--ink); font-size: 8.4rem; font-weight: 800; }
+.stage[data-template='flipboard'] .screen--phase .phase__time { margin: 0.8rem 0 0; color: var(--ink); font-size: 11rem; font-weight: 800; }
 .stage[data-template='flipboard'] .screen--phase .phase__calm .phase__title { font-size: calc(3.6rem * var(--scale, 1)); max-width: 100%; }
 .stage[data-template='flipboard'] .screen--phase .phase__calm .phase__sub { font-size: calc(2.2rem * var(--scale, 1)); }
 .stage[data-template='flipboard'] .screen--phase .azanfull__at { margin-top: 0.8rem; color: var(--ink); font-size: 3rem; font-weight: 800; }
@@ -554,34 +578,36 @@
   color: var(--text);
 }
 .stage[data-template='flipboard'] .phase__nodata { align-items: center; }
+.stage[data-template='flipboard'] .screen--phase .phase__nodata [data-flaps='hm'] { --cw: 10.21rem; --ch: 15.63rem; --cfs: 13.02rem; --cg: 0.73rem; --sepw: 2.71rem; --sepfs: 9.4rem; --flap-r: 0.83rem; }
 .stage[data-template='flipboard'] .phase__nodata .clock { display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; column-gap: 0.94rem; row-gap: 0.73rem; align-items: center; margin: 0; line-height: 1; }
 .stage[data-template='flipboard'] .phase__nodata .clock__aside { display: contents; }
 .stage[data-template='flipboard'] .phase__date { margin-top: 1.6rem; color: var(--text); font-size: 2.6rem; font-weight: 700; opacity: 1; }
 .stage[data-template='flipboard'] .phase__nodata .phase__title { margin-top: 1.6rem; color: var(--muted); font-size: calc(2.2rem * var(--scale, 1)); font-weight: 600; opacity: 1; }
 
-/* ---- Live (framed): the video in the frame, the side column carries the board: the flap clock across the column's
+/* ---- Live (framed, for the packs made on it): the video in the frame, the side column carries the board: the flap clock across the column's
    width with AM/PM (and the seconds) on a line under it, then the next prayer and its yellow count. While the video
    plays only the changed cells repaint, on tiles of about 85 by 120 device px at the TV box size. */
-.stage[data-template='flipboard'] .screen--live .live-screen__time .region-clock.clock--compact { display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; column-gap: 0.6rem; row-gap: 0.5rem; align-items: center; justify-content: center; }
-.stage[data-template='flipboard'] .screen--live .clock--compact .hm { grid-column: 1 / -1; grid-row: 1; }
-.stage[data-template='flipboard'] .screen--live .clock--compact small.num { grid-column: 1; grid-row: 2; justify-self: end; margin: 0; }
-.stage[data-template='flipboard'] .screen--live .live-screen__time .clock--compact small.ap { grid-column: 1 / -1; grid-row: 2; justify-self: center; margin: 0; color: var(--accent); font-size: 2rem; font-weight: 800; opacity: 1; }
-.stage[data-template='flipboard'] .screen--live .live-screen__time .clock--compact small.num + small.ap { grid-column: 2; justify-self: start; }
-.stage[data-template='flipboard'] .screen--live [data-flaps='hm'] { --cw: 4.4rem; --ch: 6.4rem; --cfs: 5.4rem; --cg: 0.3rem; --sepw: 1.3rem; --sepfs: 4rem; --flap-r: 0.45rem; --flap-gap-h: 0.12rem; }
-.stage[data-template='flipboard'] .screen--live [data-flaps='s'] { --cw: 2rem; --ch: 2.9rem; --cfs: 2.35rem; --cg: 0.2rem; --flap-r: 0.3rem; }
-.stage[data-template='flipboard'] .screen--live [data-flaps='cd'] { --cw: 3rem; --ch: 4.4rem; --cfs: 3.6rem; --cg: 0.21rem; --sepw: 1.2rem; --sepfs: 2.9rem; --flap-r: 0.36rem; --flap-gap-h: 0.1rem; }
-.stage[data-template='flipboard'] .screen--live .next--chip { background: none; border: 0; color: var(--text); box-shadow: none; }
-.stage[data-template='flipboard'] .screen--live .chip-k { color: var(--text); font-size: 2.2rem; letter-spacing: 0; text-transform: none; }
-.stage[data-template='flipboard'] .screen--live .chip-t { font-size: 2.4rem; }
-.stage[data-template='flipboard'] .screen--live .chip-t { color: var(--muted); }
-.stage[data-template='flipboard'] .screen--live .chip-hg { display: none; }
-.stage[data-template='flipboard'][data-kind='live'] .screen--live .next--chip .chip-cd { background: none; padding: 0; height: auto; margin-top: 0.6rem; color: var(--ink); }
-.stage[data-template='flipboard'] .screen--live .chip-cd > b { display: inline-flex; font-size: 1rem; }
-.stage[data-template='flipboard'][data-kind='live'] .screen--live .next--chip .chip-cd.chip-cd--now { padding: 0.4rem 1.2rem; border-radius: var(--radius-md); background: var(--accent); color: var(--ink); font-size: 1.8rem; }
-.stage[data-template='flipboard'] :is(.live-screen__ident, .live-screen__time) { background: none; border: 0; box-shadow: none; }
-.stage[data-template='flipboard'] .live-screen__ident .brand-name { color: var(--text); font-size: 1.6rem; letter-spacing: 0.03em; white-space: normal; }
+.stage[data-template='flipboard'][data-live-layout='framed'] .screen--live .live-screen__time .region-clock.clock--compact { display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; column-gap: 0.6rem; row-gap: 0.5rem; align-items: center; justify-content: center; }
+.stage[data-template='flipboard'][data-live-layout='framed'] .screen--live .clock--compact .hm { grid-column: 1 / -1; grid-row: 1; }
+.stage[data-template='flipboard'][data-live-layout='framed'] .screen--live .clock--compact small.num { grid-column: 1; grid-row: 2; justify-self: end; margin: 0; }
+.stage[data-template='flipboard'][data-live-layout='framed'] .screen--live .live-screen__time .clock--compact small.ap { grid-column: 1 / -1; grid-row: 2; justify-self: center; margin: 0; color: var(--accent); font-size: 2rem; font-weight: 800; opacity: 1; }
+.stage[data-template='flipboard'][data-live-layout='framed'] .screen--live .live-screen__time .clock--compact small.num + small.ap { grid-column: 2; justify-self: start; }
+.stage[data-template='flipboard'][data-live-layout='framed'] .screen--live [data-flaps='hm'] { --cw: 4.4rem; --ch: 6.4rem; --cfs: 5.4rem; --cg: 0.3rem; --sepw: 1.3rem; --sepfs: 4rem; --flap-r: 0.45rem; --flap-gap-h: 0.12rem; }
+.stage[data-template='flipboard'][data-live-layout='framed'] .screen--live [data-flaps='s'] { --cw: 2rem; --ch: 2.9rem; --cfs: 2.35rem; --cg: 0.2rem; --flap-r: 0.3rem; }
+.stage[data-template='flipboard'][data-live-layout='framed'] .screen--live [data-flaps='cd'] { --cw: 3rem; --ch: 4.4rem; --cfs: 3.6rem; --cg: 0.21rem; --sepw: 1.2rem; --sepfs: 2.9rem; --flap-r: 0.36rem; --flap-gap-h: 0.1rem; }
+.stage[data-template='flipboard'][data-live-layout='framed'] .screen--live .next--chip { background: none; border: 0; color: var(--text); box-shadow: none; }
+.stage[data-template='flipboard'][data-live-layout='framed'] .screen--live .chip-k { color: var(--text); font-size: 2.2rem; letter-spacing: 0; text-transform: none; }
+.stage[data-template='flipboard'][data-live-layout='framed'] .screen--live .chip-t { font-size: 2.4rem; }
+.stage[data-template='flipboard'][data-live-layout='framed'] .screen--live .chip-t { color: var(--muted); }
+.stage[data-template='flipboard'][data-live-layout='framed'] .screen--live .chip-hg { display: none; }
+.stage[data-template='flipboard'][data-live-layout='framed'][data-kind='live'] .screen--live .next--chip .chip-cd { background: none; padding: 0; height: auto; margin-top: 0.6rem; color: var(--ink); }
+.stage[data-template='flipboard'][data-live-layout='framed'] .screen--live .chip-cd > b { display: inline-flex; font-size: 1rem; }
+.stage[data-template='flipboard'][data-live-layout='framed'][data-kind='live'] .screen--live .next--chip .chip-cd.chip-cd--now { padding: 0.4rem 1.2rem; border-radius: var(--radius-md); background: var(--accent); color: var(--ink); font-size: 1.8rem; }
+.stage[data-template='flipboard'][data-live-layout='framed'] :is(.live-screen__ident, .live-screen__time) { background: none; border: 0; box-shadow: none; }
+.stage[data-template='flipboard'][data-live-layout='framed'] .live-screen__ident .brand-name { color: var(--text); font-size: 1.6rem; letter-spacing: 0.03em; white-space: normal; }
 .stage[data-template='flipboard'] .live-strip { background: rgb(var(--glass-rgb)); border: 0; border-top: 0.42rem solid var(--accent); border-radius: 0 0 var(--radius-lg) var(--radius-lg); box-shadow: none; color: var(--text); text-shadow: none; }
 .stage[data-template='flipboard'] .live-strip__tag { background: var(--accent); color: var(--ink); border: 0; }
+.stage[data-template='flipboard'] .live-strip__tag .live-strip__dot { box-shadow: 0 0 0 0.22rem var(--text); }
 .stage[data-template='flipboard'] .live-strip__label { color: var(--accent); }
 .stage[data-template='flipboard'] .live-strip .sep { background: var(--accent); }
 /* The notice of syuruk, isyraq or dhuha in the strip's place: the strip's field with its yellow rule along the top,
@@ -591,14 +617,62 @@
 .stage[data-template='flipboard'] .live-screen__waiting { color: var(--text); }
 .stage[data-template='flipboard'] .live-screen__waiting-tag { color: var(--accent); }
 
+/* ---- Live (full screen, the theme's own): a small board hangs in the corner of the picture: the flap clock, and under it
+   the next prayer with its count on yellow flaps, on one black plate. The name is on a plate of the same black. */
+.stage[data-template='flipboard'][data-live-layout='full'] { --live-stack-gap: 0rem; --live-plate: var(--paper); --live-name-fs: 1.8rem; --live-name-ls: 0.03em; }
+.stage[data-template='flipboard'][data-kind='live'][data-live-layout='full'] :is(.live-screen__ident, .live-screen__time) { border: 0; }
+.stage[data-template='flipboard'][data-kind='live'][data-live-layout='full'] .live-screen__ident { border-radius: var(--radius-lg); }
+.stage[data-template='flipboard'][data-kind='live'][data-live-layout='full'] .live-screen__time {
+  justify-self: stretch;
+  padding: 0.9rem 1.1rem 0.45rem;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+.stage[data-template='flipboard'][data-kind='live'][data-live-layout='full'] .screen--live .live-screen__time .region-clock { display: flex; align-items: center; justify-content: center; gap: 0.7rem; }
+.stage[data-template='flipboard'][data-kind='live'][data-live-layout='full'] .screen--live .live-screen__time .clock--compact small { margin: 0; opacity: 1; }
+.stage[data-template='flipboard'][data-kind='live'][data-live-layout='full'] .screen--live .live-screen__time .clock--compact small.ap { color: var(--accent); font-size: 1.9rem; font-weight: 800; }
+.stage[data-template='flipboard'][data-live-layout='full'] .screen--live [data-flaps='hm'] { --cw: 3.5rem; --ch: 5.1rem; --cfs: 4.3rem; --cg: 0.26rem; --sepw: 1.2rem; --sepfs: 3.2rem; --flap-r: 0.42rem; --flap-gap-h: 0.1rem; }
+.stage[data-template='flipboard'][data-live-layout='full'] .screen--live [data-flaps='s'] { --cw: 1.9rem; --ch: 2.8rem; --cfs: 2.3rem; --cg: 0.2rem; --flap-r: 0.3rem; --flap-gap-h: 0.08rem; }
+.stage[data-template='flipboard'][data-live-layout='full'] .screen--live [data-flaps='cd'] { --cw: 2.35rem; --ch: 3.4rem; --cfs: 2.85rem; --cg: 0.19rem; --sepw: 0.9rem; --sepfs: 2.2rem; --flap-r: 0.3rem; --flap-gap-h: 0.08rem; }
+.stage[data-template='flipboard'][data-kind='live'][data-live-layout='full'] .screen--live .next--chip {
+  justify-self: stretch;
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: center;
+  align-items: baseline;
+  gap: 0.4rem 0.8rem;
+  height: auto;
+  padding: 0.35rem 1.1rem 1rem;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  background: var(--live-plate);
+  color: var(--text);
+}
+.stage[data-template='flipboard'][data-kind='live'][data-live-layout='full'] .screen--live .next--chip :is(.chip-k, .chip-t) { font-size: 1.75rem; font-weight: 800; line-height: 1.1; letter-spacing: 0; text-transform: none; }
+.stage[data-template='flipboard'][data-kind='live'][data-live-layout='full'] .screen--live .next--chip .chip-k { justify-self: end; }
+.stage[data-template='flipboard'][data-kind='live'][data-live-layout='full'] .screen--live .next--chip .chip-t { justify-self: start; color: var(--muted); }
+.stage[data-template='flipboard'][data-kind='live'][data-live-layout='full'] .screen--live .chip-hg { display: none; }
+.stage[data-template='flipboard'][data-kind='live'][data-live-layout='full'] .screen--live .next--chip .chip-cd { grid-column: 1 / -1; justify-content: center; height: auto; padding: 0; background: none; color: var(--ink); }
+.stage[data-template='flipboard'][data-kind='live'][data-live-layout='full'] .screen--live .next--chip .chip-cd > b { display: inline-flex; font-size: 1rem; }
+.stage[data-template='flipboard'][data-kind='live'][data-live-layout='full'] .screen--live .next--chip .chip-cd.chip-cd--now { padding: 0.5rem 0; border-radius: 0.36rem; background: var(--accent); color: var(--ink); font-size: 1.9rem; }
+
 /* ---- Content screens: the card inside the panel ----------------------------------------------------------------- */
 .stage[data-template='flipboard'][data-kind='content'] .eyebrow { color: var(--accent); }
 .stage[data-template='flipboard'][data-kind='content'] .kul-photo { border-color: var(--accent); }
-/* Kuliah in the panel: the photo and the words; the book's cover steps aside (its title stays in the facts line). */
+/* Kuliah in the panel: the photo over the book's cover in one narrow column, the words beside them. */
 .stage[data-template='flipboard'][data-kind='content'] .kuliah { gap: 2.4rem; padding: 1.6rem 2.4rem; }
-.stage[data-template='flipboard'][data-kind='content'] .kuliah .kul-kitab { display: none; }
-.stage[data-template='flipboard'][data-kind='content'] .kuliah .kul-photo,
-.stage[data-template='flipboard'][data-kind='content'] .kuliah.has-kitab .kul-photo { width: 15rem; height: 15rem; }
+.stage[data-template='flipboard'][data-kind='content'] .kuliah.has-kitab {
+  display: grid;
+  grid-template-columns: 12.4rem minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  align-content: center;
+  align-items: center;
+  justify-items: center;
+  gap: 1rem 2.4rem;
+}
+.stage[data-template='flipboard'][data-kind='content'] .kuliah.has-kitab .kul-kitab { position: relative; inset: auto; grid-column: 1; grid-row: 2; width: 8.4rem; height: 11.6rem; }
+.stage[data-template='flipboard'][data-kind='content'] .kuliah.has-kitab .kul-body { grid-column: 2; grid-row: 1 / 3; justify-self: stretch; }
+.stage[data-template='flipboard'][data-kind='content'] .kuliah .kul-kitab-title { top: 0.5rem; bottom: 0.5rem; inset-inline-start: 1rem; inset-inline-end: 0.3rem; font-size: 1.25rem; line-height: 1.2; overflow-wrap: break-word; }
+.stage[data-template='flipboard'][data-kind='content'] .kuliah .kul-photo { width: 17rem; height: 17rem; }
+.stage[data-template='flipboard'][data-kind='content'] .kuliah.has-kitab .kul-photo { grid-column: 1; grid-row: 1; width: 12.4rem; height: 12.4rem; }
 .stage[data-template='flipboard'][data-kind='content'] .kul-label { color: var(--accent); }
 /* The ayat in the panel: the words a step larger than the whole-stage card's (its fit still shrinks a long one). */
 .stage[data-template='flipboard'][data-kind='content'] .card--ayat { --boost: 1.9; }
@@ -613,6 +687,19 @@
 .stage[data-template='flipboard'][data-kind='content'] .kul-facts { margin-top: calc(1.4rem * var(--fit, 1)); }
 .stage[data-template='flipboard'][data-kind='content'] .kul-facts span { font-size: 1.15rem; }
 .stage[data-template='flipboard'][data-kind='content'] .kul-facts b { font-size: calc(1.8rem * var(--scale, 1) * var(--fit, 1)); }
+/* The credit and source lines wrap rather than cut an attribution short. */
+.stage[data-template='flipboard'][data-kind='content'] .ayat__credit { flex-wrap: wrap; white-space: normal; row-gap: 0.2rem; line-height: 1.25; }
+.stage[data-template='flipboard'][data-kind='content'] .hadis__foot { flex-wrap: wrap; row-gap: 0.2rem; }
+.stage[data-template='flipboard'][data-kind='content'] .card--program { gap: 2rem; padding: 1.8rem 2.2rem; }
+.stage[data-template='flipboard'][data-kind='content'] .program__title { font-size: calc(3.2rem * var(--scale, 1)); line-height: 1.18; }
+.stage[data-template='flipboard'][data-kind='content'] .program__when { font-size: calc(2.2rem * var(--scale, 1)); }
+.stage[data-template='flipboard'][data-kind='content'] .program__note { font-size: calc(1.9rem * var(--scale, 1)); line-height: 1.3; }
+/* The poster fills the panel on an even margin (no blurred copy: the panel is its ground). */
+.stage[data-template='flipboard'] .poster-fill { display: none; }
+.stage[data-template='flipboard'] .poster-frame { top: 0.833rem; bottom: 0.833rem; inset-inline-start: 0.833rem; inset-inline-end: 0.833rem; }
+.stage[data-template='flipboard'] .poster-frame[data-stretch='false'] img { height: min(100%, calc(51.9rem / var(--poster-ar, 0.707))); }
+/* The box's mark stands in the corner: the prayer row and the ticker end above it. */
+.stage[data-template='flipboard'] .screen--shell { padding-bottom: 2.1rem; }
 /* The Arabic-led zikir in the panel: the ring, the doa and the count at two thirds of their whole-stage size, the
    label along the panel's top. */
 .stage[data-template='flipboard'][data-kind='content'] .arab-zikir { --zk: 0.66; }
@@ -666,9 +753,43 @@
 }
 .stage[data-template='flipboard'][data-kind='content']:is([data-screen='tabung'], [data-screen='takwim'], [data-screen='tugasan'], [data-screen='waktu-dunia']) .brand-text { display: flex; flex-direction: column; align-items: flex-start; }
 .stage[data-template='flipboard'][data-kind='content']:is([data-screen='tabung'], [data-screen='takwim'], [data-screen='tugasan'], [data-screen='waktu-dunia']) .shell-date .sep { display: none; }
-.stage[data-template='flipboard'][data-kind='content']:is([data-screen='tabung'], [data-screen='takwim'], [data-screen='tugasan'], [data-screen='waktu-dunia']) .brand-name { font-size: 2.2rem; }
+.stage[data-template='flipboard'][data-kind='content']:is([data-screen='tabung'], [data-screen='takwim'], [data-screen='tugasan'], [data-screen='waktu-dunia']) .brand-name { font-size: max(0.9375rem, calc(2.2rem * var(--bn-fk, 1))); }
 .stage[data-template='flipboard'][data-kind='content']:is([data-screen='tabung'], [data-screen='takwim'], [data-screen='tugasan'], [data-screen='waktu-dunia']) .ident__logo { height: min(4.4rem, var(--logo-cap, 999rem)); }
 .stage[data-template='flipboard'][data-kind='content']:is([data-screen='tabung'], [data-screen='takwim'], [data-screen='tugasan'], [data-screen='waktu-dunia']) .content { margin-top: 1.3rem; }
+/* A long name on the board: up to three lines beside the logo, the two dates on one line under it. */
+.stage[data-template='flipboard'][data-kind='content']:is([data-screen='tabung'], [data-screen='takwim'], [data-screen='tugasan'], [data-screen='waktu-dunia']) .screen--shell .region-brand { grid-column: auto; max-width: 100%; }
+.stage[data-template='flipboard'][data-kind='content']:is([data-screen='tabung'], [data-screen='takwim'], [data-screen='tugasan'], [data-screen='waktu-dunia']) .region-brand.name-t2 .brand-name { --bn-fk: 0.74; }
+.stage[data-template='flipboard'][data-kind='content']:is([data-screen='tabung'], [data-screen='takwim'], [data-screen='tugasan'], [data-screen='waktu-dunia']) .region-brand.name-t3 .brand-name { --bn-fk: 0.62; }
+.stage[data-template='flipboard'][data-kind='content']:is([data-screen='tabung'], [data-screen='takwim'], [data-screen='tugasan'], [data-screen='waktu-dunia']) .region-brand.name-t4 .brand-name { --bn-fk: 0.56; }
+.stage[data-template='flipboard'][data-kind='content']:is([data-screen='tabung'], [data-screen='takwim'], [data-screen='tugasan'], [data-screen='waktu-dunia']) .region-brand.name-ar .brand-name { --bn-fk: 0.75; }
+.stage[data-template='flipboard'][data-kind='content']:is([data-screen='tabung'], [data-screen='takwim'], [data-screen='tugasan'], [data-screen='waktu-dunia']) .region-brand:is(.name-t2, .name-t3, .name-t4) .shell-date { flex-direction: row; column-gap: 0.9rem; font-size: 1.2rem; }
+/* The panel is lower here than the band these lists are drawn for: their rows a step smaller, each with air around it. */
+.stage[data-template='flipboard'][data-kind='content'] .card--wt .wt__grid { gap: 1rem 1.3rem; }
+.stage[data-template='flipboard'][data-kind='content'] .card--wt .wt__tile { padding: 0.4rem 1rem; }
+.stage[data-template='flipboard'][data-kind='content'] .card--wt .wt__grid.cols-3.is-two-rows .wt__city { font-size: 1.75rem; }
+.stage[data-template='flipboard'][data-kind='content'] .card--wt .wt__grid.cols-3.is-two-rows .wt__clock { margin-top: 0.15rem; }
+.stage[data-template='flipboard'][data-kind='content'] .card--wt .wt__grid.cols-3.is-two-rows .wt__time { font-size: 4.7rem; }
+.stage[data-template='flipboard'][data-kind='content'] .card--wt .wt__grid.cols-3.is-two-rows .wt__offset { margin-top: 0.2rem; font-size: 1.5rem; }
+.stage[data-template='flipboard'][data-kind='content'] .card--tugasan { padding: 1.2rem 2.4rem 1rem; gap: 0.5rem; }
+.stage[data-template='flipboard'][data-kind='content'] .card--tugasan .tugasan__day { gap: 0.5rem; }
+.stage[data-template='flipboard'][data-kind='content'] .card--tugasan .tugasan__date { font-size: 2rem; }
+.stage[data-template='flipboard'][data-kind='content'] .card--tugasan .tugasan__photo { width: 4rem; height: 4rem; font-size: 1.9rem; }
+.stage[data-template='flipboard'][data-kind='content'] .card--tugasan .tugasan__role { font-size: 1.2rem; letter-spacing: 0.08em; }
+.stage[data-template='flipboard'][data-kind='content'] .card--tugasan .tugasan__name:not(.is-long) { font-size: 2.15rem; margin-top: 0; }
+.stage[data-template='flipboard'][data-kind='content'] .card--tugasan .tugasan__name.is-long { font-size: 1.5rem; }
+.stage[data-template='flipboard'][data-kind='content'] .card--takwim { padding: 1.1rem 2.4rem; gap: 0.6rem; }
+.stage[data-template='flipboard'][data-kind='content'] .card--takwim .takwim__days { width: 15rem; }
+.stage[data-template='flipboard'][data-kind='content'] .card--takwim .takwim__list .takwim__title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+  font-size: calc(2.8rem * min(var(--scale, 1), 1.1));
+  line-height: 1.12;
+}
+.stage[data-template='flipboard'][data-kind='content'] .card--takwim .takwim__list .takwim__date { font-size: calc(1.9rem * min(var(--scale, 1), 1.1)); }
 /* The tabung's own panels sit on the panel ground: one ground, the funds and the code on the tile colour. */
 .stage[data-template='flipboard'][data-kind='content'] .tabung {
   --tb-amt: var(--text); --tb-muted: var(--muted); --tb-title: var(--accent); --tb-qr-h: var(--accent); --tb-on-acc: var(--ink);
@@ -681,6 +802,10 @@
 .stage[data-template='flipboard'][data-kind='content'] .tabung__rows.n-3 { --nm: 1.95rem; --amt: 4.4rem; --barh: 1.15rem; --pct: 2.3rem; --tgt: 1.3rem; --rpad: 0.35rem; }
 .stage[data-template='flipboard'][data-kind='content'] .tabung__rows.n-4 { --nm: 1.8rem; --amt: 3.7rem; --barh: 1rem; --pct: 2rem; --tgt: 1.25rem; --rpad: 0.35rem; }
 .stage[data-template='flipboard'][data-kind='content'] :is(.tabung__panel, .tabung__qr) { background: none; border: 0; box-shadow: none; }
+.stage[data-template='flipboard'][data-kind='content'] .tabung__qr { padding: 1rem 1.2rem; }
+.stage[data-template='flipboard'][data-kind='content'] .tabung__qrbox { width: 16rem; padding: 0.7rem; border-radius: var(--radius-md); }
+.stage[data-template='flipboard'][data-kind='content'] .tabung__qrtitle { margin-top: 1rem; font-size: 2.1rem; }
+.stage[data-template='flipboard'][data-kind='content'] .tabung__qrhint { margin-top: 0.4rem; font-size: 1.15rem; }
 
 /* ---- Free text over a menu picture (spec 6.3) --------------------------------------------------------------------
    Flipboard always reads light on black: over any picture, light or dark, each group of free text (the name, the dates,

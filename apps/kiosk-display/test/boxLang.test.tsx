@@ -22,6 +22,7 @@ import { STRINGS } from '../src/i18n.ts';
 import { nextFocus } from '../src/ui/LangSwitch.tsx';
 import { nextNetFocus } from '../src/screens/NetCheck.tsx';
 import { BoxClock, fmtAtBox } from '../src/screens/BoxChrome.tsx';
+import { altText, findByAltText } from './mxHelpers.ts';
 
 /** Every Malay box-screen key, for the test that Arabic covers them all. */
 const BOX_KEY_PATTERN = /^(setup|recovery|locked|net|pair(?!Badge)|boxLang)/;
@@ -118,9 +119,9 @@ describe('remembering the choice', () => {
     expect(() => writeBoxLang('en')).not.toThrow();
     // The screen still works and still switches for this page.
     const r = show(setupBox());
-    expect(r.getByText('Sediakan MAXCOM ini')).toBeTruthy();
+    expect(findByAltText(r.container, 'Sediakan MAXCOM ini')).not.toBeNull();
     fireEvent.click(opt(r, 'en'));
-    expect(r.getByText('Set up this MAXCOM')).toBeTruthy();
+    expect(findByAltText(r.container, 'Set up this MAXCOM')).not.toBeNull();
   });
 });
 
@@ -142,7 +143,7 @@ describe('switch on the setup screen', () => {
   it('a click on عربي turns the text side right to left, keeps the QR, and is remembered', () => {
     const r = show(setupBox());
     fireEvent.click(opt(r, 'ar'));
-    expect(r.getByText(AR.setupTitle!)).toBeTruthy();
+    expect(findByAltText(r.container, AR.setupTitle!)).not.toBeNull();
     const body = r.container.querySelector('.box-body')!;
     expect(body.getAttribute('dir')).toBe('rtl');
     expect(body.getAttribute('lang')).toBe('ar');

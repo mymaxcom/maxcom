@@ -260,7 +260,7 @@ describe('a follower box: what its own TV is told', () => {
     expect(b).toEqual(bundleOf(7));
     expect((await kiosk(f.app, '/api/kiosk/content')).json()).toEqual(contentOf(7));
     // the mirror asked the master with the TV cookie and nothing else
-    for (const c of f.master.calls.filter((x) => x.path !== ORDER_PATH)) expect(c.headers.cookie).toBe(`surau_kiosk=${TOKEN}`);
+    for (const c of f.master.calls.filter((x) => x.path !== ORDER_PATH && x.path !== '/api/box/info')) expect(c.headers.cookie).toBe(`surau_kiosk=${TOKEN}`);
   });
 });
 

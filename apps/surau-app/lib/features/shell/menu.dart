@@ -69,6 +69,11 @@ class MenuItem {
             _under(location, AppRoutes.screens))) {
       return true;
     }
+    // The live features' forms (Sumber audio, YouTube, ...) are opened from Konfigurasi: that tab stays lit, not Siaran
+    // langsung (or `Lagi` when it sits behind it).
+    final isLiveForm = _under(location, AppRoutes.liveSettings);
+    if (entry == MenuEntry.settings && isLiveForm) return true;
+    if (entry == MenuEntry.live && isLiveForm) return false;
     return _under(location, route);
   }
 }
@@ -198,7 +203,7 @@ bool routeAllowed(String location, Set<String> roles, FeatureFlags features) {
   if (path.startsWith('${AppRoutes.liveSettings}/')) {
     // The live features' forms (Kamera luaran, Siaran langsung di skrin, YouTube, Rakaman): Siaran langsung's own.
     final key = path.substring(AppRoutes.liveSettings.length + 1);
-    return has('live:settings') && liveSettingsFeatureKeys.contains(key);
+    return has('live:settings') && (liveSettingsFeatureKeys.contains(key) || key == 'audio');
   }
   if (path == AppRoutes.live) {
     // The box refuses every start while the kiosk switch is off, YouTube-only included. A holder of `live:settings`

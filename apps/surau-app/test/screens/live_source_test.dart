@@ -120,6 +120,7 @@ Future<_T> _open(
   FakePublisher? publisher,
   Map<String, Object?>? control,
   Map<String, Object?> controlAnswer = const {'sent': true, 'confirmed': true},
+  bool openVideo = true,
 }) async {
   final pub = publisher ?? FakePublisher(initial: initial);
   final store = _MemStore(video, mix ?? (video == VideoSourceKind.external ? _mix() : _phoneMix));
@@ -197,6 +198,10 @@ Future<_T> _open(
   h.container.invalidate(settingsProvider);
   h.router.go('/live');
   await settle(tester);
+  // the row "Sumber video" is closed until it is opened (revision 3, N3); most of these tests choose from its list
+  if (openVideo && find.byKey(const ValueKey('live-section-video-head')).evaluate().isNotEmpty) {
+    await _openSection(tester, 'video');
+  }
   return t;
 }
 
@@ -312,9 +317,10 @@ void main() {
       expect(t.source.video, VideoSourceKind.phone);
       expect(find.text('Mikrofon telefon ini'), findsOneWidget);
       expect(k('audio-mute'), findsOneWidget);
-      // 2026.11.15 (P1): the phone microphone has a volume and a loudness lift of its own beside today's mute
+      // 2026.11.15 (P1): the phone microphone has a volume of its own beside today's mute; its loudness lift moved to
+      // "Sumber audio" behind the gear (revision 3, S6)
       expect(k('audio-volume-deviceMic'), findsOneWidget);
-      expect(k('audio-lift-deviceMic'), findsOneWidget);
+      expect(k('audio-lift-deviceMic'), findsNothing);
     });
 
     testWidgets('the phone camera prepare carries the mix, so the phone microphone volume applies from the first second', (tester) async {
@@ -367,7 +373,7 @@ void main() {
       expect(k('audio-row-camera'), findsOneWidget);
       expect(k('audio-volume-camera'), findsOneWidget);
       expect(k('audio-remove-camera'), findsNothing);
-      expect(find.descendant(of: k('audio-row-camera'), matching: find.text('Audio kamera luaran')), findsOneWidget);
+      expect(find.descendant(of: k('audio-row-camera'), matching: find.text('Bunyi kamera luaran')), findsOneWidget);
       expect(find.textContaining('Mikrofon kamera biasanya jauh dan bising'), findsOneWidget);
       expect(find.text('40%'), findsOneWidget);
     });
@@ -378,7 +384,7 @@ void main() {
       expect(t.source.mix.deviceMic.enabled, isTrue);
       expect(t.source.mix.camera.enabled, isFalse);
       expect(k('audio-row-deviceMic'), findsOneWidget);
-      expect(k('audio-remove-deviceMic'), findsOneWidget);
+      expect(k('audio-switch-deviceMic'), findsOneWidget);
       await reveal(tester, k('audio-volume-camera'));
       expect(tester.widget<Slider>(k('audio-volume-camera')).onChanged, isNull);
       expect(tester.widget<Slider>(k('audio-volume-deviceMic')).onChanged, isNotNull);
@@ -393,30 +399,19 @@ void main() {
       expect(t.pub.mixes.last.camera.volume, 60);
     });
 
-    testWidgets('Tambah audio lists the sources; Mic-in is greyed with its reason when the box has none', (tester) async {
+    testWidgets('the sound is one choice: no row is added or removed; choosing the microphone turns the camera sound off', (tester) async {
       final t = await _open(tester, boxInput: false);
       await _openAll(tester);
-      await tester.tap(k('audio-add'));
-      await settle(tester);
-      expect(find.text('Tambah audio'), findsWidgets);
-      expect(find.text('Tiada input audio pada MAXCOM ini'), findsOneWidget);
-      expect(k('add-audio-button-boxInput'), findsNothing);
-      await tester.tap(k('add-audio-button-deviceMic'));
+      expect(k('audio-add'), findsNothing);
+      expect(k('audio-switch-boxInput'), findsNothing, reason: 'no Mic-in on this box');
+      await reveal(tester, k('audio-switch-deviceMic'));
+      await tester.tap(k('audio-switch-deviceMic'));
       await settle(tester);
       expect(t.source.mix.deviceMic.enabled, isTrue);
-      // one sound only: adding the microphone turns the camera sound off
       expect(t.source.mix.camera.enabled, isFalse);
       expect(t.pub.mixes.last.camera.enabled, isFalse);
       expect(k('audio-row-deviceMic'), findsOneWidget);
-    });
-
-    testWidgets('an added row can be removed again', (tester) async {
-      final t = await _open(tester, mix: _mix(mic: true), initial: _ready(audio: _audio()));
-      await _openAll(tester);
-      await tester.tap(k('audio-remove-deviceMic'));
-      await settle(tester);
-      expect(t.source.mix.deviceMic.enabled, isFalse);
-      expect(k('audio-row-deviceMic'), findsNothing);
+      expect(k('audio-row-camera'), findsOneWidget, reason: 'the camera sound stays in the list as the other choice');
     });
 
     testWidgets('Mic-in with the phone camera has a slider; the phone microphone keeps today\'s mute (M3)', (tester) async {
@@ -437,7 +432,7 @@ void main() {
     testWidgets('all volumes at 0 warn and do not block the start (31)', (tester) async {
       final t = await _open(tester, mix: _mix(cam: 0, mic: true, micVol: 0), initial: _ready(audio: _audio(cam: 0, mic: 0)));
       await _openAll(tester);
-      expect(find.text('Semua sumber audio disenyapkan. Siaran tiada bunyi.'), findsOneWidget);
+      expect(find.text('Semua sumber bunyi disenyapkan. Siaran tiada bunyi.'), findsOneWidget);
       await tester.tap(k('live-start'));
       await settle(tester);
       expect(t.pub.started, hasLength(1));
@@ -466,7 +461,7 @@ void main() {
       expect(k('audio-offset-plus'), findsNothing);
       expect(k('audio-offset-value'), findsNothing);
       expect(k('audio-clap'), findsNothing);
-      expect(find.text('Imbangan masa audio'), findsNothing);
+      expect(find.text('Imbangan masa bunyi'), findsNothing);
       expect(find.text('Selaras bunyi dengan gambar'), findsNothing);
     });
   });
@@ -475,9 +470,9 @@ void main() {
     testWidgets('the camera row is greyed; no delay block is offered for the microphone', (tester) async {
       await _open(tester, hasAudio: false, mix: _mix(mic: true), initial: _ready());
       await _openAll(tester);
-      expect(find.text('Kamera ini tiada audio'), findsOneWidget);
+      expect(find.text('Kamera ini tiada bunyi'), findsOneWidget);
       expect(k('audio-volume-camera'), findsNothing);
-      expect(find.text('Imbangan masa audio'), findsNothing);
+      expect(find.text('Imbangan masa bunyi'), findsNothing);
       expect(k('audio-clap'), findsNothing);
       expect(k('audio-offset-plus'), findsNothing);
       // the rows say it (camera: no audio; microphone: used alone); no notice repeats it
@@ -488,7 +483,7 @@ void main() {
     testWidgets('with nothing added the screen says the live has no sound', (tester) async {
       await _open(tester, hasAudio: false, mix: _mix(), initial: _ready());
       await _openAll(tester);
-      expect(find.textContaining('Tekan Tambah audio untuk memilih mikrofon'), findsOneWidget);
+      expect(find.textContaining('Tekan Tambah bunyi untuk memilih mikrofon'), findsOneWidget);
       expect(k('audio-clap'), findsNothing, reason: 'no added source, nothing to align');
     });
 
@@ -582,7 +577,7 @@ void main() {
       expect(find.text('Telefon hanya mengawal siaran. Rakaman pada telefon tidak tersedia.'), findsWidgets);
       // every fact once: the start screen says it only under "Video diambil oleh" (no banner, no line in the outputs card)
       const why =
-          'Rakam tidak ditawarkan kerana video diambil oleh MAXCOM Kiosk Box. Telefon ini tidak menerima gambar kamera, jadi tiada apa yang boleh dirakam pada telefon. Untuk merakam, pilih Video diambil oleh: Telefon ini.';
+          'Rakaman tidak ditawarkan kerana video diambil oleh MAXCOM Kiosk Box. Telefon ini tidak menerima gambar kamera, jadi tiada apa yang boleh dirakam pada telefon. Untuk merakam, pilih Video diambil oleh: Telefon ini.';
       expect(find.text(why), findsNothing);
       expect(k('live-out-summary-norec'), findsNothing);
       expect(find.text('Telefon hanya mengawal siaran. Rakaman pada telefon tidak tersedia.'), findsOneWidget);
@@ -837,6 +832,22 @@ void main() {
       expect(t.controlPosts, hasLength(1));
     });
 
+    testWidgets('every action that was sent says so: apply, position, home and tracking', (tester) async {
+      await _open(tester, control: {'enabled': true, 'protocol': 'osc'}, controlAnswer: {'sent': true, 'confirmed': false});
+      await reveal(tester, k('camera-control-row'));
+      // closed row: the apply button alone, the confirmation is under it
+      await tester.tap(k('camera-control-apply'));
+      await settle(tester);
+      expect(find.text('Arahan dihantar ke kamera'), findsOneWidget);
+      await tester.tap(k('camera-control-toggle'));
+      await settle(tester);
+      for (final key in ['camera-control-preset-3', 'camera-control-home', 'camera-control-tracking']) {
+        await tester.tap(k(key));
+        await settle(tester);
+        expect(find.text('Arahan dihantar ke kamera'), findsOneWidget, reason: key);
+      }
+    });
+
     testWidgets('a message that never left the box is told, and the value does not move', (tester) async {
       await _open(tester, control: {'enabled': true, 'protocol': 'osc'}, controlAnswer: {'sent': false, 'confirmed': false});
       await reveal(tester, k('camera-control-row'));
@@ -870,7 +881,7 @@ void main() {
       );
       await reveal(tester, k('camera-control-row'));
       expect(k('camera-control-darker'), findsNothing, reason: 'collapsed');
-      expect(find.text('Terapkan tetapan kamera'), findsOneWidget);
+      expect(find.text('Gunakan tetapan kamera'), findsOneWidget);
       await tester.tap(k('camera-control-apply'));
       await settle(tester);
       expect(t.controlPosts, [
@@ -907,7 +918,9 @@ void main() {
   group('who may see and do what', () {
     testWidgets('Siaran Langsung role: sources, YouTube sign-in and the settings section', (tester) async {
       await _open(tester);
-      // "Tetapan siaran" is open when no live runs: the four forms and the YouTube account in the one card.
+      // build 3: the four forms and the YouTube account are on the gear's page
+      await tester.tap(k('live-setup-gear'));
+      await settle(tester);
       expect(k('live-settings-liveCamera'), findsOneWidget);
       await reveal(tester, k('live-youtube-account'));
       expect(k('live-youtube-account'), findsOneWidget);
@@ -979,6 +992,29 @@ void main() {
     });
   });
 
+  group('[audit 2 M7] leaving the Live page', () {
+    testWidgets('a publisher whose engine does not outlive the page lets its prepared camera and microphone go', (tester) async {
+      final pub = _ReleasingPub();
+      final t = await _open(tester, video: VideoSourceKind.phone, publisher: pub);
+      expect(pub.current.phase, PublisherPhase.ready);
+      expect(pub.releases, 0);
+      t.h.router.go('/users');
+      await settle(tester);
+      expect(pub.releases, 1);
+      expect(pub.current.phase, PublisherPhase.idle);
+    });
+
+    testWidgets('a running live keeps its camera when the page is left', (tester) async {
+      final pub = _ReleasingPub();
+      final t = await _open(tester, video: VideoSourceKind.phone, publisher: pub);
+      pub.emit(pub.current.copyWith(phase: PublisherPhase.live));
+      await settle(tester);
+      t.h.router.go('/users');
+      await settle(tester);
+      expect(pub.releases, 0);
+    });
+  });
+
   group('the users screen', () {
     testWidgets('the Siaran Langsung role has a label and the Media hint shows while a Media user lacks it', (tester) async {
       final h = await pumpShell(tester, roles: const ['admin']);
@@ -1021,7 +1057,7 @@ void main() {
       expect(tester.widget<Slider>(k('audio-volume-camera')).onChanged, isNotNull);
     });
 
-    testWidgets('a status echo with the listed source disabled keeps its row; X removes it; the sheet brings it back on', (tester) async {
+    testWidgets('a status echo with the listed source disabled keeps its row; choosing it puts it on air', (tester) async {
       final t = await _open(tester, mix: _mix(cam: 60, box: true, boxVol: 80));
       await _openAll(tester);
       await reveal(tester, k('audio-rowmute-camera'));
@@ -1032,15 +1068,8 @@ void main() {
       await t.h.container.read(liveSourceProvider.notifier).refresh();
       await settle(tester);
       expect(k('audio-row-boxInput'), findsOneWidget, reason: 'a reload of the source does not drop a listed row');
-      await reveal(tester, k('audio-remove-boxInput'));
-      await tester.tap(k('audio-remove-boxInput'));
-      await settle(tester);
-      expect(k('audio-row-boxInput'), findsNothing);
-      expect(t.source.mix.camera.enabled, isTrue, reason: 'removing an off row leaves the sound as it was');
-      await reveal(tester, k('audio-add'));
-      await tester.tap(k('audio-add'));
-      await settle(tester);
-      await tester.tap(k('add-audio-button-boxInput'));
+      await reveal(tester, k('audio-switch-boxInput'));
+      await tester.tap(k('audio-switch-boxInput'));
       await settle(tester);
       expect(k('audio-row-boxInput'), findsOneWidget);
       expect(t.source.mix.boxInput.enabled, isTrue);
@@ -1058,28 +1087,17 @@ void main() {
       expect(t.source.mix.boxInput.enabled, isFalse);
     });
 
-    testWidgets('Tambah audio turns the new source on and the others off', (tester) async {
+    testWidgets('choosing a source turns it on and the others off', (tester) async {
       final t = await _open(tester, mix: _mix(cam: 50));
       await _openAll(tester);
-      await tester.tap(k('audio-add'));
-      await settle(tester);
-      await tester.tap(k('add-audio-button-boxInput'));
+      await reveal(tester, k('audio-switch-boxInput'));
+      await tester.tap(k('audio-switch-boxInput'));
       await settle(tester);
       final m = t.pub.mixes.isEmpty ? t.source.mix : t.pub.mixes.last;
       expect(m.boxInput.enabled, isTrue);
       expect(m.camera.enabled, isFalse);
       expect(m.deviceMic.enabled, isFalse);
       expect(t.source.mix.camera.volume, 50, reason: 'the volume of the row that went off is kept');
-    });
-
-    testWidgets('turning the only row on off is allowed: no sound, and the warning says so', (tester) async {
-      final t = await _open(tester, mix: _mix(cam: 0, mic: true));
-      await _openAll(tester);
-      await tester.tap(k('audio-remove-deviceMic'));
-      await settle(tester);
-      expect(t.source.mix.deviceMic.enabled, isFalse);
-      expect(t.source.mix.camera.enabled, isFalse, reason: 'removing never switches another source on by itself');
-      expect(find.text('Semua sumber audio disenyapkan. Siaran tiada bunyi.'), findsOneWidget);
     });
 
     testWidgets('during a live a switch asks first: Batal changes nothing, Tukar sends one request', (tester) async {
@@ -1245,7 +1263,7 @@ void main() {
 
     testWidgets('Mic-in on the box: its full row name and its own level, not the phone mixer level', (tester) async {
       await liveWith(tester, _mix(cam: 40, box: true), rows([_row('camera', 40, level: 0.8), _row('boxInput', 100, level: 0.25)]));
-      expect(find.descendant(of: k('live-mixed-level'), matching: find.text('Mic-in pada MAXCOM')), findsOneWidget);
+      expect(find.descendant(of: k('live-mixed-level'), matching: find.text('Mikrofon MAXCOM')), findsOneWidget);
       expect(chipLevel(tester), 0.25);
     });
 
@@ -1262,7 +1280,7 @@ void main() {
 
     testWidgets('the camera sound: the name the row uses, and the camera level', (tester) async {
       await liveWith(tester, _mix(cam: 100), rows([_row('camera', 100, level: 0.4), _row('deviceMic', 100, level: 0.9, on: false)]));
-      expect(find.descendant(of: k('live-mixed-level'), matching: find.text('Audio kamera luaran')), findsOneWidget);
+      expect(find.descendant(of: k('live-mixed-level'), matching: find.text('Bunyi kamera luaran')), findsOneWidget);
       expect(chipLevel(tester), 0.4);
     });
   });
@@ -1285,14 +1303,14 @@ void main() {
     Finder chipText(String text) => find.descendant(of: k('live-mixed-level'), matching: find.text(text));
     double chipLevel(WidgetTester tester) =>
         tester.widget<LevelMeter>(find.descendant(of: k('live-mixed-level'), matching: find.byType(LevelMeter))).level;
-    const said = 'terputus. Siaran diteruskan dengan audio kamera.';
+    const said = 'terputus. Siaran diteruskan dengan bunyi kamera.';
 
     testWidgets('the phone microphone is lost: the camera sound is on air with one line, and the microphone returns', (tester) async {
       final t = await liveWith(tester, _mix(cam: 40, mic: true), [_row('camera', 40, level: 0.4), _row('deviceMic', 100, level: 0.7)]);
       expect(chipText('Mikrofon telefon ini'), findsOneWidget);
       expect(find.textContaining(said), findsNothing);
       await emitRows(tester, t, [_row('camera', 40, level: 0.4), _row('deviceMic', 100, level: 0, state: 'lost')]);
-      expect(chipText('Audio kamera luaran'), findsOneWidget);
+      expect(chipText('Bunyi kamera luaran'), findsOneWidget);
       expect(chipLevel(tester), 0.4);
       expect(find.textContaining(said), findsOneWidget, reason: 'one line, once');
       // back: the chosen microphone is on air again and the line is gone
@@ -1304,12 +1322,12 @@ void main() {
 
     testWidgets('Mic-in on the box is lost: the camera sound is on air, and Mic-in returns', (tester) async {
       final t = await liveWith(tester, _mix(cam: 40, box: true), [_row('camera', 40, level: 0.4), _row('boxInput', 100, level: 0.5)]);
-      expect(chipText('Mic-in pada MAXCOM'), findsOneWidget);
+      expect(chipText('Mikrofon MAXCOM'), findsOneWidget);
       await emitRows(tester, t, [_row('camera', 40, level: 0.4), _row('boxInput', 100, level: 0, state: 'lost')]);
-      expect(chipText('Audio kamera luaran'), findsOneWidget);
+      expect(chipText('Bunyi kamera luaran'), findsOneWidget);
       expect(find.textContaining(said), findsOneWidget);
       await emitRows(tester, t, [_row('camera', 40, level: 0.4), _row('boxInput', 100, level: 0.5)]);
-      expect(chipText('Mic-in pada MAXCOM'), findsOneWidget);
+      expect(chipText('Mikrofon MAXCOM'), findsOneWidget);
       expect(find.textContaining(said), findsNothing);
     });
 
@@ -1319,7 +1337,7 @@ void main() {
       expect(find.textContaining(said), findsNothing);
       expect(find.textContaining('terputus. Siaran diteruskan tanpa bunyi.'), findsOneWidget);
       await emitRows(tester, t, [_row('camera', 40, level: 0.4), _row('deviceMic', 100, level: 0, state: 'lost')]);
-      expect(chipText('Audio kamera luaran'), findsOneWidget, reason: 'the camera is back: it carries the sound again');
+      expect(chipText('Bunyi kamera luaran'), findsOneWidget, reason: 'the camera is back: it carries the sound again');
     });
 
     testWidgets('a camera with no audio has nothing to carry: the microphone stays the named sound and the line says no sound', (tester) async {
@@ -1335,23 +1353,19 @@ void main() {
 
   group('the recording fact is said once, whatever the remembered choice', () {
     for (final remembered in [true, false]) {
-      testWidgets('box pulling, Rakam remembered ${remembered ? 'on' : 'off'}: the row and the sheet say it is not available', (tester) async {
+      testWidgets('box pulling, Rakam remembered ${remembered ? 'on' : 'off'}: the sheet says it is not available', (tester) async {
         final t = await _open(tester, realController: true);
         t.h.settings['recording'] = {'enabled': remembered};
         t.h.container.invalidate(settingsProvider);
         await settle(tester);
         await tester.tap(find.text('MAXCOM Kiosk Box'));
         await settle(tester);
-        await _openSection(tester, 'out');
-        final row = k('live-recording');
-        await reveal(tester, row);
-        expect(find.descendant(of: row, matching: find.text('Dimatikan')), findsNothing, reason: 'not "off": it is not offered');
-        expect(find.descendant(of: row, matching: find.text('Tidak tersedia')), findsOneWidget, reason: 'said once in the row');
+        // build 3: the rows card is gone; the Rakam button and its sheet say it
         // the Rakam sheet shows its reason whatever the remembered choice
         await tester.tap(k('live-dest-recording'));
         await settle(tester);
         expect(find.text('Rakaman: Tidak tersedia'), findsOneWidget);
-        expect(find.textContaining('Rakam tidak ditawarkan kerana video diambil oleh MAXCOM Kiosk Box'), findsOneWidget);
+        expect(find.textContaining('Rakaman tidak ditawarkan kerana video diambil oleh MAXCOM Kiosk Box'), findsOneWidget);
         expect(find.text('Dimatikan'), findsNothing);
         t.h.container.dispose();
       });
@@ -1458,7 +1472,7 @@ void main() {
 
     testWidgets('live_src_open (02)', (tester) async {
       final t = await _open(tester, mix: _mix(cam: 40, mic: true), initial: _ready(audio: _audio()));
-      await _openAll(tester, const ['video', 'audio', 'out', 'set']);
+      await _openAll(tester); // build 3: no "Ke mana siaran pergi" card, the settings are behind the gear
       await g(tester, t, 'live_src_open', focus: 'live-section-video');
     });
 
@@ -1472,14 +1486,6 @@ void main() {
       final t = await _open(tester, cameraOn: false, video: VideoSourceKind.phone);
       await _openAll(tester);
       await g(tester, t, 'live_src_cam_off', focus: 'live-section-video');
-    });
-
-    testWidgets('live_src_add_sheet (05)', (tester) async {
-      final t = await _open(tester, boxInput: false, video: VideoSourceKind.external, mix: _mix(cam: 40));
-      await _openAll(tester);
-      await tester.tap(k('audio-add'));
-      await settle(tester);
-      await g(tester, t, 'live_src_add_sheet');
     });
 
     testWidgets('live_src_box_input (06)', (tester) async {
@@ -1624,8 +1630,10 @@ void main() {
   });
 
   group('one place to choose the source', () {
-    testWidgets('Sumber video is open by default before a live', (tester) async {
-      await _open(tester, video: VideoSourceKind.phone);
+    testWidgets('Sumber video is a closed row before a live, and opens to the list', (tester) async {
+      await _open(tester, video: VideoSourceKind.phone, openVideo: false);
+      expect(k('video-pick-phone'), findsNothing);
+      await _openSection(tester, 'video');
       expect(k('video-pick-phone'), findsOneWidget);
       expect(k('video-pick-external'), findsOneWidget);
     });
@@ -1633,16 +1641,15 @@ void main() {
     testWidgets('the offer switched off while the page was away is current on return (and back on)', (tester) async {
       final t = await _open(tester, roles: const ['admin']);
       expect(t.source.video, VideoSourceKind.external);
-      expect(find.descendant(of: k('live-settings-liveCamera'), matching: find.textContaining('Ditawarkan sebagai pilihan')), findsOneWidget);
       await _leaveAndComeBack(tester, t, cameraOn: false);
       expect(t.source.camera.enabled, isFalse);
       expect(t.source.video, VideoSourceKind.phone, reason: 'not offered: the phone camera');
-      expect(find.descendant(of: k('live-settings-liveCamera'), matching: find.text('Tidak ditawarkan')), findsOneWidget);
+      await _openSection(tester, 'video');
       expect(k('video-pick-external'), findsNothing);
       expect(t.pub.prepared.last.video, VideoSourceKind.phone);
       await _leaveAndComeBack(tester, t, cameraOn: true);
       expect(t.source.camera.enabled, isTrue);
-      expect(find.descendant(of: k('live-settings-liveCamera'), matching: find.textContaining('Ditawarkan sebagai pilihan')), findsOneWidget);
+      await _openSection(tester, 'video');
       expect(k('video-pick-external'), findsOneWidget);
     });
 

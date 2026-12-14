@@ -27,7 +27,7 @@ void main() {
   });
 
   test('a field, a choice, a group and English titles match', () {
-    expect(run('kuat bunyi')['beeps'], 'Medan: Kuat bunyi');
+    expect(run('kelantangan')['beeps'], 'Medan: Kelantangan');
     expect(run('tengah malam')['hijriDate'], 'Pilihan: Tengah malam');
     expect(run('kewangan')['tabungCard'], 'Kumpulan: Kewangan');
     expect(run('CLOCK').containsKey('clock'), isTrue, reason: 'EN title, any case');

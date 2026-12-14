@@ -115,8 +115,8 @@ describe('the theme guide, generated from the contract', () => {
       }
     }
     // no sentence still counts six themes
-    expect(pages[0]).toContain('Lapan tema bawaan MAXCOM');
-    expect(pages[0]).not.toContain('Enam tema bawaan');
+    expect(pages[0]).toContain('Lapan tema terbina dalam MAXCOM');
+    expect(pages[0]).not.toContain('Enam tema terbina dalam');
     expect(pages[1]).toContain('The eight built-in themes');
     expect(pages[1]).not.toContain('The six built-in');
     expect(ar).toContain('القوالب المدمجة الثمانية');

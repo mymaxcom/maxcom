@@ -160,7 +160,7 @@ void main() {
     expect(s.liveVideoPathDevice, 'Telefon ini');
     expect(s.liveVideoPathBox, 'MAXCOM Kiosk Box');
     expect(s.liveVideoPathBoxNote, 'Telefon hanya mengawal siaran. Rakaman pada telefon tidak tersedia.');
-    expect(s.liveCameraHeavyWarn, 'Strim kamera terlalu besar untuk YouTube. Turunkan kepada 720p, 3 hingga 4 Mbps pada kamera.');
+    expect(s.liveCameraHeavyWarn, 'Aliran video kamera terlalu besar untuk YouTube. Turunkan kepada 720p, 3 hingga 4 Mbps pada kamera.');
     expect(s.liveWarnWeakPhoneWifi, 'Isyarat Wi-Fi telefon lemah. Gambar mungkin tersekat.');
     expect(s.errcYoutubeLiveNotEnabled, 'Siaran langsung belum diaktifkan pada saluran YouTube ini.');
     expect(s.errcBoxClockWrong, 'Jam MAXCOM tidak tepat. Betulkan jam dan cuba lagi.');
@@ -170,7 +170,7 @@ void main() {
     expect(s.settingsChangedElsewhereNow, 'Tetapan ini baru diubah pada peranti lain');
     expect(s.settingsReload, 'Muat semula');
     expect(s.settingsMaybeStale, 'Mungkin belum terkini');
-    expect(s.cameraResetBody, 'Pilihan lanjutan akan dikembalikan kepada lalai. Kamera kekal dihidupkan.');
+    expect(s.cameraResetBody, 'Pilihan lanjutan akan dikembalikan kepada tetapan asal. Kamera kekal dihidupkan.');
     expect(s.uploadReasonNoBox, 'Tidak dapat menghubungi MAXCOM');
     expect(s.uploadAwaitingConfirm, 'Menunggu pengesahan');
     expect(s.uploadErrorEmptyFile, 'Fail rakaman kosong');
@@ -191,7 +191,7 @@ void main() {
       expect(s.liveRecNoBoxPullStart, isNot(s.liveRecNoBoxPullSummary));
     }
     // BM names the reason (the phone gets no camera picture) and the way out (choose the phone).
-    expect(SMs().liveRecNoBoxPullStart, contains('Rakam tidak ditawarkan'));
+    expect(SMs().liveRecNoBoxPullStart, contains('Rakaman tidak ditawarkan'));
     expect(SMs().liveRecNoBoxPullStart, contains('Telefon ini'));
     expect(SMs().liveRecNoBoxPullSummary, contains('tidak dirakam'));
   });

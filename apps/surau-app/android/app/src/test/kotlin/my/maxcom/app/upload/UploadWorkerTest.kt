@@ -37,6 +37,15 @@ class UploadWorkerTest {
     }
 
     @Test
+    fun notificationTextFollowsTheTextsOfTheChosenLanguage() {
+        val en = my.maxcom.app.NotificationTexts.fromMap(mapOf("uploadPart" to "Part {i} of {n}: {pct}%"))!!
+        assertEquals("Part 2 of 4: 35%", UploadPlan.notificationText(2, 4, 35, 100, en))
+        assertEquals("50%", UploadPlan.notificationText(1, 1, 50, 100, en))
+        // no texts passed: Bahasa Malaysia, as before
+        assertEquals("Bahagian 2 daripada 4: 35%", UploadPlan.notificationText(2, 4, 35, 100))
+    }
+
+    @Test
     fun percentIsClamped() {
         assertEquals(0, UploadPlan.percent(5, 0))
         assertEquals(100, UploadPlan.percent(500, 100))
@@ -269,6 +278,18 @@ class UploadWorkerTest {
         assertEquals(UploadPlan.JoinedFilePlan.REJOIN, UploadPlan.joinedFilePlan(false, false, true))
         // purged and the segments are not known (an older job): fails as before
         assertEquals(UploadPlan.JoinedFilePlan.MISSING, UploadPlan.joinedFilePlan(false, false, false))
+    }
+
+    @Test
+    fun aJoinedFileIsTakenOnlyWhenItHasTheLengthTheJoinWrote() {
+        // Audit 2 M11: a join killed half-way left a cut file under the final name; it is not the whole video
+        assertTrue(UploadPlan.joinedFileWhole(exists = true, length = 1000, knownBytes = 1000))
+        assertFalse(UploadPlan.joinedFileWhole(exists = true, length = 400, knownBytes = 1000))
+        assertFalse(UploadPlan.joinedFileWhole(exists = false, length = 0, knownBytes = 1000))
+        // no length on record (an older job): the file stands as before
+        assertTrue(UploadPlan.joinedFileWhole(exists = true, length = 400, knownBytes = 0))
+        val worker = java.io.File("src/main/kotlin/my/maxcom/app/upload/UploadWorker.kt").readText()
+        assertTrue(worker.contains("UploadPlan.joinedFilePlan(UploadPlan.joinedFileWhole(out.exists(), out.length(), known), partDone"))
     }
 
     @Test

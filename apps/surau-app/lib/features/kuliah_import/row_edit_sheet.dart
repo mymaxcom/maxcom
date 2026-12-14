@@ -7,9 +7,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/decode_size.dart';
 import '../../app/providers.dart' show appDepsProvider, rolesProvider;
 import '../../app/router.dart';
 import '../../app/theme.dart';
+import '../../content/image_bg.dart' show pictureSize;
 import '../../features/labels.dart' show appLangOf, contentChoiceLabel;
 import '../../features/labels_content.dart' show slotLabelsMs;
 import '../../features/prayer/prayer_names.dart' show monthShort, prayerName;
@@ -618,7 +620,7 @@ class _KiRowEditPageState extends ConsumerState<KiRowEditPage> {
       final child = bytes.when(
         loading: () => const Center(child: CircularProgressIndicator(strokeWidth: 2)),
         error: (_, _) => const Center(child: Icon(Icons.broken_image_outlined, color: SurauColors.muted)),
-        data: (b) => Image.memory(b, fit: BoxFit.cover, gaplessPlayback: true),
+        data: (b) => Image.memory(b, fit: BoxFit.cover, gaplessPlayback: true, cacheWidth: coverDecodePx(context, Size(size, size), pictureSize(b))),
       );
       return SizedBox(
         width: size,

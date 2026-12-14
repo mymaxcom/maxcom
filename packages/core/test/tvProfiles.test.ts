@@ -269,6 +269,20 @@ describe('applyTvProfileToLive', () => {
     expect(out).toMatchObject({ live: false, since: null, audio: true, volume: 20 });
     expect(out.waiting).toBeUndefined();
   });
+  it('two pictures: a TV whose live picture is off gets no pip flag; one that shows it keeps it', () => {
+    const two: KioskLive = { ...live, pip: true };
+    expect(applyTvProfileToLive(two, { live: { show: false } }).pip).toBeUndefined();
+    expect(applyTvProfileToLive(two, { live: { audio: true } }).pip).toBe(true);
+  });
+  it('N1: a TV whose live picture is off gets no phase, parts or headline; one that shows it keeps them', () => {
+    const rich: KioskLive = { ...live, phase: 'attention', headline: 'no_video_from_device', parts: { picture: { state: 'lost', name: 'K' }, sound: { state: 'none', name: '' }, tv: { state: 'waiting', count: 1 }, youtube: { state: 'off' }, recording: { state: 'off' } } };
+    const off = applyTvProfileToLive(rich, { live: { show: false } });
+    expect(off.phase).toBeUndefined();
+    expect(off.parts).toBeUndefined();
+    expect(off.headline).toBeUndefined();
+    const on = applyTvProfileToLive(rich, { live: { audio: true } });
+    expect(on).toMatchObject({ phase: 'attention', headline: 'no_video_from_device' });
+  });
   it('audio and volume come from the profile when set, else the surau', () => {
     expect(applyTvProfileToLive(live, { live: { audio: true } })).toMatchObject({ live: true, audio: true, volume: 50 });
     expect(applyTvProfileToLive({ ...live, audio: true }, { live: { audio: false, volume: 10 } })).toMatchObject({ audio: false, volume: 10 });

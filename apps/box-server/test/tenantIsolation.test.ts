@@ -370,6 +370,13 @@ const DISPOSABLE = new Set(['POST /api/auth/logout', 'POST /api/auth/leave', 'PU
 /** A live stream: `inject` never sees its end. Its tenant check (header, site key) is still run. */
 const STREAMING = new Set(['GET /api/kiosk/events']);
 const key = (rule: RouteRule): string => `${rule.method} ${rule.sample}`;
+/**
+ * Box-only rows the cloud does not serve: its first hook answers 404 to everyone for these prefixes, before any permission
+ * (app.ts CLOUD_404_PREFIXES; GET /api/box/info is the one exception). Nothing is reached, so a 404 there is the refusal.
+ */
+const CLOUD_NOT_SERVED = ['/api/kiosk/pair/', '/api/box/', '/api/setup/', '/api/recovery/'];
+const cloudNotServed = (rule: RouteRule): boolean =>
+  !(rule.method === 'GET' && rule.sample === '/api/box/info') && CLOUD_NOT_SERVED.some((p) => rule.sample.toLowerCase().startsWith(p));
 
 function cashBody(k: SurauCtx, note: string): Record<string, unknown> {
   return { kind: 'in', entryDate: '2026-11-06', fundId: k.ids.fundId, perihalId: k.ids.perihalId, amountSen: 100, method: 'tunai', note, counters: [{ name: 'Penyerang' }] };
@@ -942,7 +949,9 @@ describe('ops rows: a Pentadbir MAXCOM (superadmin + admin, home surau a) on a P
           if (leaksIn(res, v.tokens, requestText(req, { [SURAU_HEADER]: v.id })).length > 0) bad.push(`LEAK ${rule.method} ${req.url}`);
           if (rule.tenant === 'required' && res.status !== 403 && res.status !== 404) bad.push(`${rule.method} ${req.url} -> ${res.status}`);
           if (rule.ops === true && res.status !== 403) bad.push(`ops row ${req.url} -> ${res.status}`);
-          if ((HIGH_PERMS as string[]).includes(rule.permission) && res.status !== 403) bad.push(`high permission ${rule.permission} ${req.url} -> ${res.status}`);
+          if (cloudNotServed(rule)) {
+            if (res.status !== 404) bad.push(`not served on the cloud ${rule.method} ${req.url} -> ${res.status}`);
+          } else if ((HIGH_PERMS as string[]).includes(rule.permission) && res.status !== 403) bad.push(`high permission ${rule.permission} ${req.url} -> ${res.status}`);
         }
         if (rule.tenant === 'required' && !(await send(R.app, null, reqs[0]!)).status.toString().startsWith('404')) {
           if (NEEDS_PERMISSION(rule.permission, ['admin'])) {
@@ -968,7 +977,7 @@ describe('ops rows: a Pentadbir MAXCOM (superadmin + admin, home surau a) on a P
     for (const rule of ROUTE_PERMISSIONS.filter((r) => (HIGH_PERMS as string[]).includes(r.permission))) {
       seen += 1;
       const res = await send(R.app, R.pub, { method: rule.method, url: rule.sample, ...(rule.method === 'GET' ? {} : { payload: {} }) });
-      expect(res.status, `${rule.method} ${rule.sample}`).toBe(403);
+      expect(res.status, `${rule.method} ${rule.sample}`).toBe(cloudNotServed(rule) ? 404 : 403);
     }
     expect(seen).toBeGreaterThan(8);
   });
@@ -1189,7 +1198,7 @@ describe('positive control over every route row: an actor of a with the permissi
       }
       if (holders.length === 0) {
         const res = await send(R.app, R.a.admin, req);
-        if (res.status !== 403) allowedWrong.push(`${key(rule)} (nobody holds ${rule.permission}) -> ${res.status}`);
+        if (res.status !== 403 && !(cloudNotServed(rule) && res.status === 404)) allowedWrong.push(`${key(rule)} (nobody holds ${rule.permission}) -> ${res.status}`);
         continue;
       }
       const res = await send(R.app, holders[0]!, req);

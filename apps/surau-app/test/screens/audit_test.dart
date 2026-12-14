@@ -306,7 +306,7 @@ void ppA8AuditTests() {
     await tester.tap(find.byKey(const ValueKey('audit-restore-21')));
     await settle(tester);
     expect(find.text('Pulihkan Haji Osman?'), findsOneWidget);
-    expect(find.textContaining('Haji Osman (U-0007) kembali ke senarai sebagai dinyahaktifkan'), findsOneWidget);
+    expect(find.textContaining('Haji Osman (U-0007) kembali ke senarai dalam keadaan tidak aktif'), findsOneWidget);
     await tester.tap(find.text('Batal'));
     await settle(tester);
     expect(restores, 0);
@@ -316,7 +316,7 @@ void ppA8AuditTests() {
     await tester.tap(find.widgetWithText(FilledButton, 'Pulihkan'));
     await settle(tester);
     expect(restores, 1);
-    expect(find.textContaining('Haji Osman dipulihkan sebagai dinyahaktifkan'), findsOneWidget);
+    expect(find.textContaining('Haji Osman dipulihkan dalam keadaan tidak aktif'), findsOneWidget);
     expect(find.byKey(const ValueKey('audit-restore-21')), findsNothing, reason: 'entityDeleted is false now');
   });
 

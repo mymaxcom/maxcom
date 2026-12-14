@@ -6,8 +6,8 @@ import { getAssetPath } from './assets/store.ts';
 import { buildTabung } from './finance/tabung.ts';
 import { getItem, listItems } from './content/store.ts';
 import { readAudioIndex } from './islamic/fetch.ts';
-import { AYAT_COUNTS, ayatForDay, loadQuran, quranFileStat } from './islamic/quranStore.ts';
-import type { AyatSettings, QuranText } from './islamic/quranStore.ts';
+import { AYAT_COUNTS, BUNDLED_DIR, ayatForDay, quranCached, quranCredits } from './islamic/quranStore.ts';
+import type { AyatSettings } from './islamic/quranStore.ts';
 
 const DAY_MS = 24 * 60 * 60_000;
 
@@ -43,25 +43,16 @@ function kioskHadis(h: Hadis): KioskHadis {
     textMs: h.textMs,
     ...(h.textAr !== undefined ? { textAr: h.textAr } : {}),
     ...(h.intro !== undefined ? { intro: h.intro } : {}),
+    // the English translation rides beside the Malay one: each TV picks by its own language
+    ...(h.textEn !== undefined ? { textEn: h.textEn } : {}),
+    ...(h.introEn !== undefined ? { introEn: h.introEn } : {}),
     ...(h.title !== undefined ? { title: h.title } : {}),
     ...(provider && h.grade !== undefined ? { grade: h.grade } : {}),
     attribution,
     ...(attr?.short === 'Muttafaq alaih' && attr.long !== null ? { attributionLong: attr.long } : {}),
+    ...(provider && provider.attributionAr.trim() !== '' ? { attributionAr: provider.attributionAr } : {}),
     ...(provider ? { credit: 'HadeethEnc.com' as const } : {}),
   };
-}
-
-let quranCache: { dataDir: string; mtimeMs: number; size: number; quran: QuranText } | null = null;
-
-function quranOf(dataDir: string): QuranText | null {
-  const st = quranFileStat(dataDir);
-  if (!st) return null;
-  if (quranCache && quranCache.dataDir === dataDir && quranCache.mtimeMs === st.mtimeMs && quranCache.size === st.size) {
-    return quranCache.quran;
-  }
-  const quran = loadQuran(dataDir);
-  quranCache = quran ? { dataDir, ...st, quran } : null;
-  return quran;
 }
 
 /**
@@ -86,7 +77,11 @@ function ayatSettingsOf(settings: Settings): AyatSettings {
   return { pick, surah: num(a.surah, 2), ayatFrom: num(a.ayatFrom, 255), ayatTo: num(a.ayatTo, 255) };
 }
 
-export function buildKioskContent(db: DatabaseSync, dataDir: string, now: Date, settings: Settings, surauId: string): KioskContent {
+/**
+ * `bundleDir`: the texts shipped with the program (default the real folder). The content carries the Malay and the
+ * English translation together, because a TV may have its own language (tvProfiles): the TV picks.
+ */
+export function buildKioskContent(db: DatabaseSync, dataDir: string, now: Date, settings: Settings, surauId: string, bundleDir: string = BUNDLED_DIR): KioskContent {
   const list = <K extends ContentKind>(d: DatabaseSync, kind: K) => listIn(d, kind, surauId);
   const tz = tzOf(settings);
   const today = dateOf(now, tz);
@@ -164,7 +159,8 @@ export function buildKioskContent(db: DatabaseSync, dataDir: string, now: Date, 
     }
   }
 
-  const quran = quranOf(dataDir);
+  const quran = quranCached(dataDir, bundleDir);
+  const credit = quranCredits(quran);
   const ayatSettings = ayatSettingsOf(settings);
   // the daily reading carries on from the day it started (kept once per surau, so restarts and the whole day agree)
   const anchor = ayatSettings.pick === 'daily' && quran ? ayatDailyAnchor(db, surauId, today) : today;
@@ -188,7 +184,8 @@ export function buildKioskContent(db: DatabaseSync, dataDir: string, now: Date, 
     zikir,
     tilawah: { slots, available },
     credits: {
-      translation: `Terjemahan: Abdullah Basmeih (QuranEnc.com)${quran && quran.version && quran.version !== 'unlisted' ? `, versi ${quran.version}` : ''}`,
+      translation: credit.ms?.ms ?? '',
+      ...(credit.en ? { translationEn: credit.en.en } : {}),
       font: 'Tulisan Al-Quran: KFGQPC Uthmanic Hafs',
       audio: `Bacaan: ${reciterName ?? reciter} (EveryAyah.com)`,
     },

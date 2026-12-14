@@ -8,9 +8,9 @@ abstract final class TrilingualStrings {
   static const loadingEn = 'Loading MAXCOM';
   static const loadingAr = 'جارٍ تحميل MAXCOM';
 
-  static const connectingMs = 'Menyambung ke kotak';
-  static const connectingEn = 'Connecting to the box';
-  static const connectingAr = 'جارٍ الاتصال بالصندوق';
+  static const connectingMs = 'Menyambung ke MAXCOM';
+  static const connectingEn = 'Connecting to MAXCOM';
+  static const connectingAr = 'جارٍ الاتصال بـ MAXCOM';
 
   static const badBuildMs = 'Binaan tidak sah. Pasang semula aplikasi yang betul.';
   static const badBuildEn = 'Invalid build. Reinstall the correct app.';

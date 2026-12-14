@@ -9,6 +9,7 @@ import type { WhepState } from '../data/whep.ts';
 import { t } from '../i18n.ts';
 import type { Lang } from '../i18n.ts';
 import { tl } from '../i18n-box.ts';
+import { speakerStepClass } from '../ui/nameStep.ts';
 import type { LiveDisplayMode } from './liveMode.ts';
 import './live.css';
 
@@ -19,6 +20,11 @@ export const FRAME_STALE_MS = 10_000;
  * `waiting` (sent on its next monitor round, 2 s) finds it still on screen and the TV never flashes back to the slides.
  */
 export const HOLD_GRACE_MS = 5_000;
+/**
+ * The most the last picture is held after its last frame. The box ends a wait at 10 minutes, but a TV that has lost the
+ * box never hears that: the cap is the TV's own, one minute past the box's limit.
+ */
+export const HOLD_MAX_MS = 11 * 60_000;
 
 export interface LiveVideoProps {
   live: LiveView;
@@ -30,6 +36,8 @@ export interface LiveVideoProps {
    * shows the live screen only then; with no frames (ingest stalled, WHEP failed) the normal screens stay.
    */
   onAir?: (playing: boolean) => void;
+  /** The Box says the live is only starting (phase `starting`): the player runs but makes no sound yet. Changing it never reconnects. */
+  silent?: boolean;
 }
 
 /**
@@ -39,7 +47,7 @@ export interface LiveVideoProps {
  * It stays invisible until it really plays, and when the player gives up it is removed: never a black or broken
  * box. Preview (not playable) renders nothing here: the live screen shows its strip and a waiting card instead.
  */
-export function LiveVideo({ live, settings, mode, onAir }: LiveVideoProps) {
+export function LiveVideo({ live, settings, mode, onAir, silent }: LiveVideoProps) {
   const cfg = settings.liveOnKiosk;
   const fit = cfg?.fit === 'contain' ? 'contain' : 'cover';
   const lang: Lang = tvLanguage(settings);
@@ -53,6 +61,8 @@ export function LiveVideo({ live, settings, mode, onAir }: LiveVideoProps) {
   const [tooMany, setTooMany] = useState(false);
   // D3/D4: until when the last picture is held after the player dropped (0 = not holding)
   const [graceUntil, setGraceUntil] = useState(0);
+  // true once the held picture has been held HOLD_MAX_MS past its last frame
+  const [holdOver, setHoldOver] = useState(false);
   const flowingRef = useRef(false);
   const lastFrameRef = useRef(0);
   const markFrame = (): void => {
@@ -119,6 +129,23 @@ export function LiveVideo({ live, settings, mode, onAir }: LiveVideoProps) {
     };
   }, [live.playable, audio, path, videoOk]);
 
+  // The sound follows the Box's phase without a reconnect: silent while the live is starting, the live's own setting
+  // after. It touches the element only to silence it and to undo that, never otherwise (the player decides the rest,
+  // including its muted fallback when autoplay with sound is refused). Declared after the player's effect, so on a
+  // first mount this one has the last word.
+  const silencedRef = useRef(false);
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    if (silent === true) {
+      video.muted = true;
+      silencedRef.current = true;
+    } else if (silencedRef.current) {
+      silencedRef.current = false;
+      video.muted = !audio;
+    }
+  }, [silent, audio, videoOk]);
+
   const showVideo = live.playable && videoOk;
 
   // Frame watch: requestVideoFrameCallback (Chrome 83+) where it exists, else `timeupdate` (about 4 per second).
@@ -163,8 +190,18 @@ export function LiveVideo({ live, settings, mode, onAir }: LiveVideoProps) {
   const inGrace = graceUntil !== 0 && Date.now() < graceUntil;
   const heldRef = useRef(false);
   if (flowing) heldRef.current = true;
-  else if ((!waiting && !inGrace) || !showVideo) heldRef.current = false;
+  else if ((!waiting && !inGrace) || !showVideo || holdOver) heldRef.current = false;
   const shown = flowing || ((waiting || inGrace) && heldRef.current);
+  // the cap counts from the last frame; one re-render when it runs out, and a new frame starts it afresh
+  useEffect(() => {
+    if (flowing) {
+      setHoldOver(false);
+      return undefined;
+    }
+    if (!shown) return undefined;
+    const timer = setTimeout(() => setHoldOver(true), Math.max(0, lastFrameRef.current + HOLD_MAX_MS - Date.now()) + 20);
+    return () => clearTimeout(timer);
+  }, [flowing, shown]);
   // the hold ends by itself: one re-render when the grace runs out (or at once when the picture flows again)
   useEffect(() => {
     if (graceUntil === 0) return undefined;
@@ -193,8 +230,10 @@ export function LiveVideo({ live, settings, mode, onAir }: LiveVideoProps) {
         dir={lang === 'ar' ? 'rtl' : 'ltr'}
         style={{
           position: 'absolute',
-          insetInlineStart: '50%',
-          bottom: '4%',
+          // physical left: with insetInlineStart the translate moves the note off centre on a right-to-left TV.
+          // 14rem clears the prayer bar (5.4rem tall, 2.1rem up) and the ticker above it.
+          left: '50%',
+          bottom: '14rem',
           transform: 'translateX(-50%)',
           maxWidth: '80%',
           padding: '0.5em 1.1em',
@@ -256,7 +295,7 @@ export function LiveStrip({ live, lang, onAir }: LiveStripProps) {
       <div class="live-strip__body">
         {k ? (
           <>
-            <div class="live-strip__who">{k.penceramah}</div>
+            <div class={`live-strip__who${speakerStepClass(k.penceramah)}`}>{k.penceramah}</div>
             <div class="live-strip__about">
               <span class="live-strip__label">{k.label}</span>
               {onAir ? (

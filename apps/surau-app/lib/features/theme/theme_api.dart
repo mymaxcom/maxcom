@@ -195,15 +195,12 @@ final themeApiProvider = Provider<ThemeApi?>((ref) {
   return gateway == null ? null : ThemeApi(gateway);
 });
 
-/// Which boxes support which contract; null when it cannot be read now.
-final themeSupportFullProvider = FutureProvider<ThemeSupportFull?>((ref) async {
+/// Which boxes support which contract; null before the app is unlocked. A failed read is an error, not "unknown"
+/// (M1): it is not kept, so the next screen that reads it asks again.
+final themeSupportFullProvider = FutureProvider.autoDispose<ThemeSupportFull?>(retry: (_, _) => null, (ref) async {
   final api = ref.watch(themeApiProvider);
   if (api == null) return null;
-  try {
-    return await api.support();
-  } on Object {
-    return null;
-  }
+  return api.support();
 });
 
 /// What the person picked in the file picker.

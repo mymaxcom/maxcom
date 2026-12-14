@@ -280,7 +280,7 @@ class FakeLinkApi implements LinkApi {
   };
 
   @override
-  Future<void> removeBox(String id) async {
+  Future<void> removeBox(String id, {String? pin}) async {
     calls.add('remove:$id');
   }
 

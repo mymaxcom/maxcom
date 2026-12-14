@@ -127,13 +127,13 @@ describe('HadeethEnc client: parsing', () => {
     expect(cats.find((c) => c.id === '8')?.parentId).toBe('1');
   });
 
-  it('a 500 or 404 is source_unavailable with the status', async () => {
+  it('a 500 is source_unavailable and a 404 is source_gone, each with the status', async () => {
     const fake = fakeHadeethEnc();
     fake.one.set('66512', 500);
     const he = createHadeethEnc(fake.fetch, BASE);
     await expect(he.one('66512')).rejects.toMatchObject({ code: 'source_unavailable', status: 500 });
     await expect(he.list('999999', 1, 10)).rejects.toMatchObject({ code: 'source_unavailable', status: 500 });
-    await expect(he.one('4')).rejects.toMatchObject({ code: 'source_unavailable', status: 404 });
+    await expect(he.one('4')).rejects.toMatchObject({ code: 'source_gone', status: 404 });
   });
 
   it('a wrong shape is source_bad_response', async () => {
@@ -141,7 +141,7 @@ describe('HadeethEnc client: parsing', () => {
     const he = createHadeethEnc(fake.fetch, BASE);
     for (const broken of [
       { ...fixture('one-66512'), hadeeth: 5 },
-      { ...fixture('one-66512'), grade: undefined },
+      { ...fixture('one-66512'), grade: undefined, grade_ar: undefined },
       { ...fixture('one-66512'), id: '999' },
       { ...fixture('one-66512'), hadeeth_ar: '' },
     ]) {

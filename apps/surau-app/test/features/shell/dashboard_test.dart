@@ -445,7 +445,7 @@ void main() {
 
   group('technical check (failure only)', () {
     const line =
-        'MAXCOM perlukan semakan teknikal. Hubungi Encik Hafiz, 012-345 6789.';
+        'MAXCOM memerlukan semakan teknikal. Hubungi Encik Hafiz, 012-345 6789.';
 
     /// The sentence as one rich text (the phone is an inline widget).
     Finder lineFinder() => find.byWidgetPredicate(
@@ -600,7 +600,7 @@ void main() {
       await tester.tap(wide ? find.text('UA') : find.text('Lagi'));
       await settle(tester);
       expect(find.text('Peranti ini'), findsOneWidget);
-      expect(find.text('Perlukan bantuan?'), findsOneWidget);
+      expect(find.text('Perlu bantuan?'), findsOneWidget);
       expect(find.text('Log keluar'), findsOneWidget);
       expect(
         find.text('Pentadbir, Bendahari dan Media'),
@@ -631,7 +631,7 @@ void main() {
     await pumpAtSize(tester, h.app, GoldenSize.phone);
     await tester.tap(find.text('Lagi'));
     await settle(tester);
-    await tester.tap(find.text('Perlukan bantuan?'));
+    await tester.tap(find.text('Perlu bantuan?'));
     await settle(tester);
     expect(find.text('Hubungi Encik Hafiz'), findsOneWidget);
     expect(find.text('Telefon'), findsOneWidget);

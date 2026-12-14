@@ -135,7 +135,8 @@ describe('catalog crawl job', () => {
     expect(stateGet(db, 'hadeethenc.cursor')).toBeNull();
     expect(shouldRefresh(db, NOW)).toBe(false);
     expect(shouldRefresh(db, new Date(NOW.getTime() + 31 * 86_400_000))).toBe(true);
-    expect(fake.calls.filter((u) => u.includes('/hadeeths/one/')).length).toBe(2);
+    // the Malay text of each; the English phase then asks the English of each once (counted in contentLanguages.test)
+    expect(fake.calls.filter((u) => u.includes('/hadeeths/one/?language=ms')).length).toBe(2);
     expect(logs).toEqual([]);
   });
 
@@ -149,7 +150,7 @@ describe('catalog crawl job', () => {
     const id = startId(job);
     await finish(job, id);
     expect(job.status(id)?.state).toBe('done');
-    const ones = fake.calls.filter((u) => u.includes('/hadeeths/one/'));
+    const ones = fake.calls.filter((u) => u.includes('/hadeeths/one/?language=ms'));
     expect(ones).toHaveLength(1);
     expect(ones[0]).toContain('id=66513');
   });
@@ -222,7 +223,7 @@ describe('catalog crawl job', () => {
     const { client, fake } = setup();
     fake.lists.set(L1, ['66512', '66513', '66514']);
     for (const id of ['66512', '66513', '66514']) {
-      fake.one.set(id, { ...fixture('one-66512'), id, grade: 'ضعيف جدا', attribution: 'رواه فلان' });
+      fake.one.set(id, { ...fixture('one-66512'), id, grade: 'ضعيف جدا', grade_ar: 'ضعيف جدا', attribution: 'رواه فلان', attribution_ar: 'رواه فلان' });
     }
     const logs: string[] = [];
     const job = createCatalogJob({ db, client, now: () => NOW, sleep: noSleep, onLog: (a, d) => logs.push(`${a}:${d}`) });

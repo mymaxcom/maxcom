@@ -106,6 +106,39 @@ class SegmentJoinerTest {
     }
 
     @Test
+    fun theJoinWritesBesideTheFinalNameAndRenamesOnlyWhenDone() {
+        // Audit 2 M11: a process killed during the join never leaves a cut file under the name the upload takes
+        val dir = java.nio.file.Files.createTempDirectory("join").toFile()
+        val out = java.io.File(dir, "job.mp4")
+        var seenAt: java.io.File? = null
+        SegmentJoiner.writeThenRename(out) { part ->
+            seenAt = part
+            assertTrue(part.path != out.path)
+            assertTrue(!out.exists())
+            part.writeText("whole")
+        }
+        assertEquals(java.io.File(dir, "job.mp4.part").path, seenAt!!.path)
+        assertEquals("whole", out.readText())
+        assertTrue(!java.io.File(dir, "job.mp4.part").exists())
+    }
+
+    @Test
+    fun aFailedJoinLeavesNeitherThePartNorTheFinalFile() {
+        val dir = java.nio.file.Files.createTempDirectory("join").toFile()
+        val out = java.io.File(dir, "job.mp4")
+        out.writeText("old cut")
+        try {
+            SegmentJoiner.writeThenRename(out) { part ->
+                part.writeText("half")
+                throw IllegalStateException("killed")
+            }
+            fail("must throw")
+        } catch (_: IllegalStateException) {}
+        assertTrue(!out.exists())
+        assertTrue(!java.io.File(dir, "job.mp4.part").exists())
+    }
+
+    @Test
     fun aSingleSegmentJoinsToItself() {
         val sink = RecordingSink()
         val total = JoinCore.join(listOf(FakeSegment(10, frameUs)), sink)

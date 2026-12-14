@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FeedEntry } from '@surau/core';
 import { ContentError, countLive, deleteItem, getItem, putItem, putProviderItem } from '../src/content/store.ts';
 import { openDb } from '../src/db.ts';
@@ -116,6 +116,14 @@ describe('provider write lock (store)', () => {
 });
 
 describe('provider write lock (sync)', () => {
+  // the stored revisions are stamped with the clock: a fixed clock before the ops' edit times (2026-12-01)
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-30T10:00:00.000Z'));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   const NOW = new Date('2026-12-31T10:00:00.000Z');
   const ctx = (dir: string): ApplyCtx => ({ surauId: 'sdm', now: NOW, origin: 'app', actor: 'user:u1', dataDir: dir });
   let n = 0;

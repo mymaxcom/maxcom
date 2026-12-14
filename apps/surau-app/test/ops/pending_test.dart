@@ -91,10 +91,10 @@ void main() {
       await openPending(tester);
       final a = find.byKey(_key('pending-card-$_boxA'));
       expect(find.descendant(of: a, matching: find.text('Surau Kampung Contoh')), findsOneWidget);
-      expect(find.descendant(of: a, matching: find.text('Kotak: KotakTV Ruang Solat')), findsOneWidget);
+      expect(find.descendant(of: a, matching: find.text('Box: KotakTV Ruang Solat')), findsOneWidget);
       expect(find.descendant(of: a, matching: find.text('Platform: Android')), findsOneWidget);
       expect(find.descendant(of: a, matching: find.text('Versi 2026.11.6')), findsOneWidget);
-      expect(find.descendant(of: a, matching: find.text('ID kotak 9f02-b7aa-1c4e-0d11')), findsOneWidget);
+      expect(find.descendant(of: a, matching: find.text('ID Box 9f02-b7aa-1c4e-0d11')), findsOneWidget);
       expect(find.descendant(of: a, matching: find.text('Mendaftar 30 minit lalu')), findsOneWidget);
       expect(find.byKey(_key('pending-held-$_boxA')), findsOneWidget);
       expect(find.byKey(_key('pending-held-$_boxB')), findsNothing);
@@ -109,10 +109,10 @@ void main() {
     testWidgets('shows the cloud\'s own message when the Worker cannot be reached', (tester) async {
       final h = await openCloud(tester, suraus: fleetWithJoinable());
       h.handlers['GET /api/fleet/pending'] = (r) async =>
-          jsonResponse(502, {'errors': ['MAXCOM tidak dapat menyemak pendaftaran kotak sekarang; cuba lagi'], 'code': 'worker_unreachable'});
+          jsonResponse(502, {'errors': ['MAXCOM tidak dapat menyemak pendaftaran Box sekarang; cuba lagi'], 'code': 'worker_unreachable'});
       h.router.go('/ops/pending');
       await settle(tester);
-      expect(find.text('MAXCOM tidak dapat menyemak pendaftaran kotak sekarang; cuba lagi'), findsOneWidget);
+      expect(find.text('MAXCOM tidak dapat menyemak pendaftaran Box sekarang; cuba lagi'), findsOneWidget);
       expect(find.byKey(_key('fleet-retry')), findsOneWidget);
     });
 
@@ -140,7 +140,7 @@ void main() {
       final req = seenAt(h, '/api/fleet/pending/$_boxA/approve').single;
       expect(bodyOfRequest(req), {'newSurau': true});
       expect(find.byKey(_key('approve-submit')), findsNothing);
-      expect(find.text('Kotak diluluskan. Surau baharu dicipta.'), findsOneWidget);
+      expect(find.text('Box diluluskan. Surau baharu dicipta.'), findsOneWidget);
     });
 
     testWidgets('an existing surau lists only suraus without a live box, and needs the name typed', (tester) async {
@@ -167,7 +167,7 @@ void main() {
       await expectLater(find.byWidget(h.app), matchesGoldenFile('ops_approve_existing_phone.png'));
       await tapKey(tester, 'approve-submit');
       expect(bodyOfRequest(seenAt(h, '/api/fleet/pending/$_boxB/approve').single), {'surauId': 'taman-contoh'});
-      expect(find.text('Kotak diluluskan ke surau sedia ada.'), findsOneWidget);
+      expect(find.text('Box diluluskan ke surau sedia ada.'), findsOneWidget);
     });
 
     testWidgets('picking another surau clears the typed name', (tester) async {
@@ -182,10 +182,10 @@ void main() {
     });
 
     const refusals = {
-      'surau_has_box': (409, 'Surau ini sudah ada kotak yang aktif. Batalkan kotak itu dahulu.'),
-      'foreign_surau': (409, 'Kotak ini milik surau lain dan tidak boleh dipindahkan.'),
+      'surau_has_box': (409, 'Surau ini sudah ada Box yang aktif. Batalkan Box itu dahulu.'),
+      'foreign_surau': (409, 'Box ini milik surau lain dan tidak boleh dipindahkan.'),
       'bad_code': (401, 'Kod tidak sah atau sudah tamat tempoh.'),
-      'worker_unreachable': (502, 'MAXCOM tidak dapat menyemak pendaftaran kotak sekarang. Cuba lagi.'),
+      'worker_unreachable': (502, 'MAXCOM tidak dapat menyemak pendaftaran Box sekarang. Cuba lagi.'),
     };
     for (final e in refusals.entries) {
       testWidgets('the cloud says ${e.key}: shown in BM, the sheet stays open', (tester) async {
@@ -236,7 +236,7 @@ void main() {
       h.handlers['GET /api/fleet/pending'] = (r) async => jsonResponse(200, {'pending': [pendingFixture()[1]]});
       await tapKey(tester, 'typed-confirm-submit');
       expect(seenAt(h, path), hasLength(1));
-      expect(find.text('Kotak ditolak'), findsOneWidget);
+      expect(find.text('Box ditolak'), findsOneWidget);
       expect(find.byKey(_key('pending-card-$_boxA')), findsNothing);
       expect(find.byKey(_key('pending-card-$_boxB')), findsOneWidget);
     });
@@ -255,7 +255,7 @@ void main() {
       await tester.enterText(find.byKey(_key('typed-confirm-field')), 'TOLAK');
       await tester.pump();
       await tapKey(tester, 'typed-confirm-submit');
-      expect(find.text('Kotak ini sudah dipautkan atau diluluskan; guna Batal kotak, bukan Tolak.'), findsOneWidget);
+      expect(find.text('Box ini sudah dipautkan atau diluluskan; guna Batal Box, bukan Tolak.'), findsOneWidget);
     });
 
     testWidgets('Worker unreachable shows the BM reason', (tester) async {
@@ -265,7 +265,7 @@ void main() {
       await tester.enterText(find.byKey(_key('typed-confirm-field')), 'TOLAK');
       await tester.pump();
       await tapKey(tester, 'typed-confirm-submit');
-      expect(find.text('MAXCOM tidak dapat menyemak pendaftaran kotak sekarang. Cuba lagi.'), findsOneWidget);
+      expect(find.text('MAXCOM tidak dapat menyemak pendaftaran Box sekarang. Cuba lagi.'), findsOneWidget);
     });
 
     testWidgets('Sokongan MAXCOM has no Tolak button', (tester) async {
@@ -300,7 +300,7 @@ void main() {
       await expectLater(find.byWidget(h.app), matchesGoldenFile('ops_revoke_phone.png'));
       await tapKey(tester, 'typed-confirm-submit');
       expect(seenAt(h, '/api/fleet/boxes/3c88e1d02a5f0000/revoke'), hasLength(1));
-      expect(find.text('Kotak dibatalkan'), findsOneWidget);
+      expect(find.text('Box dibatalkan'), findsOneWidget);
     });
 
     testWidgets('cancelling the typed sheet sends nothing', (tester) async {
@@ -315,10 +315,10 @@ void main() {
       h.handlers['POST /api/fleet/boxes/3c88e1d02a5f1111/unrevoke'] = (r) async => jsonResponse(200, {'surauId': 'lama-contoh'});
       await tapKey(tester, 'unrevoke-3c88e1d02a5f1111');
       expect(seenAt(h, '/api/fleet/boxes/3c88e1d02a5f1111/unrevoke'), isEmpty);
-      await tester.tap(find.text('Pulihkan kotak').last);
+      await tester.tap(find.text('Pulihkan Box').last);
       await settle(tester);
       expect(seenAt(h, '/api/fleet/boxes/3c88e1d02a5f1111/unrevoke'), hasLength(1));
-      expect(find.text('Kotak dipulihkan'), findsOneWidget);
+      expect(find.text('Box dipulihkan'), findsOneWidget);
     });
 
     testWidgets('a refused restore shows the BM reason', (tester) async {
@@ -326,9 +326,9 @@ void main() {
       h.handlers['POST /api/fleet/boxes/3c88e1d02a5f1111/unrevoke'] = (r) async =>
           jsonResponse(409, {'errors': ['x'], 'code': 'surau_has_box'});
       await tapKey(tester, 'unrevoke-3c88e1d02a5f1111');
-      await tester.tap(find.text('Pulihkan kotak').last);
+      await tester.tap(find.text('Pulihkan Box').last);
       await settle(tester);
-      expect(find.text('Surau ini sudah ada kotak yang aktif. Batalkan kotak itu dahulu.'), findsOneWidget);
+      expect(find.text('Surau ini sudah ada Box yang aktif. Batalkan Box itu dahulu.'), findsOneWidget);
     });
 
     testWidgets('Sokongan MAXCOM sees the boxes with no revoke or restore button', (tester) async {

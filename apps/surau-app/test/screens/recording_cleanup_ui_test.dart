@@ -113,7 +113,7 @@ void main() {
       expect(menu, findsOneWidget);
       await tester.tap(menu);
       await tester.pumpAndSettle();
-      for (final t in ['Padam serta merta', '3 hari', '7 hari', '30 hari']) {
+      for (final t in ['Padam serta-merta', '3 hari', '7 hari', '30 hari']) {
         expect(find.text(t), findsWidgets, reason: t);
       }
       await tester.tap(find.text('7 hari').last);

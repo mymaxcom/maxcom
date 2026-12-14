@@ -41,7 +41,7 @@ object FollowerTexts {
     /** The maintenance menu entry that takes this box out of the surau (visible only on a follower). */
     val UNLINK_ENTRY = Tri(
         "Tanggalkan dari surau",
-        "Remove from the surau",
+        "Remove from the musalla",
         "إزالة من المصلى",
     )
 }

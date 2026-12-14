@@ -35,6 +35,25 @@ void main() {
     await expectGoldens(tester, t.app, 'islamic');
   });
 
+  for (final version in <Object?>[null, 'unlisted']) {
+    testWidgets('text present with version $version: only the count, never a version word', (tester) async {
+      await pumpT9(
+        tester,
+        const IslamicScreen(pollInterval: Duration(seconds: 1)),
+        location: AppRoutes.islamic,
+        setup: (h) {
+          h.handlers['GET /api/islamic/status'] = (_) async => jsonResponse(200, {
+            ...t9IslamicStatus(),
+            'quran': {'present': true, 'version': version, 'fetchedAt': '2026-10-01T02:00:00.000Z', 'ayatCount': 6236},
+          });
+        },
+      );
+      expect(find.text('6236 ayat'), findsOneWidget);
+      expect(find.textContaining('versi'), findsNothing);
+      expect(find.textContaining('unlisted'), findsNothing);
+    });
+  }
+
   testWidgets('no text yet: Teks Al-Quran belum dimuat turun, then a job runs to Selesai', (
     tester,
   ) async {
@@ -159,6 +178,6 @@ void main() {
     expect(find.text('Teks Al-Quran tersedia'), findsOneWidget);
     expect(find.text('Muat turun semula dari QuranEnc'), findsNothing);
     expect(find.text('Muat turun dari EveryAyah ke dalam MAXCOM'), findsNothing);
-    expect(find.text('Hanya pentadbir boleh memuat turun kandungan.'), findsOneWidget);
+    expect(find.text('Hanya pentadbir yang boleh memuat turun kandungan.'), findsOneWidget);
   });
 }

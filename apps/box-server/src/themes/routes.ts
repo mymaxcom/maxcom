@@ -254,7 +254,7 @@ export function registerThemeRoutes(app: FastifyInstance, deps: ThemeRouteDeps):
       } catch (error) {
         if (error instanceof ThemeStoreError) {
           if (error.code === 'in_use') return reply.code(409).send({ code: 'in_use', errors: ['Tema ini sedang digunakan. Pilih tema lain dahulu.'] });
-          if (error.code === 'built_in') return reply.code(400).send({ code: 'built_in', errors: ['Tema bawaan MAXCOM tidak boleh dipadam.'] });
+          if (error.code === 'built_in') return reply.code(400).send({ code: 'built_in', errors: ['Tema terbina dalam MAXCOM tidak boleh dipadam.'] });
           return reply.code(404).send({ code: 'not_found', errors: ['not found'] });
         }
         throw error;

@@ -16,6 +16,7 @@ vi.mock('../src/data/boxState.ts', async (orig) => ({
 }));
 
 import { App } from '../src/app.tsx';
+import { altText, findByAltText } from './mxHelpers.ts';
 
 function show(box: BoxStateView) {
   holder.box = box;
@@ -36,7 +37,7 @@ describe('Recovery screen, no active Pentadbir', () => {
     expect(r.container.querySelector('.stage')!.getAttribute('data-phase')).toBe('recovery');
     expect(r.container.querySelector('.pbar')).toBeTruthy();
     expect(r.container.querySelector('[data-role="clock"]')).toBeTruthy();
-    expect(r.getByText('Surau ini perlukan Pentadbir baharu')).toBeTruthy();
+    expect(r.getByText('Surau ini memerlukan Pentadbir baharu')).toBeTruthy();
     expect(r.getByText('Mod pemulihan')).toBeTruthy();
     expect(r.getByTestId('qr')).toBeTruthy();
     expect(r.getByText('Kod pemulihan, sekali guna')).toBeTruthy();
@@ -65,7 +66,7 @@ describe('Recovery screen, no active Pentadbir', () => {
     const r = show(noAdmin({ qr: undefined }));
     expect(r.queryByTestId('qr')).toBeNull();
     expect(r.container.querySelector('.qrcard')).toBeNull();
-    expect(r.queryByText('Surau ini perlukan Pentadbir baharu')).toBeNull();
+    expect(r.queryByText('Surau ini memerlukan Pentadbir baharu')).toBeNull();
     expect(r.container.querySelector('.stage')!.getAttribute('data-phase')).not.toBe('recovery');
     expect(r.container.querySelector('[data-screen="recovery"]')).toBeNull();
   });
@@ -73,7 +74,7 @@ describe('Recovery screen, no active Pentadbir', () => {
   it('the loopback kiosk, given the QR, shows the recovery screen', () => {
     const r = show(noAdmin());
     expect(r.container.querySelector('.stage')!.getAttribute('data-phase')).toBe('recovery');
-    expect(r.getByText('Surau ini perlukan Pentadbir baharu')).toBeTruthy();
+    expect(r.getByText('Surau ini memerlukan Pentadbir baharu')).toBeTruthy();
   });
 });
 
@@ -82,7 +83,7 @@ describe('Recovery screen, a box with no recovery code (upgraded)', () => {
     const r = show(noAdmin({ qr: undefined, recoveryCodeSet: false }));
     expect(r.queryByTestId('qr')).toBeNull();
     expect(r.container.querySelector('.qrcard')).toBeNull();
-    expect(r.getByText('Tiada kod pemulihan dibuat untuk MAXCOM ini.')).toBeTruthy();
+    expect(findByAltText(r.container, 'Tiada kod pemulihan dibuat untuk MAXCOM ini.')).not.toBeNull();
     expect(r.getByText('Sila hubungi pemasang MAXCOM anda.')).toBeTruthy();
     expect(r.container.textContent).not.toMatch(/[Ii]mbas kod/);
     expect(r.container.querySelector('.pbar')).toBeTruthy();
@@ -96,7 +97,7 @@ describe('Recovery screen, a box with no recovery code (upgraded)', () => {
   it('a box with a code keeps the steps and the QR', () => {
     const r = show(noAdmin({ recoveryCodeSet: true }));
     expect(r.getByTestId('qr')).toBeTruthy();
-    expect(r.queryByText('Tiada kod pemulihan dibuat untuk MAXCOM ini.')).toBeNull();
+    expect(findByAltText(r.container, 'Tiada kod pemulihan dibuat untuk MAXCOM ini.')).toBeNull();
     expect(r.getByText(/kod pemulihan yang ditulis di atas kertas/)).toBeTruthy();
   });
 });

@@ -128,6 +128,30 @@ void main() {
     createdAt: DateTime.utc(2026, 11, 23),
   );
 
+  test('enqueue carries the notification texts of the language the app shows now; none set sends none', () async {
+    UploadAuth auth() => UploadAuth(
+          api: _NoApi(),
+          base: Uri.parse('https://192.0.2.10'),
+          token: 't',
+          caDer: Uint8List.fromList([1]),
+        );
+    await runner.start(job(), auth());
+    expect((calls.singleWhere((c) => c.method == 'enqueue').arguments as Map).keys, ['job']);
+    calls.clear();
+    var lang = 'en';
+    runner.notificationTexts = () => {'uploadCancel': 'cancel-$lang', 'uploadPart': 'p {i} {n} {pct}'};
+    await runner.start(job(), auth());
+    var args = (calls.singleWhere((c) => c.method == 'enqueue').arguments as Map).cast<String, Object?>();
+    expect(args.keys, ['job', 'notificationTexts']);
+    expect((args['notificationTexts'] as Map)['uploadCancel'], 'cancel-en');
+    // the language changed while a job runs: the next enqueue (the same job again) carries the new words
+    calls.clear();
+    lang = 'ar';
+    await runner.start(job(), auth());
+    args = (calls.singleWhere((c) => c.method == 'enqueue').arguments as Map).cast<String, Object?>();
+    expect((args['notificationTexts'] as Map)['uploadCancel'], 'cancel-ar');
+  });
+
   test('U7: start hands the worker the job with its Google address and nothing of the session', () async {
     await runner.start(
       job(),

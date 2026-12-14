@@ -122,6 +122,10 @@ class HadisStatus {
   final int updates;
 
   bool get catalogEmpty => entries == 0;
+
+  /// Browse, search and add are answered from the box's own catalog, so they
+  /// work when the box has no internet as long as that catalog is filled.
+  bool get canBrowse => online || !catalogEmpty;
 }
 
 class HeCategory {
@@ -277,6 +281,7 @@ class HadisUpdate {
     required this.foundAt,
     required this.changed,
     this.previewMs,
+    this.gone = false,
   });
 
   factory HadisUpdate.fromJson(Map<String, dynamic> j) => HadisUpdate(
@@ -285,6 +290,7 @@ class HadisUpdate {
     foundAt: _str(j['foundAt']),
     changed: [for (final c in _list(j['changed'])) _str(c)],
     previewMs: _strOrNull(_map(j['preview'])['textMs']),
+    gone: j['gone'] == true,
   );
 
   final String itemId;
@@ -294,6 +300,9 @@ class HadisUpdate {
   /// Which parts changed: `textMs`, `textAr`, `title`, `intro`, `attribution`, `grade`.
   final List<String> changed;
   final String? previewMs;
+
+  /// HadeethEnc no longer serves this hadis (not a changed text).
+  final bool gone;
 }
 
 /// A hadis saved on MAXCOM, as the content list serves it. [raw] is the whole
@@ -359,6 +368,7 @@ enum AddFailure {
   tooLong,
   limitReached,
   sourceUnavailable,
+  sourceGone,
   forbidden,
   other,
 }
@@ -435,6 +445,7 @@ class HadisRepository {
         (400, 'grade_blocked') => AddFailure.gradeBlocked,
         (400, 'too_long') || (400, 'field_too_long') => AddFailure.tooLong,
         (409, 'limit_reached') => AddFailure.limitReached,
+        (404, 'source_gone') => AddFailure.sourceGone,
         (503, _) || (502, _) => AddFailure.sourceUnavailable,
         (403, _) => AddFailure.forbidden,
         _ => AddFailure.other,

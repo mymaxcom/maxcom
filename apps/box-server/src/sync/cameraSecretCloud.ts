@@ -29,7 +29,16 @@ import { cameraBackupOf } from '../live/camera.ts';
  *    (`scrubCameraSecrets`). A replaced box restores the address and user name and asks for the password again.
  */
 
+/** The one-path row of the saved camera (`sourceSecretCloud.ts`), kept in step by the old camera routes. */
+export interface CameraMirror {
+  put(surauId: string, boxId: string, rec: CameraSecretRecord): void;
+  remove(surauId: string): void;
+  /** The camera as the old backup says it, from the one row; null when none. */
+  read(surauId: string): CameraSecretRecord | null;
+}
+
 export interface CameraSecretCloudDeps {
+  mirror?: CameraMirror | undefined;
   /** The routes exist on both roles (one route table) but answer 404 on a box. */
   role: 'box' | 'cloud';
   db: DatabaseSync;
@@ -204,10 +213,24 @@ export function registerCameraSecretCloudRoutes(app: FastifyInstance, deps: Came
     const record = cleanCameraRecord(request.body);
     if (record === null) return reply.code(400).send({ errors: [MSG.badRequest], code: 'invalid' });
     const sealed = sealSecret(key, JSON.stringify({ surauId, ...record }));
-    db.prepare(
-      'INSERT INTO camera_secrets (surau_id, sealed, box_id, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(surau_id) DO UPDATE SET sealed = excluded.sealed, box_id = excluded.box_id, updated_at = excluded.updated_at',
-    ).run(surauId, sealed, site.boxId, now().toISOString());
-    audit(surauId, site.boxId, 'put');
+    // the row and its mirror on the one path are written together: a failed mirror leaves neither
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      db.prepare(
+        'INSERT INTO camera_secrets (surau_id, sealed, box_id, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(surau_id) DO UPDATE SET sealed = excluded.sealed, box_id = excluded.box_id, updated_at = excluded.updated_at',
+      ).run(surauId, sealed, site.boxId, now().toISOString());
+      deps.mirror?.put(surauId, site.boxId, record);
+      audit(surauId, site.boxId, 'put');
+      db.exec('COMMIT');
+    } catch {
+      try {
+        db.exec('ROLLBACK');
+      } catch {
+        /* nothing open */
+      }
+      // a fixed reason, never a record
+      return reply.code(500).send({ errors: [MSG.unavailable], code: 'unavailable' });
+    }
     return reply.send({ stored: true });
   });
 
@@ -220,7 +243,11 @@ export function registerCameraSecretCloudRoutes(app: FastifyInstance, deps: Came
     const hit = reads.hit(`${surauId}:${site.boxId}`);
     if (!hit.ok) return tooMany(reply, hit.retryAfterSec);
     const row = db.prepare('SELECT sealed FROM camera_secrets WHERE surau_id = ?').get(surauId);
-    if (row === undefined) return reply.code(404).send({ errors: [MSG.none], code: 'none' });
+    if (row === undefined) {
+      // only the one-path row exists (a box on the merged path wrote it): the old route answers from it
+      const one = deps.mirror?.read(surauId) ?? null;
+      return one === null ? reply.code(404).send({ errors: [MSG.none], code: 'none' }) : reply.send(one);
+    }
     try {
       const j = JSON.parse(openSecret(key, String(row.sealed))) as Record<string, unknown>;
       // the row must belong to this surau (a row copied under another surau id does not open)
@@ -242,8 +269,21 @@ export function registerCameraSecretCloudRoutes(app: FastifyInstance, deps: Came
     if (site === null) return reply;
     const hit = writes.hit(`${surauId}:${site.boxId}`);
     if (!hit.ok) return tooMany(reply, hit.retryAfterSec);
-    const r = db.prepare('DELETE FROM camera_secrets WHERE surau_id = ?').run(surauId);
-    if (Number(r.changes) > 0) audit(surauId, site.boxId, 'delete');
+    let r: { changes: number | bigint };
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      r = db.prepare('DELETE FROM camera_secrets WHERE surau_id = ?').run(surauId);
+      deps.mirror?.remove(surauId);
+      if (Number(r.changes) > 0) audit(surauId, site.boxId, 'delete');
+      db.exec('COMMIT');
+    } catch {
+      try {
+        db.exec('ROLLBACK');
+      } catch {
+        /* nothing open */
+      }
+      return reply.code(500).send({ errors: [MSG.unavailable], code: 'unavailable' });
+    }
     return reply.send({ removed: Number(r.changes) > 0 });
   });
 }

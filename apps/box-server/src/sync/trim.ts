@@ -32,7 +32,8 @@ export interface TrimResult {
 
 /**
  * Delete change_log rows older than the retention window (`retentionDays`), except:
- *  - the latest row of every entity (current data keeps its last change), unless that row is a deletion
+ *  - finance rows, which are the only copy of who viewed, reported, closed and which entries came late;
+ *  - the latest row of every entity of each surau (current data keeps its last change), unless that row is a deletion
  *    older than the same window (the snapshot no longer lists it);
  *  - on a box, every row it has not yet pushed (`origin` local or app, the two the agent pushes, above `last_push_seq`).
  * `sync_state.log_floor` becomes the highest id removed: a client whose cursor is below it may have missed a
@@ -49,8 +50,9 @@ export function trimChangeLog(db: DatabaseSync, role: 'box' | 'cloud', now: Date
         `SELECT c.id FROM change_log c
           WHERE c.at < ?
             AND NOT (? = 'box' AND c.origin IN ('local', 'app') AND c.id > ?)
+            AND c.entity NOT LIKE 'finance:%'
             AND (
-              c.id <> (SELECT MAX(m.id) FROM change_log m WHERE m.entity = c.entity AND m.entity_id IS c.entity_id)
+              c.id <> (SELECT MAX(m.id) FROM change_log m WHERE m.surau_id IS c.surau_id AND m.entity = c.entity AND m.entity_id IS c.entity_id)
               OR (c.after_json IS NULL AND c.at < ?)
             )`,
       )

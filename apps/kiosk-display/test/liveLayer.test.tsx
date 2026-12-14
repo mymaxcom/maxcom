@@ -98,7 +98,8 @@ describe('the live screen (the live takes priority)', () => {
     const video = r.getByTestId('live-video') as HTMLVideoElement;
     expect(video.tagName).toBe('VIDEO');
     const strip = r.getByTestId('live-strip');
-    expect(strip.textContent).toContain('SIARAN LANGSUNG');
+    expect(strip.textContent).toContain('LIVE');
+    expect(strip.textContent).not.toContain('SIARAN LANGSUNG');
     expect(strip.textContent).toContain('Kuliah Maghrib');
     expect(strip.textContent).toContain('Ustaz Ahmad Fauzi');
     act(() => {
@@ -156,7 +157,7 @@ describe('the live screen (the live takes priority)', () => {
     expect(layer.getAttribute('data-playing')).toBe('true');
     expect(stageOf(r).getAttribute('data-live')).toBe('clear');
     expect(r.container.querySelector('.screen--live')!.getAttribute('data-playing')).toBe('true');
-    expect(r.getByTestId('live-strip').textContent).not.toContain('Siaran langsung sedang berjalan');
+    expect(r.getByTestId('live-strip').textContent).not.toContain('Bersiaran');
   });
 
   describe('frames stop and resume', () => {
@@ -182,6 +183,29 @@ describe('the live screen (the live takes priority)', () => {
       expect(stageOf(r).getAttribute('data-live')).toBe('none');
       expect(r.container.querySelector('[data-testid="live-lost"]')).toBeNull();
       expect(whep.open).toHaveBeenCalledTimes(1);
+    });
+    it('M13: a hold with the Box gone is capped: 11 minutes after the last frame the live screen goes, whatever the last event said', () => {
+      const r = render(<App />);
+      const video = r.getByTestId('live-video');
+      act(() => {
+        fireEvent(video, new Event('playing'));
+      });
+      holder.live = { ...ON_AIR, waiting: true };
+      r.rerender(<App />);
+      act(() => {
+        vi.advanceTimersByTime(10 * 60_000 + 30_000);
+      });
+      expect(stageOf(r).getAttribute('data-live')).toBe('clear');
+      act(() => {
+        vi.advanceTimersByTime(60_000);
+      });
+      expect(stageOf(r).getAttribute('data-live')).toBe('none');
+      expect(r.container.querySelector('[data-testid="live-lost"]')).toBeNull();
+      // a frame that arrives later brings the picture back
+      act(() => {
+        fireEvent(video, new Event('playing'));
+      });
+      expect(stageOf(r).getAttribute('data-live')).toBe('clear');
     });
     it('waiting without a picture that was ever on air does not take the screen', () => {
       holder.live = { ...ON_AIR, waiting: true };
@@ -256,8 +280,8 @@ describe('preview mode', () => {
     const r = renderLive(<App />);
     expect(r.queryByTestId('live-video')).toBeNull();
     const strip = r.getByTestId('live-strip');
-    expect(strip.textContent).toContain('SIARAN LANGSUNG');
-    expect(strip.textContent).toContain('Siaran langsung sedang berjalan');
+    expect(strip.textContent).toContain('LIVE');
+    expect(strip.textContent).toContain('Bersiaran');
     expect(r.getByTestId('live-waiting')).toBeTruthy();
     expect(whep.open).not.toHaveBeenCalled();
   });
@@ -338,7 +362,7 @@ describe('A6/A7: held frame through a drop, and the too-many-viewers message', (
     act(() => stateOf()('toomany'));
     act(() => stateOf()('retrying'));
     const note = r.getByTestId('live-toomany');
-    expect(note.textContent).toBe('Terlalu banyak TV sedang menonton siaran langsung. TV ini akan cuba lagi sebentar lagi.');
+    expect(note.textContent).toBe('Terlalu banyak TV sedang menonton siaran langsung. TV ini akan mencuba semula sebentar lagi.');
     expect(note.getAttribute('role')).toBe('status');
     expect(stageOf(r).getAttribute('data-live')).toBe('none');
     act(() => stateOf()('playing'));
@@ -347,6 +371,26 @@ describe('A6/A7: held frame through a drop, and the too-many-viewers message', (
     });
     expect(r.container.querySelector('[data-testid="live-toomany"]')).toBeNull();
     expect(stageOf(r).getAttribute('data-live')).toBe('clear');
+  });
+});
+
+describe('M14: the too-many-viewers note', () => {
+  const stateOf = () => (whep.open.mock.calls.at(-1)![1] as { onState: (s: string) => void }).onState;
+  it('sits clear of the prayer bar and is centred by physical left, also on an Arabic TV', () => {
+    for (const lang of ['ms', 'ar']) {
+      holder.view = makeView('2026-11-05', '15:50', { settings: { ...LIVE_SETTINGS, language: { enabled: true, lang } } as never });
+      const r = render(<App />);
+      act(() => stateOf()('toomany'));
+      act(() => stateOf()('retrying'));
+      const note = r.getByTestId('live-toomany') as HTMLElement;
+      expect(note.getAttribute('dir')).toBe(lang === 'ar' ? 'rtl' : 'ltr');
+      expect(note.style.left).toBe('50%');
+      expect(note.style.insetInlineStart).toBe('');
+      expect(note.style.transform).toBe('translateX(-50%)');
+      // the prayer bar is 5.4rem tall and 2.1rem from the edge (rem = 1vw): the note starts above it, ticker included
+      expect(note.style.bottom).toBe('14rem');
+      cleanup();
+    }
   });
 });
 

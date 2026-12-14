@@ -186,7 +186,7 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.text('Bandingkan dengan cetakan pentadbir sebelum teruskan.'),
+        find.text('Bandingkan dengan cetakan pentadbir sebelum meneruskan.'),
         findsOneWidget,
       );
     },
@@ -299,7 +299,7 @@ void main() {
     await pasteAndContinue(tester, 'surau1:abc');
     expect(find.text(SMs().ra5CodeInvalid), findsOneWidget);
     expect(find.byType(TextField), findsOneWidget);
-    expect(find.text('Perlukan bantuan?'), findsNothing);
+    expect(find.text('Perlu bantuan?'), findsNothing);
   });
 
   testWidgets('an expired invitation names the helper from the payload', (
@@ -406,7 +406,7 @@ void main() {
       GoldenSize.phone,
     );
     expect(
-      find.text('Guna PIN yang sama seperti di peranti anda yang lain'),
+      find.text('Gunakan PIN yang sama seperti di peranti anda yang lain'),
       findsOneWidget,
     );
     expect(find.text('Saya sudah ada PIN'), findsNothing);
@@ -463,7 +463,7 @@ void main() {
     await tester.enterText(find.byType(TextField).at(0), 'Telefon Ali');
     await tapEnrol(tester);
     expect(box.bodyOf('/api/enrol/complete').containsKey('pin'), isFalse);
-    expect(find.text('Lain kali, buka aplikasi ini dan ia terbuka terus tanpa PIN.'), findsOneWidget);
+    expect(find.text('Lain kali, aplikasi ini terus terbuka tanpa PIN.'), findsOneWidget);
     expect(got, isNull);
     expect((await store.load())?.appLock, isFalse);
   });
@@ -643,7 +643,7 @@ void main() {
       );
       expect(find.text('Imbas kod QR'), findsNothing);
       expect(
-        find.text('Perlukan bantuan?'),
+        find.text('Perlu bantuan?'),
         findsNothing,
         reason: 'no contact known yet',
       );
@@ -768,7 +768,7 @@ void main() {
         FocusManager.instance.primaryFocus?.unfocus();
         await tester.pumpAndSettle();
         expect(
-          find.text('Guna PIN yang sama seperti di peranti anda yang lain'),
+          find.text('Gunakan PIN yang sama seperti di peranti anda yang lain'),
           findsOneWidget,
         );
         await expectLater(

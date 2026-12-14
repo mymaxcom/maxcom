@@ -40,6 +40,7 @@ export function makeView(date: string, hhmm: string, opts: ViewOpts = {}): Kiosk
     state,
     settings,
     hijri,
+    tarawihMonth: hijriMonth,
     stale: opts.stale ?? false,
     now,
     tz,

@@ -26,6 +26,7 @@ import type { LinkJournal } from './journal.ts';
  *   secret/youtube-state.json              the YouTube live state
  *   live/youtube-open.json                 the open YouTube broadcast record
  *   secret/live-camera.json                the camera record
+ *   secret/live-sources.json               the list of saved video sources (and, beside it, a kept copy of a damaged list)
  *
  * STAYS (never moved, never deleted by this code):
  *
@@ -66,6 +67,8 @@ export const STORE_ITEMS: readonly StoreItem[] = [
   { rel: 'secret/youtube-state.json', kind: 'file', group: 'secret', secret: 'youtube' },
   { rel: 'live/youtube-open.json', kind: 'file', group: 'secret', secret: 'youtube' },
   { rel: 'secret/live-camera.json', kind: 'file', group: 'secret', secret: 'camera' },
+  { rel: 'secret/live-sources.json', kind: 'file', group: 'secret', secret: 'camera' },
+  { rel: 'secret/live-sources.damaged.json', kind: 'file', group: 'secret', secret: 'camera' },
 ];
 
 /** A file larger than this is listed in the manifest with `sha256: null`: start-up on a T95 must not wait minutes. */

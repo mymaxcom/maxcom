@@ -61,12 +61,12 @@ export const STARTER_CSS = `/* MAXCOM theme file, contract 1.
 
 /** The `defaults` of a built-in theme, from the kiosk build's copy of its theme.json. */
 function builtInDefaults(deps: DownloadDeps, id: KioskTemplateId): Partial<ThemeStyleEntry> {
-  if (deps.staticDir === null) throw new DownloadError(500, ['Fail tema bawaan tidak tersedia pada kotak ini.']);
+  if (deps.staticDir === null) throw new DownloadError(500, ['Fail tema terbina dalam tidak tersedia pada Box ini.']);
   try {
     const raw: unknown = JSON.parse(readFileSync(join(deps.staticDir, 'builtin-themes', id, 'theme.json'), 'utf8'));
     return isPlain(raw) && isPlain(raw.defaults) ? (JSON.parse(JSON.stringify(raw.defaults)) as Partial<ThemeStyleEntry>) : {};
   } catch {
-    throw new DownloadError(500, ['Fail tema bawaan tidak tersedia pada kotak ini.']);
+    throw new DownloadError(500, ['Fail tema terbina dalam tidak tersedia pada Box ini.']);
   }
 }
 
@@ -135,7 +135,7 @@ export function buildDownload(deps: DownloadDeps, name: string, opts: { bake: bo
       throw new DownloadError(400, ['Nama fail tema tidak sah. Guna huruf kecil, nombor dan sempang (paling panjang 32 aksara).']);
     }
     if (isReservedName(as)) {
-      throw new DownloadError(400, [`Nama tema ${as} dikhaskan untuk tema bawaan MAXCOM. Pilih nama lain.`]);
+      throw new DownloadError(400, [`Nama tema ${as} dikhaskan untuk tema terbina dalam MAXCOM. Pilih nama lain.`]);
     }
     const { defaults, images } = bake(deps, builtInDefaults(deps, name), opts.bake ? own : undefined);
     const files: PackFiles = { manifest: { name: as, title: '', version: 1, contract: 1, base: name, defaults }, css: new Map([['theme.css', STARTER_CSS]]), images: new Map(), fileCount: 0, bytes: 0 };

@@ -16,14 +16,12 @@ import '../../app/theme.dart';
 import '../../box/box_client.dart' show BoxUnreachable;
 import '../../content/kinds.dart' show dateWords;
 import '../../l10n/generated/s.dart';
-import '../../screens/widgets/pieces.dart' show ErrorLine, PeopleTab, PeopleTabs, RowsCard, SectionLabel, StateChip, confirmDialog, toast;
+import '../../screens/widgets/pieces.dart' show ErrorLine, PeopleTab, PeopleTabs, RowsCard, SectionLabel, StateChip, toast;
 import '../common/ltr.dart';
 import '../common/time_words.dart' show whenWords;
 import '../labels.dart' show appLangOf;
-import '../link/link_api.dart' show LinkRefusal;
+import '../link/link_backup_sheet.dart' show showBackupSheet;
 import '../link/link_backup_view.dart';
-import '../link/link_controller.dart' show linkApiProvider;
-import '../link/link_text.dart' show linkCodeText;
 import '../link/link_widgets.dart';
 import '../unlink/unlink_screen.dart' show UnlinkKeptLine;
 import 'screens_data.dart';
@@ -67,28 +65,24 @@ class _ScreensListScreenState extends ConsumerState<ScreensListScreen> {
     super.dispose();
   }
 
+  /// "Tanggalkan": the sheet of the backup actions (a typed word, and the PIN when the app lock is on); the box wants
+  /// the PIN typed now and `confirm: true`, and says `pin_required`, `wrong_pin`, `locked`, `linking`, 429 or
+  /// `confirm_required` in words under the fields.
   Future<void> _remove(ScreenRowData row, String shown) async {
     final s = S.of(context);
-    final ok = await confirmDialog(
+    await showBackupSheet(
       context,
       title: s.tvsRemoveTitle(shown),
       body: row.stale ? s.tvsRemoveStaleBody : s.tvsRemoveBody,
-      confirm: s.tvsRemove,
-      destructive: true,
+      word: s.backupWordDrop,
+      action: s.tvsRemove,
+      needsPin: ref.read(appLockProvider),
+      submit: (pin) async {
+        final code = await runBackupCall(ref, (api, p) => api.removeBox(row.id, pin: p), pin);
+        if (code == null && mounted) toast(context, S.of(context).tvsRemovedToast(shown));
+        return code;
+      },
     );
-    if (!ok || !mounted) return;
-    final api = ref.read(linkApiProvider);
-    if (api == null) return;
-    try {
-      await api.removeBox(row.id);
-      if (!mounted) return;
-      ref.invalidate(screensDataProvider);
-      toast(context, S.of(context).tvsRemovedToast(shown));
-    } on LinkRefusal catch (e) {
-      if (mounted) toast(context, linkCodeText(S.of(context), e.code));
-    } on BoxUnreachable {
-      if (mounted) toast(context, S.of(context).errorBoxUnreachable);
-    }
   }
 
   @override

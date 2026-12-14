@@ -20,6 +20,7 @@ import '../../app/deps.dart';
 import '../../app/providers.dart';
 import '../../box/box_client.dart';
 import '../../l10n/generated/s.dart';
+import '../../l10n/notification_texts.dart';
 import '../../l10n/s_lookup.dart';
 import '../common/error_text.dart' show errorText;
 import '../shell/box_gateway.dart';
@@ -27,10 +28,14 @@ import '../shell/live_camera_gateway.dart';
 import '../../sync/sync_providers.dart' show syncEngineProvider;
 import '../common/surau_logo.dart' show surauLogoProvider;
 import 'live_destinations.dart';
+import 'live_next.dart';
+import 'live_notice.dart' show isLinkOfBroadcasts, liveVideoIdOf;
 import 'lost_card.dart';
 import 'publisher.dart';
 import 'recordings_store.dart';
 import 'web_publisher.dart';
+import '../upload/cleanup_providers.dart' show cleanupSettingsProvider, recordingCleanupProvider, sessionFilesProvider;
+import '../upload/join_providers.dart' show androidRecordingJoinerProvider;
 
 // ---- the box's side ----
 
@@ -102,6 +107,18 @@ class _Keep {
   const _Keep();
 }
 
+/// What a change of the main picture came to (`POST /api/live/picture`, 2026.12.1): taken, or refused with the box's
+/// `code` (`source_not_found`, `camera_off`, `camera_not_set`, `camera_test_busy`, `camera_h265`, `audio_unsupported`,
+/// `pip_unavailable`, `mediamtx_down`, `not_owner`, `no_session`...) and its own sentence in [message].
+class PictureChange {
+  const PictureChange.ok() : ok = true, code = null, message = null;
+  const PictureChange.refused(this.code, [this.message]) : ok = false;
+
+  final bool ok;
+  final String? code;
+  final String? message;
+}
+
 const _keep = _Keep();
 
 /// What the box says about the live (`GET /api/live/status`) plus what the
@@ -122,6 +139,7 @@ class LiveBoxStatus {
     this.youtubeLeg,
     this.ingestReady,
     this.stopping = false,
+    this.publisherLate = false,
     this.warnings = const {},
     this.audio = const [],
     this.otherLive,
@@ -152,7 +170,31 @@ class LiveBoxStatus {
     this.relayBehindSeconds,
     this.relayQuality,
     this.relayRestarts = 0,
+    this.picture,
+    this.phase,
+    this.parts,
+    this.headline,
+    this.nextLive,
+    this.audioMeasure,
   });
+
+  /// The status model of the box (2026.12.1, package N1): the phase of the live, the state of each part, the one most
+  /// important warning code and the surau's choices for its next live. All null on a box that does not send them, and the
+  /// screen then behaves as before (every warning its own banner, the choices kept on this phone).
+  final String? phase;
+  final LivePartsDto? parts;
+  final String? headline;
+  final LiveNextLiveDto? nextLive;
+
+  /// The Box measures the sound delay (`audioMeasure.state` of the status; null on a Box without the route).
+  final String? audioMeasure;
+
+  /// The box sends the status model (`phase`): the live screen shows one message for the warnings, not one banner each.
+  bool get hasStatusModel => phase != null;
+
+  /// The pictures of the running live as the box says (2026.12.1: `main`, and the facts of two pictures); null on a box
+  /// that does not say, and while no live runs.
+  final LivePictureDto? picture;
 
   /// Seconds the YouTube leg is behind real time (build 6); null while the box does not say.
   final int? relayBehindSeconds;
@@ -213,6 +255,10 @@ class LiveBoxStatus {
 
   /// The "camera in use" flags of the box: which camera a live holds, for which device, since when.
   final List<LiveCameraUseDto> cameraUse;
+
+  /// A live holds the camera as far as this status knows: one of this device, one of another device, or a camera flagged
+  /// in use. The camera settings then grey "Semak semula" and "Rehatkan" at once (the box refuses both during a live).
+  bool get holdsCamera => sessionId != null || otherLive != null || cameraUse.isNotEmpty;
 
   /// Gap seconds and YouTube broadcasts of the running live, as the box records them (D1, D2).
   final int gapSeconds;
@@ -289,6 +335,10 @@ class LiveBoxStatus {
   /// no poll that overlaps it can mark the box unreachable.
   final bool stopping;
 
+  /// The box has the stop, but the phone's own publisher is still finishing (its recording) past the wait the screen
+  /// gives it: the screen is out of "Menghentikan siaran", and what reads the recording waits for the end.
+  final bool publisherLate;
+
   /// The media warnings the box reports ([mediaPortsBlocked], [noVideoFromDevice]);
   /// codes this app does not know are dropped.
   final Set<String> warnings;
@@ -346,6 +396,18 @@ class LiveBoxStatus {
   /// The box microphone drops frames (`box_mic_drops`, build 6).
   bool get boxMicDrops => warnings.contains(boxMicDropsWarning);
 
+  /// The TV sound could not be brought back (`tv_sound_failed`, 2026.12.1).
+  bool get tvSoundFailed => warnings.contains(tvSoundFailedWarning);
+
+  /// The box stopped re-encoding for YouTube and copies the picture now (`reencode_stepped_down`, 2026.12.1).
+  bool get reencodeSteppedDown => warnings.contains(reencodeSteppedDownWarning);
+
+  /// The small picture is lost and the live goes on with the main one (`small_lost`, 2026.12.1).
+  bool get smallLost => warnings.contains(smallLostWarning);
+
+  /// Two pictures were given up and the live carries on with one (`pip_stepped_down`, 2026.12.1).
+  bool get pipSteppedDown => warnings.contains(pipSteppedDownWarning);
+
   /// The YouTube leg is 4 s or more behind (`upload_behind`, build 6).
   bool get uploadBehind => warnings.contains(uploadBehindWarning);
 
@@ -370,6 +432,7 @@ class LiveBoxStatus {
     Object? youtubeLeg = _keep,
     Object? ingestReady = _keep,
     bool? stopping,
+    bool? publisherLate,
     Set<String>? warnings,
     List<LiveAudioSourceDto>? audio,
     Object? otherLive = _keep,
@@ -400,7 +463,19 @@ class LiveBoxStatus {
     Object? relayBehindSeconds = _keep,
     Object? relayQuality = _keep,
     int? relayRestarts,
+    Object? picture = _keep,
+    Object? phase = _keep,
+    Object? parts = _keep,
+    Object? headline = _keep,
+    Object? nextLive = _keep,
+    Object? audioMeasure = _keep,
   }) => LiveBoxStatus(
+    audioMeasure: identical(audioMeasure, _keep) ? this.audioMeasure : audioMeasure as String?,
+    phase: identical(phase, _keep) ? this.phase : phase as String?,
+    parts: identical(parts, _keep) ? this.parts : parts as LivePartsDto?,
+    headline: identical(headline, _keep) ? this.headline : headline as String?,
+    nextLive: identical(nextLive, _keep) ? this.nextLive : nextLive as LiveNextLiveDto?,
+    picture: identical(picture, _keep) ? this.picture : picture as LivePictureDto?,
     relayBehindSeconds: identical(relayBehindSeconds, _keep) ? this.relayBehindSeconds : relayBehindSeconds as int?,
     relayQuality: identical(relayQuality, _keep) ? this.relayQuality : relayQuality as String?,
     relayRestarts: relayRestarts ?? this.relayRestarts,
@@ -448,6 +523,7 @@ class LiveBoxStatus {
         ? this.ingestReady
         : ingestReady as bool?,
     stopping: stopping ?? this.stopping,
+    publisherLate: publisherLate ?? this.publisherLate,
     warnings: warnings ?? this.warnings,
     audio: audio ?? this.audio,
     otherLive: identical(otherLive, _keep) ? this.otherLive : otherLive as OtherLive?,
@@ -555,6 +631,26 @@ class OtherLive {
   final String? video;
 }
 
+/// A picture status whose refs have no name takes it from [prev] (the status before): after a swap the small picture keeps
+/// its name until the next status says it itself.
+LivePictureDto? pictureKeepingNames(LivePictureDto? next, LivePictureDto? prev) {
+  if (next == null || prev == null) return next;
+  final names = {prev.main.ref: prev.main.name, if (prev.small != null) prev.small!.ref: prev.small!.name};
+  LivePictureRefDto? fill(LivePictureRefDto? r) => r == null || r.name.isNotEmpty || (names[r.ref] ?? '').isEmpty
+      ? r
+      : LivePictureRefDto(ref: r.ref, name: names[r.ref]!, state: r.state);
+  return LivePictureDto(
+    main: fill(next.main)!,
+    small: fill(next.small),
+    corner: next.corner,
+    show: next.show,
+    canPip: next.canPip,
+    pipReason: next.pipReason,
+    preview: next.preview,
+    phoneTrack: next.phoneTrack,
+  );
+}
+
 /// The box's firewall rules for the media ports are missing or wrong.
 const mediaPortsBlocked = 'media_ports_blocked';
 
@@ -598,6 +694,19 @@ const uploadBehindWarning = 'upload_behind';
 /// The YouTube picture was lowered to 480p (build 6).
 const qualityLoweredWarning = 'quality_lowered';
 
+/// The TV sound leg gave up while the picture is fine; the box tries it again by itself (2026.12.1).
+const tvSoundFailedWarning = 'tv_sound_failed';
+
+/// The box could not keep up with re-encoding for YouTube and now copies the picture for the rest of this live; it does not
+/// step back up in the same live (2026.12.1, box capability levels).
+const reencodeSteppedDownWarning = 'reencode_stepped_down';
+
+/// The small picture was lost: the main picture carries on and the small one returns by itself (two pictures, 2026.12.1).
+const smallLostWarning = 'small_lost';
+
+/// The two-picture chain could not start or failed for good: the live carries on with one picture (2026.12.1).
+const pipSteppedDownWarning = 'pip_stepped_down';
+
 /// YouTube did not deliver and the box switched the TV screen back on by itself so the live keeps a destination.
 const kioskRestored = 'kiosk_restored';
 
@@ -623,6 +732,10 @@ Set<String> _mediaWarnings(Iterable<String> codes, {required bool live}) => {
                 c == boxMicDropsWarning ||
                 c == uploadBehindWarning ||
                 c == qualityLoweredWarning ||
+                c == tvSoundFailedWarning ||
+                c == reencodeSteppedDownWarning ||
+                c == smallLostWarning ||
+                c == pipSteppedDownWarning ||
                 c == audioSourceLost)))
       c,
 };
@@ -644,6 +757,14 @@ const bool youtubeViaBoxBuild = bool.fromEnvironment('youtubeViaBox');
 
 /// Seconds between the tries to end a live whose stop did not reach the box.
 const Duration liveStopRetryInterval = Duration(seconds: 5);
+
+/// The first tries come sooner (a weak Wi-Fi often answers the next moment); then every [liveStopRetryInterval].
+const List<Duration> liveStopRetryFirst = [Duration(seconds: 1), Duration(seconds: 2)];
+
+/// How long the stop waits for the phone's own publisher (its recording) before the screen leaves "Menghentikan
+/// siaran". The publisher is not cut: what reads its recording waits for its real end ([LiveBoxStatus.publisherLate]).
+/// Above the Android engine's own bounded stop (about 25 s).
+final livePublisherStopLimitProvider = Provider<Duration>((_) => const Duration(seconds: 30));
 
 /// Seconds between status polls while the Live tab is open.
 const Duration livePollInterval = Duration(seconds: 2);
@@ -700,6 +821,8 @@ final livePublisherProvider = Provider<LivePublisher>((ref) {
       tokenProvider: () async => ref.read(sessionProvider)?.token,
       segmentMinutes: segmentMinutes,
       maxBitrateKbps: maxBitrateKbps,
+      // the phone's notification speaks the language chosen in the app
+      notificationTexts: () => notificationTextsOf(sFor(ref.read(appLangProvider))),
     );
   }
   ref.onDispose(() => disposePublisher(p));
@@ -747,6 +870,8 @@ class LiveBoxNotifier extends Notifier<LiveBoxStatus> {
     VideoSourceKind video = VideoSourceKind.phone,
     LiveAudioMix? mix,
     String? videoPath,
+    String? sourceId,
+    Map<String, Object?>? small,
     bool kiosk = true,
     bool recording = false,
   }) async {
@@ -760,12 +885,56 @@ class LiveBoxNotifier extends Notifier<LiveBoxStatus> {
         );
   }
 
+  /// "Tukar gambar": the main picture of the running live becomes [ref] (`phone` or a saved source id). The bare holder
+  /// takes everything and only records the choice.
+  Future<PictureChange> changeMainPicture(String ref) => changePicture({'main': ref});
+
+  /// One change of the pictures of the running live (`POST /api/live/picture`, 2026.12.1): `main`, `small` (a ref, or null
+  /// for none), `swap: true`, `show` or `corner`. The bare holder only records it in the status.
+  Future<PictureChange> changePicture(Map<String, Object?> body) async {
+    final p = state.picture;
+    if (p != null) {
+      var main = p.main;
+      var small = p.small;
+      var show = p.show;
+      var corner = p.corner;
+      if (body['swap'] == true && small != null) {
+        final m = main;
+        main = small;
+        small = m;
+      }
+      final known = {main.ref: main.name, if (small != null) small.ref: small.name, if (p.small != null) p.small!.ref: p.small!.name};
+      if (body['main'] is String) main = LivePictureRefDto(ref: body['main'] as String, name: known[body['main']] ?? main.name, state: 'received');
+      if (body.containsKey('small')) {
+        small = body['small'] is String ? LivePictureRefDto(ref: body['small'] as String, name: known[body['small']] ?? '', state: 'received') : null;
+      }
+      if (body['show'] is bool) show = body['show'] as bool;
+      if (body['corner'] is String) corner = body['corner'] as String;
+      state = state.copyWith(picture: LivePictureDto(main: main, small: small, corner: corner, show: show, canPip: p.canPip, pipReason: p.pipReason, preview: p.preview, phoneTrack: p.phoneTrack));
+    }
+    return const PictureChange.ok();
+  }
+
   /// [path] names why the live is stopped ([LiveStopEvent.path]).
   Future<void> stopLive({String? notice, String path = 'user'}) async {
     logStop(path);
     await ref.read(livePublisherProvider).stop();
     // the session, if this bare holder was given one, ends with the live
     state = state.copyWith(sessionId: null, resume: LiveResume.none, controlOnly: false, notice: notice ?? state.notice);
+  }
+
+  /// The phone's engine ended the live by itself ([reason]: the notification's "Hentikan siaran", the unattended rule
+  /// or the lost camera): the box session is ended too, and a stop nobody tapped for says why (B12).
+  Future<void> engineEnded(String reason) {
+    final s = sFor(ref.read(appLangProvider));
+    return stopLive(
+      notice: switch (reason) {
+        endedCameraLost => s.liveStoppedCameraLost,
+        endedUnattended => s.liveStoppedUnattended,
+        _ => null,
+      },
+      path: reason,
+    );
   }
 
   /// "Sambung semula": this device's own session, found on the box after the
@@ -853,6 +1022,11 @@ class LiveController extends LiveBoxNotifier {
   bool _leftWhileLive = false;
   bool _leaveAsked = false;
   bool _retrying = false;
+
+  /// A try was asked for while one was in flight (the app came back to the front): it follows that one.
+  bool _retryAgain = false;
+  int _retryTries = 0;
+  ProviderSubscription<BoxGateway?>? _unlockSub;
   Timer? _signInTimer;
   Timer? _ingestTimer;
   _ResumeWatcher? _resumeWatcher;
@@ -877,6 +1051,8 @@ class LiveController extends LiveBoxNotifier {
       _retryTimer?.cancel();
       _signInTimer?.cancel();
       _ingestTimer?.cancel();
+      _engineSub?.cancel();
+      _engineSub = null;
       _targets = null;
       // the screen flag of a control-only live is not left behind
       if (_screenKept) unawaited(_keeper?.keepScreenOn(false) ?? Future<void>.value());
@@ -923,6 +1099,121 @@ class LiveController extends LiveBoxNotifier {
     state = s;
     _syncPoll();
     _syncScreenKeep();
+    _syncEngineWatch();
+  }
+
+  StreamSubscription<PublisherState>? _engineSub;
+
+  /// The session whose self-end is being handled, and that handling: one per session, whoever saw the end first.
+  String? _engineEndFor;
+  Future<void>? _engineEnd;
+
+  /// Audit 2 H3: while this device sends a live of its own, the engine's own end of it (the notification, the
+  /// unattended rule, the lost camera) is turned into the stop here, page or no page. Before, only the Live page
+  /// listened, and a closed page left the Box live with no picture while the poll kept the session alive.
+  void _syncEngineWatch() {
+    final want = !_disposed && state.sessionId != null && !state.controlOnly;
+    if (want && _engineSub == null) {
+      _engineSub = ref.read(livePublisherProvider).states.listen((p) {
+        final r = p.endReason;
+        if (r == endedCameraLost || r == endedNotificationStop || r == endedUnattended) unawaited(engineEnded(r!));
+      });
+    } else if (!want && _engineSub != null) {
+      unawaited(_engineSub!.cancel());
+      _engineSub = null;
+    }
+  }
+
+  @override
+  Future<void> engineEnded(String reason) {
+    final id = state.sessionId;
+    if (_disposed || state.controlOnly) return Future<void>.value();
+    final running = _engineEnd;
+    if (id != null && _engineEndFor == id && running != null) return running;
+    // a stop already under way (Berhenti) files the recording itself
+    if (state.stopping) return Future<void>.value();
+    // no session held (the box never gave one): the engine is still stopped and the reason said
+    if (id == null) return super.engineEnded(reason);
+    _engineEndFor = id;
+    final kuliahId = _targets?.kuliahId;
+    final durationSec = ref.read(livePublisherProvider).current.durationSec;
+    final f = () async {
+      await super.engineEnded(reason);
+      if (_disposed) return;
+      final youtube = state.youtubeSeconds;
+      await _fileEnded(
+        id,
+        kuliahId: kuliahId,
+        durationSec: durationSec,
+        youtubeSeconds: youtube > 0 ? youtube : null,
+        liveVideoId: liveVideoIdOf(state.watchUrl),
+      );
+    }();
+    _engineEnd = f;
+    return f;
+  }
+
+  /// Audit 2 H4: the recording of a live the engine ended by itself is filed as the Berhenti flow files it (Android):
+  /// the names bound to the session, the pieces joined into one file, the clean-up told. Never throws.
+  Future<void> _fileEnded(
+    String session, {
+    required String? kuliahId,
+    required int durationSec,
+    required int? youtubeSeconds,
+    required String? liveVideoId,
+  }) async {
+    if (_source != 'android') return;
+    final files = ref.read(sessionFilesProvider);
+    if (files == null) return;
+    final publisher = ref.read(livePublisherProvider);
+    try {
+      final names = await publisher.sessionRecordings();
+      if (names.isEmpty) return;
+      await files.save(session, names);
+      await _claim(publisher, session);
+      final join = await ref.read(androidRecordingJoinerProvider).join(await files.names(session));
+      // the joined file is the recording of this live from now on (as in the Berhenti flow)
+      if (join.joined) await files.save(session, [join.name!, ...join.leftoverNames]);
+      final cleanup = ref.read(recordingCleanupProvider);
+      if (cleanup == null) return;
+      await cleanup.register(
+        sessionId: session,
+        kuliahId: kuliahId,
+        durationSec: durationSec,
+        youtubeSeconds: youtubeSeconds,
+        liveVideoId: liveVideoId,
+        ask: true,
+        keepForGood: join.failed,
+      );
+      if (ref.read(cleanupSettingsProvider).enabled) unawaited(cleanup.run());
+    } on Object catch (e) {
+      // the engine keeps the names until they are claimed: the next attach offers them again
+      debugPrint('recording not filed: ${e.runtimeType}');
+    }
+  }
+
+  Future<void> _claim(LivePublisher publisher, String session) async {
+    if (publisher is LiveRecordingClaims) await (publisher as LiveRecordingClaims).claimRecordings(session);
+  }
+
+  /// Audit 2 H4: the names the engine kept for lives the app never filed (a dead process, an end while the app was
+  /// gone) are bound to their sessions, so "Muat naik rakaman terdahulu" offers them. A session already filed keeps
+  /// its record (it may name the joined file).
+  Future<void> _filePending() async {
+    if (_source != 'android') return;
+    final files = ref.read(sessionFilesProvider);
+    final publisher = ref.read(livePublisherProvider);
+    if (files == null || publisher is! LiveRecordingClaims) return;
+    try {
+      final pending = await (publisher as LiveRecordingClaims).pendingRecordings();
+      for (final e in pending.entries) {
+        if (_disposed || e.key == state.sessionId) continue;
+        if ((await files.names(e.key)).isEmpty) await files.save(e.key, e.value);
+        await _claim(publisher, e.key);
+      }
+    } on Object catch (e) {
+      debugPrint('pending recordings not filed: ${e.runtimeType}');
+    }
   }
 
   bool _screenKept = false;
@@ -949,6 +1240,7 @@ class LiveController extends LiveBoxNotifier {
     if (_attached) return;
     _attached = true;
     unawaited(refreshPending());
+    unawaited(_filePending());
     unawaited(_refreshAll());
     _watchResume();
     _syncPoll();
@@ -965,7 +1257,12 @@ class LiveController extends LiveBoxNotifier {
   void _watchResume() {
     if (_resumeWatcher != null) return;
     final w = _ResumeWatcher(() {
-      if (_disposed || !_attached) return;
+      if (_disposed) return;
+      // a stop still waiting for its answer goes again at once, page or no page
+      if (!_attached) {
+        unawaited(retryStop());
+        return;
+      }
       unawaited(onResumed());
     });
     _resumeWatcher = w;
@@ -984,6 +1281,7 @@ class LiveController extends LiveBoxNotifier {
   /// The Live screen is open and the app has just resumed.
   @visibleForTesting
   Future<void> onResumed() async {
+    unawaited(retryStop());
     // the surau's YouTube choice may have been changed on another phone meanwhile
     ref.invalidate(settingsProvider);
     await _refreshAll();
@@ -999,7 +1297,8 @@ class LiveController extends LiveBoxNotifier {
   void detach() {
     if (_disposed || !_attached) return;
     _attached = false;
-    _unwatchResume();
+    // a stop waiting for its answer keeps listening for the app's return to the front
+    if (!state.stopFailed) _unwatchResume();
     if (state.sessionId != null) _leftWhileLive = true;
     _syncPoll();
   }
@@ -1045,32 +1344,38 @@ class LiveController extends LiveBoxNotifier {
     _polling = true;
     final sentWith = state.sessionId;
     try {
-      final raw = await gateway.getFresh('/api/live/status', quiet: () => state.stopping);
+      // the last look of a stop may answer after the controller is gone
+      final raw = await gateway.getFresh('/api/live/status', quiet: () => _disposed || state.stopping);
+      if (_disposed) return null;
       final dto = LiveStatusDto.fromJson(raw);
       final pub = ref.read(livePublisherProvider);
       // The browser publisher words the audio rows and messages from the box's own status.
       if (pub is WebPublisher && state.sessionId != null) pub.applyBoxStatus(raw);
       // An answer that predates a start or a stop made meanwhile is stale.
       if (state.sessionId != sentWith) return dto;
-      if (!state.stopping && sentWith != null && dto.sessionId != sentWith) {
-        await _endedByBox(dto);
+      // a box older than 2026.11.15 names no broadcasts at all (absent, not empty)
+      final says = raw['broadcastIds'] is List;
+      if (sentWith != null && dto.sessionId != sentWith) {
+        // during our own stop the last look runs beside the stop: an answer without our session is the stop's own
+        if (state.stopping) return dto;
+        await _endedByBox(dto, says: says);
         return dto;
       }
-      _apply(dto);
+      _apply(dto, says: says);
       return dto;
     } on SessionExpired {
       return null;
     } on BoxUnreachable {
-      if (!state.stopping) _put(state.copyWith(boxReachable: false));
+      if (!_disposed && !state.stopping) _put(state.copyWith(boxReachable: false));
       return null;
     } on LiveOnly {
       // The offline-first gateway words an unreachable live route this way
       // (S5): it was an unhandled exception on every poll, and the screen
       // never learned that the box was away.
-      if (!state.stopping) _put(state.copyWith(boxReachable: false));
+      if (!_disposed && !state.stopping) _put(state.copyWith(boxReachable: false));
       return null;
     } on BoxError {
-      if (!state.stopping) _put(state.copyWith(boxReachable: false));
+      if (!_disposed && !state.stopping) _put(state.copyWith(boxReachable: false));
       return null;
     } finally {
       _polling = false;
@@ -1080,27 +1385,24 @@ class LiveController extends LiveBoxNotifier {
   /// The box no longer has our session (or has another one): the live is
   /// over. Stop the publisher, clear the state, tell the person. No stop
   /// is POSTed: there is nothing left to stop on the box.
-  Future<void> _endedByBox(LiveStatusDto d) async {
+  Future<void> _endedByBox(LiveStatusDto d, {required bool says}) async {
     final ended = state.sessionId;
     final wasRetrying = state.stopFailed;
     final control = state.controlOnly;
     logStop('ended_by_box', sessionId: ended);
     _stopIngestPoll();
     _stopRetry();
-    final publisher = ref.read(livePublisherProvider);
     _put(state.copyWith(stopping: true));
-    try {
-      // a control-only live published nothing from this phone
-      if (!control) await publisher.stop();
-    } catch (e) {
-      debugPrint('publisher stop after box end failed: ${e.runtimeType}');
-    } finally {
+    // a control-only live published nothing from this phone
+    if (control) {
       _targets = null;
+    } else {
+      await _waitPublisher(_endPublisher());
     }
     final gaps = state.gapSeconds;
     final broadcasts = state.broadcastIds;
     _mine = null;
-    _apply(d);
+    _apply(d, says: says);
     _put(
       state.copyWith(
         sessionId: null,
@@ -1243,7 +1545,7 @@ class LiveController extends LiveBoxNotifier {
     }
   }
 
-  void _apply(LiveStatusDto d) {
+  void _apply(LiveStatusDto d, {required bool says}) {
     final s = state;
     final live = s.sessionId != null;
     var account = _accountOf(
@@ -1275,8 +1577,11 @@ class LiveController extends LiveBoxNotifier {
       }
     }
     _boxWarnings = d.warnings;
+    _syncPictureTrack(d.sessionId != null && d.picture?.phoneTrack == true);
     // the box's own choice for its next live (B5): the destinations follow it
     if (d.nextLiveOn != null) ref.read(liveDestinationsProvider.notifier).fromStatus(d.nextLiveOn);
+    // the rest of the next live's choices (picture, sound, TV, recording) the same way (N1)
+    ref.read(liveNextProvider.notifier).fromStatus(d.nextLive);
     // This device's own session, found after the app was reopened (B9): it is
     // adopted (the normal Berhenti, the heartbeat), never shown as another
     // device's live.
@@ -1294,18 +1599,31 @@ class LiveController extends LiveBoxNotifier {
           stopFailed: false,
           otherLive: null,
           notice: null,
+          // what the state held belongs to an earlier live
+          watchUrl: null,
         ),
       );
       if (!controller) unawaited(_askEngine(d.sessionId!));
-      _apply(d);
+      _apply(d, says: says);
       return;
     }
+    // The watch link of the running session: only one of that live's own broadcasts (the box may still carry the
+    // previous broadcast's link, or one of no live at all). A box that names no broadcasts is older: its link stands.
+    final link = says && !isLinkOfBroadcasts(d.watchUrl, d.broadcastIds) ? null : d.watchUrl;
+    final own = live && d.sessionId == s.sessionId;
+    final kept = own && (!says || isLinkOfBroadcasts(s.watchUrl, d.broadcastIds)) ? s.watchUrl : null;
     _put(
       s.copyWith(
         boxReachable: true,
         startedAt: d.sessionId != null ? d.startedAt : null,
         videoPath: d.sessionId != null ? d.videoPath : null,
         cameraUse: d.cameraUse,
+        picture: d.sessionId != null ? d.picture : null,
+        phase: d.phase,
+        parts: d.parts,
+        headline: d.headline,
+        nextLive: d.nextLive,
+        audioMeasure: d.audioMeasure,
         sessionYoutube: d.sessionId != null ? d.sessionYoutube : null,
         sessionBoxPulled: d.sessionId != null ? d.sessionBoxPulled : null,
         sessionStartedBoxPulled: d.sessionId != null ? d.sessionStartedBoxPulled : null,
@@ -1320,10 +1638,10 @@ class LiveController extends LiveBoxNotifier {
         youtubeSeconds: live && d.youtubeReceiving
             ? s.youtubeSeconds + ref.read(livePollIntervalProvider).inSeconds
             : s.youtubeSeconds,
-        // The box's watch link for any running session (own or another device's);
+        // The watch link of any running session (own or another device's);
         // an own live just ended keeps it for the summary until the next start.
         watchUrl: d.sessionId != null
-            ? (d.watchUrl ?? (live ? s.watchUrl : null))
+            ? (link ?? kept)
             : (s.otherLive != null ? null : s.watchUrl),
         youtubeLeg: leg,
         ingestReady: live ? d.ingestReady : null,
@@ -1332,7 +1650,7 @@ class LiveController extends LiveBoxNotifier {
           ..._mediaWarnings(d.warnings, live: live),
           if (d.sessionId != null)
             for (final c in d.warnings)
-              if (c == controllerQuiet || c == cameraSlow || c == noVideoFromCamera || c == audioSourceLost || c == kioskRestored || c == boxMicSilentWarning || c == serverBusyWarning || c == boxMicDropsWarning || c == uploadBehindWarning || c == qualityLoweredWarning) c,
+              if (c == controllerQuiet || c == cameraSlow || c == noVideoFromCamera || c == audioSourceLost || c == kioskRestored || c == boxMicSilentWarning || c == serverBusyWarning || c == boxMicDropsWarning || c == uploadBehindWarning || c == qualityLoweredWarning || c == tvSoundFailedWarning || c == reencodeSteppedDownWarning || c == smallLostWarning || c == pipSteppedDownWarning) c,
         },
         relayBehindSeconds: d.sessionId != null ? d.relayBehindSeconds : null,
         relayQuality: d.sessionId != null ? d.relayQuality : null,
@@ -1396,6 +1714,9 @@ class LiveController extends LiveBoxNotifier {
     final mine = _mine;
     final id = state.sessionId;
     if (gateway == null || mine == null || id == null || mine.sessionId != id || _resuming) return;
+    if (state.stopping || state.stopFailed) return;
+    // Berhenti may come while this runs: from then on nothing here goes on air or speaks
+    bool over() => _disposed || state.sessionId != id || state.stopping || state.stopFailed;
     _resuming = true;
     try {
       final android = _source == 'android';
@@ -1421,13 +1742,13 @@ class LiveController extends LiveBoxNotifier {
       } on SessionExpired {
         rethrow;
       } on BoxError catch (e) {
-        _put(state.copyWith(notice: errorText(_s, e)));
+        if (!over()) _put(state.copyWith(notice: errorText(_s, e)));
         return;
       } on Object {
-        _put(state.copyWith(boxReachable: false));
+        if (!over()) _put(state.copyWith(boxReachable: false));
         return;
       }
-      if (_disposed || state.sessionId != id) return;
+      if (over()) return;
       final targets = _targetsOf(result, kuliahId: mine.kuliahId, youtube: youtube, android: android);
       _targets = targets.targets;
       _put(
@@ -1439,15 +1760,36 @@ class LiveController extends LiveBoxNotifier {
           ingestReady: false,
         ),
       );
+      final publisher = ref.read(livePublisherProvider);
+      var failed = false;
+      final start = () async {
+        try {
+          await publisher.start(targets.targets);
+        } catch (_) {
+          failed = true;
+        }
+        // A stop came while the publisher was starting: what it started is ended again (the stop waits for this).
+        if (!failed && !_disposed && over()) {
+          try {
+            await publisher.stop();
+          } catch (e) {
+            debugPrint('publisher stop after resume failed: ${e.runtimeType}');
+          }
+        }
+      }();
+      _resumeStart = start;
       try {
-        await ref.read(livePublisherProvider).start(targets.targets);
-      } catch (_) {
+        await start;
+      } finally {
+        if (identical(_resumeStart, start)) _resumeStart = null;
+      }
+      if (failed) {
         // the session is still on the box: the card stays, with the reason
         _targets = null;
-        _put(state.copyWith(notice: _s.liveStartFailed));
+        if (!over()) _put(state.copyWith(notice: _s.liveStartFailed));
         return;
       }
-      if (_disposed || state.sessionId != id) return;
+      if (over()) return;
       _put(state.copyWith(resume: LiveResume.sending));
       if (targets.later) _startIngestPoll(id);
     } finally {
@@ -1456,6 +1798,9 @@ class LiveController extends LiveBoxNotifier {
   }
 
   bool _resuming = false;
+
+  /// The publisher start of a "Sambung semula" under way; a stop waits for it (it ends what it started).
+  Future<void>? _resumeStart;
 
   /// The publisher's targets from the box's start answer: what the box agreed
   /// to for YouTube (it can drop the leg: not signed in, no internet), so the
@@ -1484,10 +1829,28 @@ class LiveController extends LiveBoxNotifier {
         ingestUrl: ingestUrl,
         youtubeUrl: youtubeUrl,
         sessionId: result.sessionId,
+        pictureUrl: android ? null : result.pictureWhip,
       ),
       viaBox: ytRunning && yt.via == 'box',
       running: ytRunning,
       later: ytLater,
+    );
+  }
+
+  // ---- the phone as the small picture (2026.12.1): the second WHIP follows `picture.phoneTrack` ----
+
+  bool _pictureTrackBusy = false;
+
+  /// Opens the second WHIP while the Box says the phone is the small picture and closes it when that goes. Only a publisher
+  /// that can (the browser one) is asked; the sound stays on its own path. A failed open is tried again at the next status.
+  void _syncPictureTrack(bool want) {
+    final p = ref.read(livePublisherProvider);
+    if (p is! LivePictureTrackControl) return;
+    final ctl = p as LivePictureTrackControl;
+    if (_pictureTrackBusy || ctl.pictureTrackOpen == want) return;
+    _pictureTrackBusy = true;
+    unawaited(
+      (want ? ctl.openPictureTrack() : ctl.closePictureTrack().then((_) => true)).whenComplete(() => _pictureTrackBusy = false),
     );
   }
 
@@ -1505,6 +1868,8 @@ class LiveController extends LiveBoxNotifier {
     VideoSourceKind video = VideoSourceKind.phone,
     LiveAudioMix? mix,
     String? videoPath,
+    String? sourceId,
+    Map<String, Object?>? small,
     bool kiosk = true,
     bool recording = false,
   }) async {
@@ -1516,6 +1881,8 @@ class LiveController extends LiveBoxNotifier {
         video: video,
         mix: mix,
         videoPath: videoPath,
+        sourceId: sourceId,
+        small: small,
         kiosk: kiosk,
         recording: recording,
       );
@@ -1530,6 +1897,8 @@ class LiveController extends LiveBoxNotifier {
     required VideoSourceKind video,
     required LiveAudioMix? mix,
     required String? videoPath,
+    required String? sourceId,
+    required Map<String, Object?>? small,
     required bool kiosk,
     required bool recording,
   }) async {
@@ -1568,10 +1937,14 @@ class LiveController extends LiveBoxNotifier {
           'outputs': {'kiosk': kiosk, 'youtube': youtube, if (recording) 'recording': true},
           'youtubeVia': via,
           // The external camera and Mic-in: an older box reads neither and starts today's phone live.
-          if (video == VideoSourceKind.external || (mix?.boxInput.enabled ?? false)) ...{
+          if (video == VideoSourceKind.external || (mix?.boxInput.enabled ?? false) || small != null) ...{
             'video': video == VideoSourceKind.external ? 'external' : 'phone',
             'audio': ?mix?.toJson(),
+            // 2026.12.1: which saved source is the picture; only said for a box that lists them, so an older box sees today's body
+            if (video == VideoSourceKind.external) 'sourceId': ?sourceId,
           },
+          // 2026.12.1, two pictures: the small picture and its corner; only said for a box that reports `videoPip`
+          'small': ?small,
           // Who pulls the external camera; left out for `device` (the default), so an older box sees today's body.
           if (controller) 'videoPath': 'box',
         }),
@@ -1581,6 +1954,16 @@ class LiveController extends LiveBoxNotifier {
       return;
     } on BoxUnreachable {
       _put(state.copyWith(boxReachable: false));
+      return;
+    } on LiveOnly {
+      // audit 2 M6: neither the Box nor the cloud took it; the button must not spring back without a word
+      _put(state.copyWith(boxReachable: false, notice: _s.liveOnlyNeedsConnection));
+      return;
+    } on Uncertain {
+      // sent, no answer: the Box may have started (the TVs too); its status is read at once, and a live of this
+      // device it holds is then offered back ("Sambung semula")
+      _put(state.copyWith(boxReachable: false, notice: _s.errcUncertain));
+      unawaited(pollOnce());
       return;
     } on SessionExpired {
       rethrow;
@@ -1723,7 +2106,10 @@ class LiveController extends LiveBoxNotifier {
           ? sess['youtubeVia'] as String
           : (yt is Map && yt['via'] is String ? yt['via'] as String : null);
       final via = dto?.youtubeVia ?? rawVia ?? (_source == 'android' && !youtubeViaBoxBuild && !state.controlOnly ? 'device' : 'box');
-      final watch = dto?.watchUrl ?? (yt is Map && yt['watchUrl'] is String ? yt['watchUrl'] as String : null);
+      final ids = raw['broadcastIds'];
+      final said = dto?.watchUrl ?? (yt is Map && yt['watchUrl'] is String ? yt['watchUrl'] as String : null);
+      // only a link of this live's own broadcasts (an answer that names none is older and stands)
+      final watch = ids is List && !isLinkOfBroadcasts(said, [for (final i in ids) if (i is String) i]) ? null : said;
       _put(
         state.copyWith(
           youtubeViaBox: via == 'box',
@@ -1733,7 +2119,7 @@ class LiveController extends LiveBoxNotifier {
         ),
       );
       if (dto != null) {
-        _apply(dto);
+        _apply(dto, says: ids is List);
       } else {
         unawaited(pollOnce());
       }
@@ -1757,6 +2143,12 @@ class LiveController extends LiveBoxNotifier {
       rethrow;
     } on BoxUnreachable {
       _put(state.copyWith(boxReachable: false));
+    } on LiveOnly {
+      _put(state.copyWith(boxReachable: false, notice: _s.liveOnlyNeedsConnection));
+    } on Uncertain {
+      // the Box may have added YouTube: its status says so
+      _put(state.copyWith(boxReachable: false, notice: _s.errcUncertain));
+      unawaited(pollOnce());
     } on BoxError catch (e) {
       if (e.code == 'already_on') {
         // another device (or an earlier press) already did it: the next status read shows the leg
@@ -1887,7 +2279,6 @@ class LiveController extends LiveBoxNotifier {
 
   @override
   Future<void> stopLive({String? notice, String path = 'user'}) async {
-    final publisher = ref.read(livePublisherProvider);
     final gateway = _gateway;
     final id = state.sessionId;
     final control = state.controlOnly;
@@ -1896,35 +2287,35 @@ class LiveController extends LiveBoxNotifier {
     // From here to the end the screen says "Menghentikan siaran" and no
     // status poll can flag the box as away (the box is busy with our stop).
     _put(state.copyWith(stopping: true));
+    // The publisher is told first, in this same moment: it marks itself stopping (an ingest the box ends is not a
+    // lost connection to reconnect) and closes its recording. The box is told at once, never after the recording is
+    // filed or a status read. A control-only live published nothing from this phone.
+    final ended = control ? null : _endPublisher();
+    if (control) _targets = null;
     try {
-      // The recording is finalised before anything else.
-      try {
-        // a control-only live published nothing from this phone
-        if (!control) await publisher.stop();
-      } catch (e) {
-        // The box must still be told; log the type only (no secrets).
-        debugPrint('publisher stop failed: ${e.runtimeType}');
-      } finally {
-        _targets = null;
-      }
       if (gateway == null || id == null) {
-        _put(
-          state.copyWith(sessionId: null, youtubeLeg: null, ingestReady: null),
-        );
-        return;
+        if (id == null) {
+          _put(state.copyWith(sessionId: null, youtubeLeg: null, ingestReady: null));
+        } else {
+          // no session to send it with (the unlock screen): kept, and sent once there is one
+          _put(state.copyWith(stopFailed: true, notice: _s.ra4StopNotYet));
+          _startRetry();
+        }
+      } else {
+        // One last look for the summary (YouTube minutes, watch page), beside the stop: it never holds it up.
+        unawaited(pollOnce(duringStop: true));
+        if (await _postStop(gateway, id)) {
+          _clearSession();
+          unawaited(_syncAfterStop());
+        } else if (!_disposed) {
+          // The stop did not reach the box: it still has the live (and so may
+          // YouTube and the TV). Keep the session and try again until it answers.
+          _put(state.copyWith(stopFailed: true, notice: _s.ra4StopNotYet));
+          _startRetry();
+        }
       }
-      // One last look for the summary (YouTube minutes, watch page).
-      await pollOnce(duringStop: true);
-      if (!await _postStop(gateway, id)) {
-        // The stop did not reach the box: it still has the live (and so may
-        // YouTube and the TV). Keep the session and try again until it answers.
-        _put(state.copyWith(stopFailed: true, notice: _s.ra4StopNotYet));
-        _startRetry();
-        return;
-      }
-      _clearSession();
-      unawaited(refreshPending());
-      unawaited(_syncAfterStop());
+      await _waitPublisher(ended);
+      if (state.sessionId == null && !state.publisherLate) unawaited(refreshPending());
     } finally {
       _put(
         state.copyWith(
@@ -1933,6 +2324,55 @@ class LiveController extends LiveBoxNotifier {
         ),
       );
     }
+  }
+
+  /// The phone's own publisher end of the live, in progress; one at a time.
+  Future<void>? _publisherEnd;
+
+  /// Tells the publisher to stop now (the call is made before this returns) and gives the end of it. Never throws.
+  Future<void> _endPublisher() {
+    final running = _publisherEnd;
+    if (running != null) return running;
+    final publisher = ref.read(livePublisherProvider);
+    final resume = _resumeStart;
+    _targets = null;
+    Future<void>? end;
+    end = () async {
+      try {
+        await publisher.stop();
+        // a "Sambung semula" whose publisher was starting ends what it started
+        if (resume != null) await resume;
+      } catch (e) {
+        // The box must still be told; log the type only (no secrets).
+        debugPrint('publisher stop failed: ${e.runtimeType}');
+      } finally {
+        if (identical(_publisherEnd, end)) _publisherEnd = null;
+      }
+    }();
+    _publisherEnd = end;
+    return end;
+  }
+
+  /// Waits for [end] at most [livePublisherStopLimitProvider]; past it the screen goes on and [LiveBoxStatus.publisherLate]
+  /// stays set until the publisher really ends (its recording is never cut).
+  Future<void> _waitPublisher(Future<void>? end) async {
+    if (end == null) return;
+    var overdue = false;
+    await end.timeout(
+      ref.read(livePublisherStopLimitProvider),
+      onTimeout: () {
+        overdue = true;
+      },
+    );
+    if (!overdue || _disposed) return;
+    _put(state.copyWith(publisherLate: true));
+    unawaited(
+      end.whenComplete(() {
+        if (_disposed) return;
+        _put(state.copyWith(publisherLate: false));
+        unawaited(refreshPending());
+      }),
+    );
   }
 
   void _clearSession() {
@@ -1959,7 +2399,22 @@ class LiveController extends LiveBoxNotifier {
   }
 
   void _startRetry() {
-    _retryTimer ??= Timer.periodic(liveStopRetryInterval, (_) {
+    if (_retryTimer != null || _retrying) return;
+    _retryTries = 0;
+    _scheduleRetry();
+    // the app back in front, or a new session after an unlock (a stop that met an expired one): try at once
+    _watchResume();
+    _unlockSub ??= ref.listen<BoxGateway?>(gatewayProvider, (_, g) {
+      if (g != null) unawaited(retryStop());
+    });
+  }
+
+  void _scheduleRetry() {
+    _retryTimer?.cancel();
+    final wait = _retryTries < liveStopRetryFirst.length ? liveStopRetryFirst[_retryTries] : liveStopRetryInterval;
+    _retryTries++;
+    _retryTimer = Timer(wait, () {
+      _retryTimer = null;
       unawaited(retryStop());
     });
   }
@@ -1967,19 +2422,34 @@ class LiveController extends LiveBoxNotifier {
   void _stopRetry() {
     _retryTimer?.cancel();
     _retryTimer = null;
+    _retryAgain = false;
+    _unlockSub?.close();
+    _unlockSub = null;
+    if (!_attached) _unwatchResume();
   }
 
   @override
   Future<void> retryStop() async {
-    final gateway = _gateway;
     final id = state.sessionId;
-    if (_retrying || _disposed || gateway == null || id == null || !state.stopFailed) {
+    if (_disposed || id == null || !state.stopFailed) return;
+    if (_retrying) {
+      // never two at once: this one follows the try in flight
+      _retryAgain = true;
+      return;
+    }
+    _retryTimer?.cancel();
+    _retryTimer = null;
+    final gateway = _gateway;
+    if (gateway == null) {
+      _scheduleRetry();
       return;
     }
     _retrying = true;
     logStop('retry', sessionId: id);
+    var stopped = false;
     try {
-      if (await _postStop(gateway, id)) {
+      stopped = await _postStop(gateway, id);
+      if (stopped) {
         _clearSession();
         _put(state.copyWith(notice: null));
         unawaited(refreshPending());
@@ -1987,6 +2457,13 @@ class LiveController extends LiveBoxNotifier {
       }
     } finally {
       _retrying = false;
+    }
+    if (stopped || _disposed || !state.stopFailed || state.sessionId != id) return;
+    if (_retryAgain) {
+      _retryAgain = false;
+      unawaited(retryStop());
+    } else {
+      _scheduleRetry();
     }
   }
 
@@ -2005,6 +2482,25 @@ class LiveController extends LiveBoxNotifier {
     }
     _put(state.copyWith(otherLive: null, audio: const [], notice: null));
     unawaited(pollOnce());
+  }
+
+  @override
+  Future<PictureChange> changePicture(Map<String, Object?> body) async {
+    final gateway = _gateway;
+    if (gateway == null) return const PictureChange.refused('unreachable');
+    try {
+      final out = await gateway.post('/api/live/picture', body);
+      // the answer is the live status: the new main picture shows at once, the next poll confirms it
+      final picture = pictureKeepingNames(LiveStatusDto.fromJson(out).picture, state.picture);
+      _put(state.copyWith(boxReachable: true, picture: picture ?? state.picture));
+      return const PictureChange.ok();
+    } on BoxError catch (e) {
+      _put(state.copyWith(boxReachable: true));
+      return PictureChange.refused(e.code ?? 'failed', e.message);
+    } on Object {
+      _put(state.copyWith(boxReachable: false));
+      return const PictureChange.refused('unreachable');
+    }
   }
 
   /// `POST /api/live/outputs`: the TV screen and the recording switched during the live. False when the box refused
@@ -2041,9 +2537,45 @@ class LiveController extends LiveBoxNotifier {
   /// stopped it, or it was already over: 404 or 409 no_session); false when
   /// the stop did not get an answer from it (away, 401/403/429/5xx): the live
   /// may still be running.
-  Future<bool> _postStop(BoxGateway gateway, String id) async {
+  Future<bool> _postStop(BoxGateway gateway, String id) {
+    // one stop of a session on the wire at a time: a second asks the same one
+    final running = _stopsInFlight[id];
+    if (running != null) return running;
+    final f = _sendStop(gateway, id).whenComplete(() {
+      _stopsInFlight.remove(id);
+    });
+    _stopsInFlight[id] = f;
+    return f;
+  }
+
+  final Map<String, Future<bool>> _stopsInFlight = {};
+
+  /// The gateway refuses a write unsent while it holds the box for away (an earlier read failed). A stop is worth
+  /// the try anyway (a second stop does no harm): it then goes straight to the box.
+  Future<void> _stopRequest(BoxGateway gateway, String id) async {
+    const path = '/api/live/stop';
+    final body = {'sessionId': id};
+    final wasDown = gateway.reach.reach.down;
     try {
-      await gateway.post('/api/live/stop', {'sessionId': id});
+      await gateway.post(path, body);
+    } on OfflineWriteRefused {
+      if (!wasDown) rethrow;
+      try {
+        await gateway.client.postJson(path, body, token: gateway.token);
+      } on SessionExpired {
+        gateway.onSessionExpired();
+        rethrow;
+      } on BoxUnreachable catch (e) {
+        if (e.sent) throw const Uncertain(path);
+        throw const OfflineWriteRefused();
+      }
+      gateway.reach.markUp(gateway.now());
+    }
+  }
+
+  Future<bool> _sendStop(BoxGateway gateway, String id) async {
+    try {
+      await _stopRequest(gateway, id);
       _put(state.copyWith(boxReachable: true));
       return true;
     } on OfflineWriteRefused {

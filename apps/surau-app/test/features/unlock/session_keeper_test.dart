@@ -154,6 +154,57 @@ void main() {
     expect(connected.single.via, 'box');
   });
 
+  group('H3: a box session away from the surau', () {
+    test('needsUnlock unlocks wherever a base answers and switches to it',
+        () async {
+      keeper.follow(_at('box'));
+      expect(clock.timers, isEmpty);
+      answers.add(_at('cloud'));
+      keeper.needsUnlock();
+      await pumpEventQueue();
+      expect(asked, [false]);
+      expect(connected.single.via, 'cloud');
+    });
+
+    test('a transient failure changes nothing and a later call tries again',
+        () async {
+      keeper.follow(_at('box'));
+      answers.addAll([const BoxUnreachable(), _at('cloud')]);
+      keeper.needsUnlock();
+      await pumpEventQueue();
+      expect(connected, isEmpty);
+      expect(refused, isEmpty);
+      expect(clock.timers, isEmpty);
+      keeper.needsUnlock();
+      await pumpEventQueue();
+      expect(connected.single.via, 'cloud');
+    });
+
+    test('a refusal ends the session with the server words', () async {
+      keeper.follow(_at('box'));
+      answers.add(const UnlockRevoked('Peranti telah dibatalkan'));
+      keeper.needsUnlock();
+      await pumpEventQueue();
+      expect(refused, ['Peranti telah dibatalkan']);
+    });
+
+    test('ops build: the box is the cloud, nothing is tried', () async {
+      keeper = build(ops: true);
+      keeper.follow(_at('box'));
+      keeper.needsUnlock();
+      await pumpEventQueue();
+      expect(asked, isEmpty);
+    });
+
+    test('a resume does not unlock a box session again', () async {
+      keeper.follow(_at('box'));
+      keeper.pause();
+      keeper.resume();
+      await pumpEventQueue();
+      expect(asked, isEmpty);
+    });
+  });
+
   test('kick tries at once; pause stops until resume', () async {
     keeper.follow(_offline);
     keeper.pause();

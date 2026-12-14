@@ -397,7 +397,7 @@ void main() {
       }
     });
     expect(refused, isA<LiveOnly>());
-    expect(LiveOnly.message, 'Perlukan sambungan ke MAXCOM atau awan');
+    expect(LiveOnly.message, 'Perlu sambungan ke MAXCOM atau awan');
     expect(await t.runAsync(() => engine.outbox.count), 1);
 
     world

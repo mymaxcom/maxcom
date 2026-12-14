@@ -25,7 +25,7 @@ class SearchHit {
   /// A feature key, `lj:<feature>` for a Lanjutan deep link, or an extra's key.
   final String feature;
 
-  /// `Medan: Kuat bunyi`; null when the title itself matched.
+  /// `Medan: Kelantangan`; null when the title itself matched.
   final String? why;
 }
 

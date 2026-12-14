@@ -413,7 +413,7 @@ describe('forget', () => {
     const names = stepsOf((afterStep) => applyLinkJournalAtBoot(dir, { afterStep }));
     expect(names).toEqual([
       'forget:start',
-      ...['surau.db', 'surau.db-wal', 'surau.db-shm', 'assets', 'finance/photos', 'themes', 'import', 'secret/sync.key', 'secret/sync.claim', 'secret/youtube-token.json', 'secret/youtube-state.json', 'live/youtube-open.json', 'secret/live-camera.json'].map((r) => `forget:${r}`),
+      ...['surau.db', 'surau.db-wal', 'surau.db-shm', 'assets', 'finance/photos', 'themes', 'import', 'secret/sync.key', 'secret/sync.claim', 'secret/youtube-token.json', 'secret/youtube-state.json', 'live/youtube-open.json', 'secret/live-camera.json', 'secret/live-sources.json', 'secret/live-sources.damaged.json'].map((r) => `forget:${r}`),
       'forget:backups', 'forget:mirror', 'forget:follow-removed', 'forget:cleared',
     ]);
     expect(tree()).toEqual(golden);

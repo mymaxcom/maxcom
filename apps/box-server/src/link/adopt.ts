@@ -10,6 +10,11 @@ import { tx } from '../auth/users.ts';
 import { openDb } from '../db.ts';
 import { CameraStore } from '../live/camera.ts';
 import type { CameraBackup } from '../live/camera.ts';
+import { SourceStore } from '../live/sourceStore.ts';
+import { restoreSources } from '../sync/sourceSecretBox.ts';
+import { cleanSourceBackup } from '../sync/sourceSecretCloud.ts';
+import type { SourceBackup } from '../sync/sourceSecretCloud.ts';
+import { localAddresses } from '../live/onvif.ts';
 import { TokenStore } from '../live/youtube/tokenStore.ts';
 import type { YoutubeTokens } from '../live/youtube/tokenStore.ts';
 import { boxVersion } from '../productVersion.ts';
@@ -52,6 +57,8 @@ const ADOPT_LABEL = 'maxcom-link-adopt-v1';
 /** The giver's YouTube sign-in and camera address on their way to the receiver (sealed to its identity key). */
 export const YT_CROSS_LABEL = 'maxcom-link-yt-v1';
 export const CAM_CROSS_LABEL = 'maxcom-link-cam-v1';
+/** The giver's saved video sources (2026.12.1), as backup records: no password, passphrase, stream id or key. */
+export const SRC_CROSS_LABEL = 'maxcom-link-src-v1';
 const CROSS_SEALED = sealedRe(64 * 1024);
 const NOTE_LABEL = 'maxcom-link-recovery-v1';
 const ADOPT_SEALED = sealedRe(48 * 1024 * 1024);
@@ -68,7 +75,7 @@ export const CARRIED_META_KEYS = ['box_name', 'box_name_basis', 'surau_id'] as c
 export const CLEARED_TABLES = [
   'link_people', 'kiosk_cookies', 'linked_boxes', 'sessions', 'challenges', 'box_codes', 'kiosk_pairings', 'enrolments',
   'link_sessions', 'live_sessions', 'uploads', 'youtube_pending_complete', 'parked_settings', 'sites', 'site_approvals',
-  'suraus', 'worker_outbox', 'youtube_flag', 'youtube_handover', 'camera_secrets',
+  'suraus', 'worker_outbox', 'youtube_flag', 'youtube_handover', 'camera_secrets', 'source_secrets',
 ] as const;
 const SDM = 'sdm';
 
@@ -122,10 +129,12 @@ export interface AdoptCarry {
   youtube?: YoutubeTokens | null;
   /** The kept data's camera address with no password (typed again here). */
   camera?: CameraBackup | null;
+  /** The kept data's other saved video sources, with no secret (every secret is asked for again here). */
+  sources?: SourceBackup[];
 }
 
 /** The receiver opens what the giver sealed for it; anything that does not open or parse is left out. */
-export function openCrossing(identity: BoxIdentity, v: unknown, linkId: string, giverBoxId: string, ownBoxId: string): { youtube: YoutubeTokens | null; camera: CameraBackup | null } {
+export function openCrossing(identity: BoxIdentity, v: unknown, linkId: string, giverBoxId: string, ownBoxId: string): { youtube: YoutubeTokens | null; camera: CameraBackup | null; sources: SourceBackup[] } {
   const m = (typeof v === 'object' && v !== null ? v : {}) as Record<string, unknown>;
   const aadOf = `${linkId}|${giverBoxId}|${ownBoxId}`;
   const open = (x: unknown, label: string): Record<string, unknown> | null => {
@@ -150,7 +159,16 @@ export function openCrossing(identity: BoxIdentity, v: unknown, linkId: string, 
   const camera = c !== null && typeof c.url === 'string'
     ? { url: c.url, ...(typeof c.username === 'string' ? { username: c.username } : {}), hasPassword: c.hasPassword === true }
     : null;
-  return { youtube, camera };
+  // an older giver sends no list; a record that does not read, or that carries a secret, is left out
+  const list = open(m.sources, SRC_CROSS_LABEL);
+  const sources: SourceBackup[] = [];
+  if (list !== null && Array.isArray(list.sources)) {
+    for (const item of list.sources.slice(0, 8)) {
+      const c = cleanSourceBackup(item);
+      if (c !== null) sources.push(c);
+    }
+  }
+  return { youtube, camera, sources };
 }
 
 const carryPath = (dataDir: string): string => join(dataDir, ADOPT_REL);
@@ -243,6 +261,11 @@ function readCarry(dataDir: string, linkId: string, identity: BoxIdentity, boxId
 }
 
 // ------------------------------------------------------------------------------------------------ start (before the DB)
+
+/** The carried video sources, saved with this box's own addresses so a source that points at the box itself is still refused. */
+export function restoreCarriedSources(dataDir: string, sources: readonly SourceBackup[], boxIps: readonly string[] = localAddresses()): { created: number } {
+  return restoreSources(new SourceStore(dataDir, { boxIps }), sources);
+}
 
 export interface AdoptBootDeps {
   /** M's box id (`secret/box.key`), asked only when an adopt journal is open. */
@@ -367,6 +390,14 @@ export function runAdopt(dataDir: string, j0: LinkJournal, h: BootHooks, deps: A
       new TokenStore(dataDir).save(carry.youtube);
     } catch {
       console.warn('adopt: the YouTube sign-in could not be kept; sign in again');
+    }
+  }
+  // the sources first: the saved camera `external` may sit beside eight others, and the cap counts it once it is saved
+  if (carry.sources !== undefined && carry.sources.length > 0) {
+    try {
+      restoreCarriedSources(dataDir, carry.sources);
+    } catch {
+      console.warn('adopt: the video sources could not be kept; add them again');
     }
   }
   if (carry.camera) {

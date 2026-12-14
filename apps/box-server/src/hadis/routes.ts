@@ -10,10 +10,10 @@ import { getVersion } from '../settingsStore.ts';
 import { catalogStats, getHadith, itemsInCategory, listCategories, search, stateGet, stateSet, upsertHadith } from './catalog.ts';
 import type { CatalogJob } from './catalogJob.ts';
 import { HadeethEncError } from './hadeethenc.ts';
-import type { HadeethEncClient, HeHadith } from './hadeethenc.ts';
+import type { HadeethEncClient, HeHadith, HeLang } from './hadeethenc.ts';
 import { createLimiter } from './limiter.ts';
 import { buildProviderItem, gradeSavable } from './providerItem.ts';
-import { parsePending } from './updates.ts';
+import { isGoneMark, parsePending } from './updates.ts';
 
 export interface HadisRouteDeps {
   db: DatabaseSync;
@@ -52,6 +52,8 @@ const MSG = {
   updateTooLong: 'Teks baharu terlalu panjang untuk MAXCOM; kemas kini ini dibuang dan teks yang tersimpan kekal',
   limit: 'Senarai hadis sudah penuh',
   offline: 'Carian perlukan internet',
+  gone: 'Hadis ini sudah tiada di HadeethEnc',
+  goneAccept: 'Hadis ini sudah tiada di HadeethEnc; tiada kemas kini untuk diterima',
   badSource: 'HadeethEnc memberi jawapan yang tidak dapat dibaca',
   tooMany: 'Terlalu banyak permintaan; cuba lagi sebentar',
   busy: 'Terlalu banyak permintaan ke HadeethEnc serentak; cuba lagi sebentar',
@@ -64,9 +66,9 @@ function send(reply: FastifyReply, status: number, code: string, message: string
 
 function sourceFailure(reply: FastifyReply, err: unknown): FastifyReply {
   if (err instanceof HadeethEncError) {
-    return err.code === 'source_bad_response'
-      ? send(reply, 502, 'source_bad_response', MSG.badSource)
-      : send(reply, 503, 'source_unavailable', MSG.offline);
+    if (err.code === 'source_bad_response') return send(reply, 502, 'source_bad_response', MSG.badSource);
+    if (err.code === 'source_gone') return send(reply, 404, 'source_gone', MSG.gone);
+    return send(reply, 503, 'source_unavailable', MSG.offline);
   }
   if (err instanceof RangeError) return send(reply, 400, 'invalid', 'invalid request');
   throw err;
@@ -143,11 +145,11 @@ export function registerHadisRoutes(app: FastifyInstance, deps: HadisRouteDeps):
 
   let inFlight = 0;
   /** Runs one request to HadeethEnc; null when two are already running (the caller answers 429 busy). */
-  async function providerOne(id: string): Promise<{ h: HeHadith } | null> {
+  async function providerOne(id: string, lang: HeLang = 'ms'): Promise<{ h: HeHadith } | null> {
     if (inFlight >= MAX_PROVIDER_IN_FLIGHT) return null;
     inFlight++;
     try {
-      return { h: await deps.client().one(id) };
+      return { h: await deps.client().one(id, lang) };
     } finally {
       inFlight--;
     }
@@ -181,14 +183,15 @@ export function registerHadisRoutes(app: FastifyInstance, deps: HadisRouteDeps):
     return probing;
   }
 
-  const pendingCount = (): number => Number(db.prepare('SELECT COUNT(*) AS n FROM hadis_source_updates').get()?.n ?? 0);
+  const pendingCount = (surauId: string): number =>
+    Number(db.prepare('SELECT COUNT(*) AS n FROM hadis_source_updates WHERE surau_id = ?').get(surauId)?.n ?? 0);
 
   app.get('/api/hadis/status', lightOpts, async (request) => ({
     online: await isOnline(),
     catalog: { ...catalogStats(db), job: deps.job.current(), lastJob: deps.job.last() },
     saved: countLive(db, 'hadis', reqSurau(request)),
     max: HADIS_MAX_SAVED,
-    updates: pendingCount(),
+    updates: pendingCount(reqSurau(request)),
   }));
 
   app.get('/api/hadis/categories', lightOpts, async () => ({
@@ -260,12 +263,32 @@ export function registerHadisRoutes(app: FastifyInstance, deps: HadisRouteDeps):
     if (countLive(db, 'hadis', reqSurau(request)) >= HADIS_MAX_SAVED) return send(reply, 409, 'limit_reached', MSG.limit);
 
     let h: HeHadith;
+    let offline = false;
     try {
       const got = await providerOne(id);
       if (got === null) return send(reply, 429, 'busy', MSG.busy);
       h = got.h;
     } catch (err) {
-      return sourceFailure(reply, err);
+      // No network (no HTTP answer at all): a hadis already in the Box catalog is added from it, so adding works without internet.
+      // A refusal or a 404 from HadeethEnc is an answer and is never overridden by the stored copy.
+      const stored = err instanceof HadeethEncError && err.code === 'source_unavailable' && err.status === undefined ? getHadith(db, id) : null;
+      if (stored === null) return sourceFailure(reply, err);
+      h = stored;
+      offline = true;
+    }
+    // The English text beside it (an English TV shows it): asked once; offline, busy or failed, the catalog's copy if any.
+    // HadeethEnc having no English for it is an answer: the hadis is kept with the Malay alone.
+    let en: HeHadith | null = null;
+    let enFetched = false;
+    if (offline) en = getHadith(db, id, 'en');
+    else {
+      try {
+        const got = await providerOne(id, 'en');
+        en = got?.h ?? getHadith(db, id, 'en');
+        enFetched = got !== null;
+      } catch (err) {
+        en = err instanceof HadeethEncError && err.code === 'source_gone' ? null : getHadith(db, id, 'en');
+      }
     }
 
     // The checks that matter run again here, in the same synchronous step as the write (the request above awaited).
@@ -273,7 +296,7 @@ export function registerHadisRoutes(app: FastifyInstance, deps: HadisRouteDeps):
     if (again) return reply.code(200).send({ item: again });
     if (countLive(db, 'hadis', reqSurau(request)) >= HADIS_MAX_SAVED) return send(reply, 409, 'limit_reached', MSG.limit);
     const at = deps.now().toISOString();
-    const built = buildProviderItem(h, at);
+    const built = buildProviderItem(h, at, undefined, en);
     if (!built.ok) return send(reply, 400, built.error, built.error === 'field_too_long' ? MSG.fieldTooLong : MSG.tooLong);
     if (built.blocked) return send(reply, 400, 'grade_blocked', built.grade === null ? MSG.gradeUnknown : MSG.gradeBlocked);
     const order = Math.min(MAX_ORDER, listItems(db, 'hadis', undefined, reqSurau(request)).reduce((m, x) => Math.max(m, x.order ?? 0), 0) + STEP);
@@ -281,6 +304,7 @@ export function registerHadisRoutes(app: FastifyInstance, deps: HadisRouteDeps):
       const result = putProviderItem(db, { ...built.item, order }, deps.actorOf(request), reqSurau(request));
       try {
         upsertHadith(db, h, at);
+        if (en !== null && enFetched) upsertHadith(db, en, at, 'en');
       } catch {
         // the catalog is a convenience
       }
@@ -328,10 +352,18 @@ export function registerHadisRoutes(app: FastifyInstance, deps: HadisRouteDeps):
   });
 
   app.get('/api/hadis/updates', lightOpts, async (request) => {
-    const rows = db.prepare('SELECT item_id, provider_id, new_json, found_at FROM hadis_source_updates ORDER BY found_at, item_id').all();
+    const rows = db.prepare('SELECT item_id, provider_id, new_json, found_at FROM hadis_source_updates WHERE surau_id = ? ORDER BY found_at, item_id').all(reqSurau(request));
     const updates = [];
     for (const r of rows) {
       const item = getItem(db, 'hadis', String(r.item_id), reqSurau(request));
+      if (item !== null && item.ext !== undefined && isGoneMark(r.new_json)) {
+        // HadeethEnc no longer has it: shown to the Pentadbir, who decides; the hadis stays on the TV until then
+        updates.push({
+          itemId: item.id, providerId: String(r.provider_id), foundAt: String(r.found_at), changed: ['gone'], gone: true,
+          preview: { title: item.title ?? '', textMs: '', textAr: '', gradeAr: '' },
+        });
+        continue;
+      }
       const pending = parsePending(r.new_json);
       if (item === null || item.ext === undefined || pending === null) continue;
       const changed: string[] = [];
@@ -341,12 +373,16 @@ export function registerHadisRoutes(app: FastifyInstance, deps: HadisRouteDeps):
       if ((pending.intro ?? '') !== (item.intro ?? '')) changed.push('intro');
       if (pending.attributionAr !== item.ext.attributionAr) changed.push('attribution');
       if (pending.gradeAr !== item.ext.gradeAr) changed.push('grade');
+      if (pending.textEn !== undefined && (pending.textEn ?? '') !== (item.textEn ?? '')) changed.push('textEn');
       updates.push({
         itemId: item.id,
         providerId: String(r.provider_id),
         foundAt: String(r.found_at),
         changed,
-        preview: { title: pending.title, textMs: pending.textMs.slice(0, 600), textAr: pending.textAr.slice(0, 600), gradeAr: pending.gradeAr },
+        preview: {
+          title: pending.title, textMs: pending.textMs.slice(0, 600), textAr: pending.textAr.slice(0, 600), gradeAr: pending.gradeAr,
+          ...(pending.textEn ? { textEn: pending.textEn.slice(0, 600) } : {}),
+        },
       });
     }
     return { updates };
@@ -355,12 +391,13 @@ export function registerHadisRoutes(app: FastifyInstance, deps: HadisRouteDeps):
   app.post('/api/hadis/:id/accept-update', lightOpts, async (request, reply) => {
     const { id } = request.params as { id: string };
     if (!SAFE_ID.test(id)) return send(reply, 400, 'invalid', 'invalid id');
-    const row = db.prepare('SELECT new_json FROM hadis_source_updates WHERE item_id = ?').get(id);
+    const row = db.prepare('SELECT new_json FROM hadis_source_updates WHERE surau_id = ? AND item_id = ?').get(reqSurau(request), id);
     if (row === undefined) return send(reply, 404, 'no_update', 'no pending update');
+    if (isGoneMark(row.new_json)) return send(reply, 409, 'source_gone', MSG.goneAccept);
     const pending = parsePending(row.new_json);
     const item = getItem(db, 'hadis', id, reqSurau(request));
     if (item === null || item.ext?.provider !== 'hadeethenc') {
-      db.prepare('DELETE FROM hadis_source_updates WHERE item_id = ?').run(id);
+      db.prepare('DELETE FROM hadis_source_updates WHERE surau_id = ? AND item_id = ?').run(reqSurau(request), id);
       return send(reply, 404, 'no_update', 'no pending update');
     }
     if (pending === null) return send(reply, 400, 'invalid', 'the pending update cannot be read');
@@ -368,16 +405,20 @@ export function registerHadisRoutes(app: FastifyInstance, deps: HadisRouteDeps):
       id: item.ext.id, title: pending.title, textMs: pending.textMs, introMs: pending.intro, textAr: pending.textAr, introAr: null,
       attributionAr: pending.attributionAr, gradeAr: pending.gradeAr, categories: pending.categories, digest: pending.digest,
     };
-    const built = buildProviderItem(h, pending.fetchedAt, { ...(item.order !== undefined ? { order: item.order } : {}), ...(item.shown !== undefined ? { shown: item.shown } : {}) });
+    // a pending row from before the English texts carries none: the item keeps the English it has
+    const en = pending.textEn === undefined
+      ? (item.textEn !== undefined ? { textMs: item.textEn, introMs: item.introEn ?? null } : null)
+      : pending.textEn === null ? null : { textMs: pending.textEn, introMs: pending.introEn ?? null };
+    const built = buildProviderItem(h, pending.fetchedAt, { ...(item.order !== undefined ? { order: item.order } : {}), ...(item.shown !== undefined ? { shown: item.shown } : {}) }, en);
     if (!built.ok) {
       // the pending text can never be kept: drop it instead of leaving a row that fails for ever
-      db.prepare('DELETE FROM hadis_source_updates WHERE item_id = ?').run(id);
+      db.prepare('DELETE FROM hadis_source_updates WHERE surau_id = ? AND item_id = ?').run(reqSurau(request), id);
       return send(reply, 400, built.error, built.error === 'field_too_long' ? MSG.fieldTooLong : MSG.updateTooLong);
     }
     try {
       const out = tx(db, () => {
         const r = putProviderItemIn(db, built.item, deps.actorOf(request), reqSurau(request));
-        db.prepare('DELETE FROM hadis_source_updates WHERE item_id = ?').run(id);
+        db.prepare('DELETE FROM hadis_source_updates WHERE surau_id = ? AND item_id = ?').run(reqSurau(request), id);
         return r;
       });
       bus.emit(getVersion(db, reqSurau(request)), reqSurau(request));

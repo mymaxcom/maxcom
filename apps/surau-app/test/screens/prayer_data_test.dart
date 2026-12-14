@@ -187,7 +187,7 @@ void main() {
       await tester.enterText(find.byKey(const ValueKey('pd-cor-time')), '13:10');
       await tester.tap(find.byKey(const ValueKey('pd-cor-save')));
       await settle(tester);
-      expect(find.text('Sebab perlu sekurang-kurangnya 3 aksara'), findsOneWidget);
+      expect(find.text('Sebab mesti sekurang-kurangnya 3 aksara'), findsOneWidget);
       expect(fake.corrections, isEmpty);
 
       await tester.enterText(find.byKey(const ValueKey('pd-cor-reason')), 'Notis pindaan JAKIM');

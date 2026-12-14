@@ -114,7 +114,7 @@ void main() {
     Map<String, String?> run(String q, AppLang lang) => {
       for (final h in index.search(q, roles: const {'admin'}, lang: lang)) h.feature: h.why,
     };
-    expect(run('kuat bunyi', AppLang.ms)['beeps'], 'Medan: Kuat bunyi');
+    expect(run('kelantangan', AppLang.ms)['beeps'], 'Medan: Kelantangan');
     expect(run('azan', AppLang.en)['masukWaktu'], startsWith('Keyword: '));
     expect(run('azan', AppLang.ar)['masukWaktu'], startsWith('كلمة مفتاحية: '));
   });

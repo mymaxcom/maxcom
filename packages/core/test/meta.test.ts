@@ -22,7 +22,7 @@ describe('field metadata', () => {
     expect(fieldMeta('autoTone', 'override')?.hidden).toBe(true);
     const hidden = Object.entries(FIELD_META).flatMap(([f, t]) => Object.entries(t!).filter(([, m]) => m.hidden).map(([p]) => `${f}.${p}`));
     expect(hidden.sort()).toEqual([
-      'autoTone.override', 'liveCamera.avOffsetMs.boxInput', 'liveCamera.avOffsetMs.deviceMic', 'liveYoutube.autoQuality', 'liveYoutube.maxBitrateKbps', 'liveYoutube.nextLiveOn', 'liveYoutube.relayFrom', 'pengumuman.daysAhead', 'programKhas.daysAhead', 'system.suspendedAt', 'themeStyle.enabled', 'tvProfiles.enabled',
+      'autoTone.override', 'liveCamera.avOffsetMs.boxInput', 'liveCamera.avOffsetMs.deviceMic', 'liveYoutube.autoQuality', 'liveYoutube.maxBitrateKbps', 'liveYoutube.nextLiveOn', 'liveYoutube.relayFrom', 'liveYoutube.relayVideo', 'pengumuman.daysAhead', 'programKhas.daysAhead', 'system.suspendedAt', 'themeStyle.enabled', 'tvProfiles.enabled',
     ]);
   });
   it('[K17] settings nothing reads are hidden yet still validate, so old data loads', () => {
@@ -102,6 +102,8 @@ describe('field metadata', () => {
   });
   it('marks the Lanjutan fields as system scope', () => {
     expect(FIELD_META.liveYoutube!.relayVideo!.scope).toBe('system');
+    // technical setting: not offered on any form, the stored value and its effect stay
+    expect(FIELD_META.liveYoutube!.relayVideo!.hidden).toBe(true);
     // the bitrate is a live setting, not a system one: no system scope, no Lanjutan row
     expect(FIELD_META.liveYoutube!.maxBitrateKbps!.scope).toBeUndefined();
     expect(isSystemField('liveYoutube', 'maxBitrateKbps')).toBe(false);

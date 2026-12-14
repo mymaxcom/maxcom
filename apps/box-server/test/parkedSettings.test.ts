@@ -222,10 +222,11 @@ describe('the cloud lists tvLangAr for a surau only when its box reported it (Q2
     expect(await featuresOf(r)).toEqual(['video', 'posterStretch']);
     r.stripFeatures.on = false;
     await r.box.syncAgent!.runOnce();
-    expect(await featuresOf(r)).toEqual(['video', 'posterStretch', 'tvLangAr', 'videoAfterPrayer', 'videoPlayNow']);
+    // since the 2026.12.1 audit fix the cloud also lists the saved sources of a surau whose box reported them
+    expect(await featuresOf(r)).toEqual(['video', 'posterStretch', 'tvLangAr', 'videoAfterPrayer', 'videoPlayNow', 'videoSources']);
     // a caller that names no box gets the neutral answer: no Arabic
     expect(((await r.cloud.app.inject({ method: 'GET', url: '/api/health' })).json().features as string[])).toEqual(['video', 'posterStretch']);
     // a box always lists its own features
-    expect(((await r.box.inject({ method: 'GET', url: '/api/health' })).json().features as string[])).toEqual(['video', 'posterStretch', 'tvLangAr', 'videoAfterPrayer', 'videoPlayNow']);
+    expect(((await r.box.inject({ method: 'GET', url: '/api/health' })).json().features as string[])).toEqual(['video', 'posterStretch', 'tvLangAr', 'videoAfterPrayer', 'videoPlayNow', 'videoSources']);
   });
 });

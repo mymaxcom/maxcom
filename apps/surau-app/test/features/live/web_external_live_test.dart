@@ -90,12 +90,12 @@ void main() {
       expect(chip('locked'), 'Selaras');
       expect(chip('holding'), 'Selaras');
       expect(chip('failed'), 'Belum selaras');
-      expect(chip('manual'), 'Imbangan masa audio');
+      expect(chip('manual'), 'Imbangan masa bunyi');
       expect(
         chip('locked', started: false),
-        'Diselaraskan bila siaran bermula',
+        'Diselaraskan apabila siaran bermula',
       );
-      expect(chip('locked', lost: true), 'Diselaraskan semula bila kembali');
+      expect(chip('locked', lost: true), 'Diselaraskan semula apabila kembali');
     });
 
     test('the delay note names the camera and says 1 to 2 seconds', () {
@@ -160,7 +160,7 @@ void main() {
       final a = notice(mic: ExternalMic.lost, warnings: ['audio_all_muted'])!;
       expect(
         a.message,
-        'Mikrofon iPad terputus. Siaran diteruskan dengan audio kamera.',
+        'Mikrofon iPad terputus. Siaran diteruskan dengan bunyi kamera.',
       );
       expect(a.hint, externalMicLostHint());
       // the box falls back to the camera sound even when the camera slider was at 0
@@ -211,7 +211,7 @@ void main() {
 
     test('refused without camera sound says the live is silent', () {
       expect(externalMicRefusedMessage(cameraHasAudio: false), contains('tanpa bunyi'));
-      expect(externalMicRefusedMessage(), contains('audio kamera'));
+      expect(externalMicRefusedMessage(), contains('bunyi kamera'));
     });
 
     test('a lost mic that is not in the mix is not announced', () {
@@ -223,7 +223,7 @@ void main() {
       expect(a.message, externalMixFailedMessage(AppLang.ms));
       expect(
         externalMixFailedMessage(AppLang.ms),
-        'Pencampur audio MAXCOM gagal. Siaran mungkin tiada gambar atau bunyi; cuba hentikan dan mulakan semula.',
+        'Pencampur bunyi MAXCOM gagal. Siaran mungkin tiada gambar atau bunyi; cuba hentikan dan mulakan semula.',
       );
       expect(a.micOnlyAction, isFalse);
     });

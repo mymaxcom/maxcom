@@ -3,11 +3,12 @@ import { join } from 'node:path';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import { sha256hex } from '../src/auth/crypto.ts';
 import { openDb } from '../src/db.ts';
-import { adoptStore, carryOf, commitAdopt, dropAdoptPlan, planAdopt, RECOVERY_NOTE_REL, sweepAdoptLeftovers, takeRecoveryNote } from '../src/link/adopt.ts';
+import { adoptStore, carryOf, commitAdopt, dropAdoptPlan, planAdopt, RECOVERY_NOTE_REL, restoreCarriedSources, sweepAdoptLeftovers, takeRecoveryNote } from '../src/link/adopt.ts';
 import { backupOf, CLOUD_RESET_REL } from '../src/link/setAside.ts';
 import { stageDirOf } from '../src/link/storeMove.ts';
 import { TokenStore } from '../src/live/youtube/tokenStore.ts';
 import { CameraStore } from '../src/live/camera.ts';
+import { SourceStore } from '../src/live/sourceStore.ts';
 import { verifyRecoveryCode } from '../src/setup/codes.ts';
 import { loadIdentity } from '../src/setup/identity.ts';
 import {
@@ -697,5 +698,16 @@ describe('the adopted store keeps G\'s sign-ins under M\'s own key', () => {
     const { dir } = await adopted();
     expect(new TokenStore(dir).load()).toBeNull();
     expect(existsSync(join(dir, 'secret', 'live-camera.json'))).toBe(false);
+  });
+});
+
+describe('the carried video sources are saved with the own addresses of this box', () => {
+  const pull = (id: string, name: string, url: string) => ({ id, name, kind: 'ipCamera', type: 'rtsp', mode: 'pull', enabled: true, url, hasPassword: false, hasKey: false }) as never;
+
+  it('a source that points at the box itself is refused, another is kept', () => {
+    const dir = tempDir('adopt-sources-');
+    const r = restoreCarriedSources(dir, [pull('s11111111', 'Dewan', 'rtsp://10.168.1.77:554/a'), pull('s22222222', 'Pintu', 'rtsp://10.168.1.62:554/b')], ['10.168.1.77']);
+    expect(r.created).toBe(1);
+    expect(new SourceStore(dir).list().map((s) => s.name)).toEqual(['Pintu']);
   });
 });

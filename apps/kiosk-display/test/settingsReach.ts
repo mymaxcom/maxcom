@@ -74,7 +74,7 @@ export const REACH: Record<string, Record<string, Reach>> = {
   kioskTemplate: { enabled: by(`${K}themes/index.ts`), templateId: by(`${K}themes/index.ts`) },
   themeStyle: {
     enabled: { none: 'hidden', why: 'the feature has no generic page (HIDDEN_FEATURES); Ubah suai edits styles' },
-    styles: by(`${K}app.tsx`, `${K}themes/styleVars.ts`), packs: by(`${K}themes/index.ts`),
+    styles: by(`${K}data/offline.ts`, `${K}themes/styleVars.ts`), packs: by(`${K}themes/index.ts`),
   },
   tvProfiles: {
     enabled: { none: 'hidden', why: 'always on and hidden from Tetapan (HIDDEN_FEATURES, FieldMeta hidden): the per-TV editor of the admin app is its only control' },
@@ -130,7 +130,7 @@ export const REACH: Record<string, Record<string, Reach>> = {
   liveYoutube: {
     enabled: by(`${B}live/sessions.ts`), privacy: by(`${B}live/sessions.ts`),
     relayFrom: { none: 'hidden', why: 'planned (Dirancang), hidden from Tetapan (FieldMeta hidden): only the box relays today; direct phone to YouTube is on the roadmap (Dirancang)' },
-    relayVideo: by(`${B}live/sessions.ts`), titleTemplate: { by: [`${C}live/youtubeMeta.ts`], needle: /settings\.titleTemplate/ },
+    relayVideo: { none: 'hidden', why: 'hidden from Tetapan since 2026.12.1 build 3 (a technical setting, live redesign decision 3); the stored value still steers box live/sessions.ts' }, titleTemplate: { by: [`${C}live/youtubeMeta.ts`], needle: /settings\.titleTemplate/ },
     descriptionTemplate: { by: [`${C}live/youtubeMeta.ts`], needle: /settings\.descriptionTemplate/ },
     maxBitrateKbps: { none: 'hidden', why: 'hidden from Tetapan (FieldMeta hidden): the relay limit is fixed at 3500 kbps in live/sessions.ts and a stored value is ignored' },
     autoQuality: { none: 'hidden', why: 'hidden from Tetapan (FieldMeta hidden): no user control; live/sessions.ts reads it only to switch the relay quality ladder off when it is explicitly false' },

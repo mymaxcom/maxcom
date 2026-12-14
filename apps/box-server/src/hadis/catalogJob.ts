@@ -80,6 +80,9 @@ const MAX_JOBS = 20;
 const CURSOR_KEY = 'hadeethenc.cursor';
 const FULL_KEY = 'hadeethenc.lastFullRefresh';
 const FAIL_KEY = 'hadeethenc.failures';
+/** The English phase: when it last ran whole, and the hadis HadeethEnc has no English for (id to time asked). */
+const EN_FULL_KEY = 'hadeethenc.en.lastFullRefresh';
+const EN_NONE_KEY = 'hadeethenc.en.none';
 /** Smallest category list taken as real (HadeethEnc serves over a hundred). */
 const MIN_CATEGORIES = 20;
 const MAX_CATEGORIES = 2000;
@@ -119,12 +122,23 @@ type Cursor =
   | { phase: 'ids'; doneCats: string[]; ids: string[] }
   | { phase: 'one'; ids: string[]; next: number };
 
-/** True when no full refresh has completed, or the last one is older than 30 days. */
+/** True when no full refresh (the Malay crawl, or the English phase) has completed, or the last one is older than 30 days. */
 export function shouldRefresh(db: DatabaseSync, now: Date): boolean {
-  const last = stateGet(db, FULL_KEY);
-  if (last === null) return true;
-  const t = Date.parse(last);
-  return Number.isNaN(t) || now.getTime() - t > STALE_MS;
+  return [FULL_KEY, EN_FULL_KEY].some((key) => {
+    const last = stateGet(db, key);
+    if (last === null) return true;
+    const t = Date.parse(last);
+    return Number.isNaN(t) || now.getTime() - t > STALE_MS;
+  });
+}
+
+function readNone(db: DatabaseSync): Record<string, string> {
+  try {
+    const p = JSON.parse(stateGet(db, EN_NONE_KEY) ?? '{}') as unknown;
+    return p !== null && typeof p === 'object' && !Array.isArray(p) ? (p as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
 }
 
 function readCursor(db: DatabaseSync): Cursor | null {
@@ -328,10 +342,63 @@ export function createCatalogJob(deps: CatalogJobDeps): CatalogJob {
     }
     writeFailures(db, fails);
     stateDelete(db, CURSOR_KEY);
-    if (abandoned > 0) job.abandoned = abandoned;
     // Anything skipped (and not given up) means the refresh is incomplete: it stays due and the failed ones get another pass.
     if ((job.skipped ?? 0) === 0) stateSet(db, FULL_KEY, deps.now().toISOString());
+    await runEnglish();
+    if (abandoned > 0) job.abandoned = abandoned;
     job.progress = 1;
+
+    /**
+     * The English text of every hadis in the Malay catalog (only those can be saved: an item needs its Malay text and
+     * the app browses the Malay catalog), read again after 30 days. Not the whole English collection (about 2,800 hadis
+     * in 377 categories, some 3,000 requests): about one request per Malay hadis. Resumable without a cursor: a text
+     * already read this month is not asked again; one with no English is not asked again for 30 days either.
+     */
+    async function runEnglish(): Promise<void> {
+      const cutoff = deps.now().getTime() - STALE_MS;
+      const fresh = (at: string | undefined): boolean => at !== undefined && !Number.isNaN(Date.parse(at)) && Date.parse(at) >= cutoff;
+      const have = catalogIndex(db, 'en');
+      const none = readNone(db);
+      const todo = [...catalogIndex(db).keys()]
+        .filter((id) => !fresh(have.get(id)) && !fresh(none[id]) && (fails.ids[`en:${id}`] ?? 0) < MAX_ATTEMPTS)
+        .sort((a, b) => Number(a) - Number(b));
+      const start = job.done;
+      job.total += todo.length;
+      update();
+      let missed = 0;
+      let streakEn = 0;
+      try {
+        for (const [i, id] of todo.entries()) {
+          try {
+            const h = await call(() => client.one(id, 'en'));
+            upsertHadith(db, h, deps.now().toISOString(), 'en');
+            delete none[id];
+            delete fails.ids[`en:${id}`];
+            streakEn = 0;
+          } catch (err) {
+            if (stopped) throw err;
+            if (err instanceof HadeethEncError && err.code === 'source_gone') {
+              none[id] = deps.now().toISOString();
+              streakEn = 0;
+            } else if (isDeterministic(err)) {
+              fails.ids[`en:${id}`] = (fails.ids[`en:${id}`] ?? 0) + 1;
+              missed++;
+              streakEn = 0;
+            } else {
+              missed++;
+              if (++streakEn >= MAX_CONSECUTIVE_FAILURES) throw err;
+            }
+          }
+          job.done = start + i + 1;
+          update();
+        }
+      } finally {
+        stateSet(db, EN_NONE_KEY, JSON.stringify(none));
+        writeFailures(db, fails);
+      }
+      if (missed > 0) job.skipped = (job.skipped ?? 0) + missed;
+      else stateSet(db, EN_FULL_KEY, deps.now().toISOString());
+    }
   }
 
   return {

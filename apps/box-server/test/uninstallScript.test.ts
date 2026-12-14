@@ -236,7 +236,7 @@ describe.runIf(win)('uninstall.ps1 and switch-release.ps1 (run, temp folders onl
     expect(lay.out).toMatch(/DRYRUN pautan/);
     expect(lay.out).toMatch(/DRYRUN folder pemasangan/);
     expect(lay.out).toContain(`KEKAL: data surau di ${l.data}`);
-    expect(lay.out).toContain(`KEKAL: salinan simpanan di ${l.backups}`);
+    expect(lay.out).toContain(`KEKAL: sandaran di ${l.backups}`);
     expect(snapshot(l)).toEqual(snap);
 
     // the full list needs no elevation with -DryRun
@@ -293,6 +293,43 @@ describe.runIf(win)('uninstall.ps1 and switch-release.ps1 (run, temp folders onl
     expect(existsSync(join(l.dir, 'MAXCOM Home'))).toBe(true); // only data\ and backups\ went
   });
 
+  it('the capability result, its lock and the request timing log are data like the rest of data\\state and data\\logs: kept without -RemoveData, gone with it, nothing of them anywhere else', () => {
+    const files = [
+      ['state', 'capability.json', '{"v":1,"level":"basic"}'],
+      ['state', 'capability.lock', '1234 2026-12-09T10:00:00.000Z'],
+      ['logs', 'requests.log', '2026-12-09T10:00:00.000Z GET /api/health 200 3ms loop=1\n'],
+      ['logs', 'requests.log.1', 'older\n'],
+    ] as const;
+    const withFiles = (): Layout => {
+      const l = makeLayout();
+      for (const [d, n, text] of files) put(join(l.data, d, n), text);
+      return l;
+    };
+    const all = (dir: string, out: string[] = []): string[] => {
+      for (const n of readdirSync(dir)) {
+        const p = join(dir, n);
+        if (statSync(p).isDirectory()) all(p, out);
+        else out.push(p);
+      }
+      return out;
+    };
+    // without -RemoveData: the software goes, every one of the files stays byte for byte
+    const kept = withFiles();
+    const before = hashList(kept.data);
+    const r1 = unins(kept, '-LayoutOnly', '-Yes');
+    expect(r1.status, r1.out).toBe(0);
+    expect(existsSync(kept.root)).toBe(false);
+    expect(hashList(kept.data)).toEqual(before);
+    for (const [d, n] of files) expect(existsSync(join(kept.data, d, n)), n).toBe(true);
+    // with -RemoveData: the whole data folder goes, and no copy of them is left anywhere in the layout
+    const gone = withFiles();
+    const r2 = unins(gone, '-LayoutOnly', '-Yes', '-RemoveData', '-ConfirmText', 'BUANG DATA');
+    expect(r2.status, r2.out).toBe(0);
+    expect(existsSync(gone.data)).toBe(false);
+    const left = all(gone.dir).filter((p) => /capability|requests\.log/i.test(p));
+    expect(left).toEqual([]);
+  });
+
   it('-RemoveData keeps a backups folder that holds anything but pre-* copies, and refuses a folder that is not a data folder', () => {
     const l = makeLayout();
     put(join(l.backups, 'somebody-elses', 'file.txt'), 'x');
@@ -300,7 +337,7 @@ describe.runIf(win)('uninstall.ps1 and switch-release.ps1 (run, temp folders onl
     expect(r.status).toBe(0);
     expect(existsSync(l.data)).toBe(false);
     expect(readFileSync(join(l.backups, 'somebody-elses', 'file.txt'), 'utf8')).toBe('x');
-    expect(r.out).toMatch(/LANGKAU backups/);
+    expect(r.out).toMatch(/LANGKAU sandaran/);
 
     const m = makeLayout();
     // point box-config at a real folder that holds nothing of MAXCOM
@@ -665,5 +702,49 @@ describe('uninstall.ps1 languages (static)', () => {
     expect(m).not.toMatch(/Add-Type.*-MemberDefinition/);
     expect(m).not.toMatch(/\$lre|\$pdf/);
     expect(readFileSync(cmdFile, 'utf8')).toMatch(/ & if not errorlevel 100 pause\r\n$/);
+  });
+});
+
+describe.runIf(win)('uninstall.ps1 power step (cut out of the script, run in-process)', () => {
+  it('a power restore that fails is a LANGKAU line, never a stop: the removal goes on to the Start menu and files', () => {
+    const t = readFileSync(uninstallPs1, 'utf8');
+    const step = /^ {2}Invoke-UStep -Name \(Get-Msg 'st_power'\)[\s\S]*?^ {2}\} \| Out-Null\r?$/m.exec(t);
+    const fn = /^function Invoke-UStep\b[\s\S]*?^}\r?$/m.exec(t);
+    expect(step, 'the power step').not.toBeNull();
+    expect(fn, 'Invoke-UStep').not.toBeNull();
+    const d = mkdtempSync(join(tmpdir(), 'maxcom uninstall power '));
+    try {
+      const root = join(d, 'root');
+      mkdirSync(join(root, 'bin'), { recursive: true });
+      mkdirSync(join(root, 'state'), { recursive: true });
+      // a restore that fails the way a deleted plan or a damaged power-before.json makes it fail
+      writeFileSync(join(root, 'bin', 'set-box-power.ps1'), "Write-Output 'GAGAL: fail keadaan kuasa rosak'\r\nexit 1\r\n");
+      writeFileSync(join(root, 'state', 'power-before.json'), '{ damaged');
+      const f = join(d, 'case.ps1');
+      writeFileSync(
+        f,
+        [
+          "$ErrorActionPreference = 'Stop'",
+          '$DryRun = $false',
+          "function Get-Msg { param([string]$Key) return ((@($Key) + @($args)) -join ' ') }",
+          "function Write-UStep { param([string]$Status, [string]$Name, [string]$Text = '') Write-Host \"STEP $Status $Name $Text\" }",
+          (fn as RegExpExecArray)[0],
+          `$root = '${root.replaceAll("'", "''")}'`,
+          "$paths = @{ PowerBefore = (Join-Path $root 'state\\power-before.json') }",
+          'try {',
+          (step as RegExpExecArray)[0],
+          "  Write-Host 'NEXT reached'",
+          "} catch { Write-Host ('STOPPED ' + $_.Exception.Message) }",
+        ].join('\r\n'),
+      );
+      const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', f], { encoding: 'utf8', timeout: 60_000 });
+      const out = `${r.stdout ?? ''}${r.stderr ?? ''}`;
+      expect(out, out).toContain('NEXT reached');
+      expect(out).not.toContain('STOPPED');
+      expect(out).toMatch(/STEP LANGKAU st_power power_fail 1/);
+      expect(out).not.toMatch(/STEP GAGAL/);
+    } finally {
+      rmSync(d, { recursive: true, force: true });
+    }
   });
 });

@@ -218,7 +218,7 @@ describe('surauInfo', () => {
     expect(f.group).toBe('skrin');
     expect(f.locked).toBe(true);
     expect(f.labelMs).toBe('Maklumat surau');
-    expect(f.labelEn).toBe('Surau details');
+    expect(f.labelEn).toBe('Musalla details');
     expect(resolveSettings({}).surauInfo).toEqual({
       enabled: true, name: 'Surau', shortName: '', kind: 'surau', shortAddress: '', helpName: '', helpPhone: '', helpEmail: '', logo: '', showName: true,
     });

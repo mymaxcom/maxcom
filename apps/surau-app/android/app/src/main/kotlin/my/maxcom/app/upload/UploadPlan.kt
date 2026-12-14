@@ -1,6 +1,7 @@
 package my.maxcom.app.upload
 
 import androidx.work.NetworkType
+import my.maxcom.app.NotificationTexts
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -110,26 +111,33 @@ object UploadPlan {
         else -> JoinedFilePlan.MISSING
     }
 
+    /**
+     * The joined file on disk is the whole join: it exists and has the length the join wrote ([knownBytes]; 0 when an
+     * older job has none on record). A cut file left by a join killed half-way is not taken (audit 2 M11).
+     */
+    fun joinedFileWhole(exists: Boolean, length: Long, knownBytes: Long): Boolean =
+        exists && (knownBytes <= 0 || length == knownBytes)
+
     fun canRejoin(segments: List<PartSpec>?): Boolean =
         !segments.isNullOrEmpty() && segments.all { it.source.startsWith("android:") && it.source != "android:joined" }
 
-    const val TITLE = "MAXCOM memuat naik rakaman"
-    const val CANCEL = "Batal"
+    // Bahasa Malaysia, the fallback. The notification shows the language chosen in the app (NotificationTexts).
+    const val TITLE = NotificationTexts.UPLOAD_TITLE
+    const val CANCEL = NotificationTexts.UPLOAD_CANCEL
     const val CHANNEL_ID = "maxcom_upload"
-    const val CHANNEL_NAME = "Muat naik rakaman"
+    const val CHANNEL_NAME = NotificationTexts.UPLOAD_CHANNEL
 
     /**
      * The notification body. It takes numbers only, so no upload URI, token, file name or kuliah
      * title can reach the notification.
      */
-    fun notificationText(partIndex: Int, partCount: Int, sentBytes: Long, totalBytes: Long): String {
-        val pct = percent(sentBytes, totalBytes)
-        return if (partCount > 1) {
-            "Bahagian $partIndex daripada $partCount: $pct%"
-        } else {
-            "$pct%"
-        }
-    }
+    fun notificationText(
+        partIndex: Int,
+        partCount: Int,
+        sentBytes: Long,
+        totalBytes: Long,
+        texts: NotificationTexts = NotificationTexts.DEFAULT,
+    ): String = texts.progress(partIndex, partCount, percent(sentBytes, totalBytes))
 
     fun percent(sent: Long, total: Long): Int =
         if (total <= 0) 0 else (sent.coerceIn(0, total) * 100 / total).toInt()

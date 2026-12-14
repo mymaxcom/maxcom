@@ -24,7 +24,7 @@ export '../features/labels_content.dart' show dayLabelsMs;
 /// sha256 of core content/schema.ts + content/types.ts (CRLF as LF) this
 /// port was written against; kinds_test fails when core moved on.
 const String contentSourceHash =
-    'bbc08bd7d150b8afd45e738c4aa783c85f170c115faf48bdf951f625568a1f16';
+    '396716f42f06ec103734fa5190402ee5486f7fc20dd17d28b727f7c7d84223db';
 
 enum FieldType {
   text,

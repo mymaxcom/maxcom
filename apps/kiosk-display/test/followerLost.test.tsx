@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render, renderHook } from '@testing-library/preact';
 import { MASTER_LOST_MS, masterLostSince, parseLink, useMasterLostSince } from '../src/data/linkState.ts';
 import { FollowerMarks } from '../src/screens/Link.tsx';
+import { altText, findByAltText } from './mxHelpers.ts';
 
 /**
  * O23 (2026.11.15): a follower whose main box has not answered for 6 hours shows a small corner notice
@@ -80,22 +81,22 @@ describe('the corner notice', () => {
   it('BM, the same day: the time only', () => {
     const r = show('ms', '2026-11-24T04:00:00.000Z');
     const mark = r.container.querySelector('[data-mark="lost"]')!;
-    expect(mark.textContent).toBe('Tidak dapat menghubungi MAXCOM utama sejak 12:00 PTG');
+    expect(altText(mark)).toBe('Tidak dapat menghubungi MAXCOM utama sejak 12:00 PTG');
     expect(r.container.querySelector('[data-mark="away"]')).toBeNull();
   });
 
   it('an earlier day names the day and month too', () => {
     const r = show('ms', '2026-11-23T00:30:00.000Z', '24h');
-    expect(r.container.querySelector('[data-mark="lost"]')!.textContent).toBe('Tidak dapat menghubungi MAXCOM utama sejak Isn 23 Nov, 08:30');
+    expect(altText(r.container.querySelector('[data-mark="lost"]')!)).toBe('Tidak dapat menghubungi MAXCOM utama sejak Isn 23 Nov, 08:30');
   });
 
   it('English and Arabic', () => {
     const en = show('en', '2026-11-24T04:00:00.000Z');
-    expect(en.container.querySelector('[data-mark="lost"]')!.textContent).toBe('Cannot reach the main MAXCOM since 12:00 PM');
+    expect(altText(en.container.querySelector('[data-mark="lost"]')!)).toBe('No contact with the main MAXCOM since 12:00 PM');
     cleanup();
     const ar = show('ar', '2026-11-24T04:00:00.000Z');
     const mark = ar.container.querySelector('[data-mark="lost"]')!;
-    expect(mark.textContent).toContain('تعذر الاتصال بـ MAXCOM الرئيسي منذ');
+    expect(altText(mark)).toContain('تعذر الاتصال بـ MAXCOM الرئيسي منذ');
     expect(mark.textContent).toContain('12:00 م');
     expect(ar.getByTestId('follower-marks').getAttribute('dir')).toBe('rtl');
   });

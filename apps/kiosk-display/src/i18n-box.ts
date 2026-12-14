@@ -30,11 +30,11 @@ export const LANG_NAMES: Record<BoxLang, string> = { ms: 'BM', en: 'EN', ar: 'ع
 export const AR: Record<string, string> = STRINGS.ar;
 
 /**
- * The app's menu path for the Arabic pairing line. The app itself speaks Malay and English, so the path names
- * the English menu words the person will see; it is set left to right so the arrows read in the app's order.
+ * The app's menu path for the Arabic pairing line, in the app's own Arabic words (navMore, navPeople and
+ * peopleTabPairing in apps/surau-app/lib/l10n/app_ar.arb). It is set right to left like the sentence around it.
  */
 // No-break spaces: like the Malay and English lines, the path never splits across two lines on the TV.
-export const PAIR_MENU_PATH = 'More > Users & devices > TV screens';
+export const PAIR_MENU_PATH = 'المزيد ثم المستخدمون والأجهزة ثم شاشات التلفاز';
 
 /** Box-screen text. Arabic from AR, Malay and English from the kiosk's STRINGS. A missing key comes back as the key. */
 export function tb(key: string, lang: BoxLang, vars?: Record<string, string | number>): string {
@@ -46,7 +46,7 @@ export function tb(key: string, lang: BoxLang, vars?: Record<string, string | nu
 }
 
 /** Codes and addresses: always left to right. Names and times take their direction from their own letters. */
-const LTR_VARS = new Set(['url', 'id', 'address', 'mmss', 'path']);
+const LTR_VARS = new Set(['url', 'id', 'address', 'mmss']);
 
 /**
  * Like `tb`, but in Arabic every filled-in value is isolated (`<bdi>`), so an address, a code or a Latin name keeps
@@ -130,7 +130,7 @@ export const LINK_STRINGS: Record<BoxLang, Record<string, string>> = {
     linkMasterLost: 'Tidak dapat menghubungi MAXCOM utama sejak {time}',
     linkNeedsUpdate: 'Perlu kemas kini',
     linkConnecting: 'Menyambung ke {name}',
-    linkConnectingSub: 'TV ini sedang mengambil kandungan. Biasanya kurang seminit.',
+    linkConnectingSub: 'TV ini sedang mengambil kandungan. Biasanya kurang daripada seminit.',
     linkMasterWord: `${BOX} utama`,
     linkStep_move: 'Memindahkan data, {pct}',
     unlinkTitle: 'Memutuskan pautan',
@@ -140,17 +140,17 @@ export const LINK_STRINGS: Record<BoxLang, Record<string, string>> = {
     unlinkStep_empty: `Mengosongkan Box ini`,
     unlinkDoneTitle: 'Pautan diputuskan',
     unlinkDoneBody: 'Pautan diputuskan. Pentadbir Box ini: imbas kod untuk menyambung.',
-    liveTooManyViewers: 'Terlalu banyak TV sedang menonton siaran langsung. TV ini akan cuba lagi sebentar lagi.',
+    liveTooManyViewers: 'Terlalu banyak TV sedang menonton siaran langsung. TV ini akan mencuba semula sebentar lagi.',
   },
   en: {
     linkQrTitle: `Link this ${BOX}`,
     linkQrLead: "Scan this code with the other Box's admin app.",
     linkQrIn: 'New code in {mmss}',
     linkQrRenewing: 'A new code is being prepared',
-    setupNewSurau: 'Set up a new surau',
-    setupExisting: 'Link to an existing surau',
+    setupNewSurau: 'Set up a new musalla',
+    setupExisting: 'Link to an existing musalla',
     setupHasMaxcom:
-      `Does the surau already have MAXCOM? Link this TV from the app: Users & devices, TVs and Boxes, Link another ${BOX}.`,
+      `Does the musalla already have MAXCOM? Link this TV from the app: Users & devices, TVs and Boxes, Link another ${BOX}.`,
     linkCodeTitle: 'Compare this code',
     linkCodeFrom: `The other ${BOX}: {name}`,
     linkCodeHint:
@@ -178,7 +178,7 @@ export const LINK_STRINGS: Record<BoxLang, Record<string, string>> = {
     linkWhy_peer_unreachable: `The other ${BOX} cannot be reached.`,
     linkWhy_case_x_unavailable: 'This combination of data is not supported yet.',
     linkWhy_generic: 'The link could not continue.',
-    linkMasterLost: 'Cannot reach the main MAXCOM since {time}',
+    linkMasterLost: 'No contact with the main MAXCOM since {time}',
     linkNeedsUpdate: 'Update needed',
     linkConnecting: 'Connecting to {name}',
     linkConnectingSub: 'This TV is fetching its content. It usually takes under a minute.',
@@ -194,9 +194,9 @@ export const LINK_STRINGS: Record<BoxLang, Record<string, string>> = {
     liveTooManyViewers: 'Too many TVs are watching the live broadcast. This TV will try again shortly.',
   },
   ar: {
-    linkQrTitle: `ربط هذا ${BOX}`,
+    linkQrTitle: `ربط جهاز ${BOX} هذا`,
     linkQrLead: 'امسح هذا الرمز بتطبيق مسؤول Box الآخر.',
-    linkQrIn: 'رمز جديد خلال {mmss}',
+    linkQrIn: 'رمز جديد بعد {mmss}',
     linkQrRenewing: 'جارٍ تجهيز رمز جديد',
     setupNewSurau: 'إعداد مصلى جديد',
     setupExisting: 'الربط بمصلى قائم',
@@ -215,14 +215,14 @@ export const LINK_STRINGS: Record<BoxLang, Record<string, string>> = {
     linkStep_finish: 'تجهيز الشاشة',
     linkProgressHint: 'لا تفصل الكهرباء.',
     linkDoneTitle: 'اكتمل الربط',
-    linkDoneBody: `تم ربط هذا ${BOX}.`,
+    linkDoneBody: `تم ربط جهاز ${BOX} هذا.`,
     linkEndedTitle: 'أُلغي الربط',
     linkWhy_failed: 'تعذر إكمال الربط. حاول مرة أخرى.',
     linkWhy_cancelled: 'ألغى المسؤول الربط.',
     linkWhy_cancelled_by_peer: `ألغى ${BOX} الآخر الربط.`,
     linkWhy_rejected: 'لم يقبل المسؤول الرمز.',
     linkWhy_rejected_by_peer: `لم يوافق مسؤول ${BOX} الآخر.`,
-    linkWhy_expired: 'انتهت صلاحية الرمز. اطلب رمزا جديدا.',
+    linkWhy_expired: 'انتهت صلاحية الرمز. اطلب رمزًا جديدًا.',
     linkWhy_approve_timeout: 'لم تصل الموافقة في الوقت المحدد.',
     linkWhy_restart: `أعيد تشغيل ${BOX} أثناء الربط. حاول مرة أخرى.`,
     linkWhy_peer_unreachable: `تعذر الوصول إلى ${BOX} الآخر.`,
@@ -241,7 +241,7 @@ export const LINK_STRINGS: Record<BoxLang, Record<string, string>> = {
     unlinkStep_empty: 'إفراغ هذا Box',
     unlinkDoneTitle: 'فُصل الربط',
     unlinkDoneBody: 'فُصل الربط. مسؤول هذا Box: امسح الرمز للاتصال.',
-    liveTooManyViewers: 'عدد كبير من أجهزة التلفاز يشاهد البث المباشر. سيحاول هذا التلفاز مرة أخرى بعد قليل.',
+    liveTooManyViewers: 'عدد كبير جدًا من أجهزة التلفاز يشاهد البث المباشر. سيحاول هذا التلفاز مرة أخرى بعد قليل.',
   },
 };
 

@@ -461,7 +461,7 @@ describe.runIf(win)('install-android-box.ps1 (run, fake adb)', () => {
   it('a full run installs, tunes, sets HOME, waits for health through a forward and removes the forward', () => {
     const s = setup('full', baseRules());
     const r = run(installScript, ['-Serial', SERIAL, '-Adb', s.adb, '-ApkDir', s.apkDir, '-Version', '2026.11.1', '-SetHome', '-Yes', '-DebugBuild', '-HealthWaitSec', '30'], s.env, 180_000);
-    expect(r.out).toContain('Alamat kotak: https://10.168.1.50:8443/');
+    expect(r.out).toContain('Alamat Box: https://10.168.1.50:8443/');
     expect(r.out).toContain('Imbas kod QR pada skrin TV dengan aplikasi MAX Admin Client');
     expect(r.out).toMatch(/^OK\s+9\s/m);
     expect(r.status).toBe(0);

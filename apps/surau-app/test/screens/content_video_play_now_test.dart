@@ -54,7 +54,7 @@ void main() {
   testWidgets('the editor of a saved video has the button; pressing it posts play-now and says it plays', (tester) async {
     final h = await _open(tester, '/content/video/vd2', prepare: (h) => h.handlers['POST $_path'] = (r) async => jsonResponse(200, {'startsAt': '2026-11-21T10:00:00Z'}));
     await reveal(tester, _editorButton);
-    expect(find.text('Main sekarang'), findsOneWidget);
+    expect(find.text('Mainkan sekarang'), findsOneWidget);
     await tester.tap(_editorButton);
     await settle(tester);
     expect(h.box.seen.where((r) => r.method == 'POST' && r.url.path == _path), hasLength(1));
@@ -99,9 +99,11 @@ void main() {
     expect(find.byIcon(Icons.play_circle_outline_rounded), findsNothing);
   });
 
-  testWidgets('through the cloud there is no button even if the cloud lists the feature', (tester) async {
+  testWidgets('O4: through the cloud the button stays, greyed, with the words why', (tester) async {
     await _open(tester, '/content/video/vd2', cloud: true);
-    expect(_editorButton, findsNothing);
+    await reveal(tester, _editorButton);
+    expect(tester.widget<OutlinedButton>(_editorButton).onPressed, isNull);
+    expect(find.text('Perlu rangkaian surau'), findsOneWidget);
   });
 
   testWidgets('a new, unsaved video has no play button', (tester) async {
@@ -111,7 +113,7 @@ void main() {
 
   group('goldens', () {
     for (final (name, lang, label) in [
-      ('bm', AppLang.ms, 'Main sekarang'),
+      ('bm', AppLang.ms, 'Mainkan sekarang'),
       ('en', AppLang.en, 'Play now'),
       ('ar', AppLang.ar, 'تشغيل الآن'),
     ]) {

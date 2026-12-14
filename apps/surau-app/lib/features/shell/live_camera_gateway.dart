@@ -8,8 +8,7 @@
 // address, for the phone that pulls the camera itself; it is held in
 // memory by the caller and never written down here.
 
-import 'dart:convert';
-
+import '../../box/box_client.dart' show BoxError;
 import '../../sync/camera_relay_seal.dart';
 import 'box_gateway.dart';
 
@@ -124,14 +123,128 @@ class LiveCameraProfile {
   int get hashCode => Object.hash(preset, focus, tracking, exposureEv);
 }
 
+/// The protocols and actions the box's scan can name (build 2). A word the app does not know is ignored, never shown.
+const List<String> cameraControlProtocols = ['http', 'osc', 'visca', 'onvif'];
+const List<String> cameraControlActions = ['preset', 'reset', 'tracking', 'focus', 'exposure', 'power'];
+
+/// What the box's scan found out about the saved camera (`POST .../control/scan`, and kept with the control setting).
+/// [protocol] is the one the box chose (null = nothing answered, the camera cannot be controlled from MAXCOM);
+/// [actions] what that protocol can do on this camera; [presets] how many positions are usable (0 to 3);
+/// [power] the last known state when the protocol can tell; [model] a short text from the camera's own answer.
+/// [reachable] is false when the last check found nothing and the box kept the earlier result; [loginFailed] when the
+/// camera refused the login during the check (the address or login needs a look, the camera is not "unsupported").
+class CameraControlCapability {
+  const CameraControlCapability({
+    this.protocol,
+    this.found = const [],
+    this.actions = const {},
+    this.presets = 0,
+    this.power,
+    this.model,
+    this.checkedAt,
+    this.reachable = true,
+    this.loginFailed = false,
+  });
+
+  /// Reads the box's answer defensively: an unknown protocol or action word is dropped, a number is clamped, a model
+  /// that is only digits (an id, not a name) or not printable is dropped. Anything that is not a map is null.
+  static CameraControlCapability? fromJson(Object? j) {
+    if (j is! Map) return null;
+    final p = j['protocol'];
+    final found = <String>[
+      if (j['found'] is List)
+        for (final x in j['found'] as List)
+          if (x is String && cameraControlProtocols.contains(x)) x,
+    ];
+    final acts = <String>{
+      if (j['actions'] is List)
+        for (final x in j['actions'] as List)
+          if (x is String && cameraControlActions.contains(x)) x,
+    };
+    final n = j['presets'];
+    final pw = j['power'];
+    return CameraControlCapability(
+      protocol: p is String && cameraControlProtocols.contains(p) ? p : null,
+      found: found.toSet().toList(),
+      actions: acts,
+      presets: n is num ? n.toInt().clamp(0, 3) : 0,
+      power: pw == 'on' || pw == 'standby' ? pw as String : null,
+      model: _cleanModel(j['model']),
+      checkedAt: j['checkedAt'] is String ? DateTime.tryParse(j['checkedAt'] as String)?.toLocal() : null,
+      reachable: j['reachable'] != false,
+      loginFailed: j['loginFailed'] == true,
+    );
+  }
+
+  /// A model line only when it is a name: printable, 1 to 40 characters, not just digits.
+  static String? _cleanModel(Object? v) {
+    if (v is! String) return null;
+    final t = v.trim();
+    if (t.isEmpty || t.length > 40 || RegExp(r'^\d+$').hasMatch(t)) return null;
+    // a VISCA answer gives ids, not a name ("VISCA 0001-0510"): hidden like a bare number
+    if (RegExp(r'^VISCA [0-9A-Fa-f -]+$').hasMatch(t)) return null;
+    if (RegExp(r'[\u0000-\u001f\u007f]').hasMatch(t)) return null;
+    return t;
+  }
+
+  final String? protocol;
+  final List<String> found;
+  final Set<String> actions;
+  final int presets;
+  final String? power;
+  final String? model;
+  final DateTime? checkedAt;
+  final bool reachable;
+  final bool loginFailed;
+
+  /// The camera answered on some protocol: control can be switched on.
+  bool get supported => protocol != null;
+  bool can(String action) => supported && actions.contains(action);
+
+  /// Positions that can be chosen (1 to [presets]); none without the `preset` action.
+  int get presetCount => can('preset') ? presets : 0;
+
+  CameraControlCapability withPower(String? p) => CameraControlCapability(
+    protocol: protocol,
+    found: found,
+    actions: actions,
+    presets: presets,
+    power: p,
+    model: model,
+    checkedAt: checkedAt,
+    reachable: reachable,
+    loginFailed: loginFailed,
+  );
+}
+
+/// The answer of a scan: what the box KEPT with the camera (a check that found nothing keeps an earlier good result)
+/// and whether control is on after it, so the card shows exactly what the box holds. [enabled] is null when the box
+/// did not say.
+class CameraScanResult {
+  const CameraScanResult({required this.capability, this.enabled});
+
+  factory CameraScanResult.fromJson(Map<String, dynamic> j) => CameraScanResult(
+    capability: CameraControlCapability.fromJson(j['capability']) ?? const CameraControlCapability(),
+    enabled: j['enabled'] is bool ? j['enabled'] as bool : null,
+  );
+
+  final CameraControlCapability capability;
+  final bool? enabled;
+}
+
+String? _powerWord(Object? v) => v == 'on' || v == 'standby' ? v as String : null;
+
 /// The opt-in for network control of the camera (Lane X), kept with the camera record on the box. Off by default;
-/// [protocol] is `http` (default), `osc` or `visca`. An older box says nothing: off.
+/// [protocol] is the one the box chose from its scan (the app never sends one). An older box says nothing: off, and
+/// [capability] is null (never scanned).
 class LiveCameraControl {
   const LiveCameraControl({
     this.enabled = false,
     this.protocol = 'http',
     this.profile = const LiveCameraProfile(),
     this.applyOnLive = false,
+    this.capability,
+    this.wakeOnLive = false,
   });
 
   factory LiveCameraControl.fromJson(Object? j) => j is Map
@@ -141,9 +254,13 @@ class LiveCameraControl {
               ? 'visca'
               : j['protocol'] == 'osc'
               ? 'osc'
+              : j['protocol'] == 'onvif'
+              ? 'onvif'
               : 'http',
           profile: LiveCameraProfile.fromJson(j['profile']),
           applyOnLive: j['applyOnLive'] == true,
+          capability: CameraControlCapability.fromJson(j['capability']),
+          wakeOnLive: j['wakeOnLive'] == true,
         )
       : const LiveCameraControl();
 
@@ -154,14 +271,28 @@ class LiveCameraControl {
   /// Send the profile once when a live that uses this camera starts.
   final bool applyOnLive;
 
-  /// The exposure compensation has a command in every method but VISCA (the HTTP method sends it by OSC).
-  bool get hasBrightness => protocol != 'visca';
+  /// The last scan of the camera; null = never scanned (an older box, or a camera saved before build 2).
+  final CameraControlCapability? capability;
 
-  LiveCameraControl copyWith({bool? enabled, LiveCameraProfile? profile, bool? applyOnLive}) => LiveCameraControl(
+  /// Wake the camera from standby before a live that uses it starts.
+  final bool wakeOnLive;
+
+  /// The exposure compensation: from the scan when there is one, else every method but VISCA has it.
+  bool get hasBrightness => capability != null && capability!.supported ? capability!.actions.contains('exposure') : protocol != 'visca';
+
+  LiveCameraControl copyWith({
+    bool? enabled,
+    LiveCameraProfile? profile,
+    bool? applyOnLive,
+    CameraControlCapability? capability,
+    bool? wakeOnLive,
+  }) => LiveCameraControl(
     enabled: enabled ?? this.enabled,
-    protocol: protocol,
+    protocol: capability?.protocol ?? protocol,
     profile: profile ?? this.profile,
     applyOnLive: applyOnLive ?? this.applyOnLive,
+    capability: capability ?? this.capability,
+    wakeOnLive: wakeOnLive ?? this.wakeOnLive,
   );
 }
 
@@ -321,33 +452,45 @@ extension BoxGatewayLiveCamera on BoxGateway {
   static const String liveCameraControlPath = '/api/live/camera/control';
 
   /// `PUT /api/live/camera/control` (`live:settings`): switches the control opt-in of the saved camera. The answer is
-  /// the masked record. A box without a saved camera answers 404.
+  /// the masked record. A box without a saved camera answers 404; 409 `control_unsupported` when the scan found nothing
+  /// that answers. The protocol is never sent: the box keeps the one its scan chose.
   /// Every field is optional; only the ones given are sent (the box keeps the rest).
   Future<LiveCameraRecord> setLiveCameraControl({
     bool? enabled,
-    String? protocol,
     LiveCameraProfile? profile,
     bool? applyOnLive,
+    bool? wakeOnLive,
   }) async {
     final out = await put(liveCameraControlPath, {
       'enabled': ?enabled,
-      'protocol': ?protocol,
       if (profile != null) 'profile': profile.toJson(),
       'applyOnLive': ?applyOnLive,
+      'wakeOnLive': ?wakeOnLive,
     });
     return LiveCameraRecord.fromJson(out);
   }
 
+  /// `POST /api/live/camera/control/scan` (`live:settings`): asks the saved camera what it can do (read only, a few
+  /// seconds). 409 `live_running` during a live, 404 `no_camera` when nothing is saved. The box keeps the answer.
+  Future<CameraScanResult> scanLiveCamera() async => CameraScanResult.fromJson(await post('$liveCameraControlPath/scan', const <String, Object?>{}));
+
+  /// `GET /api/live/camera/control/power` (`live:control`): the power state alone ('on', 'standby', or null when the
+  /// camera did not say). One question to the camera, no check and no login: used to read the state again after a
+  /// power command.
+  Future<String?> liveCameraPower() async => _powerWord((await getFresh('$liveCameraControlPath/power'))['power']);
+
   /// `POST /api/live/camera/control` (`live:control`): one fixed action to the camera: [exposure] (EV, -3.0 to 3.0),
-  /// [preset] (1 to 3), [resetPosition], [aiTracking], or [applyProfile] (the box sends the profile it saved: preset,
-  /// focus, tracking, brightness). The box answers `sent` and `confirmed`; it never refuses
-  /// because the camera was silent. 404 `control_off` while the opt-in is off, `too_many` after ten a minute.
+  /// [preset] (1 to 3), [resetPosition], [aiTracking], [power] (on or standby), or [applyProfile] (the box sends the
+  /// profile it saved: preset, focus, tracking, brightness). The box answers `sent` and `confirmed`; it never refuses
+  /// because the camera was silent. 404 `control_off` while the opt-in is off, 400 `not_supported` for an action the
+  /// camera cannot do, `too_many` after ten a minute.
   Future<CameraControlOutcome> controlLiveCamera({
     double? exposure,
     int? preset,
     bool resetPosition = false,
     bool? aiTracking,
     bool applyProfile = false,
+    bool? power,
   }) async {
     final action = applyProfile
         ? 'applyProfile'
@@ -357,8 +500,10 @@ extension BoxGatewayLiveCamera on BoxGateway {
         ? 'preset'
         : resetPosition
         ? 'resetPosition'
+        : power != null
+        ? 'power'
         : 'aiTracking';
-    final body = <String, Object?>{'action': action, 'ev': ?exposure, 'preset': ?preset, 'on': ?aiTracking};
+    final body = <String, Object?>{'action': action, 'ev': ?exposure, 'preset': ?preset, 'on': ?(power ?? aiTracking)};
     return CameraControlOutcome.fromJson(await post(liveCameraControlPath, body));
   }
 
@@ -377,7 +522,7 @@ extension BoxGatewayLiveCamera on BoxGateway {
   }
 
   /// `PUT /api/live/camera` over the cloud: the address and login are sealed to the BOX's key here, so the cloud only
-  /// relays a value it cannot open. [url] may hold the dots in place of the password and [password] left null keeps the
+  /// relays a value it cannot open; inside the seal the change is signed by this phone ([relaySigner]). [url] may hold the dots in place of the password and [password] left null keeps the
   /// stored one (the box decides, as on its own form). The answer is the masked record with `pending: true` until the
   /// box has applied it. A 409 `stale` means another change got in first: read again ([liveCamera]) and send again.
   Future<LiveCameraRecord> saveLiveCameraViaCloud({
@@ -386,24 +531,38 @@ extension BoxGatewayLiveCamera on BoxGateway {
     String? username,
     String? password,
   }) async {
-    final plain = jsonEncode({
-      'seq': relay.seq,
-      'boxId': relay.boxId,
-      'url': url,
-      'username': ?username,
-      'password': ?password,
-    });
-    final sealed = sealCameraRelay(
+    // the box applies only a change signed by an enrolled phone of its surau: without the key nothing is sent
+    final signer = relaySigner;
+    if (signer == null) throw const BoxError(403, BoxError.genericMessage, code: 'unsigned');
+    final sealed = await sealCameraChange(
       boxPublicJwk: relay.key,
-      plaintext: plain,
-      aad: cameraRelayAad(relay.boxId, relay.seq),
+      boxId: relay.boxId,
+      seq: relay.seq,
+      fields: {'op': 'put', 'url': url, 'username': ?username, 'password': ?password},
+      signer: signer,
     );
     final out = await put(liveCameraPath, {'boxId': relay.boxId, 'seq': relay.seq, 'sealed': sealed});
     return LiveCameraRecord.fromJson(out);
   }
 
-  /// `DELETE /api/live/camera`: "Padam tetapan kamera" (box and cloud).
+  /// `DELETE /api/live/camera`: "Padam tetapan kamera" on the box's own network.
   Future<void> clearLiveCamera() => delete(liveCameraPath);
+
+  /// `DELETE /api/live/camera` over the cloud: the clear is sealed to the BOX's key and signed by this phone like a
+  /// save, so the box clears only what a phone of its surau asked for. The body is `{boxId, seq, sealed}`; with no
+  /// device key a [BoxError] `unsigned` is thrown and nothing is sent. A 409 `stale`: read again and send again.
+  Future<void> clearLiveCameraViaCloud({required CameraRelayTarget relay}) async {
+    final signer = relaySigner;
+    if (signer == null) throw const BoxError(403, BoxError.genericMessage, code: 'unsigned');
+    final sealed = await sealCameraChange(
+      boxPublicJwk: relay.key,
+      boxId: relay.boxId,
+      seq: relay.seq,
+      fields: const {'op': 'delete'},
+      signer: signer,
+    );
+    await delete(liveCameraPath, body: {'boxId': relay.boxId, 'seq': relay.seq, 'sealed': sealed});
+  }
 
   /// `POST /api/live/camera/test` (`live:settings`): the box tries the saved address. [transport] is `auto`, `tcp`
   /// or `udp`; null lets the box use the setting. Refused with a [BoxError] `live_busy` while a live runs and

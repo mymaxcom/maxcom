@@ -3,7 +3,6 @@ import { tilawahWindow } from '@surau/core';
 import type { KioskContent } from '@surau/core';
 import type { KioskView } from '../data/kiosk.ts';
 import { isPreview } from '../data/preview.ts';
-import { tarawihMonthFor } from '../data/tarawih.ts';
 
 export interface Player {
   start(reciter: string, surah: number, ayatCount: number): void;
@@ -131,14 +130,13 @@ export function createTilawahPlayer(opts: { base: string; volume: number }): Pla
  * Shared with the video screen, which never plays while this is not null (a recitation and a video never overlap).
  */
 export function tilawahPlanOf(
-  view: Pick<KioskView, 'now' | 'state' | 'settings' | 'hijri'>, content: KioskContent | null,
+  view: Pick<KioskView, 'now' | 'state' | 'settings' | 'tarawihMonth'>, content: KioskContent | null,
 ): { key: string; reciter: string; surah: number; ayatCount: number } | null {
   // A preview is silent: audio elements cannot send the Bearer header anyway.
   if (!content || isPreview()) return null;
   const today = view.state.today;
   const days = today ? [today] : [];
-  const month = tarawihMonthFor(view.now, days, view.settings) ?? view.hijri?.m;
-  const win = tilawahWindow(view.now, days, view.settings, content.tilawah.slots, month);
+  const win = tilawahWindow(view.now, days, view.settings, content.tilawah.slots, view.tarawihMonth);
   if (!win) return null;
   const av = content.tilawah.available[win.slot.surah];
   if (!av) return null;
@@ -154,7 +152,7 @@ export function useTilawah(view: KioskView, content: KioskContent | null, impl?:
   const settingsVolume = (view.settings as unknown as { tilawah?: { volume?: unknown } }).tilawah?.volume;
   const volume = typeof settingsVolume === 'number' ? settingsVolume : 40;
 
-  const plan = useMemo(() => tilawahPlanOf(view, content), [view.now, view.state.today, view.settings, view.hijri, content]);
+  const plan = useMemo(() => tilawahPlanOf(view, content), [view.now, view.state.today, view.settings, view.tarawihMonth, content]);
 
   const planRef = useRef(plan);
   planRef.current = plan;

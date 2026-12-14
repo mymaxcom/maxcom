@@ -42,7 +42,7 @@ const ID_RE = /^[A-Za-z0-9-]{1,64}$/;
 
 const MSG = {
   down: 'Pelayan siaran tidak berjalan',
-  auth: 'Pelayan siaran menolak kunci kotak',
+  auth: 'Pelayan siaran menolak kunci Box',
   upstream: 'Pelayan siaran bermasalah',
   badOffer: 'Tawaran sambungan tidak sah',
   tooMany: 'Terlalu banyak paparan siaran',
@@ -173,6 +173,14 @@ function sdpBody(request: FastifyRequest): string {
   }
   if (!request.body.startsWith('v=0')) throw new LiveError(400, 'bad_offer', MSG.badOffer);
   return request.body;
+}
+
+/** Task 14: `?track=picture` is the phone's second publish (its picture as a small picture); anything else in `track` is refused. */
+function trackOf(request: FastifyRequest): 'picture' | undefined {
+  const track = (request.query as { track?: unknown } | undefined)?.track;
+  if (track === undefined) return undefined;
+  if (track === 'picture') return 'picture';
+  throw new LiveError(400, 'bad_request', 'bad_request');
 }
 
 export function createWebrtcProxy(deps: WebrtcProxyDeps): WebrtcProxy {
@@ -360,7 +368,7 @@ export function createWebrtcProxy(deps: WebrtcProxyDeps): WebrtcProxy {
         const up = await forwardToMediamtx({ port: port(), method: 'POST', path: `/${view.path}/whep`, authorization: boxAuth(), body: offer });
         if (up.status !== 201 && up.status !== 200) {
           const why = refuse(up, true);
-          if (why === 'no_stream') return reply.code(404).header('Cache-Control', 'no-store').send({ errors: [MSG.noStream] });
+          if (why === 'no_stream') return reply.code(404).header('Cache-Control', 'no-store').send({ errors: [MSG.noStream], code: 'no_stream' });
           throw why;
         }
         const id = sessionIdFrom(up.location);
@@ -383,7 +391,7 @@ export function createWebrtcProxy(deps: WebrtcProxyDeps): WebrtcProxy {
         const { id } = request.params as { id: string };
         const view = deps.sessions.previewFor(deviceOf(request));
         closeStale(view);
-        if (!ID_RE.test(id) || !view.ids.has(id)) return reply.code(404).header('Cache-Control', 'no-store').send({ errors: [MSG.noStream] });
+        if (!ID_RE.test(id) || !view.ids.has(id)) return reply.code(404).header('Cache-Control', 'no-store').send({ errors: [MSG.noStream], code: 'no_stream' });
         const up = await forwardToMediamtx({ port: port(), method: 'DELETE', path: `/${view.path}/whep/${id}`, authorization: boxAuth() });
         view.ids.delete(id);
         previewMemo.delete(id);
@@ -398,7 +406,8 @@ export function createWebrtcProxy(deps: WebrtcProxyDeps): WebrtcProxy {
     async whipPost(request, reply) {
       try {
         const offer = sdpBody(request);
-        const pub = deps.sessions.publisherFor(deviceOf(request));
+        const track = trackOf(request);
+        const pub = deps.sessions.publisherFor(deviceOf(request), track);
         const up = await forwardToMediamtx({ port: port(), method: 'POST', path: `/${pub.path}/whip`, authorization: pub.authorization, body: offer });
         if (up.status !== 201 && up.status !== 200) {
           const why = refuse(up, false);
@@ -410,7 +419,7 @@ export function createWebrtcProxy(deps: WebrtcProxyDeps): WebrtcProxy {
         return reply
           .code(201)
           .header('Content-Type', 'application/sdp')
-          .header('Location', `/api/live/whip/${id}`)
+          .header('Location', track === undefined ? `/api/live/whip/${id}` : `/api/live/whip/${id}?track=picture`)
           .header('Cache-Control', 'no-store')
           .send(up.body);
       } catch (error) {
@@ -421,7 +430,7 @@ export function createWebrtcProxy(deps: WebrtcProxyDeps): WebrtcProxy {
     async whipDelete(request, reply) {
       try {
         const { id } = request.params as { id: string };
-        const pub = deps.sessions.publisherFor(deviceOf(request));
+        const pub = deps.sessions.publisherFor(deviceOf(request), trackOf(request));
         if (!ID_RE.test(id) || !pub.whipIds.has(id)) {
           return reply.code(404).header('Cache-Control', 'no-store').send({ errors: [MSG.noStream], code: 'not_found' });
         }
@@ -473,7 +482,7 @@ export function createWebrtcProxy(deps: WebrtcProxyDeps): WebrtcProxy {
         }
         if (up.status !== 201 && up.status !== 200) {
           const why = refuse(up, true);
-          if (why === 'no_stream') return reply.code(404).header('Cache-Control', 'no-store').send({ errors: [MSG.noStream] });
+          if (why === 'no_stream') return reply.code(404).header('Cache-Control', 'no-store').send({ errors: [MSG.noStream], code: 'no_stream' });
           throw why;
         }
         const id = sessionIdFrom(up.location);
@@ -520,14 +529,14 @@ export function createWebrtcProxy(deps: WebrtcProxyDeps): WebrtcProxy {
           !previewMemo.has(id) &&
           whep.size < MAX_WHEP_SESSIONS &&
           deps.sessions.tvMayWatch(tvIdOf(request.auth));
-        if (!mayRevive || grant === undefined) return reply.code(404).header('Cache-Control', 'no-store').send({ errors: [MSG.noStream] });
+        if (!mayRevive || grant === undefined) return reply.code(404).header('Cache-Control', 'no-store').send({ errors: [MSG.noStream], code: 'no_stream' });
         // the row proves its cadence again with the next alive inside 60 seconds
         whep.set(id, { born: now, at: now, fast: false, path: grant.path, tv });
         return reply.code(204).header('Cache-Control', 'no-store').send();
       }
       // only the TV that opened the viewer keeps it alive
       if (open.tv !== tv) {
-        return reply.code(404).header('Cache-Control', 'no-store').send({ errors: [MSG.noStream] });
+        return reply.code(404).header('Cache-Control', 'no-store').send({ errors: [MSG.noStream], code: 'no_stream' });
       }
       // an alive inside the first minute shows a page that says it every 30 seconds: this row then lives 90 seconds
       // after its last alive; a page that does not (5 minutes) keeps the 30 minute life
@@ -542,7 +551,7 @@ export function createWebrtcProxy(deps: WebrtcProxyDeps): WebrtcProxy {
         const open = ID_RE.test(id) ? whep.get(id) : undefined;
         // only the TV that opened the viewer closes it
         if (open === undefined || open.tv !== (tvIdOf(request.auth) ?? NO_TV)) {
-          return reply.code(404).header('Cache-Control', 'no-store').send({ errors: [MSG.noStream] });
+          return reply.code(404).header('Cache-Control', 'no-store').send({ errors: [MSG.noStream], code: 'no_stream' });
         }
         const up = await forwardToMediamtx({ port: port(), method: 'DELETE', path: `/${open.path}/whep/${id}`, authorization: boxAuth() });
         whep.delete(id);

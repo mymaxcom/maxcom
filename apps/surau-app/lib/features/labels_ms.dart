@@ -41,13 +41,13 @@ const List<String> pinnedFeatures = ['language'];
 /// key (BM). Only features that need more than their name have one.
 const Map<String, String> featureHelpMs = {
   'finance':
-      'Data kewangan disimpan dan tidak dipadam bila dimatikan. Hidupkan semula untuk melihat catatan dan laporan.',
+      'Data kewangan disimpan dan tidak dipadam apabila dimatikan. Hidupkan semula untuk melihat catatan dan laporan.',
   'appLock':
-      'Bila dimatikan (lalai), MAXCOM dibuka terus dengan kunci peranti yang '
+      'Apabila dimatikan (lalai), MAXCOM dibuka terus dengan kunci peranti yang '
       'didaftarkan: sesiapa yang memegang peranti itu boleh masuk. Hidupkan '
       'jika ada peranti yang dikongsi, atau MAXCOM dibuka dalam pelayar di '
-      'iPad atau komputer yang dikongsi. Bila dihidupkan, setiap pengguna '
-      'diminta tetapkan PIN pada bukaan seterusnya; cap jari boleh digunakan '
+      'iPad atau komputer yang dikongsi. Apabila dihidupkan, setiap pengguna '
+      'diminta menetapkan PIN pada bukaan seterusnya; cap jari boleh digunakan '
       'di Android.',
 };
 
@@ -55,11 +55,11 @@ const Map<String, String> settingLabelsMs = {
   // tvProfiles (the TV editor draws its own rows)
   'tvs': 'TV',
   // liveCamera (the Kamera luaran form draws its own rows; these name the leaves)
-  'transport': 'Pengangkutan',
+  'transport': 'Protokol rangkaian',
   'brightness': 'Kecerahan gambar',
-  'avOffsetMs': 'Imbangan masa audio',
+  'avOffsetMs': 'Imbangan masa bunyi',
   'deviceMic': 'Mikrofon peranti',
-  'boxInput': 'Mic-in pada kotak',
+  'boxInput': 'Mikrofon MAXCOM',
   // days and prayers (WeekTable and minutesBefore cells)
   'ahad': 'Ahad',
   'isnin': 'Isnin',
@@ -135,7 +135,7 @@ const Map<String, String> settingLabelsMs = {
   'shape': 'Bentuk',
   'maxItems': 'Bilangan maksimum',
   'speed': 'Kelajuan',
-  'hideAfterMinutes': 'Sembunyi selepas (minit)',
+  'hideAfterMinutes': 'Sembunyikan selepas (minit)',
   'count': 'Bilangan',
   'pick': 'Ayat yang dipaparkan',
   // hadis
@@ -156,7 +156,7 @@ const Map<String, String> settingLabelsMs = {
   // al-quran
   'surah': 'Surah',
   'ayatFrom': 'Mula dari ayat',
-  'ayatTo': 'Ayat hingga',
+  'ayatTo': 'Hingga ayat',
   'showTranslation': 'Papar terjemahan',
   'textSize': 'Saiz teks',
   'minutesAfterSolat': 'Minit selepas solat',
@@ -184,7 +184,7 @@ const Map<String, String> settingLabelsMs = {
   'row3Sen': 'Baris 3 jumlah (sen)',
   'autoFetch': 'Muat turun automatik dari e-Solat',
   // siaran langsung
-  'audio': 'Audio di skrin',
+  'audio': 'Bunyi di TV surau',
   'showStrip': 'Jalur kuliah semasa siaran',
   'fit': 'Isi skrin',
   'privacy': 'Keterlihatan YouTube',
@@ -198,7 +198,7 @@ const Map<String, String> settingLabelsMs = {
   'segmentMinutes': 'Panjang setiap fail rakaman (minit)',
   'keepOnDevice': 'Simpan rakaman di peranti',
   // audio
-  'volume': 'Kuat bunyi',
+  'volume': 'Kelantangan',
   // sumber data internet (dataSources): one {name, url} per source
   'esolat': 'Waktu solat (e-Solat)',
   'esolatZones': 'Senarai zon (e-Solat)',
@@ -243,9 +243,9 @@ String sourceLeafLabelMs(String name) =>
 /// English labels for the same names.
 const Map<String, String> settingLabelsEn = {
   'tvs': 'TVs',
-  'transport': 'Transport',
+  'transport': 'Network protocol',
   'brightness': 'Picture brightness',
-  'avOffsetMs': 'Audio timing offset',
+  'avOffsetMs': 'Sound timing offset',
   'deviceMic': 'Device microphone',
   'boxInput': 'Box microphone input',
   'ahad': 'Sunday',
@@ -294,15 +294,15 @@ const Map<String, String> settingLabelsEn = {
   'minutesAfterSyuruk': 'Minutes after sunrise',
   'durationMinutes': 'Length (minutes)',
   'audioFile': 'Audio file',
-  'name': 'Surau name',
+  'name': 'Musalla name',
   'shortName': 'Short name (home screen icon)',
   'kind': 'Kind',
   'shortAddress': 'Short address',
   'helpName': 'Help contact name',
   'helpPhone': 'Help contact phone',
   'helpEmail': 'Help contact email',
-  'logo': 'Surau or masjid logo',
-  'showName': 'Also show the surau name',
+  'logo': 'Musalla or masjid logo',
+  'showName': 'Also show the musalla name',
   'adjustDays': 'Hijri day adjustment',
   'switchAt': 'Change Hijri date at',
   'images': 'Background images',
@@ -338,7 +338,7 @@ const Map<String, String> settingLabelsEn = {
   'hasan_lighairihi': 'Hasan li ghairihi',
   'surah': 'Surah',
   'ayatFrom': 'Start at verse',
-  'ayatTo': 'Verse to',
+  'ayatTo': 'End at verse',
   'showTranslation': 'Show translation',
   'textSize': 'Text size',
   'minutesAfterSolat': 'Minutes after prayer',
@@ -349,11 +349,11 @@ const Map<String, String> settingLabelsEn = {
   'reciter': 'Reciter',
   'cacheMaxMb': 'Storage (MB)',
   // finance and donation card
-  'penceramahFundId': 'Default tabung for speaker payments',
+  'penceramahFundId': 'Default fund for speaker payments',
   'bigAmountSen': 'Confirm amounts above (sen)',
   'startedOn': 'In use since',
   'figure': 'Figure shown',
-  'highlightSeconds': 'Highlight a tabung after an entry (seconds)',
+  'highlightSeconds': 'Highlight a fund after an entry (seconds)',
   'showTarget': 'Show target bar',
   'qrAssetId': 'DuitNow QR code',
   'featured': 'Feature the first fund',
@@ -365,7 +365,7 @@ const Map<String, String> settingLabelsEn = {
   'row3Label': 'Row 3',
   'row3Sen': 'Row 3 amount (sen)',
   'autoFetch': 'Automatic download from e-Solat',
-  'audio': 'Sound on the screen',
+  'audio': 'Sound on the musalla TV',
   'showStrip': 'Lecture strip during the live',
   'fit': 'Fill the screen',
   'privacy': 'YouTube visibility',
@@ -502,7 +502,7 @@ const Map<String, Map<String, String>> choiceLabelsMs = {
     '900': '15 minit',
   },
   'keepDays': {
-    '0': 'Padam serta merta',
+    '0': 'Padam serta-merta',
     '1': '1 hari',
     '3': '3 hari',
     '7': '7 hari',
@@ -519,13 +519,13 @@ const Map<String, Map<String, String>> choiceLabelsMs = {
 /// A sentence under a setting, by setting name (BM).
 const Map<String, String> settingHelpMs = {
   'keepOnDevice':
-      'Jika dihidupkan (lalai), salinan di peranti disimpan sebanyak hari di '
-      'Pembersihan rakaman, kemudian dipadam. Jika dimatikan, dipadam sebaik '
-      'YouTube mengesahkannya.',
+      'Jika dihidupkan (lalai), salinan di peranti disimpan selama bilangan hari '
+      'yang ditetapkan di Pembersihan rakaman, kemudian dipadam. Jika dimatikan, '
+      'salinan dipadam sebaik YouTube mengesahkannya.',
   'relayVideo':
       'Untuk siaran dari pelayar sahaja; siaran dari aplikasi Android tidak '
-      'melalui MAXCOM. Salin terus guna CPU MAXCOM paling sedikit. Kod semula '
-      'untuk telefon yang hantar kadar bit terlalu tinggi.',
+      'melalui MAXCOM. Salin terus menggunakan CPU MAXCOM paling sedikit. Kod semula '
+      'untuk telefon yang menghantar kadar bit terlalu tinggi.',
   'maxBitrateKbps':
       'Ikut kelajuan muat naik internet surau. Biarkan sekurang-kurangnya 30% '
       'kelajuan muat naik untuk kegunaan lain. Julat 1000 hingga 8000 kbps. '
@@ -533,7 +533,7 @@ const Map<String, String> settingHelpMs = {
   'nextLiveOn': 'Pilihan bersama untuk semua pentadbir: siaran seterusnya ke YouTube atau tidak.',
   'autoQuality': 'Jika internet perlahan, gambar diturunkan ke 480p supaya siaran tidak terputus. Kembali sendiri apabila internet pulih.',
   'cacheMaxMb':
-      'Muat turun audio berhenti bila had dicapai; audio lama tidak dipadam. '
+      'Muat turun audio berhenti apabila had dicapai; audio lama tidak dipadam. '
       'Satu juzuk lebih kurang 40 MB.',
   'fontSize': 'Saiz asas teks. Saiz teks di Ubah suai menambah skala di atasnya.',
   'textSize': 'Saiz asas teks. Saiz teks di Ubah suai menambah skala di atasnya.',
@@ -549,14 +549,14 @@ const Map<String, String> settingHelpMs = {
       'Berapa lama MAXCOM menunggu awan bangun sebelum siaran YouTube '
       'diteruskan tanpa awan.',
   'syncHistoryDays':
-      'Peranti yang tidak diselaraskan lebih lama dari ini perlu dimuat semula sepenuhnya.',
+      'Peranti yang tidak diselaraskan lebih lama daripada ini perlu dimuat semula sepenuhnya.',
   'importGapMinutes':
       'Untuk kuliah yang diimport dari jadual tanpa masa. Antara 5 dan 45 minit. '
-      'Masa yang ditulis di poster sentiasa diguna.',
+      'Masa yang ditulis di poster sentiasa digunakan.',
   'importRoundMinutes':
-      'Masa dibundarkan ke atas supaya jarak tidak kurang dari tetapan.',
+      'Masa dibundarkan ke atas supaya jarak tidak kurang daripada tetapan.',
   'dirtyCheckSeconds':
-      'Lebih kerap, perubahan dari rumah sampai lebih cepat, tetapi awan lebih kerap dibangunkan.',
+      'Semakan yang lebih kerap membawa perubahan dari rumah lebih cepat, tetapi awan lebih kerap dibangunkan.',
   'lang':
       'Bahasa skrin TV, bukan bahasa aplikasi di telefon. Automatik ikut '
       'lokasi: BM di Malaysia, Inggeris di negara lain.',
@@ -570,9 +570,9 @@ const Map<String, Map<String, String>> choiceHelpMs = {
     'manual': 'Ayat yang anda pilih dipaparkan setiap hari sehingga anda menukarnya.',
   },
   'relayFrom': {
-    'box': 'Telefon hantar gambar ke MAXCOM di surau; MAXCOM yang siarkan ke YouTube.',
+    'box': 'Telefon menghantar gambar ke MAXCOM di surau; MAXCOM yang menyiarkannya ke YouTube.',
     'phone':
-        'Telefon siarkan sendiri ke YouTube, untuk MAXCOM yang lemah atau '
+        'Telefon menyiarkan terus ke YouTube, untuk MAXCOM yang lemah atau '
         'internet surau yang perlahan.',
   },
 };
@@ -604,7 +604,7 @@ const Map<String, Map<String, String>> choiceLabelsEn = {
   'pick': {
     'daily': 'Daily selection',
     'random': 'Random',
-    'manual': 'Choose yourself',
+    'manual': 'Choose your own',
   },
   'source': {
     'own': 'Own list',
@@ -627,7 +627,7 @@ const Map<String, Map<String, String>> choiceLabelsEn = {
   'shape': {'round': 'Round', 'square': 'Square'},
   'textSize': {'s': 'Small', 'm': 'Medium', 'l': 'Large'},
   'look': {'theme': 'Follow the theme', 'plain': 'Plain', 'arab': 'Arabic first'},
-  'kind': {'surau': 'Surau', 'masjid': 'Masjid'},
+  'kind': {'surau': 'Musalla', 'masjid': 'Masjid'},
   'method': {
     'auto': 'Auto (by country)',
     'mwl': 'Muslim World League',
@@ -649,7 +649,7 @@ const Map<String, Map<String, String>> choiceLabelsEn = {
     'algeria': 'Algeria 18/17',
     'russia': 'Russia 16/15',
   },
-  'madhab': {'auto': 'Auto (by country)', 'shafi': 'Shafi', 'hanafi': 'Hanafi'},
+  'madhab': {'auto': 'Auto (by country)', 'shafi': "Shafi'i", 'hanafi': 'Hanafi'},
   'highLatitude': {
     'auto': 'Auto',
     'middleOfNight': 'Middle of the night',
@@ -704,11 +704,11 @@ const Map<String, String> settingHelpEn = {
       'not go through MAXCOM. Copy as is uses the least MAXCOM CPU. Re-encode is for '
       'phones that send too high a bit rate.',
   'maxBitrateKbps':
-      "Match the surau internet upload speed. Leave at least 30% of the upload "
+      'Match the upload speed of the musalla internet. Leave at least 30% of the upload '
       'speed for other use. Range 1000 to 8000 kbps. Takes effect from the next '
       'live.',
   'nextLiveOn': 'Shared by all admins: whether the next live goes to YouTube.',
-  'autoQuality': 'When the internet is slow the picture drops to 480p so the broadcast does not cut. It returns by itself.',
+  'autoQuality': 'When the internet is slow the picture drops to 480p so the broadcast does not cut out. It returns automatically when the internet recovers.',
   'cacheMaxMb':
       'The audio download stops when the limit is reached; old audio is not deleted. '
       'One juz is about 40 MB.',
@@ -733,10 +733,10 @@ const Map<String, String> settingHelpEn = {
   'startAfterMinutes': 'The zikir starts this many minutes after the prayer ends. 0 means right after the prayer.',
   'showClock': 'The clock stays at the top of the screen during the zikir.',
   'showTimeLeft': 'A small count of the time left until the zikir ends.',
-  'look': 'Follow the theme uses the look that goes with the theme. Arabic first shows the Arabic large in a ring of prayer beads.',
+  'look': 'Follow the theme uses the look that goes with the theme. Arabic first shows the Arabic text large inside a ring of prayer beads.',
   'lang':
       'The language of the TV screen, not of the app on the phone. Automatic follows location: '
-      'BM in Malaysia, English in other countries.',
+      'Bahasa Melayu in Malaysia, English in other countries.',
 };
 
 /// English sentence under each choice.
@@ -747,10 +747,10 @@ const Map<String, Map<String, String>> choiceHelpEn = {
     'manual': 'The verses you choose are shown every day until you change them.',
   },
   'relayFrom': {
-    'box': 'The phone sends the picture to MAXCOM at the surau; MAXCOM streams to YouTube.',
+    'box': 'The phone sends the picture to MAXCOM at the musalla; MAXCOM streams to YouTube.',
     'phone':
-        'The phone streams to YouTube itself, for a weak MAXCOM or a slow surau '
-        'internet.',
+        'The phone streams to YouTube itself, for a weak MAXCOM or a slow '
+        'internet connection at the musalla.',
   },
 };
 

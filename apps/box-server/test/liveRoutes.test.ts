@@ -32,7 +32,7 @@ async function until(cond: () => boolean, ms = 3000): Promise<void> {
 describe('GET /api/kiosk/live', () => {
   it('is false before start, true once the fake reports ready, false again after stop', async () => {
     const h = await make();
-    expect(await kioskLive(h)).toEqual({ live: false, since: null, kuliah: null, audio: false, volume: 50, path: 'surau' });
+    expect(await kioskLive(h)).toMatchObject({ live: false, since: null, kuliah: null, audio: false, volume: 50, path: 'surau', phase: 'ready', headline: null });
     const liveUser = await loginAs(h.app, 'live');
     await h.app.inject({ method: 'POST', url: '/api/live/start', headers: liveUser.headers, payload: startBody(h), remoteAddress: LAN });
     expect((await kioskLive(h)).live).toBe(false);

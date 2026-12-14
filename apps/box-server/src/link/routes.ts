@@ -21,13 +21,15 @@ import { atUnlinkFolder, listBackups, planRestore } from './setAside.ts';
 import { LinkError } from './session.ts';
 import type { LinkSessionRow, LinkSessions, OwnHello } from './session.ts';
 import { buildMoveList, createStoreGrant, firstPageOf, pageOfList, pagesOf, rangeStart, requestedPage, STORE_TOKEN_HEADER } from './storeMove.ts';
-import { CAM_CROSS_LABEL, takeRecoveryNote, YT_CROSS_LABEL } from './adopt.ts';
+import { CAM_CROSS_LABEL, SRC_CROSS_LABEL, takeRecoveryNote, YT_CROSS_LABEL } from './adopt.ts';
+import { SourceStore } from '../live/sourceStore.ts';
+import { sourceBackupsOf } from '../sync/sourceSecretCloud.ts';
 import { TokenStore } from '../live/youtube/tokenStore.ts';
 import { CameraStore } from '../live/camera.ts';
 import { sealToBoxKey } from '../sync/boxSeal.ts';
 import type { MoveList } from './storeMove.ts';
 import { identityPub, signLink } from './sign.ts';
-import { CASE_X_READY, caseOf } from './work.ts';
+import { CASE_X_READY, caseOf, countActivity } from './work.ts';
 import { LINK_VERSION_HEADER, noteFollowerVersion } from './versionNote.ts';
 import { clearKeptNote, noteKeptByRestore, readKeptNote } from './unlink.ts';
 import type { Unlinks } from './unlink.ts';
@@ -372,14 +374,15 @@ export function registerLinkRoutes(app: FastifyInstance, d: LinkRouteDeps): void
 
   // ---- store move, at the GIVER (cases X and N-X: this box's data is kept and it becomes the follower) ----
   /**
-   * The kept data's YouTube sign-in and camera address (never the camera password, never the cloud key), each sealed
+   * The kept data's YouTube sign-in, camera address and other video sources (never a camera password or key, never the cloud key), each sealed
    * to the receiver's identity key under its own label. Read failures leave the item out: the admin signs in again.
    */
-  const crossingSecrets = (dataDir: string, s: LinkSessionRow, ownBoxId: string): { youtube: string | null; camera: string | null } => {
+  const crossingSecrets = (dataDir: string, s: LinkSessionRow, ownBoxId: string): { youtube: string | null; camera: string | null; sources: string | null } => {
     const pub = s.peerHello!.pub;
     const aadOf = `${s.id}|${ownBoxId}|${s.peerHello!.boxId}`;
     let youtube: string | null = null;
     let camera: string | null = null;
+    let sources: string | null = null;
     try {
       const t = new TokenStore(dataDir).load();
       if (t !== null) youtube = sealToBoxKey(pub, JSON.stringify(t), YT_CROSS_LABEL, aadOf);
@@ -392,7 +395,14 @@ export function registerLinkRoutes(app: FastifyInstance, d: LinkRouteDeps): void
     } catch {
       camera = null;
     }
-    return { youtube, camera };
+    // the other saved video sources, as backup records (no password, passphrase, stream id or key); `external` goes as the camera
+    try {
+      const list = sourceBackupsOf(new SourceStore(dataDir).list());
+      if (list.length > 0) sources = sealToBoxKey(pub, JSON.stringify({ sources: list }), SRC_CROSS_LABEL, aadOf);
+    } catch {
+      sources = null;
+    }
+    return { youtube, camera, sources };
   };
   const grant = d.dataDir !== null ? createStoreGrant(d.dataDir) : null;
   let building: { linkId: string; list: MoveList | null; failed: boolean } | null = null;
@@ -416,6 +426,7 @@ export function registerLinkRoutes(app: FastifyInstance, d: LinkRouteDeps): void
     if (v === null) return refuse(reply, 400, 'bad_message');
     if (grant === null || d.dataDir === null || !givesStore(v.s)) return refuse(reply, 409, 'wrong_step');
     const linkId = v.s.id;
+    work.peerActive(linkId);
     // `{page}`, or an empty body (the older release): page 0
     const keys = Object.keys(v.payload).join();
     const page = keys === 'page' ? requestedPage(v.payload.page) : keys === '' ? 0 : null;
@@ -460,11 +471,17 @@ export function registerLinkRoutes(app: FastifyInstance, d: LinkRouteDeps): void
     }
     const f = grant.fileFor(linkId, typeof token === 'string' ? token : undefined, rel);
     if (f === null) return refuse(reply, 404, 'not_found');
+    // only a call that holds the read token counts as the peer being at work
+    work.peerActive(linkId);
     const start = rangeStart(request.headers.range, f.size);
     reply.header('Cache-Control', 'no-store').header('Content-Type', 'application/octet-stream').header('Accept-Ranges', 'bytes');
-    if (start === null) return reply.code(200).header('Content-Length', String(f.size)).send(createReadStream(f.abs));
+    const body = (rs: ReturnType<typeof createReadStream>): ReturnType<typeof createReadStream> => {
+      countActivity(rs, () => work.peerActive(linkId));
+      return rs;
+    };
+    if (start === null) return reply.code(200).header('Content-Length', String(f.size)).send(body(createReadStream(f.abs)));
     reply.code(206).header('Content-Length', String(f.size - start)).header('Content-Range', `bytes ${start}-${Math.max(start, f.size - 1)}/${f.size}`);
-    return reply.send(start >= f.size ? '' : createReadStream(f.abs, { start }));
+    return reply.send(start >= f.size ? '' : body(createReadStream(f.abs, { start })));
   }));
 
   // ---- the list of boxes of this surau, at the master ----
@@ -592,14 +609,22 @@ export function registerLinkRoutes(app: FastifyInstance, d: LinkRouteDeps): void
     return { ok: true, restarting: d.restart !== undefined };
   }));
 
-  /** "Tanggalkan": the follower's token dies now. The box itself is told to forget the surau when it next asks. */
-  app.delete('/api/boxes/:id', guarded(async (request, reply) => {
+  /**
+   * "Tanggalkan": the follower's token dies now. The box itself is told to forget the surau when it next asks, which
+   * empties it. Like the backup routes: the PIN typed now and `confirm: true` in the body. An app that sends neither
+   * is refused (400 pin_required, or confirm_required when the surau has no app lock) and nothing changes.
+   */
+  app.delete('/api/boxes/:id', SMALL, guarded(async (request, reply) => {
     lanOnly(request);
     userOf(request);
+    const b = bodyOf(request);
+    const who = await provePin(request, reply, b.pin);
+    if (typeof who !== 'string') return who;
+    if (sessions.writesBlocked()) throw new LinkError(409, 'linking');
+    if (b.confirm !== true) throw new LinkError(400, 'confirm_required');
     const id = String((request.params as { id?: unknown }).id ?? '');
     const row = db.prepare('SELECT removed_at FROM linked_boxes WHERE device_id = ?').get(id);
     if (row === undefined) return refuse(reply, 404, 'not_found');
-    if (sessions.writesBlocked()) throw new LinkError(409, 'linking');
     const at = d.now().toISOString();
     tx(db, () => {
       db.prepare('DELETE FROM kiosk_cookies WHERE device_id = ?').run(id);

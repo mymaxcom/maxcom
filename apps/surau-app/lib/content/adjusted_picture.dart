@@ -12,6 +12,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../app/decode_size.dart';
 import '../app/providers.dart';
 import '../app/theme.dart';
 import '../box/box_client.dart' show BoxError, SessionExpired;
@@ -92,10 +93,49 @@ class AdjustedPicture extends ConsumerWidget {
     final crop = r.crop ?? fullBox;
     final processed = r.bg == 'remove' || r.bg == 'card' ? wref.watch(bgRemovedProvider(r.asset)).value : null;
 
+    // The box the picture is shown in.
+    final cropAspect = rotated == null ? 1.0 : (crop.w * rotated.width) / (crop.h * rotated.height);
+    final aspect = slot.aspect ?? (r.bg == 'card' ? _cardAspect(cropAspect) : cropAspect);
+    double boxW;
+    double boxH;
+    if (width != null && height != null) {
+      boxW = width!;
+      boxH = height!;
+    } else if (height != null) {
+      boxH = height!;
+      boxW = boxH * aspect;
+    } else {
+      boxW = width ?? 88;
+      boxH = boxW / aspect;
+    }
+    final cap = maxWidth;
+    if (cap != null && boxW > cap) {
+      boxW = cap;
+      if (slot.free) boxH = height ?? boxW / aspect;
+    }
+
+    // Decode at the size the picture is drawn (a phone photo is tens of MB
+    // decoded). The picture is drawn at a size that makes the crop
+    // fill (or fit) the box. Not on a plate: its padding is in picture
+    // pixels, so a smaller decode would change its proportions.
+    int? decodeWidth;
+    if (natural != null && rotated != null && r.bg != 'card') {
+      final cw = crop.w * rotated.width;
+      final ch = crop.h * rotated.height;
+      if (cw > 0 && ch > 0) {
+        final fit = slot.contain || slot.free ? math.min(boxW / cw, boxH / ch) : math.max(boxW / cw, boxH / ch);
+        final px = decodePx(context, natural.width * fit);
+        // Rounded up to a power of two: a crop dragged in the editor's preview changes the size every frame,
+        // and each new size would decode the whole photo again. Never smaller than drawn, so still sharp.
+        if (px != null) decodeWidth = math.min(1 << (px - 1).bitLength, natural.width.round());
+      }
+    }
+
     Widget pic = Image.memory(
       processed ?? bytes,
       fit: BoxFit.fill,
       gaplessPlayback: true,
+      cacheWidth: decodeWidth,
       filterQuality: FilterQuality.medium,
       errorBuilder: (_, _, _) => const SizedBox.shrink(),
     );
@@ -122,27 +162,6 @@ class AdjustedPicture extends ConsumerWidget {
         decoration: BoxDecoration(color: plateColour, borderRadius: BorderRadius.circular(side * 0.18)),
         child: pic,
       );
-    }
-
-    // The box the picture is shown in.
-    final cropAspect = rotated == null ? 1.0 : (crop.w * rotated.width) / (crop.h * rotated.height);
-    final aspect = slot.aspect ?? (r.bg == 'card' ? _cardAspect(cropAspect) : cropAspect);
-    double boxW;
-    double boxH;
-    if (width != null && height != null) {
-      boxW = width!;
-      boxH = height!;
-    } else if (height != null) {
-      boxH = height!;
-      boxW = boxH * aspect;
-    } else {
-      boxW = width ?? 88;
-      boxH = boxW / aspect;
-    }
-    final cap = maxWidth;
-    if (cap != null && boxW > cap) {
-      boxW = cap;
-      if (slot.free) boxH = height ?? boxW / aspect;
     }
 
     Widget out = SizedBox(

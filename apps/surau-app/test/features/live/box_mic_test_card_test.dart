@@ -20,7 +20,7 @@ MicTestTexts _texts({String? testedAt = 'Diuji pada 7:28 PTG.'}) => MicTestTexts
   again: 'Uji semula (5 saat)',
   testedAt: testedAt,
   silentTitle: 'Input yang dipilih senyap',
-  silentBody: 'Siaran akan ke udara tanpa suara penceramah. Pilih input lain atau semak kabel, kemudian uji semula.',
+  silentBody: 'Siaran akan ke udara tanpa bunyi daripada penceramah. Pilih input lain atau semak kabel, kemudian uji semula.',
 );
 
 List<MicTestRow> _before() => const [

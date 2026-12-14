@@ -178,7 +178,7 @@ describe('the old handover and the old box leg: refused, nothing served', () => 
     expect((await req(r, 'POST', '/api/sync/youtube/handover', admin.headers)).json()).not.toEqual({ code: 'none' });
   });
 
-  it('the old box leg (a box before 2026.11.13) is refused with youtube_at_box and the sentence for an old app; Google is never asked', async () => {
+  it('the old box leg (a box before 2026.11.13) is gone: the routes answer 404; Google is never asked', async () => {
     const r = await rig();
     const meta = { title: 'Kuliah', description: '', privacy: 'unlisted' };
     for (const [m, url, body] of [
@@ -187,12 +187,11 @@ describe('the old handover and the old box leg: refused, nothing served', () => 
       ['GET', '/api/cloud/youtube/status', undefined],
     ] as const) {
       const res = await req(r, m, url, r.a.headers, body);
-      expect([url, res.statusCode]).toEqual([url, 409]);
-      expect(res.json()).toEqual({ errors: ['Log masuk YouTube kini dibuat pada MAXCOM di surau. Kemas kini aplikasi dan cuba di Wi-Fi surau.'], code: 'youtube_at_box' });
+      expect([url, res.statusCode]).toEqual([url, 404]);
     }
     // a device session does not know these routes
     const admin = await loginAs(r.cloud.app, 'admin');
-    expect((await req(r, 'GET', '/api/cloud/youtube/status', admin.headers)).statusCode).not.toBe(409);
+    expect((await req(r, 'GET', '/api/cloud/youtube/status', admin.headers)).statusCode).toBe(404);
     expect(r.g.calls).toHaveLength(0);
     expect(r.cloud.app.surau.db.prepare("SELECT COUNT(*) AS n FROM change_log WHERE entity = 'youtube/broadcast'").get()!.n).toBe(0);
   });
@@ -223,7 +222,7 @@ describe('the old handover and the old box leg: refused, nothing served', () => 
     expect((await app2.inject({ method: 'GET', url: '/api/live/status', headers: admin.headers })).statusCode).toBe(200);
     expect((await app2.inject({ method: 'POST', url: '/api/youtube/upload/begin', headers: live.headers, payload: { kuliahId: null, part: null, bytes: 1000, replaceLiveVideoId: null } })).statusCode).toBe(409);
     expect((await app2.inject({ method: 'POST', url: '/api/youtube/verify', headers: live.headers, payload: { videoIds: ['abc'] } })).json().code).toBe('youtube_at_box');
-    expect((await app2.inject({ method: 'POST', url: '/api/cloud/youtube/broadcast', headers: r.a.headers, payload: { sessionId: 's1', meta: { title: 'K', description: '', privacy: 'unlisted' } } })).statusCode).toBe(409);
+    expect((await app2.inject({ method: 'POST', url: '/api/cloud/youtube/broadcast', headers: r.a.headers, payload: { sessionId: 's1', meta: { title: 'K', description: '', privacy: 'unlisted' } } })).statusCode).toBe(404);
     expect(reads()).toEqual([]);
     expect(r.g.calls.filter((c) => c.path.startsWith('/youtube/') || c.path === '/token')).toEqual([]);
   });

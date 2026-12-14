@@ -9,10 +9,12 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/decode_size.dart';
 import '../../app/providers.dart';
 import '../../app/shell.dart';
 import '../../app/theme.dart';
 import '../../content/asset_picker.dart' show pickImageProvider;
+import '../../content/image_bg.dart' show pictureSize;
 import '../../finance/finance_models.dart';
 import '../../finance/finance_repository.dart';
 import '../../finance/ledger.dart';
@@ -52,8 +54,8 @@ class _KutipanScreenState extends ConsumerState<KutipanScreen> {
   String? _error;
   FinanceEntry? _saved;
 
-  /// Months (`YYYY-MM`) closed in the local copy: no entry may be dated into
-  /// them, the box would refuse it after "saved".
+  /// Months (`YYYY-MM`) closed in the local copy. An entry may still be dated
+  /// into one: it is kept and marked as added after closing.
   Set<String> _closed = const {};
 
   @override
@@ -73,14 +75,10 @@ class _KutipanScreenState extends ConsumerState<KutipanScreen> {
     });
   }
 
-  /// The first day a date may be picked from: the start of the previous
-  /// month, or of this one when the previous month is closed.
+  /// The first day a date may be picked from: the start of the previous month.
   DateTime _firstPickable() {
     final t = DateTime.parse('${_today}T00:00:00Z');
-    final prev = DateTime(t.year, t.month - 1, 1);
-    return _closed.contains(finYmd(prev).substring(0, 7))
-        ? DateTime(t.year, t.month, 1)
-        : prev;
+    return DateTime(t.year, t.month - 1, 1);
   }
 
   @override
@@ -99,11 +97,8 @@ class _KutipanScreenState extends ConsumerState<KutipanScreen> {
   String get _today =>
       ref.read(financeRepositoryProvider)?.todayKl ?? finYmd(DateTime.now());
 
-  /// The chosen day; today when its month has been closed since.
-  String get _dateValue {
-    final d = _date ?? _today;
-    return _closed.contains(d.substring(0, 7)) ? _today : d;
-  }
+  /// The chosen day.
+  String get _dateValue => _date ?? _today;
 
   /// The last Friday before today.
   String _lastFriday() {
@@ -389,6 +384,15 @@ class _KutipanScreenState extends ConsumerState<KutipanScreen> {
                             ),
                           ],
                         ),
+                        if (_closed.contains(date.substring(0, 7))) ...[
+                          const SizedBox(height: 10),
+                          FinInfoBox(
+                            key: const Key('fin-closed-month-note'),
+                            text: s.finClosedMonthLateNote,
+                            icon: Icons.info_outline_rounded,
+                            tone: FinTone.gold,
+                          ),
+                        ],
                         if (prevMonth) ...[
                           const SizedBox(height: 10),
                           FinInfoBox(
@@ -413,8 +417,7 @@ class _KutipanScreenState extends ConsumerState<KutipanScreen> {
                     label: s.finFund,
                     child: funds.isEmpty
                         ? Text(s.finNoFunds)
-                        : FinChips<String>(
-                            items: [for (final f in funds) (f.id, f.name)],
+                        : FinFundChips(
                             value: fundId,
                             onChanged: (v) => setState(() => _fundId = v),
                           ),
@@ -750,6 +753,8 @@ class _KutipanScreenState extends ConsumerState<KutipanScreen> {
                   width: 56,
                   height: 56,
                   fit: BoxFit.cover,
+                  // Only the thumbnail is decoded small; the bytes sent are the photo as prepared.
+                  cacheWidth: coverDecodePx(context, const Size(56, 56), pictureSize(photo)),
                 ),
               ),
               const SizedBox(width: 12),

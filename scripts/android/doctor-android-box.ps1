@@ -171,6 +171,7 @@ function Run-Checks {
     foreach ($up in @(8189, 8890)) {
       if (@($ls | Where-Object { $_.proto -eq 'udp' -and $_.port -eq $up -and -not $_.addr.StartsWith('127.') }).Count -eq 0) { $bad += "UDP $up tidak mendengar pada alamat LAN" }
     }
+    # An Android box has no Windows firewall and no MAXCOM Live RTMP rule: RTMP in (TCP 1935) is allowed there by the same listener rule as every other port.
     foreach ($lp in @(9997, 8554, 8889)) {
       if (@($ls | Where-Object { $_.port -eq $lp -and $_.proto -eq 'tcp' -and $_.addr -ne '127.0.0.1' }).Count -gt 0) { $bad += "$lp terbuka di luar loopback" }
     }
@@ -200,8 +201,8 @@ function Run-Checks {
 
   # 8 HTTPS from the laptop; the served chain must end in the box's own root
   $ip = Get-DeviceIp
-  if ($ip -eq '') { [void]$res.Add((New-Result 'https' 'LANGKAU' 'alamat IP kotak tidak dapat dibaca')) }
-  elseif ($null -eq $rootDer) { [void]$res.Add((New-Result 'https' 'LANGKAU' 'sijil akar kotak tidak dapat diambil')) }
+  if ($ip -eq '') { [void]$res.Add((New-Result 'https' 'LANGKAU' 'alamat IP Box tidak dapat dibaca')) }
+  elseif ($null -eq $rootDer) { [void]$res.Add((New-Result 'https' 'LANGKAU' 'sijil akar Box tidak dapat diambil')) }
   else {
     [MaxcomCertCapture]::Root = ''
     $prev = [System.Net.ServicePointManager]::ServerCertificateValidationCallback
@@ -210,8 +211,8 @@ function Run-Checks {
       [void](Get-Http "https://${ip}:8443/api/health" 6000)
       $want = Get-Sha256Hex $rootDer
       if ([MaxcomCertCapture]::Root -eq '') { [void]$res.Add((New-Result 'https' 'GAGAL' 'rantaian sijil yang dihantar tidak dapat dibaca')) }
-      elseif ([MaxcomCertCapture]::Root -eq $want) { [void]$res.Add((New-Result 'https' 'OK' "https://${ip}:8443/ menjawab, akar rantaian sama dengan sijil akar kotak")) }
-      else { [void]$res.Add((New-Result 'https' 'GAGAL' 'akar rantaian yang dihantar tidak sama dengan sijil akar kotak')) }
+      elseif ([MaxcomCertCapture]::Root -eq $want) { [void]$res.Add((New-Result 'https' 'OK' "https://${ip}:8443/ menjawab, akar rantaian sama dengan sijil akar Box")) }
+      else { [void]$res.Add((New-Result 'https' 'GAGAL' 'akar rantaian yang dihantar tidak sama dengan sijil akar Box')) }
     } catch { [void]$res.Add((New-Result 'https' 'GAGAL' ("https://${ip}:8443/ tidak menjawab: " + $_.Exception.Message))) }
     finally { [System.Net.ServicePointManager]::ServerCertificateValidationCallback = $prev }
   }

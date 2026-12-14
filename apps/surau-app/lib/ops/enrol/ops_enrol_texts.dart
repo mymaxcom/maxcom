@@ -14,18 +14,18 @@ class OpsEnrolTexts {
 
   String get entry => _t('Daftar peranti MAXCOM', 'Enrol a MAXCOM device');
   String get entryHint => _t(
-    'Anda perlukan kod sekali guna daripada sesi pelayan MAXCOM.',
+    'Anda memerlukan kod sekali guna daripada sesi pelayan MAXCOM.',
     'You need a one-time code from the MAXCOM server session.',
   );
   String get appBarKicker => 'MAXCOM OPS';
   String get whereTitle => _t('Dari mana kod ini?', 'Where does this code come from?');
   String get whereBody => _t(
-    'Kod dikeluarkan oleh sesi pelayan MAXCOM sahaja, bukan oleh kotak surau. Jika anda tidak mempunyai kod, minta Pentadbir MAXCOM menjananya.',
-    'The code is issued by the MAXCOM server session only, never by a surau box. If you have no code, ask the MAXCOM administrator to create one.',
+    'Kod dikeluarkan oleh sesi pelayan MAXCOM sahaja, bukan oleh Box di surau. Jika anda tidak mempunyai kod, minta Pentadbir MAXCOM menjananya.',
+    'The code is issued by the MAXCOM server session only, never by a Box at a musalla. If you have no code, ask the MAXCOM Administrator to create one.',
   );
   String get step1 => _t('Di sesi pelayan MAXCOM: ops-enrol --name "<nama>"', 'In the MAXCOM server session: ops-enrol --name "<name>"');
   String get step2 => _t('Taip kod 12 aksara yang dipaparkan, dalam masa 10 minit.', 'Type the 12 character code shown, within 10 minutes.');
-  String get step3 => _t('Telefon ini menjadi peranti MAXCOM dan membuka Senarai surau.', 'This phone becomes a MAXCOM device and opens the surau list.');
+  String get step3 => _t('Telefon ini menjadi peranti MAXCOM dan membuka Senarai surau.', 'This phone becomes a MAXCOM device and opens the Musalla list.');
   String get codeLabel => _t('Kod pendaftaran', 'Enrolment code');
   String get deviceLabel => _t('Nama peranti ini', 'Name of this device');
   String get deviceHelp => _t('Nama ini dilihat dalam ops-devices di pelayan.', 'This name shows in ops-devices on the server.');
@@ -50,7 +50,7 @@ class OpsEnrolTexts {
   String get doneTitle => _t('Telefon ini kini peranti MAXCOM', 'This phone is now a MAXCOM device');
   String get doneBody => _t(
     'Kuasa Pentadbir MAXCOM hanya berfungsi pada telefon ini dan peranti MAXCOM lain yang didaftar dengan kod pelayan.',
-    'MAXCOM administrator powers work only on this phone and other MAXCOM devices enrolled with a server code.',
+    'MAXCOM Administrator powers work only on this phone and other MAXCOM devices enrolled with a server code.',
   );
   String get doneKey => _t(
     'Telefon ini menyimpan kunci peranti. Jika hilang, batalkan di pelayan dengan revoke-device.',
@@ -64,6 +64,6 @@ class OpsEnrolTexts {
   String get unmarkedDevice => _t('Buka halaman peranti ini', 'Open this device page');
   String get unmarkedBody => _t(
     'Pentadbir MAXCOM telah menarik balik tanda ops telefon ini. Tiada skrin MAXCOM Ops dibuka. Untuk kembali, daftar semula dengan kod baharu.',
-    'The MAXCOM administrator withdrew the ops mark of this phone. No MAXCOM Ops screen opens. To return, enrol again with a new code.',
+    'The MAXCOM Administrator withdrew the ops mark of this phone. No MAXCOM Ops screen opens. To return, enrol again with a new code.',
   );
 }

@@ -162,7 +162,7 @@ void main() {
       expect(find.text('Surau Contoh'), findsOneWidget);
       expect(find.text('Assalamualaikum, Ustaz Ali'), findsOneWidget);
       expect(find.text('Pentadbir'), findsOneWidget);
-      expect(find.text('Masukkan PIN untuk teruskan'), findsOneWidget);
+      expect(find.text('Masukkan PIN untuk meneruskan'), findsOneWidget);
       expect(
         find.textContaining('127.0.0.1'),
         findsNothing,
@@ -170,7 +170,7 @@ void main() {
       );
       // Ten digits and the backspace; no biometric key without a sealed PIN.
       expect(find.byType(PinKey), findsNWidgets(11));
-      expect(find.text('Guna cap jari'), findsNothing);
+      expect(find.text('Gunakan cap jari'), findsNothing);
       expect(find.text('Lupa PIN?'), findsOneWidget);
       expect(
         find.text('Bukan anda? Daftar peranti ini semula'),
@@ -293,7 +293,7 @@ void main() {
     await typeDigits(tester, '280418');
     expect(find.text('PIN salah'), findsOneWidget);
     expect(
-      find.text('Perlukan bantuan?'),
+      find.text('Perlu bantuan?'),
       findsNothing,
       reason: 'not stuck yet',
     );
@@ -307,10 +307,10 @@ void main() {
       final box = boxAnswering(401, 'PIN salah');
       await pumpAtSize(tester, screen(flowFor(box)), GoldenSize.phone);
       await typeDigits(tester, '280418');
-      expect(find.text('Perlukan bantuan?'), findsNothing);
+      expect(find.text('Perlu bantuan?'), findsNothing);
       await typeDigits(tester, '280417');
       expect(find.text('PIN salah'), findsOneWidget);
-      expect(find.text('Perlukan bantuan?'), findsOneWidget);
+      expect(find.text('Perlu bantuan?'), findsOneWidget);
       await typeDigits(tester, '280416');
       expect(box.seen.where((r) => r.url.path == '/api/auth/unlock').length, 3);
     },
@@ -328,7 +328,7 @@ void main() {
     await typeDigits(tester, '280419');
     expect(find.text('PIN dikunci sementara'), findsOneWidget);
     expect(find.text('Cuba lagi pada 10:45 malam'), findsOneWidget);
-    expect(find.text('Perlukan bantuan?'), findsOneWidget);
+    expect(find.text('Perlu bantuan?'), findsOneWidget);
     expect(find.text('Hubungi Encik Hafiz'), findsOneWidget);
     await tester.tap(find.text('Telefon'));
     expect(opener.opened.single.toString(), 'tel:0123456789');
@@ -436,7 +436,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Peranti telah dibatalkan'), findsOneWidget);
       expect(find.byKey(const ValueKey('unlock-recovery')), findsOneWidget);
-      expect(find.text('Guna kod pemulihan'), findsOneWidget);
+      expect(find.text('Gunakan kod pemulihan'), findsOneWidget);
       expect(
         find.text('MAXCOM ini tiada Pentadbir yang boleh masuk. Imbas kod QR pemulihan pada skrin TV MAXCOM, kemudian masukkan kod pemulihan yang ditulis di atas kertas.'),
         findsOneWidget,
@@ -556,7 +556,7 @@ void main() {
     expect(box.seen.where((r) => r.url.path != '/api/surau/info'), isEmpty);
     expect(find.text('Kunci peranti tiada'), findsOneWidget);
     expect(find.text('Daftar semula'), findsOneWidget);
-    expect(find.text('Perlukan bantuan?'), findsOneWidget);
+    expect(find.text('Perlu bantuan?'), findsOneWidget);
   });
 
   testWidgets('box away: named by the surau, Cuba lagi, help card, pad live', (
@@ -574,7 +574,7 @@ void main() {
     expect(find.byType(PinKey), findsNWidgets(11));
     await tester.tap(find.text('Cuba lagi'));
     await tester.pumpAndSettle();
-    expect(find.text('Perlukan bantuan?'), findsNothing);
+    expect(find.text('Perlu bantuan?'), findsNothing);
   });
 
   testWidgets(
@@ -585,7 +585,7 @@ void main() {
       await tester.tap(find.text('Lupa PIN?'));
       await tester.pumpAndSettle();
       expect(
-        find.textContaining('Pentadbir boleh tetapkan semula PIN anda'),
+        find.textContaining('Pentadbir boleh menetapkan semula PIN anda'),
         findsOneWidget,
       );
       expect(find.text('Hubungi Encik Hafiz'), findsOneWidget);
@@ -639,8 +639,8 @@ void main() {
         screen(flow, onUnlocked: (s) => got = s),
         GoldenSize.phone,
       );
-      expect(find.text('Guna cap jari'), findsOneWidget);
-      await tester.tap(find.text('Guna cap jari'));
+      expect(find.text('Gunakan cap jari'), findsOneWidget);
+      await tester.tap(find.text('Gunakan cap jari'));
       await tester.pumpAndSettle();
       expect(got?.token, 'tok-1');
       expect(box.bodyOf('/api/auth/unlock')['pin'], '280419');
@@ -657,7 +657,7 @@ void main() {
       ..sealed = '280419'
       ..onOpen = () => null;
     await pumpAtSize(tester, screen(flow), GoldenSize.phone);
-    await tester.tap(find.text('Guna cap jari'));
+    await tester.tap(find.text('Gunakan cap jari'));
     await tester.pumpAndSettle();
     expect(find.text('Cap jari tidak dikenali. Masukkan PIN.'), findsOneWidget);
     expect(box.seen.where((r) => r.url.path != '/api/surau/info'), isEmpty);
@@ -675,28 +675,28 @@ void main() {
         ..sealed = '280419'
         ..openThrows = const BiometricCancelled();
       await pumpAtSize(tester, screen(flow), GoldenSize.phone);
-      await tester.tap(find.text('Guna cap jari'));
+      await tester.tap(find.text('Gunakan cap jari'));
       await tester.pumpAndSettle();
       expect(find.textContaining('Cap jari'), findsNothing);
       expect(find.text('Menunggu cap jari'), findsNothing);
       expect(
-        find.text('Guna cap jari'),
+        find.text('Gunakan cap jari'),
         findsOneWidget,
         reason: 'the button stays',
       );
 
       bio.openThrows = const BiometricLockedOut();
-      await tester.tap(find.text('Guna cap jari'));
+      await tester.tap(find.text('Gunakan cap jari'));
       await tester.pumpAndSettle();
       expect(
-        find.text('Cap jari dikunci sementara. Guna PIN.'),
+        find.text('Cap jari dikunci sementara. Gunakan PIN.'),
         findsOneWidget,
       );
 
       bio
         ..openThrows = null
         ..onOpen = () => null;
-      await tester.tap(find.text('Guna cap jari'));
+      await tester.tap(find.text('Gunakan cap jari'));
       await tester.pumpAndSettle();
       expect(
         find.text('Cap jari tidak dikenali. Masukkan PIN.'),

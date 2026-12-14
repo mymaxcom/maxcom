@@ -1,5 +1,6 @@
 import { isIP } from 'node:net';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { parseLivePictureRequest, parseNextLivePatch } from '@surau/core';
 import { actorOf } from '../actor.ts';
 import { identityCan } from '../auth/authz.ts';
 import type { AuthIdentity } from '../auth/authz.ts';
@@ -10,12 +11,15 @@ import { LIVE_MSG, LiveError, parseStartRequest } from './sessions.ts';
 import type { LiveSessions } from './sessions.ts';
 import { MAX_SDP_BYTES, sendLiveError } from './webrtcProxy.ts';
 import type { WebrtcProxy } from './webrtcProxy.ts';
-import type { YoutubeAccountView, YoutubeSignInState } from '@surau/core';
+import type { MaskedVideoSource, YoutubeAccountView, YoutubeSignInState } from '@surau/core';
 import type { YoutubeService } from './youtube/api.ts';
 import { YoutubeError, youtubeErrorCode, youtubeErrorStatus, youtubeErrorText } from './youtube/oauth.ts';
 import type { YoutubeReason } from './youtube/oauth.ts';
 import { YOUTUBE_AT_BOX_MSG, readYoutubeFlag } from '../sync/youtubeBoxCloud.ts';
 import { NOTICE_AT_SURAU_MSG, readLiveNotice } from '../sync/liveNoticeCloud.ts';
+
+/** The cloud holds no live: a start is made on the surau's own Box. */
+const START_AT_SURAU_MSG = 'Siaran hanya boleh dimulakan di Wi-Fi surau.';
 
 export interface LiveRouteDeps {
   sessions: LiveSessions;
@@ -32,6 +36,11 @@ export interface LiveRouteDeps {
    * from before, until the box takes it over).
    */
   cloud?: boolean;
+  /**
+   * 2026.12.1: the offered saved sources for the Live screen picker, as the box lists them (masked, with their state);
+   * null while the box has no source store. The route trims every row to what a `live:control` caller may know.
+   */
+  pictureSources?: () => Promise<readonly MaskedVideoSource[] | null>;
   /** The clock (the cloud's notice reads the age of the pushed row with it). */
   now?: () => Date;
   /** Announces the settings version of the surau after a write (the box passes its change bus); the route calls it only when something was written. */
@@ -94,11 +103,32 @@ export function registerLiveRoutes(app: FastifyInstance, deps: LiveRouteDeps): v
   };
 
   app.post('/api/live/start', async (request, reply) => {
+    // the live runs on the surau's box: the cloud holds no session, so a start sent here is refused, never lost
+    if (deps.cloud === true) return reply.code(409).header('Cache-Control', 'no-store').send({ errors: [START_AT_SURAU_MSG], code: 'at_surau_only' });
     try {
       const req = parseStartRequest(request.body);
       const { deviceId } = userOf(request);
       const result = await sessions.start(req, actorOf(request), deviceId, lanHostFor(deps, request));
       return reply.header('Cache-Control', 'no-store').send(result);
+    } catch (error) {
+      return sendLiveError(reply, error);
+    }
+  });
+
+  // N1: what the surau chose for its next live, kept on the Box; every admin with live:control reads and changes it
+  app.get('/api/live/next', async (_request, reply) => {
+    // the choice is kept on the surau's Box: the cloud holds none and answers as the change of it does
+    if (deps.cloud === true) return reply.code(409).header('Cache-Control', 'no-store').send({ errors: [START_AT_SURAU_MSG], code: 'at_surau_only' });
+    return reply.header('Cache-Control', 'no-store').send(sessions.nextLive());
+  });
+  app.put('/api/live/next', async (request, reply) => {
+    try {
+      if (deps.cloud === true) return reply.code(409).header('Cache-Control', 'no-store').send({ errors: [START_AT_SURAU_MSG], code: 'at_surau_only' });
+      const patch = parseNextLivePatch(request.body);
+      if (patch === null) throw new LiveError(400, 'bad_request', LIVE_MSG.badRequest);
+      const out = sessions.setNextLive(patch, actorOf(request), request.auth?.kind === 'user' ? request.auth.deviceId : undefined);
+      if (out.settingsChanged) deps.announceSettings?.(reqSurau(request));
+      return reply.header('Cache-Control', 'no-store').send(out.next);
     } catch (error) {
       return sendLiveError(reply, error);
     }
@@ -148,6 +178,20 @@ export function registerLiveRoutes(app: FastifyInstance, deps: LiveRouteDeps): v
     }
   });
 
+  // 2026.12.1: the one switch of the automatic framing of the preacher. Applies from the next live. A Box that cannot refuses it (409).
+  app.put('/api/live/auto-frame', async (request, reply) => {
+    if (deps.cloud === true) return reply.code(404).header('Cache-Control', 'no-store').send({ errors: [LIVE_MSG.badRequest], code: 'bad_request' });
+    try {
+      const b = request.body;
+      if (typeof b !== 'object' || b === null || Array.isArray(b) || typeof (b as { on?: unknown }).on !== 'boolean') throw new LiveError(400, 'bad_request', LIVE_MSG.badRequest);
+      const r = sessions.setAutoFrame((b as { on: boolean }).on, actorOf(request));
+      return reply.header('Cache-Control', 'no-store').send({ autoFrame: r });
+    } catch (error) {
+      if (error instanceof SettingsError) return reply.code(400).header('Cache-Control', 'no-store').send({ errors: error.errors, code: 'bad_request' });
+      return sendLiveError(reply, error);
+    }
+  });
+
   app.post('/api/live/stop', async (request, reply) => {
     try {
       const { deviceId } = userOf(request);
@@ -159,7 +203,7 @@ export function registerLiveRoutes(app: FastifyInstance, deps: LiveRouteDeps): v
       // stop a live the box pulls (it has no automatic end, so nobody may be left unable to end it)
       if (!mayStopLive(request, current, deviceId)) throw new LiveError(403, 'not_owner', LIVE_MSG.forbidden);
       // the answer does not wait for ffmpeg, MediaMTX and YouTube clean-up; a new start does
-      const result = await sessions.stop(current.id, actorOf(request), 'stopped', { background: true, emergency: current.deviceId !== deviceId });
+      const result = await sessions.stop(current.id, actorOf(request), 'stopped', { background: true, emergency: current.deviceId !== deviceId, deviceId });
       return reply.header('Cache-Control', 'no-store').send(result);
     } catch (error) {
       return sendLiveError(reply, error);
@@ -197,6 +241,11 @@ export function registerLiveRoutes(app: FastifyInstance, deps: LiveRouteDeps): v
       youtube = { ...youtube, signInHere: false };
     }
     const noticeRev = sessions.noticeRev();
+    // the next live, the phase, the parts and the headline are read from the Box's own settings (the local surau): the cloud serves none of them
+    if (deps.cloud === true) {
+      const { nextLive: _nextLive, phase: _phase, parts: _parts, headline: _headline, ...rest } = base;
+      return { ...rest, youtube: { ...youtube, signIn: signInFor(request, youtube.signIn) }, relayReencode: sessions.relayReencodeCapable(), ...(noticeRev !== undefined ? { noticeRev } : {}) };
+    }
     return { ...base, youtube: { ...youtube, signIn: signInFor(request, youtube.signIn) }, relayReencode: sessions.relayReencodeCapable(), ...(noticeRev !== undefined ? { noticeRev } : {}) };
   });
 
@@ -214,6 +263,38 @@ export function registerLiveRoutes(app: FastifyInstance, deps: LiveRouteDeps): v
       const { deviceId } = userOf(request);
       const status = await sessions.changeAudio(deviceId, request.body);
       return reply.header('Cache-Control', 'no-store').send(status);
+    } catch (error) {
+      return sendLiveError(reply, error);
+    }
+  });
+
+  // 2026.12.1: the sources the Live screen may choose from, for a `live:control` caller (the full list is `live:settings`).
+  // Each row is built field by field: no address, login, password flag, slot, key, test detail or control setting. Not served
+  // by the cloud, and a box with no source store answers 404 like a box that has no such route.
+  if (deps.cloud !== true) {
+    app.get('/api/live/picture/sources', async (_request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      const list = (await deps.pictureSources?.()) ?? null;
+      if (list === null) return reply.code(404).send({ errors: [LIVE_MSG.sourceNotFound], code: 'source_not_found' });
+      return { sources: list.filter((s) => s.enabled).map((s) => ({ id: s.id, name: s.name, kind: s.kind, type: s.type, mode: s.mode, state: s.state })) };
+    });
+  }
+
+  // 2026.12.1: the pictures of a live the box pulls. `main` (the phone's own camera or any saved source), and on a box that
+  // passed the trial of two pictures `small` (a ref or null), `swap`, `show` and `corner`. Same callers as Stop. A box that
+  // cannot show two pictures answers the last four `pip_unavailable`. The answer is the live status.
+  app.post('/api/live/picture', async (request, reply) => {
+    try {
+      const { deviceId } = userOf(request);
+      const req = parseLivePictureRequest(request.body);
+      if (req === null || Object.keys(req).length === 0) throw new LiveError(400, 'bad_request', LIVE_MSG.badRequest);
+      const current = sessions.current();
+      if (current === null) throw new LiveError(409, 'no_session', LIVE_MSG.noSession);
+      if (!mayStopLive(request, current, deviceId)) throw new LiveError(403, 'not_owner', LIVE_MSG.forbidden);
+      // a main-only request takes the path it always took; the rest goes to the two-picture rules
+      if (req.small === undefined && req.swap === undefined && req.show === undefined && req.corner === undefined) await sessions.setMain(req.main as string);
+      else await sessions.applyPicture(req);
+      return reply.header('Cache-Control', 'no-store').send(sessions.status(deviceId));
     } catch (error) {
       return sendLiveError(reply, error);
     }
@@ -261,7 +342,7 @@ export function registerLiveRoutes(app: FastifyInstance, deps: LiveRouteDeps): v
     // the sentences of the older reasons; Y9, Y11: the newer ones carry their own (`youtubeErrorText`). Status and
     // code come from the YouTube lane's one table, so a refusal reads the same on every route.
     const older: Partial<Record<YoutubeReason, string>> = {
-      not_configured: 'YouTube belum disediakan di kotak',
+      not_configured: 'YouTube belum disediakan di Box',
       reauthorise: 'Log masuk YouTube perlu dibuat semula',
       quota: 'Had penggunaan YouTube dicapai',
       forbidden: 'YouTube menolak permintaan ini',

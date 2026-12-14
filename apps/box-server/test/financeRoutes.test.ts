@@ -150,25 +150,25 @@ describe('finance routes: the ledger', () => {
 });
 
 describe('finance routes: lookups and months', () => {
-  it('admin renames a tabung; a duplicate name is 409; archiving a tabung with a balance is 409', async () => {
+  it('admin renames a tabung; a duplicate name is 409; archiving a tabung with a balance works', async () => {
     const r = await rig();
     await r.app.inject({ method: 'PUT', url: '/api/finance/entries/e5', headers: r.treasurer.headers, payload: cash(r, 100) as object });
     const put = (id: string, p: unknown) => r.app.inject({ method: 'PUT', url: `/api/finance/funds/${id}`, headers: r.admin.headers, payload: p as object });
     expect((await put(r.fundA, { name: 'Tabung Jumaat Utama', public: true, jumaat: true, sortOrder: 1 })).statusCode).toBe(200);
     expect((await put('another', { name: 'Tabung Am' })).json().code).toBe('name_taken');
     const arch = await put(r.fundA, { name: 'Tabung Jumaat Utama', archivedAt: '2026-11-10T02:00:00.000Z' });
-    expect(arch.statusCode).toBe(409);
-    expect(arch.json().code).toBe('balance_not_zero');
+    expect(arch.statusCode).toBe(200);
+    expect(arch.json().fund.archivedAt).toBe('2026-11-10T02:00:00.000Z');
   });
-  it('the admin closes October and a collection dated in it is refused', async () => {
+  it('the admin closes October and a collection dated in it is kept and noted', async () => {
     const r = await rig();
     await r.app.inject({ method: 'PUT', url: '/api/finance/entries/e6', headers: r.treasurer.headers, payload: cash(r, 100, { entryDate: '2026-10-30' }) as object });
     const close = await r.app.inject({ method: 'PUT', url: '/api/finance/months/2026-10', headers: r.admin.headers, payload: { status: 'closed' } });
     expect(close.statusCode).toBe(200);
     expect((await r.app.inject({ method: 'GET', url: '/api/finance/months', headers: r.ajk.headers })).json().months[0]).toMatchObject({ ym: '2026-10', status: 'closed' });
     const late = await r.app.inject({ method: 'PUT', url: '/api/finance/entries/e7', headers: r.treasurer.headers, payload: cash(r, 100, { entryDate: '2026-10-31' }) as object });
-    expect(late.statusCode).toBe(409);
-    expect(late.json().code).toBe('month_closed');
+    expect(late.statusCode).toBe(200);
+    expect((await r.app.inject({ method: 'GET', url: '/api/finance/months', headers: r.ajk.headers })).json().months[0]).toMatchObject({ ym: '2026-10', status: 'closed', lateEntries: ['e7'] });
     expect((await r.app.inject({ method: 'PUT', url: '/api/finance/months/2026-10', headers: r.treasurer.headers, payload: { status: 'open' } })).statusCode).toBe(403);
   });
 });

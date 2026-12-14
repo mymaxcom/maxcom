@@ -261,8 +261,9 @@ describe('O34: POST /api/live/youtube/start', () => {
     expect(limited.json().code).toBe('live_rate');
     expect(made).toBe(6);
     h.clock.t += 61 * 60_000;
-    // an hour with no picture may have ended the live by the orphan rule (when a monitor tick ran first): start it
-    // again, which gives the same session back if it is still there
+    // an hour with no picture and no poll ends the live (the orphan rule). Wait for that, or the monitor could end it
+    // between the two calls below; then start a new one
+    await vi.waitFor(() => expect(h.app.liveSessions!.current()).toBeNull(), { timeout: 10_000 });
     const again = (await post(h, '/api/live/start', owner.headers, noYoutube(h))).json().session.id as string;
     expect((await post(h, '/api/live/youtube/start', owner.headers, { sessionId: again })).statusCode).toBe(502);
     expect(made).toBe(7);
@@ -289,5 +290,16 @@ describe('O34: POST /api/live/youtube/start', () => {
     const r = await app.inject({ method: 'POST', url: '/api/live/youtube/start', payload: { sessionId: 'x' } });
     expect(r.statusCode).toBe(409);
     expect(r.json().code).toBe('youtube_at_box');
+  });
+
+  it('on the cloud /api/live/start is refused as at_surau_only and never reaches the sessions', async () => {
+    const app = Fastify();
+    registerLiveRoutes(app, { sessions: { start: () => { throw new Error('the cloud must not start a live'); } } as never, proxy: {} as never, lanIps: [], cloud: true });
+    await app.ready();
+    closers.push(() => app.close());
+    const r = await app.inject({ method: 'POST', url: '/api/live/start', payload: {} });
+    expect(r.statusCode).toBe(409);
+    expect(r.json().code).toBe('at_surau_only');
+    expect(r.json().errors[0]).toContain('surau');
   });
 });

@@ -114,7 +114,7 @@ void main() {
     final p = BoxQrPayload.parse(boxQrText('setup'), requireCa: false);
     expect(find.text(p.name), findsOneWidget, reason: 'the box name is prefilled');
     await tapKey(tester, 'setup-form-continue');
-    expect(find.text('Ruangan ini diperlukan'), findsWidgets);
+    expect(find.text('Ruangan ini wajib diisi'), findsWidgets);
     expect(find.byKey(const ValueKey('setup-confirm-fp')), findsNothing);
   });
 
@@ -143,7 +143,7 @@ void main() {
     await tester.enterText(find.byKey(const ValueKey('setup-pin')), '123456');
     await tester.enterText(find.byKey(const ValueKey('setup-pin-again')), '123456');
     await tapKey(tester, 'setup-submit');
-    expect(find.text('PIN terlalu mudah. Pilih 6 digit yang bukan sama dan bukan turutan.'), findsOneWidget);
+    expect(find.text('PIN terlalu mudah. Elakkan digit yang sama atau berturutan.'), findsOneWidget);
     expect(r.box.byPath('/api/setup/complete'), isNull);
     await tester.enterText(find.byKey(const ValueKey('setup-pin')), '482916');
     await tester.enterText(find.byKey(const ValueKey('setup-pin-again')), '482917');

@@ -66,7 +66,7 @@ Future<void> tapSave(WidgetTester tester) async {
 
 bool saveEnabled(WidgetTester tester) => tester.widget<FilledButton>(save).enabled;
 
-/// The page menu's "Set semula kepada lalai" (G2: moved away from Simpan).
+/// The page menu's "Set semula kepada tetapan asal" (G2: moved away from Simpan).
 Future<void> openResetMenu(WidgetTester tester) async {
   await tester.tap(find.byKey(const ValueKey('feature-menu')));
   await settle(tester);
@@ -117,7 +117,7 @@ void main() {
 
     await h.container.read(appLangProvider.notifier).set(AppLang.ms);
     await settle(tester);
-    expect(find.textContaining('Bila dimatikan (lalai)'), findsOneWidget);
+    expect(find.textContaining('Apabila dimatikan (lalai)'), findsOneWidget);
   });
 
   testWidgets('the list: groups with counts, every feature behind its group, locked and off marked', (tester) async {
@@ -142,8 +142,9 @@ void main() {
     await pumpAtSize(tester, h.app, GoldenSize.ipadMiniLandscape);
     // A group whose features are all hidden is not drawn (e.g. jemaah while jemaahPage and calendarFeed are planned).
     bool hasVisible(String g) => features.any((f) => f.group == g && !hiddenFeatures.contains(f.key));
-    // The four live features are Siaran langsung's: not listed here (its group is not drawn either).
-    expect(find.byKey(const ValueKey('settings-group-live')), findsNothing);
+    // The four live features are not generic rows; their entries are Konfigurasi's group "Siaran langsung" (revision 3, N4).
+    await reveal(tester, find.byKey(const ValueKey('settings-group-live')));
+    expect(find.byKey(const ValueKey('settings-group-live')), findsOneWidget);
     for (final g in ['solat', 'skrin', 'kandungan', 'quran', 'audio', 'kewangan', 'jemaah', 'awan', 'keselamatan'].where(hasVisible)) {
       final head = find.byKey(ValueKey('settings-group-$g'));
       await reveal(tester, head);
@@ -279,7 +280,7 @@ void main() {
 
     expect(cellText(tester, 'jumaat', 'subuh'), '15', reason: 'the unsaved edit stays');
     expect(cellText(tester, 'ahad', 'zohor'), '20', reason: 'the other device value is shown');
-    expect(find.text('Tetapan ini telah diubah di peranti lain. Simpan akan menggantikannya.'), findsOneWidget);
+    expect(find.text('Tetapan ini telah diubah di peranti lain. Menyimpan sekarang akan menggantikannya.'), findsOneWidget);
     await tapSave(tester);
     await settle(tester);
     expect(jsonDecode(h.box.byPath('/api/settings/iqamahCountdown')!.body), {
@@ -289,13 +290,15 @@ void main() {
     });
   });
 
-  testWidgets('the switch is part of the form: off plus a cell in one PUT', (tester) async {
+  testWidgets('the switch alone is saved at once; with a cell edited first it goes in one PUT', (tester) async {
     final h = await openSettings(tester, '/settings/masukWaktu');
     expect(find.text('Tempoh skrin (saat)'), findsOneWidget);
-    await tester.tap(featureSwitch);
-    await settle(tester);
     await tester.enterText(find.byKey(const ValueKey('setting-screenSeconds')), '90');
     await settle(tester);
+    await tester.tap(featureSwitch);
+    await settle(tester);
+    // a cell is pending: the switch waits for Simpan
+    expect(h.box.byPath('/api/settings/masukWaktu'), isNull);
     await tapSave(tester);
     await settle(tester);
     expect(jsonDecode(h.box.byPath('/api/settings/masukWaktu')!.body), {'enabled': false, 'screenSeconds': 90});
@@ -309,7 +312,7 @@ void main() {
     final h = await openSettings(tester, '/settings/appLock');
     expect(find.text('Kunci aplikasi'), findsWidgets);
     expect(find.byKey(const ValueKey('feature-help-appLock')), findsOneWidget);
-    expect(find.textContaining('Bila dimatikan (lalai), MAXCOM dibuka terus'), findsOneWidget);
+    expect(find.textContaining('Apabila dimatikan (lalai), MAXCOM dibuka terus'), findsOneWidget);
     expect(find.textContaining('cap jari boleh digunakan di Android.'), findsOneWidget);
     await expectGoldens(tester, h.app, 'settings_applock');
 
@@ -317,19 +320,18 @@ void main() {
     await tester.tap(featureSwitch);
     await settle(tester);
     expect(find.text('Hidupkan kunci aplikasi?'), findsOneWidget);
-    expect(find.text('Setiap pengguna akan diminta tetapkan PIN.'), findsOneWidget);
+    expect(find.text('Setiap pengguna akan diminta menetapkan PIN.'), findsOneWidget);
     // Cancel: nothing changes.
     await tester.tap(find.widgetWithText(TextButton, 'Batal'));
     await settle(tester);
     expect(saveEnabled(tester), isFalse);
+    expect(h.box.byPath('/api/settings/appLock'), isNull);
 
     await tester.tap(featureSwitch);
     await settle(tester);
     await tester.tap(find.widgetWithText(FilledButton, 'Hidupkan'));
     await settle(tester);
-    expect(saveEnabled(tester), isTrue);
-    await tapSave(tester);
-    await settle(tester);
+    // the switch alone is sent at once
     expect(jsonDecode(h.box.byPath('/api/settings/appLock')!.body), {'enabled': true});
   });
 
@@ -353,7 +355,7 @@ void main() {
     h.container.invalidate(settingsProvider);
     h.router.go('/settings/appLock');
     await settle(tester);
-    expect(find.text('Perlukan sambungan ke MAXCOM'), findsOneWidget);
+    expect(find.text('Perlu sambungan ke MAXCOM'), findsOneWidget);
     expect(tester.widget<Switch>(featureSwitch).onChanged, isNull);
   });
 
@@ -407,7 +409,7 @@ void main() {
 
   testWidgets('[G2] Set semula kepada lalai sits in the page menu: confirm, then PUT every default and NOT the switch', (tester) async {
     final h = await openSettings(tester, '/settings/iqamahCountdown');
-    expect(find.text('Set semula kepada lalai'), findsNothing, reason: 'no longer a button under Simpan');
+    expect(find.text('Set semula kepada tetapan asal'), findsNothing, reason: 'no longer a button under Simpan');
     await openResetMenu(tester);
     expect(find.text('Set semula Kiraan detik iqamah?'), findsOneWidget);
     await tester.tap(find.text('Batal'));
@@ -416,7 +418,7 @@ void main() {
 
     await openResetMenu(tester);
     expect(find.text('Set semula Kiraan detik iqamah?'), findsOneWidget, reason: screenText(tester));
-    await tester.tap(find.widgetWithText(FilledButton, 'Set semula kepada lalai'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Set semula kepada tetapan asal'));
     await settle(tester);
     final put = h.box.byPath('/api/settings/iqamahCountdown')!;
     expect(put.method, 'PUT');
@@ -627,7 +629,7 @@ void main() {
       // The thumbnail came through the pinned client (bearer token), not a plain network image.
       expect(h.box.byPath('/assets/$fixtureAssetPoster')!.headers['authorization'], 'Bearer tok-1');
       expect(find.byType(Image), findsOneWidget, reason: 'the poster; the other id is unknown to the box');
-      await expectGoldens(tester, h.app, 'settings_backgrounds');
+      await expectGoldens(tester, h.app, 'settings_backgrounds', waitForImages: true);
 
       await pumpAtSize(tester, h.app, GoldenSize.phone);
       await tester.tap(find.byKey(const ValueKey('background-default-2')));

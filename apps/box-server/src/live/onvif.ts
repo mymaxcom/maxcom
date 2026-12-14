@@ -18,7 +18,7 @@ import dgram from 'node:dgram';
 import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
-import { cameraUrlError } from '@surau/core';
+import { CAMERA_PRESETS_MAX, cameraUrlError, sanitiseCameraModel } from '@surau/core';
 
 export type OnvifCode = 'bad_address' | 'unreachable' | 'not_onvif' | 'login' | 'no_stream' | 'username_missing';
 
@@ -77,7 +77,7 @@ export interface OnvifTransport {
   /** Sends the probe on every LAN interface and returns the datagrams that came back before the timeout. */
   probe(message: string): Promise<ProbeReply[]>;
   /** One SOAP POST to a private address; rejects on a network failure or an answer above the size cap. */
-  post(ip: string, port: number, path: string, body: string): Promise<SoapAnswer>;
+  post(ip: string, port: number, path: string, body: string, signal?: AbortSignal): Promise<SoapAnswer>;
   /**
    * C4: the hosts of the box's own networks whose RTSP port (554) accepts a connection (a camera that does not speak
    * ONVIF). Optional: a transport without it finds ONVIF cameras only. Nothing is sent to the host and nothing read.
@@ -324,6 +324,17 @@ const bodyProfiles = `<GetProfiles xmlns="${MEDIA_NS}"/>`;
 const bodyStreamUri = (token: string): string =>
   `<GetStreamUri xmlns="${MEDIA_NS}"><StreamSetup><Stream xmlns="${SCHEMA_NS}">RTP-Unicast</Stream><Transport xmlns="${SCHEMA_NS}"><Protocol>RTSP</Protocol></Transport></StreamSetup><ProfileToken>${xmlEscape(token)}</ProfileToken></GetStreamUri>`;
 
+const PTZ_NS = 'http://www.onvif.org/ver20/ptz/wsdl';
+const bodyCapabilitiesAll = `<GetCapabilities xmlns="${DEVICE_NS}"><Category>All</Category></GetCapabilities>`;
+const bodyDeviceInfo = `<GetDeviceInformation xmlns="${DEVICE_NS}"/>`;
+const bodyNodes = `<GetNodes xmlns="${PTZ_NS}"/>`;
+const bodyPresets = (profile: string): string => `<GetPresets xmlns="${PTZ_NS}"><ProfileToken>${xmlEscape(profile)}</ProfileToken></GetPresets>`;
+const bodyGotoPreset = (profile: string, preset: string): string =>
+  `<GotoPreset xmlns="${PTZ_NS}"><ProfileToken>${xmlEscape(profile)}</ProfileToken><PresetToken>${xmlEscape(preset)}</PresetToken></GotoPreset>`;
+const bodyGotoHome = (profile: string): string => `<GotoHomePosition xmlns="${PTZ_NS}"><ProfileToken>${xmlEscape(profile)}</ProfileToken></GotoHomePosition>`;
+/** A token the camera named is sent back only when it is a plain short token (it ends up inside our own SOAP body). */
+const TOKEN_RE = /^[A-Za-z0-9_.:@-]{1,64}$/;
+
 const AUTH_FAULT = /NotAuthorized|Not Authorized|Unauthorized|FailedAuthentication|Authority|AuthFailed/i;
 
 type Reply = { kind: 'ok'; body: XNode } | { kind: 'auth' };
@@ -350,6 +361,16 @@ export function pickProfile(doc: XNode): string | null {
   return best === null ? null : best.token;
 }
 
+/** The `token` of the first profile that carries a PTZ configuration, or null. */
+export function pickPtzProfile(doc: XNode): string | null {
+  for (const p of findAll(doc, 'Profiles')) {
+    const token = p.attrs.token;
+    if (token === undefined || !TOKEN_RE.test(token)) continue;
+    if (find(p, 'PTZConfiguration') !== null) return token;
+  }
+  return null;
+}
+
 function parseUtc(doc: XNode): number | null {
   const utc = find(doc, 'UTCDateTime');
   if (utc === null) return null;
@@ -374,6 +395,36 @@ export function buildRtspUrl(uri: string, ip: string, login: Login | null, boxIp
   const info = login === null || login.username === '' ? '' : `${encodeLogin(login.username)}${login.password === '' ? '' : `:${encodeLogin(login.password)}`}@`;
   const url = `rtsp://${info}${ip}${port === '' ? '' : `:${port}`}${tail}`;
   return cameraUrlError(url, boxIps) === null ? url : null;
+}
+
+/** What the read-only look at a camera's PTZ service found: the PTZ address, the profile to drive, the preset tokens (3 at most) and whether HOME works. */
+export interface PtzInfo {
+  /** The PTZ service address; always on the camera's own host. */
+  xaddr: string;
+  profile: string;
+  presets: string[];
+  home: boolean;
+  /** The camera's own model text (cleaned); null when it did not say. */
+  model: string | null;
+}
+
+interface PtzSession {
+  login: Login | null;
+  clock: { offsetMs: number | null };
+  deviceUrl: string;
+  /** The scan's one deadline: once it fires nothing more is sent to the camera and no clock-skew retry is made. */
+  signal?: AbortSignal;
+  /** The scan reads the camera clock BEFORE its one login attempt, so a failed login is never repeated. */
+  skewFirst?: boolean;
+}
+
+/** Ports an ONVIF address may name besides the port of the device service the look reached. */
+const ONVIF_PORTS: readonly number[] = [80, 8000, 8080, 8899];
+
+/** The first http address of `<section>/XAddr` in a GetCapabilities answer that sits on exactly `ip`, or null. */
+function xaddrOf(caps: XNode, section: string, ip: string): string | null {
+  const sec = find(caps, section);
+  return sec === null ? null : pickXAddr(textOf(find(sec, 'XAddr')), ip);
 }
 
 export interface OnvifOptions {
@@ -472,13 +523,94 @@ export class OnvifClient {
     return url;
   }
 
+  /**
+   * Read-only look at the PTZ service of ONE camera (the saved one): GetCapabilities for the PTZ address, GetProfiles for
+   * the profile that has a PTZ configuration, GetNodes for HOME, GetPresets for the preset tokens, GetDeviceInformation
+   * for the model. Returns null when the camera has no usable PTZ. Throws [OnvifError] when it cannot be asked at all
+   * (`unreachable`, `login`, `not_onvif`, `bad_address`). Nothing the camera said is kept except the cleaned fields above.
+   */
+  async ptzInfo(ip: string, username: string, password: string, signal?: AbortSignal): Promise<PtzInfo | null> {
+    // the scan: at most ONE login attempt (the clock is read first, without a login) and nothing sent after `signal` fires
+    return this.ptzLookup(ip, { ...this.ptzSession(ip, username, password), skewFirst: true, ...(signal !== undefined ? { signal } : {}) });
+  }
+
+  /** Moves the camera to its n-th preset (n = 1 to 3): one GotoPreset after the read-only look. False when the camera has no such preset. */
+  async ptzGotoPreset(ip: string, username: string, password: string, n: number): Promise<boolean> {
+    const ses = this.ptzSession(ip, username, password);
+    const info = await this.ptzLookup(ip, ses);
+    const token = info === null || !Number.isInteger(n) || n < 1 ? undefined : info.presets[n - 1];
+    if (info === null || token === undefined) return false;
+    await this.call(ip, info.xaddr, bodyGotoPreset(info.profile, token), ses.login, ses.clock, ses.deviceUrl);
+    return true;
+  }
+
+  /** Sends the camera to its HOME position: one GotoHomePosition after the read-only look. False when HOME is not supported. */
+  async ptzHome(ip: string, username: string, password: string): Promise<boolean> {
+    const ses = this.ptzSession(ip, username, password);
+    const info = await this.ptzLookup(ip, ses);
+    if (info === null || !info.home) return false;
+    await this.call(ip, info.xaddr, bodyGotoHome(info.profile), ses.login, ses.clock, ses.deviceUrl);
+    return true;
+  }
+
+  private async ptzLookup(ip: string, ses: PtzSession): Promise<PtzInfo | null> {
+    const { login, clock, deviceUrl, signal } = ses;
+    if (ses.skewFirst === true && login !== null && clock.offsetMs === null) clock.offsetMs = await this.skew(ip, deviceUrl, signal);
+    const caps = await this.call(ip, deviceUrl, bodyCapabilitiesAll, login, clock, deviceUrl, signal);
+    // the camera names its own addresses: a port that is not the one we reached (or a usual ONVIF one) is never dialled
+    const allowed = [splitUrl(deviceUrl).port, ...ONVIF_PORTS];
+    const portOk = (u: string): boolean => allowed.includes(splitUrl(u).port);
+    const ptzUrl = xaddrOf(caps, 'PTZ', ip);
+    if (ptzUrl === null || !portOk(ptzUrl)) return null;
+    const mediaUrl = xaddrOf(caps, 'Media', ip) ?? deviceUrl;
+    if (!portOk(mediaUrl)) return null;
+    const profile = pickPtzProfile(await this.call(ip, mediaUrl, bodyProfiles, login, clock, deviceUrl, signal));
+    if (profile === null) return null;
+    // a camera that cannot answer one of these two still has the others: only a login or network failure stops the look
+    const soft = async (body: string, url: string): Promise<XNode | null> => {
+      try {
+        return await this.call(ip, url, body, login, clock, deviceUrl, signal);
+      } catch (e) {
+        if (e instanceof OnvifError && (e.code === 'login' || e.code === 'unreachable')) throw e;
+        return null;
+      }
+    };
+    const nodes = await soft(bodyNodes, ptzUrl);
+    const home = nodes !== null && findAll(nodes, 'HomeSupported').some((n) => textOf(n).toLowerCase() === 'true');
+    const list = await soft(bodyPresets(profile), ptzUrl);
+    // numbered in the camera's own order FIRST, then checked: preset n with a bad token is missing, and so is every one after it
+    const named = list === null ? [] : findAll(list, 'Preset').slice(0, CAMERA_PRESETS_MAX).map((x) => x.attrs.token ?? '');
+    const firstBad = named.findIndex((t) => !TOKEN_RE.test(t));
+    const presets = firstBad === -1 ? named : named.slice(0, firstBad);
+    let model: string | null = null;
+    try {
+      model = sanitiseCameraModel(textOf(find(await this.call(ip, deviceUrl, bodyDeviceInfo, login, clock, deviceUrl, signal), 'Model')));
+    } catch {
+      /* the model is only a label */
+    }
+    if (presets.length === 0 && !home) return null;
+    return { xaddr: ptzUrl, profile, presets, home, model };
+  }
+
+  /** The same login rules as `fill`; an empty username means no login is sent. */
+  private ptzSession(ip: string, username: string, password: string): PtzSession {
+    if (typeof ip !== 'string' || !privateIp(ip, this.boxIps)) throw new OnvifError('bad_address');
+    if (typeof username !== 'string' || typeof password !== 'string' || username.length > LOGIN_MAX || password.length > LOGIN_MAX || /[ -]/.test(username + password)) {
+      throw new OnvifError('bad_address');
+    }
+    return { login: username === '' ? null : { username, password }, clock: { offsetMs: null }, deviceUrl: this.known.get(ip)?.xaddr ?? `http://${ip}/onvif/device_service` };
+  }
+
   /** One authenticated SOAP call with the clock-skew retry; returns the Body element. */
-  private async call(ip: string, url: string, body: string, login: Login | null, clock: { offsetMs: number | null }, deviceUrl: string): Promise<XNode> {
-    let r = await this.attempt(ip, url, body, login, clock.offsetMs ?? 0);
+  private async call(ip: string, url: string, body: string, login: Login | null, clock: { offsetMs: number | null }, deviceUrl: string, signal?: AbortSignal): Promise<XNode> {
+    const gone = (): boolean => signal?.aborted === true;
+    if (gone()) throw new OnvifError('unreachable');
+    let r = await this.attempt(ip, url, body, login, clock.offsetMs ?? 0, signal);
     if (r.kind === 'auth') {
-      if (login !== null && clock.offsetMs === null) {
-        clock.offsetMs = await this.skew(ip, deviceUrl);
-        if (clock.offsetMs !== 0) r = await this.attempt(ip, url, body, login, clock.offsetMs);
+      // no clock-skew retry once the scan's deadline has passed
+      if (login !== null && clock.offsetMs === null && !gone()) {
+        clock.offsetMs = await this.skew(ip, deviceUrl, signal);
+        if (clock.offsetMs !== 0 && !gone()) r = await this.attempt(ip, url, body, login, clock.offsetMs, signal);
       }
       if (r.kind === 'auth') throw new OnvifError('login');
     }
@@ -486,9 +618,10 @@ export class OnvifClient {
   }
 
   /** Camera clock minus ours, from `GetSystemDateAndTime` (which cameras answer without a login); 0 when unknown or small. */
-  private async skew(ip: string, deviceUrl: string): Promise<number> {
+  private async skew(ip: string, deviceUrl: string, signal?: AbortSignal): Promise<number> {
     try {
-      const r = await this.attempt(ip, deviceUrl, bodyDateTime, null, 0);
+      if (signal?.aborted === true) return 0;
+      const r = await this.attempt(ip, deviceUrl, bodyDateTime, null, 0, signal);
       if (r.kind !== 'ok') return 0;
       const cam = parseUtc(r.body);
       if (cam === null) return 0;
@@ -499,12 +632,12 @@ export class OnvifClient {
     }
   }
 
-  private async attempt(ip: string, url: string, body: string, login: Login | null, offsetMs: number): Promise<Reply> {
+  private async attempt(ip: string, url: string, body: string, login: Login | null, offsetMs: number, signal?: AbortSignal): Promise<Reply> {
     const u = splitUrl(url);
     if (u.ip !== ip) throw new OnvifError('bad_address'); // only the one camera is ever contacted
     let answer: SoapAnswer;
     try {
-      answer = await this.transport.post(u.ip, u.port, u.path, envelope(body, login, this.now() + offsetMs, randomBytes(16)));
+      answer = await this.transport.post(u.ip, u.port, u.path, envelope(body, login, this.now() + offsetMs, randomBytes(16)), signal);
     } catch {
       throw new OnvifError('unreachable');
     }
@@ -594,9 +727,9 @@ export class NetOnvifTransport implements OnvifTransport {
     return replies;
   }
 
-  post(ip: string, port: number, path: string, body: string): Promise<SoapAnswer> {
+  post(ip: string, port: number, path: string, body: string, signal?: AbortSignal): Promise<SoapAnswer> {
     if (!privateIp(ip, this.boxIps)) return Promise.reject(new Error('address'));
-    return httpPost(ip, port, path, body, MAX_SOAP_BYTES, SOAP_TIMEOUT_MS);
+    return httpPost(ip, port, path, body, MAX_SOAP_BYTES, SOAP_TIMEOUT_MS, signal);
   }
 
   /** The /24 of each private interface of the box (two at most), a few at a time, one short TCP connect each. */
@@ -649,8 +782,9 @@ export function tcpOpens(host: string, port: number, timeoutMs: number): Promise
 }
 
 /** One POST with a hard size cap on the answer and a hard time limit; no redirect is followed, no connection is kept. */
-export function httpPost(host: string, port: number, path: string, body: string, maxBytes: number, timeoutMs: number): Promise<SoapAnswer> {
+export function httpPost(host: string, port: number, path: string, body: string, maxBytes: number, timeoutMs: number, signal?: AbortSignal): Promise<SoapAnswer> {
   return new Promise((resolve, reject) => {
+    if (signal?.aborted === true) return reject(new Error('aborted'));
     const data = Buffer.from(body, 'utf8');
     const req = http.request(
       { host, port, path, method: 'POST', agent: false, headers: { 'Content-Type': 'application/soap+xml; charset=utf-8', 'Content-Length': data.length } },
@@ -671,7 +805,15 @@ export function httpPost(host: string, port: number, path: string, body: string,
       },
     );
     const total = setTimeout(() => req.destroy(new Error('timeout')), timeoutMs);
-    req.on('close', () => clearTimeout(total));
+    // the caller's deadline cuts the request off mid-flight: nothing keeps talking to the camera
+    const stop = (): void => {
+      req.destroy(new Error('aborted'));
+    };
+    signal?.addEventListener('abort', stop, { once: true });
+    req.on('close', () => {
+      clearTimeout(total);
+      signal?.removeEventListener('abort', stop);
+    });
     req.on('error', reject);
     req.end(data);
   });

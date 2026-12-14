@@ -177,7 +177,7 @@ describe.runIf(win)('build-setup.ps1 (run)', () => {
     const out = join(f.root, 'dry-out');
     const r = build(['-Version', VERSION, '-ReleaseDir', f.releaseDir, '-CacheDir', join(f.root, 'dry-cache'), '-OutDir', out, '-PinsFile', blankedPins(f.root), '-DryRun']);
     expect(r.status).toBe(0);
-    for (const s of ['Pasang MAXCOM.cmd', 'PANDUAN PASANG.txt', 'setup/setup.ps1', 'setup/MaxcomSetup.psm1', 'setup/launcher.mjs', 'setup/start.cmd', 'setup/release-pins.json', 'setup/maxcom.ico', 'setup/lang-ar.json', `payload/maxcom-box-${VERSION}${TAG}-windows.tar.gz`, 'payload/node-v24.22.1-win-x64.zip', 'licences/ffmpeg-LICENSE.txt', 'manifest.json']) {
+    for (const s of ['Pasang MAXCOM.cmd', 'PANDUAN PASANG.txt', 'setup/setup.ps1', 'setup/MaxcomSetup.psm1', 'setup/launcher.mjs', 'setup/start.cmd', 'setup/release-pins.json', 'setup/maxcom.ico', 'setup/lang-ar.json', `payload/maxcom-box-${VERSION}${TAG}-windows.tar.gz`, 'payload/node-v24.24.0-win-x64.zip', 'licences/ffmpeg-LICENSE.txt', 'manifest.json']) {
       expect(r.out, s).toContain(s);
     }
     expect(r.out).toContain('sha256 belum diisi untuk ffmpeg');

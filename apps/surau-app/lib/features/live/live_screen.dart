@@ -23,15 +23,18 @@ import '../../app/shell.dart';
 import '../../app/theme.dart';
 import '../../l10n/generated/s.dart';
 import '../common/bidi.dart';
+import '../common/error_text.dart' show kErrorCodeTexts;
 import '../common/time_words.dart';
-import '../common/ui_flags.dart';
 import '../labels.dart' show appLangOf;
 import '../labels_cam.dart';
+import '../labels_src.dart';
 import '../registry.g.dart' as reg;
-import '../shell/connection_icons.dart' show LinkGlyph, LinkKind, LinkState;
-import '../shell/live_camera_gateway.dart' show AudioSourceMix, BoxGatewayLiveCamera, LiveAudioMix;
-import '../screens/screens_data.dart';
-import '../screens/tv_profile.dart' show selfTvId, tvProfileOf;
+import '../shell/connection_icons.dart'
+    show LinkButton, LinkGlyph, LinkKind, LinkState;
+import '../shell/live_camera_gateway.dart'
+    show AudioSourceMix, BoxGatewayLiveCamera, LiveAudioMix, LiveCameraControl;
+import '../shell/video_sources_gateway.dart' show BoxGatewayVideoSources;
+import '../screens/tv_profile.dart' show selfTvId;
 import '../shell/permissions.dart';
 import '../../upload/upload_queue.dart' show NoRecordings;
 import '../upload/cleanup_providers.dart';
@@ -45,15 +48,17 @@ import 'live_control_card.dart';
 import 'live_controller.dart';
 import 'live_destinations.dart';
 import 'live_fold.dart';
-import 'box_mic_test.dart';
+import 'live_message.dart';
+import 'live_next.dart';
 import 'live_notice.dart';
-import 'live_tv_show_card.dart';
 import 'live_notice_box.dart';
 import 'live_notice_sheet.dart';
+import 'live_picture_card.dart';
 import 'live_source.dart';
 import 'live_source_widgets.dart';
 import 'live_widgets.dart';
 import 'live_youtube_later_gate.dart';
+import '../live_setup/live_setup_page.dart';
 import 'mic_watch.dart';
 import 'publisher.dart';
 import 'web_publisher.dart';
@@ -127,7 +132,11 @@ class LiveKuliahChoice {
 
 /// What the live notice is built from: the chosen kuliah (null: the sentence
 /// about the surau's live), the watch link's id and the surau's name.
-LiveNoticeInput liveNoticeInputFor(String videoId, LiveKuliah? k, String? surau) => LiveNoticeInput(
+LiveNoticeInput liveNoticeInputFor(
+  String videoId,
+  LiveKuliah? k,
+  String? surau,
+) => LiveNoticeInput(
   videoId: videoId,
   slot: k?.slot,
   label: k?.label,
@@ -156,7 +165,8 @@ LiveKuliahChoice pickKuliah(
   };
   final kitabTitles = {
     for (final k in kitab)
-      if (k['id'] is String && k['title'] is String) k['id'] as String: k['title'] as String,
+      if (k['id'] is String && k['title'] is String)
+        k['id'] as String: k['title'] as String,
   };
   final today = _ymd(localNow);
   final all = <LiveKuliah>[
@@ -233,16 +243,12 @@ String? catchUpSessionId({
 class LiveScreen extends ConsumerStatefulWidget {
   const LiveScreen({super.key, this.openSettings = false});
 
-  /// `?tetapan=1`: opened from Konfigurasi's pointer, so the Tetapan siaran card is open.
+  /// `?tetapan=1`: opened from Konfigurasi's pointer, so the live settings page (the gear's) opens over it.
   final bool openSettings;
 
   @override
   ConsumerState<LiveScreen> createState() => _LiveScreenState();
 }
-
-/// The phone's remembered choice for the Tetapan siaran card (per phone, like the app's other small flags).
-const _settingsChosenKey = 'live.settingsCardChosen';
-const _settingsOpenKey = 'live.settingsCardOpen';
 
 class _LiveScreenState extends ConsumerState<LiveScreen> {
   late final LivePublisher _publisher;
@@ -250,6 +256,10 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
   late PublisherState _state;
   late final LiveBoxNotifier _controller;
   bool _starting = false;
+
+  /// The running live began with a small picture (asked for at the start, or the status showed one): putting one back
+  /// later needs no pause, so the card warns of none. Otherwise a small picture ADDED mid-live pauses picture and sound.
+  bool _startedTwo = false;
 
   bool _kuliahChosen = false;
   String? _kuliahId;
@@ -275,8 +285,30 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
   /// The live the person said "Bukan sekarang" to for the busy suggestion (kept on this screen only).
   String? _busyLaterFor;
 
-  /// The start screen has asked for the first test of the box microphones.
-  bool _micTestAsked = false;
+  // The control setting of the main picture's own saved camera: the short list the screen picks from holds none, so a
+  // holder of live:settings reads it from the full list, once per main picture and again when a live starts or ends.
+  String? _ctlRef;
+  bool? _ctlLive;
+  LiveCameraControl? _ctl;
+
+  void _loadControl(String id, bool live) {
+    _ctlRef = id;
+    _ctlLive = live;
+    _ctl = null;
+    final g = ref.read(gatewayProvider);
+    if (g == null) return;
+    unawaited(() async {
+      LiveCameraControl? found;
+      try {
+        for (final x in (await g.listVideoSources()).sources) {
+          if (x.id == id) found = x.control;
+        }
+      } on Object {
+        // no list: no row, as before
+      }
+      if (mounted && _ctlRef == id) setState(() => _ctl = found);
+    }());
+  }
 
   /// The last answer of [youtubeLaterGate], so a change of it is written to the log once.
   YoutubeLaterGate? _lastLaterGate;
@@ -284,7 +316,12 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
   @override
   void initState() {
     super.initState();
-    if (widget.openSettings) _open['set'] = true;
+    if (widget.openSettings) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && can(ref.read(rolesProvider), 'live:settings'))
+          unawaited(_openSetup());
+      });
+    }
     _publisher = ref.read(livePublisherProvider);
     _controller = ref.read(liveBoxProvider.notifier);
     _state = _publisher.current;
@@ -298,14 +335,31 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
         // The lost camera ran out its 10 minutes: the normal stop, with the reason on the screen.
         _endHandled = true;
         unawaited(_stopForLostCamera());
-      } else if ((s.endReason == endedNotificationStop || s.endReason == endedUnattended) && !_endHandled) {
+      } else if ((s.endReason == endedNotificationStop ||
+              s.endReason == endedUnattended) &&
+          !_endHandled) {
         // The engine has stopped already (the notification's "Hentikan siaran", or an unattended live it gave
         // up): the box session is ended too, and a stop nobody tapped for on this screen says why (B12).
         _endHandled = true;
         unawaited(_stopForEngineEnd(s.endReason!));
       }
     });
-    final idleStart = _state.phase == PublisherPhase.idle || _state.phase == PublisherPhase.stopped;
+    // Audit 2 H3: the engine ended the live by itself while no Live page was open and the session is still held:
+    // the page that opens now ends it as the listener above would have.
+    final endedBefore = _state.endReason;
+    final held = ref.read(liveBoxProvider);
+    if (_selfEnd(endedBefore) &&
+        held.sessionId != null &&
+        !held.controlOnly &&
+        !held.stopping) {
+      _endHandled = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_stopForEngineEnd(endedBefore!));
+      });
+    }
+    final idleStart =
+        _state.phase == PublisherPhase.idle ||
+        _state.phase == PublisherPhase.stopped;
     if (idleStart) {
       WidgetsBinding.instance.addPostFrameCallback((_) async {
         // the camera switch may have changed while no live page was open: read it before the first prepare
@@ -322,9 +376,12 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
       } else if (_state.phase == PublisherPhase.ready) {
         // Only where a re-prepare can follow: in the other phases (preparing, starting, stopping,
         // error) the publisher keeps what it has, and the source state must not move under it.
-        unawaited(_reloadSource().then((changed) async {
-          if (changed && mounted && _state.phase == PublisherPhase.ready) await _prepare();
-        }));
+        unawaited(
+          _reloadSource().then((changed) async {
+            if (changed && mounted && _state.phase == PublisherPhase.ready)
+              await _prepare();
+          }),
+        );
       }
       // a microphone plugged in is picked up by itself
       ref.read(micAutoProvider.notifier).start();
@@ -353,7 +410,9 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
     if (_controller.takeLeaveReminder()) {
       final messenger = _messenger;
       // a live the box pulls goes on in MAXCOM's hands: the reminder says so (build 4, U8)
-      final text = _controller.leaveReminderBoxPulled ? _stillLiveBoxText : _stillLiveText;
+      final text = _controller.leaveReminderBoxPulled
+          ? _stillLiveBoxText
+          : _stillLiveText;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         try {
           messenger?.showSnackBar(SnackBar(content: Text(text)));
@@ -363,6 +422,10 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
       });
     }
     _sub?.cancel();
+    // Audit 2 M7: a publisher whose engine does not outlive this page (the browser one) lets the camera and the
+    // microphone it prepared go; the next visit prepares again. The Android engine keeps its own rules.
+    if (_publisher is! LiveSessionHolder && !_publisher.current.isLive)
+      unawaited(_releasePrepared());
     if (_sheetOpen) {
       // The sheet is still up (a root route): it closes itself on a null value; _openDestSheet releases the notifier.
       final d = _dest;
@@ -390,35 +453,41 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
   }
 
   Future<void> _prepare() {
+    // the publisher is still finishing the recording of the live that ended: it is prepared once it has (see build)
+    if (ref.read(liveBoxProvider).publisherLate) return Future<void>.value();
     _cameraWasLost = false;
     // B11: while this phone only controls a live the box pulls, it opens no camera of its own
     if (_controlsOnly(ref.read(liveBoxProvider))) return _releasePrepared();
     return ref
         .read(liveSourceProvider.notifier)
-        .prepare(recording: _recordingChosen(ref.read(liveSourceProvider)), frontCamera: _state.frontCamera);
+        .prepare(
+          recording: _recordingChosen(ref.read(liveSourceProvider)),
+          frontCamera: _state.frontCamera,
+        );
   }
 
-  static bool _controlsOnly(LiveBoxStatus box) => box.controlOnly && box.sessionId != null;
+  static bool _controlsOnly(LiveBoxStatus box) =>
+      box.controlOnly && box.sessionId != null;
+
+  static bool _selfEnd(String? reason) =>
+      reason == endedCameraLost ||
+      reason == endedNotificationStop ||
+      reason == endedUnattended;
 
   /// Lets go of a camera (or a pull) the publisher prepared before this phone became the controller only.
   Future<void> _releasePrepared() async {
     final p = _publisher;
-    if (p is LivePreparedRelease && !p.current.isLive) await (p as LivePreparedRelease).releasePrepared();
+    if (p is LivePreparedRelease && !p.current.isLive)
+      await (p as LivePreparedRelease).releasePrepared();
   }
 
   /// A stop nobody tapped for: the engine gave the lost camera up. It says why (B12).
-  Future<void> _stopForLostCamera() async {
-    final s = S.of(context);
-    await ref.read(liveBoxProvider.notifier).stopLive(notice: s.liveStoppedCameraLost, path: 'camera_lost');
-    if (!mounted) return;
-    await _prepare();
-  }
+  Future<void> _stopForLostCamera() => _stopForEngineEnd(endedCameraLost);
 
+  /// The holder ends the box session, says why and files the recording (one handling, whether this page or the
+  /// controller saw the end first: audit 2 H3, H4).
   Future<void> _stopForEngineEnd(String reason) async {
-    final s = S.of(context);
-    await ref
-        .read(liveBoxProvider.notifier)
-        .stopLive(notice: reason == endedUnattended ? s.liveStoppedUnattended : null, path: reason);
+    await ref.read(liveBoxProvider.notifier).engineEnded(reason);
     if (!mounted) return;
     await _prepare();
   }
@@ -445,8 +514,14 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
   ///
   /// [asReason] gives the same cause as a clause for "YouTube tidak dapat digunakan sekarang: ...", without
   /// "YouTube:" in front (the dialog already starts with the name).
-  String? _youtubeBlock(S s, LiveBoxStatus box, bool canSignIn, {bool asReason = false}) {
-    if (!box.internet) return asReason ? s.liveYoutubeWhyNoInternet : s.liveWarnNoInternet;
+  String? _youtubeBlock(
+    S s,
+    LiveBoxStatus box,
+    bool canSignIn, {
+    bool asReason = false,
+  }) {
+    if (!box.internet)
+      return asReason ? s.liveYoutubeWhyNoInternet : s.liveWarnNoInternet;
     // The box's own word for what stands in the way (Y9): said as it is, not as a generic failure.
     final own = switch (box.youtubeError) {
       'live_not_enabled' => s.errcYoutubeLiveNotEnabled,
@@ -457,13 +532,18 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
     };
     if (own != null && box.youtube.signedIn) return own;
     if (box.youtube.phase == YoutubeAccountPhase.unknown) {
-      return asReason ? youtubeUnknownReason(s, box.youtube.channel) : youtubeUnknownText(s, box.youtube.channel);
+      return asReason
+          ? youtubeUnknownReason(s, box.youtube.channel)
+          : youtubeUnknownText(s, box.youtube.channel);
     }
     if (!box.youtube.signedIn) {
       if (box.youtube.reason == YoutubeSignOutReason.revoked) {
         return asReason ? s.liveYoutubeWhyRevoked : s.liveYoutubeRevoked;
       }
-      if (asReason) return canSignIn ? s.liveYoutubeWhyNeedsSignIn : s.liveYoutubeWhyAskAdmin;
+      if (asReason)
+        return canSignIn
+            ? s.liveYoutubeWhyNeedsSignIn
+            : s.liveYoutubeWhyAskAdmin;
       return canSignIn ? s.liveYoutubeNeedsSignIn : s.liveYoutubeAskAdmin;
     }
     return null;
@@ -483,7 +563,10 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
     }
   }
 
-  Future<void> _showDestSheet(bool Function() popping, VoidCallback markPopping) {
+  Future<void> _showDestSheet(
+    bool Function() popping,
+    VoidCallback markPopping,
+  ) {
     // The sheet can outlive this screen: the choice is the provider's, reached without this widget's ref.
     final destinations = ref.read(liveDestinationsProvider.notifier);
     return showModalBottomSheet<void>(
@@ -493,7 +576,9 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
       isScrollControlled: true,
       showDragHandle: false,
       barrierColor: SurauColors.glass.withValues(alpha: 0.45),
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
       builder: (sheetContext) => ValueListenableBuilder<_Dest?>(
         valueListenable: _dest,
         builder: (context, dest, _) {
@@ -503,7 +588,8 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
             if (!popping()) {
               markPopping();
               WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (sheetContext.mounted && ModalRoute.of(sheetContext)?.isCurrent == true) {
+                if (sheetContext.mounted &&
+                    ModalRoute.of(sheetContext)?.isCurrent == true) {
                   Navigator.of(sheetContext).pop();
                 }
               });
@@ -513,12 +599,16 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
           return _DestSheet(
             dest: dest,
             // A tap while a write is on its way is queued by the provider and applied after it, never dropped (B5).
-            onYoutube: dest.youtubeEnabled ? (_) => unawaited(destinations.choose(!dest.wanted)) : null,
+            onYoutube: dest.youtubeEnabled
+                ? (_) => unawaited(destinations.choose(!dest.wanted))
+                : null,
             onKiosk: (on) => unawaited(_setKiosk(on)),
             onRecording: (on) => unawaited(_setRecording(on)),
             onConnect: () {
               Navigator.of(sheetContext).pop();
-              if (mounted) setState(() => _open['set'] = true);
+              // the YouTube account card is on the gear's page, which only a holder of live:settings may open
+              if (mounted && can(ref.read(rolesProvider), 'live:settings'))
+                unawaited(_openSetup());
             },
           );
         },
@@ -539,12 +629,14 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
         actions: [
           TextButton(
             key: const ValueKey('live-youtube-ask-cancel'),
-            onPressed: () => Navigator.of(dialogContext, rootNavigator: true).pop(false),
+            onPressed: () =>
+                Navigator.of(dialogContext, rootNavigator: true).pop(false),
             child: Text(s.actionCancel),
           ),
           FilledButton(
             key: const ValueKey('live-youtube-ask-yes'),
-            onPressed: () => Navigator.of(dialogContext, rootNavigator: true).pop(true),
+            onPressed: () =>
+                Navigator.of(dialogContext, rootNavigator: true).pop(true),
             child: Text(s.liveYoutubeAskYes),
           ),
         ],
@@ -554,10 +646,80 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
     await _start(false);
   }
 
+  /// Sheet 4F: the saved sources and the phone, to change the main picture without stopping the live.
+  Future<void> _openMainSheet(
+    String current, {
+    required bool otherDevice,
+    required bool phoneAllowed,
+    required bool soundFollows,
+    String? smallRef,
+  }) async {
+    final notifier = ref.read(liveSourceProvider.notifier);
+    // the states are read again, so a source that has since gone quiet is not offered as ready
+    await notifier.refreshSources();
+    if (!mounted) return;
+    final all = ref.read(liveSourceProvider).sources;
+    await showModalBottomSheet<bool>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      builder: (_) => MainPictureSheet(
+        sources: [
+          for (final x in all)
+            if (x.enabled || x.id == current) x,
+        ],
+        currentRef: current,
+        phoneAllowed: phoneAllowed,
+        ipad: _ipad,
+        soundFollows: soundFollows,
+        smallRef: smallRef,
+        onChange: (r) =>
+            notifier.changeMainDuringLive(r, otherDevice: otherDevice),
+      ),
+    );
+  }
+
+  /// The sheet that chooses the small picture during a two-picture live: one request to the Box per change.
+  Future<void> _openSmallSheet(
+    String mainRef,
+    String? currentSmall, {
+    required bool phoneAllowed,
+  }) async {
+    final notifier = ref.read(liveSourceProvider.notifier);
+    await notifier.refreshSources();
+    if (!mounted) return;
+    final all = ref.read(liveSourceProvider).sources;
+    await showModalBottomSheet<bool>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      builder: (_) => SmallPictureSheet(
+        sources: [
+          for (final x in all)
+            if (x.enabled || x.id == currentSmall) x,
+        ],
+        currentSmall: currentSmall,
+        mainRef: mainRef,
+        phoneAllowed: phoneAllowed,
+        ipad: _ipad,
+        onChange: (r) =>
+            ref.read(liveBoxProvider.notifier).changePicture({'small': r}),
+      ),
+    );
+  }
+
   Future<void> _start(bool youtube) async {
     if (_starting) return;
     setState(() => _starting = true);
     final source = ref.read(liveSourceProvider);
+    // two pictures: only for a box that reports `videoPip`, and never the same picture twice
+    final smallRef =
+        source.sourcesUi &&
+            ref.read(videoPipSupportedProvider) &&
+            source.smallRef != source.mainRef
+        ? source.smallRef
+        : null;
+    _startedTwo = smallRef != null;
     // a new live starts from what the box measures: the hand-set offset of the last one is not carried over
     ref.read(liveSourceProvider.notifier).rememberOffset(idBoxInput, 0);
     try {
@@ -569,14 +731,26 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
             youtube: youtube,
             video: source.video,
             mix: source.mix,
-            // the box pulls the camera only by the admin's choice, on a phone (a browser's external live is always the box's)
+            // the box pulls the camera by the admin's choice, or because the saved source is not RTSP, on a phone (a
+            // browser's external live is always the box's)
             videoPath: source.boxPull && !_ipad ? videoPathBox : null,
-            kiosk: ref.read(liveKioskChoiceProvider) || !ref.read(liveBoxProvider).canToggleKiosk,
+            // a box with saved sources is told which one is the picture; an older box gets today's body
+            sourceId: source.sourcesUi && source.external
+                ? source.mainRef
+                : null,
+            small: smallRef == null
+                ? null
+                : {'ref': smallRef, 'corner': source.corner},
+            kiosk:
+                ref.read(liveKioskChoiceProvider) ||
+                !ref.read(liveBoxProvider).canToggleKiosk,
             recording: _recordingChosen(source),
           );
     } catch (_) {
       // the controller has put the reason on the screen
     } finally {
+      // a start that did not open a live began no live with two pictures
+      if (ref.read(liveBoxProvider).sessionId == null) _startedTwo = false;
       if (mounted) setState(() => _starting = false);
     }
   }
@@ -585,7 +759,9 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
   /// controls (the box pulls the camera, nothing arrives to record).
   bool _recordingChosen(LiveSourceState source) {
     if (source.boxPull && !_ipad) return false;
-    return ref.read(liveRecordingChoiceProvider) ?? _recordingOn;
+    return ref.read(liveRecordingChoiceProvider) ??
+        ref.read(liveNextProvider).recording ??
+        _recordingOn;
   }
 
   /// The Skrin switch in "Destinasi siaran": before the start it is kept on this device; during the live the box
@@ -596,10 +772,17 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
       // the box counts its destinations by what it was told: say whether the recording really runs now, so its
       // `last_output` rule and the screen's count agree
       final source = ref.read(liveSourceProvider);
-      final recAvailable = !((source.boxPull && !_ipad) || (box.controlOnly && box.sessionId != null));
+      final recAvailable =
+          !((source.boxPull && !_ipad) ||
+              (box.controlOnly && box.sessionId != null));
       await ref
           .read(liveBoxProvider.notifier)
-          .setOutputs(kiosk: on, recording: recAvailable && box.canToggleKiosk ? _state.recording.active : null);
+          .setOutputs(
+            kiosk: on,
+            recording: recAvailable && box.canToggleKiosk
+                ? _state.recording.active
+                : null,
+          );
     } else {
       await ref.read(liveKioskChoiceProvider.notifier).set(on);
     }
@@ -614,12 +797,15 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
       if (pub is! LiveRecordingControl) return;
       // the box is asked first (its last-destination rule may refuse); the local recording changes only when it agreed.
       // A box without the outputs route has nothing to ask.
-      if (box.canToggleKiosk && !await ref.read(liveBoxProvider.notifier).setOutputs(recording: on)) return;
+      if (box.canToggleKiosk &&
+          !await ref.read(liveBoxProvider.notifier).setOutputs(recording: on))
+        return;
       try {
         await (pub as LiveRecordingControl).setRecording(on);
       } on Object {
         // the box agreed but this device could not: tell the box what really runs
-        if (box.canToggleKiosk) await ref.read(liveBoxProvider.notifier).setOutputs(recording: !on);
+        if (box.canToggleKiosk)
+          await ref.read(liveBoxProvider.notifier).setOutputs(recording: !on);
       }
       return;
     }
@@ -660,20 +846,30 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Semantics(header: true, child: Text(s.liveStopOtherTitle, style: Theme.of(sheetContext).textTheme.titleMedium)),
+              Semantics(
+                header: true,
+                child: Text(
+                  s.liveStopOtherTitle,
+                  style: Theme.of(sheetContext).textTheme.titleMedium,
+                ),
+              ),
               const SizedBox(height: 12),
               Row(
                 children: [
                   CircleAvatar(
                     backgroundColor: SurauColors.tealSoft,
-                    child: Text(name.isEmpty ? '' : name.characters.first.toUpperCase()),
+                    child: Text(
+                      name.isEmpty ? '' : name.characters.first.toUpperCase(),
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
                       [
                         bidiIsolate(name),
-                        if (at != null) TimeOfDay.fromDateTime(at.toLocal()).format(sheetContext),
+                        if (at != null)
+                          TimeOfDay.fromDateTime(at.toLocal())
+                              .format(sheetContext),
                       ].join(', '),
                       key: const ValueKey('live-stop-other-who'),
                       style: Theme.of(sheetContext).textTheme.titleSmall,
@@ -683,7 +879,12 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
               ),
               const SizedBox(height: 12),
               Text(
-                device == null ? s.liveStopOtherBodyNoDevice(bidiIsolate(name)) : s.liveStopOtherBody(bidiIsolate(name), bidiIsolate(device)),
+                device == null
+                    ? s.liveStopOtherBodyNoDevice(bidiIsolate(name))
+                    : s.liveStopOtherBody(
+                        bidiIsolate(name),
+                        bidiIsolate(device),
+                      ),
                 key: const ValueKey('live-stop-other-body'),
               ),
               const SizedBox(height: 6),
@@ -691,7 +892,8 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
               const SizedBox(height: 6),
               Text(
                 s.liveStopOtherLog(bidiIsolate(name)),
-                style: Theme.of(sheetContext).textTheme.bodySmall!.copyWith(color: SurauColors.muted),
+                style: Theme.of(sheetContext).textTheme.bodySmall!
+                    .copyWith(color: SurauColors.muted),
               ),
               const SizedBox(height: 16),
               Row(
@@ -699,8 +901,13 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
                   Expanded(
                     child: OutlinedButton(
                       key: const ValueKey('live-stop-other-cancel'),
-                      style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-                      onPressed: () => Navigator.of(sheetContext, rootNavigator: true).pop(false),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48),
+                      ),
+                      onPressed: () => Navigator.of(
+                        sheetContext,
+                        rootNavigator: true,
+                      ).pop(false),
                       child: Text(s.actionCancel),
                     ),
                   ),
@@ -713,7 +920,10 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
                         backgroundColor: LiveColors.onAir,
                         foregroundColor: Colors.white,
                       ),
-                      onPressed: () => Navigator.of(sheetContext, rootNavigator: true).pop(true),
+                      onPressed: () => Navigator.of(
+                        sheetContext,
+                        rootNavigator: true,
+                      ).pop(true),
                       child: Text(s.liveStopConfirmAction),
                     ),
                   ),
@@ -724,7 +934,8 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
         ),
       ),
     );
-    if (ok == true && mounted) await ref.read(liveBoxProvider.notifier).emergencyStop();
+    if (ok == true && mounted)
+      await ref.read(liveBoxProvider.notifier).emergencyStop();
   }
 
   Future<void> _confirmStop() async {
@@ -770,7 +981,9 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
               // land here. The confirm takes a tap only once the dialog has
               // fully opened (it has been seen), not while it is flying in.
               final opening = ModalRoute.of(dialogContext)?.animation;
-              if (opening != null && opening.status != AnimationStatus.completed) return;
+              if (opening != null &&
+                  opening.status != AnimationStatus.completed)
+                return;
               Navigator.of(dialogContext, rootNavigator: true).pop(true);
             },
             child: Text(s.liveStopConfirmAction),
@@ -786,8 +999,12 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
     final boxBefore = ref.read(liveBoxProvider);
     // The box pulls the camera and this phone only controlled: no engine clock, no leg and no recording of its own.
     final control = boxBefore.controlOnly && boxBefore.sessionId != null;
-    final duration = _state.isLive ? _state.durationSec : boxBefore.runSeconds(ref.read(appDepsProvider).now());
-    final youtubeUsed = control ? boxBefore.youtubeViaBox : _state.outputs.youtube != null;
+    final duration = _state.isLive
+        ? _state.durationSec
+        : boxBefore.runSeconds(ref.read(appDepsProvider).now());
+    final youtubeUsed = control
+        ? boxBefore.youtubeViaBox
+        : _state.outputs.youtube != null;
     final recorded = !control && _state.recording.on;
     final boxSession = boxBefore.sessionId;
     // The browser's own id of this recording, read before the stop (the catch-up names it).
@@ -796,27 +1013,52 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
     await ref.read(liveBoxProvider.notifier).stopLive();
     if (!mounted) return;
     final stopped = !ref.read(liveBoxProvider).stopFailed;
+    // The publisher is still writing the last piece of the recording: nothing reads it until it has finished.
+    final overdue = ref.read(liveBoxProvider).publisherLate;
     final web = ref.read(appDepsProvider).platform != 'android';
     final youtubeSeconds = youtubeUsed
         ? ref.read(liveBoxProvider).youtubeSeconds
         : null;
     final watchUrl = youtubeUsed ? ref.read(liveBoxProvider).watchUrl : null;
-    final summaryNotice = _noticeInput(watchUrl, ref.read(liveKuliahProvider).value?.byId(kuliahId));
-    // Android: the names the engine wrote bind the recording to this live.
-    if (recorded && !web) await _rememberRecordings(boxSession);
-    // The pieces of this live become ONE file (the old per-piece clean-up is replaced by one question later).
-    final join = recorded ? await _joinPieces(web: web, boxSession: boxSession, publisherSession: publisherSession) : null;
-    final cleanupCovered = await _registerCleanup(
-      join: join,
-      recorded: recorded,
-      web: web,
-      boxSession: boxSession,
-      publisherSession: publisherSession,
-      kuliahId: kuliahId,
-      durationSec: duration,
-      youtubeSeconds: youtubeSeconds,
-      liveVideoId: youtubeVideoId(watchUrl),
+    final summaryNotice = _noticeInput(
+      watchUrl,
+      ref.read(liveKuliahProvider).value?.byId(kuliahId),
     );
+    Future<(JoinOutcome?, bool?)> fileRecording() async {
+      // Android: the names the engine wrote bind the recording to this live.
+      if (recorded && !web) await _rememberRecordings(boxSession);
+      // The pieces of this live become ONE file (the old per-piece clean-up is replaced by one question later).
+      final join = recorded
+          ? await _joinPieces(
+              web: web,
+              boxSession: boxSession,
+              publisherSession: publisherSession,
+            )
+          : null;
+      final covered = await _registerCleanup(
+        join: join,
+        recorded: recorded,
+        web: web,
+        boxSession: boxSession,
+        publisherSession: publisherSession,
+        kuliahId: kuliahId,
+        durationSec: duration,
+        youtubeSeconds: youtubeSeconds,
+        liveVideoId: liveVideoIdOf(watchUrl),
+      );
+      return (join, covered);
+    }
+
+    JoinOutcome? join;
+    bool? cleanupCovered;
+    if (overdue) {
+      // filed once the publisher has finished; the summary says nothing about a recording it cannot see yet
+      unawaited(
+        _publisherEnded().then((_) => mounted ? fileRecording() : null),
+      );
+    } else {
+      (join, cleanupCovered) = await fileRecording();
+    }
     if (!mounted) return;
     if (!stopped) {
       // The box has not confirmed the stop: the retry notice stays and no summary is made yet.
@@ -827,37 +1069,45 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
     // the whole, and this device holds the recording.
     final catchUp =
         recorded &&
+        !overdue &&
         ref.read(featureFlagsProvider).isOn('youtubeCatchUp') &&
         ref.read(catchUpQueueProvider) != null &&
         // the phone's own count of the YouTube leg, or the gaps the BOX recorded for this live (D1: a dropped
         // stream the phone's count never saw)
-        (liveNeedsCatchUp(durationSec: duration, youtubeSeconds: youtubeSeconds) ||
-            ref.read(liveBoxProvider).endedGapSeconds >= gapReplaceThresholdSec);
+        (liveNeedsCatchUp(
+              durationSec: duration,
+              youtubeSeconds: youtubeSeconds,
+            ) ||
+            ref.read(liveBoxProvider).endedGapSeconds >=
+                gapReplaceThresholdSec);
     final goUpload = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       builder: (sheetContext) => LiveSummarySheet(
         durationSec: duration,
         youtubeSeconds: youtubeSeconds,
-        recorded: recorded,
+        recorded: recorded && !overdue,
         web: web,
         kuliah: ref.read(liveKuliahProvider).value?.byId(kuliahId),
         watchUrl: watchUrl,
-        recordingNotes: recorded ? _recordingNotes(join, cleanupCovered, web: web) : const [],
+        recordingNotes: recorded && !overdue
+            ? _recordingNotes(join, cleanupCovered, web: web)
+            : const [],
         // said plainly, never hidden: why this live has no recording on the phone
         noRecordingWhy: control ? S.of(context).liveRecNoBoxPullSummary : null,
         onWatch: (url) => ref.read(appDepsProvider).openUrl(Uri.parse(url)),
         onSave: () => _saveRecording(),
         onShareNotice: summaryNotice == null
             ? null
-            : () => showLiveNoticeSheet(sheetContext, ref, input: summaryNotice),
+            : () =>
+                  showLiveNoticeSheet(sheetContext, ref, input: summaryNotice),
         onCatchUp: catchUp
             ? (sheetContext) => _catchUp(
                 sheetContext,
                 boxSession: boxSession,
                 publisherSession: publisherSession,
                 kuliahId: kuliahId,
-                liveVideoId: youtubeVideoId(watchUrl),
+                liveVideoId: liveVideoIdOf(watchUrl),
                 web: web,
               )
             : null,
@@ -871,16 +1121,33 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
     await _prepare();
   }
 
+  /// Completes once the publisher of the live that just ended has really finished ([LiveBoxStatus.publisherLate]).
+  Future<void> _publisherEnded() {
+    if (!ref.read(liveBoxProvider).publisherLate) return Future<void>.value();
+    final done = Completer<void>();
+    late final ProviderSubscription<bool> sub;
+    sub = ref.listenManual(liveBoxProvider.select((b) => b.publisherLate), (
+      _,
+      stillLate,
+    ) {
+      if (stillLate || done.isCompleted) return;
+      done.complete();
+      sub.close();
+    });
+    return done.future;
+  }
+
   /// Stores the exact file names the live engine reported for [session]
   /// (Android). The clean-up and the catch-up upload use only these.
   Future<void> _rememberRecordings(String? session) async {
     final files = ref.read(sessionFilesProvider);
     if (session == null || files == null) return;
     try {
-      await files.save(
-        session,
-        await ref.read(livePublisherProvider).sessionRecordings(),
-      );
+      final publisher = ref.read(livePublisherProvider);
+      await files.save(session, await publisher.sessionRecordings());
+      // filed: the engine need not keep the names for a later offer (audit 2 H4)
+      if (publisher is LiveRecordingClaims)
+        await (publisher as LiveRecordingClaims).claimRecordings(session);
     } on Object {
       // no names stored: nothing of this live is deleted or uploaded by itself
     }
@@ -896,7 +1163,8 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
     try {
       if (!web) {
         final files = ref.read(sessionFilesProvider);
-        if (boxSession == null || files == null) return const JoinOutcome.nothing();
+        if (boxSession == null || files == null)
+          return const JoinOutcome.nothing();
         final names = await files.names(boxSession);
         final out = await ref.read(androidRecordingJoinerProvider).join(names);
         if (!out.joined) return out;
@@ -915,11 +1183,23 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
         return out.untracked();
       }
       final joiner = ref.read(webRecordingJoinProvider);
-      if (joiner == null || boxSession == null || publisherSession == null) return const JoinOutcome.nothing();
-      final out = await joiner.upload(liveId: boxSession, sessionId: publisherSession);
+      if (joiner == null || boxSession == null || publisherSession == null)
+        return const JoinOutcome.nothing();
+      final out = await joiner.upload(
+        liveId: boxSession,
+        sessionId: publisherSession,
+      );
       ref
           .read(webJoinedProvider.notifier)
-          .set(out.joined ? WebJoined(liveId: boxSession, sessionId: publisherSession, fileName: out.name!) : null);
+          .set(
+            out.joined
+                ? WebJoined(
+                    liveId: boxSession,
+                    sessionId: publisherSession,
+                    fileName: out.name!,
+                  )
+                : null,
+          );
       return out;
     } on Object {
       return const JoinOutcome.failed('join_failed');
@@ -931,20 +1211,27 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
     final joined = ref.read(webJoinedProvider);
     final joiner = ref.read(webRecordingJoinProvider);
     if (joined != null && joiner != null) {
-      final r = await joiner.saveJoined(liveId: joined.liveId, sessionId: joined.sessionId);
+      final r = await joiner.saveJoined(
+        liveId: joined.liveId,
+        sessionId: joined.sessionId,
+      );
       if (r == JoinSave.handedOver) {
         // A click on a download link does not prove the browser kept the file: nothing is deleted until the person says so.
         if (!mounted) return;
         final yes = await _askSavedInDownloads();
         if (yes == true) {
-          await joiner.confirmSaved(liveId: joined.liveId, sessionId: joined.sessionId);
+          await joiner.confirmSaved(
+            liveId: joined.liveId,
+            sessionId: joined.sessionId,
+          );
           ref.read(webJoinedProvider.notifier).set(null);
         } else if (mounted) {
           await _tell(S.of(context).liveRecSavedNotYetNote);
         }
         return;
       }
-      if (r == JoinSave.tooBig && mounted) await _tell(S.of(context).liveRecSaveTooBigNote);
+      if (r == JoinSave.tooBig && mounted)
+        await _tell(S.of(context).liveRecSaveTooBigNote);
     }
     await ref.read(liveBoxProvider.notifier).savePending();
   }
@@ -982,14 +1269,21 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
       builder: (d) => AlertDialog(
         content: Text(text, key: const ValueKey('rec-tell')),
         actions: [
-          FilledButton(onPressed: () => Navigator.of(d, rootNavigator: true).pop(), child: Text(s.actionClose)),
+          FilledButton(
+            onPressed: () => Navigator.of(d, rootNavigator: true).pop(),
+            child: Text(s.actionClose),
+          ),
         ],
       ),
     );
   }
 
   /// The words under the summary about the recording: joined or not, and what happens with it.
-  List<String> _recordingNotes(JoinOutcome? join, bool? covered, {required bool web}) => recordingNotesFor(join, covered, web: web);
+  List<String> _recordingNotes(
+    JoinOutcome? join,
+    bool? covered, {
+    required bool web,
+  }) => recordingNotesFor(join, covered, web: web);
 
   /// Tells the clean-up which files this live recorded (Plan 6 Task 13). Nothing of it is deleted by itself any more
   /// (2026.11.14): once YouTube has the whole of it and the file is one joined file, the person is asked once. A failed
@@ -1009,7 +1303,11 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
     final cleanup = ref.read(recordingCleanupProvider);
     if (!recorded || cleanup == null) return null;
     try {
-      final session = catchUpSessionId(web: web, publisherSession: publisherSession, boxSession: boxSession);
+      final session = catchUpSessionId(
+        web: web,
+        publisherSession: publisherSession,
+        boxSession: boxSession,
+      );
       if (session == null) return null;
       // Web: the pieces go with the save of the joined file; the app cannot delete what the browser saved: nothing to ask.
       final keepForGood = web || (join?.failed ?? false);
@@ -1053,7 +1351,10 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
       final boxMeasures = ended.endedBroadcastIds.isNotEmpty;
       switch (catchUpReplaceMode(ref.read(settingsProvider).value?.value)) {
         case 'always':
-          replace = !boxMeasures || ended.endedGapSeconds >= gapReplaceThresholdSec ? liveVideoId : null;
+          replace =
+              !boxMeasures || ended.endedGapSeconds >= gapReplaceThresholdSec
+              ? liveVideoId
+              : null;
         case 'never':
           replace = null;
         default:
@@ -1068,7 +1369,11 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
     }
     // The browser files its recording under its own session id, read before
     // the stop; Android files go by the box session. Never "the newest file".
-    final session = catchUpSessionId(web: web, publisherSession: publisherSession, boxSession: boxSession);
+    final session = catchUpSessionId(
+      web: web,
+      publisherSession: publisherSession,
+      boxSession: boxSession,
+    );
     if (session == null) return false;
     // Right after a stop the phone may still be publishing the files to its gallery (U2): a first look that finds
     // nothing is tried again briefly before the offer is given up (the recording stays under "Muat naik rakaman
@@ -1165,7 +1470,9 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
     final other = box.otherLive;
     AudioSourceMix of(String id, AudioSourceMix d) {
       final a = box.audioOf(id);
-      return a == null ? d : AudioSourceMix(enabled: a.enabled, volume: a.volume);
+      return a == null
+          ? d
+          : AudioSourceMix(enabled: a.enabled, volume: a.volume);
     }
 
     final ext = other?.video == 'external' || box.audioOf(idCamera) != null;
@@ -1182,25 +1489,16 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
   }
 
   /// The level of the one source the chip names (never the phone mixer's), so a dead cable shows no movement.
-  double _soundLevel(LiveSourceState view, Map<String, LiveRowInfo> info) => info[soundOnAir(view, info) ?? idDeviceMic]?.level ?? 0;
-
-  /// "Tambah audio": the new source is on and every other one off. During a live that takes the sound from the one
-  /// on air, so the person is asked first.
-  Future<void> _openAdd() async {
-    final id = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => AddAudioSheet(source: ref.read(liveSourceProvider), ipad: _ipad),
-    );
-    if (id == null || !mounted) return;
-    if (!await _confirmSoundSwitch(id)) return;
-    await ref.read(liveSourceProvider.notifier).add(id);
-  }
+  double _soundLevel(LiveSourceState view, Map<String, LiveRowInfo> info) =>
+      info[soundOnAir(view, info) ?? idDeviceMic]?.level ?? 0;
 
   /// During a live, putting another source on air restarts the sound for 2 to 3 seconds: ask first. True = go on.
   Future<bool> _confirmSoundSwitch(String id) async {
-    final live = _publisher.current.isLive || ref.read(liveBoxProvider).sessionId != null;
-    if (!live || !ref.read(liveSourceProvider.notifier).switchesTo(id)) return true;
+    final live =
+        _publisher.current.isLive ||
+        ref.read(liveBoxProvider).sessionId != null;
+    if (!live || !ref.read(liveSourceProvider.notifier).switchesTo(id))
+      return true;
     final s = S.of(context);
     final ok = await showModalBottomSheet<bool>(
       context: context,
@@ -1212,14 +1510,19 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(s.liveAudioSwitchConfirm, style: Theme.of(ctx).textTheme.titleMedium),
+              Text(
+                s.liveAudioSwitchConfirm,
+                style: Theme.of(ctx).textTheme.titleMedium,
+              ),
               const SizedBox(height: 16),
               Row(
                 children: [
                   Expanded(
                     child: OutlinedButton(
                       key: const ValueKey('audio-switch-cancel'),
-                      style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48),
+                      ),
                       onPressed: () => Navigator.pop(ctx, false),
                       child: Text(s.liveAudioSwitchCancel),
                     ),
@@ -1228,7 +1531,9 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
                   Expanded(
                     child: FilledButton(
                       key: const ValueKey('audio-switch-do'),
-                      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48),
+                      ),
                       onPressed: () => Navigator.pop(ctx, true),
                       child: Text(s.liveAudioSwitchDo),
                     ),
@@ -1251,13 +1556,26 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
       return;
     }
     if (!await _confirmSoundSwitch(id) || !mounted) return;
-    await ref.read(liveSourceProvider.notifier).setVolume(id, cur.volume == 0 ? 100 : cur.volume);
+    await ref
+        .read(liveSourceProvider.notifier)
+        .setVolume(id, cur.volume == 0 ? 100 : cur.volume);
   }
 
   /// A phone input's switch turned on with the external camera makes the phone microphone the one sound.
+  /// The sound is one choice: [id] is put on air and every other source off. During a live that restarts the sound for a
+  /// moment, so the person is asked first.
+  Future<void> _chooseSound(String id) async {
+    if (!await _confirmSoundSwitch(id) || !mounted) return;
+    await ref.read(liveSourceProvider.notifier).add(id);
+  }
+
   Future<void> _inputToggle(String id, bool on, List<PhoneInput> inputs) async {
     final st = ref.read(liveSourceProvider);
-    if (on && st.external && !st.mix.deviceMic.enabled && !await _confirmSoundSwitch(idDeviceMic)) return;
+    if (on &&
+        st.external &&
+        !st.mix.deviceMic.enabled &&
+        !await _confirmSoundSwitch(idDeviceMic))
+      return;
     if (!mounted) return;
     await ref.read(audioRowActionsProvider).toggle(id, on, inputs);
   }
@@ -1278,46 +1596,44 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
         content: Text(liveEmergencyBody(lang, starter)),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(dialogContext, rootNavigator: true).pop(false),
+            onPressed: () =>
+                Navigator.of(dialogContext, rootNavigator: true).pop(false),
             child: Text(S.of(context).actionCancel),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: LiveColors.onAir, foregroundColor: Colors.white),
-            onPressed: () => Navigator.of(dialogContext, rootNavigator: true).pop(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: LiveColors.onAir,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () =>
+                Navigator.of(dialogContext, rootNavigator: true).pop(true),
             child: Text(liveEmergencyStop(lang)),
           ),
         ],
       ),
     );
-    if (ok == true && mounted) await ref.read(liveBoxProvider.notifier).emergencyStop();
+    if (ok == true && mounted)
+      await ref.read(liveBoxProvider.notifier).emergencyStop();
   }
 
   bool _isOpen(String key) => _open[key] ?? false;
 
   void _toggle(String key) => setState(() => _open[key] = !_isOpen(key));
 
-  /// The Tetapan siaran card: what the person chose on this phone, else open when no live runs and folded during one.
-  /// A sign-in under way keeps it open (its code is the task at hand).
-  bool _settingsOpen({required bool running, required bool signingIn}) {
-    if (signingIn) return true;
-    final now = _open['set'];
-    if (now != null) return now;
-    final chosen = ref.watch(uiFlagProvider(_settingsChosenKey)).value ?? false;
-    if (chosen) return ref.watch(uiFlagProvider(_settingsOpenKey)).value ?? !running;
-    return !running;
-  }
-
-  Future<void> _toggleSettings(bool open) async {
-    setState(() => _open['set'] = !open);
-    await setUiFlag(ref, _settingsChosenKey, true);
-    await setUiFlag(ref, _settingsOpenKey, !open);
+  /// The gear: the live settings page over this screen (the live and its heartbeat stay open under it).
+  Future<void> _openSetup() async {
+    await Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => const LiveSetupPage()));
+    // the camera control setting may have changed there: the next build reads it again
+    if (mounted) setState(() => _ctlRef = null);
   }
 
   /// The notice for the running live: needs a public YouTube watch link and a
   /// holder of `live:control` (Siaran Langsung or Pentadbir).
   LiveNoticeInput? _noticeInput(String? watchUrl, LiveKuliah? kuliah) {
     final id = liveNoticeVideoId(watchUrl);
-    if (id == null || !can(ref.read(rolesProvider), 'live:control')) return null;
+    if (id == null || !can(ref.read(rolesProvider), 'live:control'))
+      return null;
     return liveNoticeInputFor(id, kuliah, ref.read(surauInfoProvider)?.name);
   }
 
@@ -1327,15 +1643,29 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
     final settings = ref.read(settingsProvider).value?.value;
     final yt = settings?['liveYoutube'];
     final p = yt is Map ? yt['privacy'] : null;
-    final max = p is String && const {'private', 'unlisted', 'public'}.contains(p) ? p : 'unlisted';
+    final max =
+        p is String && const {'private', 'unlisted', 'public'}.contains(p)
+        ? p
+        : 'unlisted';
     final k = ref.read(liveKuliahProvider).value?.byId(_kuliahId);
     final surau = ref.read(surauInfoProvider)?.name;
     final prefill = k != null
-        ? [k.label, if ((k.penceramah ?? '').isNotEmpty) k.penceramah!].join(': ')
-        : ((surau ?? '').isNotEmpty ? 'Kuliah $surau' : S.of(context).liveYoutubeLaterSheetTitle);
-    final choice = await showYoutubeLaterSheet(context, title: prefill, maxPrivacy: max);
+        ? [
+            k.label,
+            if ((k.penceramah ?? '').isNotEmpty) k.penceramah!,
+          ].join(': ')
+        : ((surau ?? '').isNotEmpty
+              ? 'Kuliah $surau'
+              : S.of(context).liveYoutubeLaterSheetTitle);
+    final choice = await showYoutubeLaterSheet(
+      context,
+      title: prefill,
+      maxPrivacy: max,
+    );
     if (choice == null || !mounted) return;
-    await ref.read(liveBoxProvider.notifier).startYoutubeLater(title: choice.title, privacy: choice.privacy);
+    await ref
+        .read(liveBoxProvider.notifier)
+        .startYoutubeLater(title: choice.title, privacy: choice.privacy);
   }
 
   Future<void> _openNotice(LiveNoticeInput? input) async {
@@ -1346,7 +1676,8 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
   /// The name of this box's own TV in the viewer list, else the name of the box the app is enrolled on.
   String _selfTvName(LiveBoxStatus box) {
     for (final v in box.viewers) {
-      if (v.tvId == selfTvId && v.name.isNotEmpty && v.name != selfTvId) return v.name;
+      if (v.tvId == selfTvId && v.name.isNotEmpty && v.name != selfTvId)
+        return v.name;
     }
     return ref.read(enrolledBoxProvider)?.name ?? 'MAXCOM';
   }
@@ -1359,7 +1690,9 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
     if (ok) {
       setState(() => _busyLaterFor = sessionId);
     } else {
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(S.of(context).liveTvShowFailed)));
+      ScaffoldMessenger.maybeOf(
+        context,
+      )?.showSnackBar(SnackBar(content: Text(S.of(context).liveTvShowFailed)));
     }
   }
 
@@ -1375,7 +1708,9 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
     required bool boxCameraGone,
   }) {
     final now = ref.read(appDepsProvider).now();
-    final seconds = box.startedAt != null ? box.runSeconds(now) : (_state.isLive ? _state.durationSec : 0);
+    final seconds = box.startedAt != null
+        ? box.runSeconds(now)
+        : (_state.isLive ? _state.durationSec : 0);
     final camera = boxCameraGone
         ? ControlCamera.gone
         : box.warnings.contains(cameraSlow)
@@ -1385,7 +1720,9 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
     final ytLeg = box.youtubeLeg;
     final youtube = !ytOn
         ? ControlYoutube.off
-        : (ytLeg == null ? box.youtubeSeconds > 0 : ytLeg.phase == OutputPhase.up)
+        : (ytLeg == null
+              ? box.youtubeSeconds > 0
+              : ytLeg.phase == OutputPhase.up)
         ? ControlYoutube.onAir
         : ControlYoutube.waiting;
     final benched = box.boxMicBenched;
@@ -1409,13 +1746,23 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
       } else if (benched && id == idCamera) {
         sub = s.liveCtlSubMeanwhile;
         dim = false;
-      } else if (id == idBoxInput && on && box.boxMicNoSignalSeconds != null && (box.boxMicSilent || box.boxMicSilentCovered)) {
+      } else if (id == idBoxInput &&
+          on &&
+          box.boxMicNoSignalSeconds != null &&
+          (box.boxMicSilent || box.boxMicSilentCovered)) {
         // build 5: the microphone is on air but sends no signal; with the camera sound carrying it reads plainly
         // the banner above says how long and what to do: the row says it only in short
         sub = s.liveCtlSubNoSound;
         bad = box.boxMicSilent;
       }
-      return ControlSource(id: id, name: name, sub: sub, level: info[id]?.level ?? 0, dim: dim, bad: bad);
+      return ControlSource(
+        id: id,
+        name: name,
+        sub: sub,
+        level: info[id]?.level ?? 0,
+        dim: dim,
+        bad: bad,
+      );
     }
 
     final sources = <ControlSource>[
@@ -1425,16 +1772,26 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
     ];
     final rec = _state.recording;
     final recordingRow = ipad && live && rec.on
-        ? ControlRecording(bytes: rec.bytes, segments: rec.segments, running: rec.active)
+        ? ControlRecording(
+            bytes: rec.bytes,
+            segments: rec.segments,
+            running: rec.active,
+          )
         : null;
     String? by;
     if (other != null) {
       final at = other.startedAt;
-      final time = at == null ? '' : TimeOfDay.fromDateTime(at.toLocal()).format(context);
+      final time = at == null
+          ? ''
+          : TimeOfDay.fromDateTime(at.toLocal()).format(context);
       final device = other.starterDevice;
       by = device == null
           ? s.liveCtlStartedByNoDevice(bidiIsolate(other.starterName), time)
-          : s.liveCtlStartedBy(bidiIsolate(other.starterName), bidiIsolate(device), time);
+          : s.liveCtlStartedBy(
+              bidiIsolate(other.starterName),
+              bidiIsolate(device),
+              time,
+            );
     }
     return LiveControlCard(
       seconds: seconds,
@@ -1448,7 +1805,9 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
       sources: sources,
       startedBy: by,
       recording: recordingRow,
-      onWatchYoutube: box.watchUrl == null ? null : () => unawaited(_openWatch(box.watchUrl)),
+      onWatchYoutube: box.watchUrl == null
+          ? null
+          : () => unawaited(_openWatch(box.watchUrl)),
     );
   }
 
@@ -1470,18 +1829,27 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
         SnackBar(
           content: Text(MicAutoNotifier.toastText(t, lang)),
-          action: t.undo ? SnackBarAction(label: liveMicUndo(lang), onPressed: () => unawaited(mic.undo())) : null,
+          action: t.undo
+              ? SnackBarAction(
+                  label: liveMicUndo(lang),
+                  onPressed: () => unawaited(mic.undo()),
+                )
+              : null,
         ),
       );
     });
-    ref.listen(liveBoxProvider.select((b) => b.watchUrl), (_, _) => ref.invalidate(liveBoxNoticeProvider));
+    ref.listen(
+      liveBoxProvider.select((b) => b.watchUrl),
+      (_, _) => ref.invalidate(liveBoxNoticeProvider),
+    );
     ref.listen(settingsProvider, (_, _) async {
       // The camera switch or its name changed in Tetapan: read it again (not during a live).
       if (!mounted || _state.isLive) return;
       final before = ref.read(liveSourceProvider).video;
       await sourceNotifier.refresh();
       if (!mounted) return;
-      if (ref.read(liveSourceProvider).video != before && _state.phase == PublisherPhase.ready) {
+      if (ref.read(liveSourceProvider).video != before &&
+          _state.phase == PublisherPhase.ready) {
         await _prepare();
       }
     });
@@ -1490,13 +1858,24 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
       if (!mounted || prev == null) return;
       // B11: this phone became the controller of a live the box pulls (a start, or its own session found again):
       // a camera prepared before that is closed
-      if (_controlsOnly(next) && !_controlsOnly(prev)) unawaited(_releasePrepared());
+      if (_controlsOnly(next) && !_controlsOnly(prev))
+        unawaited(_releasePrepared());
       if (prev.sessionId != null && next.sessionId == null) _liveEnded();
-      if (!prev.canToggleKiosk && next.canToggleKiosk) sourceNotifier.boxCapabilityKnown();
-      if (prev.youtube.phase == YoutubeAccountPhase.signingIn && next.youtube.phase == YoutubeAccountPhase.signedIn) {
+      // the publisher of the live that ended has finished its recording at last: the camera is made ready again
+      if (prev.publisherLate && !next.publisherLate) unawaited(_prepare());
+      if (!prev.canToggleKiosk && next.canToggleKiosk)
+        sourceNotifier.boxCapabilityKnown();
+      if (prev.youtube.phase == YoutubeAccountPhase.signingIn &&
+          next.youtube.phase == YoutubeAccountPhase.signedIn) {
         final t = S.of(context);
         ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-          SnackBar(content: Text(t.liveYoutubeConnectedSnack(bidiIsolate(next.youtube.channel ?? t.liveYoutube)))),
+          SnackBar(
+            content: Text(
+              t.liveYoutubeConnectedSnack(
+                bidiIsolate(next.youtube.channel ?? t.liveYoutube),
+              ),
+            ),
+          ),
         );
       }
     });
@@ -1508,9 +1887,14 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
     }
 
     // a write of the YouTube choice the box refused or never answered: said once
-    ref.listen(liveDestinationsProvider.select((d) => d.failures), (prev, next) {
+    ref.listen(liveDestinationsProvider.select((d) => d.failures), (
+      prev,
+      next,
+    ) {
       if (!mounted || prev == null || next <= prev) return;
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(S.of(context).liveYoutubeChoiceFailed)));
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(content: Text(S.of(context).liveYoutubeChoiceFailed)),
+      );
     });
     // The box's "camera in use" flag: this device opens no pull of a camera another device, or the box, holds.
     final cameraBlocked = cameraUseBlocksPull(box.cameraUse);
@@ -1525,28 +1909,58 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
     final live = _state.isLive || control;
     // This device's own live the box pulls, found again after a reload: the control card and the notices show at once
     // while "Sambung semula" runs, not the start screen.
-    final heldBoxPulled = !live && other == null && box.sessionId != null && box.boxPulled && !box.stopFailed;
+    final heldBoxPulled =
+        !live &&
+        other == null &&
+        box.sessionId != null &&
+        box.boxPulled &&
+        !box.stopFailed;
     // Before a live with the box pulling, the phone's engine prepares nothing: the frame is not "getting ready".
-    final idleBoxPull = !_state.isLive && !control && source.boxPull && ref.read(liveDeviceKindProvider) != 'ipad' &&
-        (_state.phase == PublisherPhase.idle || _state.phase == PublisherPhase.preparing || _state.phase == PublisherPhase.stopped);
-    final shown = control && !_state.isLive
-        ? _state.copyWith(phase: PublisherPhase.live, durationSec: box.runSeconds(ref.read(appDepsProvider).now()))
-        : (idleBoxPull ? _state.copyWith(phase: PublisherPhase.ready) : _state);
+    final idleBoxPull =
+        !_state.isLive &&
+        !control &&
+        source.boxPull &&
+        ref.read(liveDeviceKindProvider) != 'ipad' &&
+        (_state.phase == PublisherPhase.idle ||
+            _state.phase == PublisherPhase.preparing ||
+            _state.phase == PublisherPhase.stopped);
+    // another admin's live is on air too (finding 15): its picture reads "Bersiaran" with its time, never "Sedia"
+    final shown = (control || other != null) && !_state.isLive
+        ? _state.copyWith(
+            phase: PublisherPhase.live,
+            durationSec: box.runSeconds(ref.read(appDepsProvider).now()),
+          )
+        : (idleBoxPull
+              ? _state.copyWith(phase: PublisherPhase.ready)
+              : (box.publisherLate && _state.phase == PublisherPhase.stopping
+                    ? _state.copyWith(phase: PublisherPhase.stopped)
+                    : _state));
     // This device's own live, found on the box after the app was reopened, with no picture going out from here.
-    final resumeNeeded = !live && box.sessionId != null && box.resume == LiveResume.needed && !box.stopFailed;
+    final resumeNeeded =
+        !live &&
+        box.sessionId != null &&
+        box.resume == LiveResume.needed &&
+        !box.stopFailed;
     final sessionHeld = !live && box.sessionId != null && !box.stopFailed;
-    final noticeInput = (live || other != null) ? _noticeInput(box.watchUrl, choice?.byId(_kuliahId)) : null;
+    final noticeInput = (live || other != null)
+        ? _noticeInput(box.watchUrl, choice?.byId(_kuliahId))
+        : null;
     // The surau's notice on the box: every live:control holder sees it, whichever device started the live.
     final boxNotice = ref.watch(liveBoxNoticeProvider).value;
     final readOnly = !live && other != null;
     final ipad = _ipad;
+    // a publisher still finishing past the stop's wait (publisherLate) no longer holds the screen in "stopping"
+    final engineStopping =
+        _state.phase == PublisherPhase.stopping && !box.publisherLate;
     final busy =
         box.stopping ||
         _state.phase == PublisherPhase.starting ||
-        _state.phase == PublisherPhase.stopping;
+        engineStopping;
     final youtubeFeature = flags.isOn('liveYoutube');
     final kioskFeature = flags.isOn('liveOnKiosk');
-    final block = youtubeFeature ? _youtubeBlock(s, box, canSettings) : s.liveNotUsed;
+    final block = youtubeFeature
+        ? _youtubeBlock(s, box, canSettings)
+        : s.liveNotUsed;
     final destChoice = ref.watch(liveDestinationsProvider);
     final wanted = destChoice.wanted;
     final boxPull = source.boxPull && !ipad;
@@ -1560,12 +1974,21 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
         (readOnly &&
             (other.boxPulled ??
                 (other.videoPath == 'box' ||
-                    box.cameraUse.any((u) => u.cameraId == externalCameraId && u.via == 'box'))));
+                    box.cameraUse.any(
+                      (u) => u.cameraId == externalCameraId && u.via == 'box',
+                    ))));
     // Before the start with the box set to pull: the start screen says there will be no picture here.
-    final boxPullIdle = !live && !heldBoxPulled && !readOnly && source.external && (boxPull || ipad);
+    final boxPullIdle =
+        !live &&
+        !heldBoxPulled &&
+        !readOnly &&
+        source.external &&
+        (boxPull || ipad);
     // The box's own camera signals: the warning `no_video_from_camera` or the camera row reading `lost`
     final boxCameraGone =
-        boxPulledLive && (box.warnings.contains(noVideoFromCamera) || box.audioOf(idCamera)?.state == 'lost');
+        boxPulledLive &&
+        (box.warnings.contains(noVideoFromCamera) ||
+            box.audioOf(idCamera)?.state == 'lost');
     // What the chip shows is the surau's choice; whether YouTube can be used right now is a separate matter
     // (a block is told beside it and asked about at Mula siaran, it never changes the choice).
     final youtubeChosen = youtubeFeature && wanted;
@@ -1575,16 +1998,31 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
     final mayStopOther = canChoose && (box.canToggleKiosk || canEmergency);
     // A live STARTED box-pulled never ends by itself (`session.startedBoxPulled`): the Stop right and the quiet notice
     // follow it, also after a switch to the iPad's own camera (the control card and "no video" still follow boxPulled).
-    final startedPulledLive = boxPulledLive || (readOnly && other.startedPulled);
+    final startedPulledLive =
+        boxPulledLive || (readOnly && other.startedPulled);
     // The destinations as they stand now: Skrin (kept on this device per box, always on for a box that cannot switch
     // it), YouTube, and Rakam (this device's own recording; never on a phone that only controls).
-    final kioskOn = live ? (box.sessionKiosk ?? true) : (ref.watch(liveKioskChoiceProvider) || !box.canToggleKiosk);
+    final kioskOn = live
+        ? (box.sessionKiosk ?? true)
+        : (ref.watch(liveKioskChoiceProvider) || !box.canToggleKiosk);
     final recAvailable = !(boxPull || control);
     // a recording that has stopped (no data, storage low, stopped) is not a destination any more
     final recordingOn =
-        recAvailable && (live ? _state.recording.active : (ref.watch(liveRecordingChoiceProvider) ?? _recordingOn));
-    final youtubeNow = live ? (box.sessionYoutube ?? box.youtubeViaBox) : youtubeOn;
-    final destCount = ((kioskFeature && kioskOn) ? 1 : 0) + (youtubeNow ? 1 : 0) + (recordingOn ? 1 : 0);
+        recAvailable &&
+        (live
+            ? _state.recording.active
+            : (ref.watch(liveRecordingChoiceProvider) ??
+                  ref.watch(liveNextProvider.select((n) => n.recording)) ??
+                  _recordingOn));
+    // whether the running live sends to YouTube: one calculation for the pill, the summary line and the later offer
+    final youtubeSession =
+        box.sessionYoutube ??
+        (control ? box.youtubeViaBox : _state.outputs.youtube != null);
+    final youtubeNow = live ? youtubeSession : youtubeOn;
+    final destCount =
+        ((kioskFeature && kioskOn) ? 1 : 0) +
+        (youtubeNow ? 1 : 0) +
+        (recordingOn ? 1 : 0);
     final canStart =
         destCount > 0 &&
         kioskFeature &&
@@ -1592,7 +2030,10 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
         !box.stopping &&
         !box.stopFailed &&
         // with the box pulling the camera this phone publishes nothing: its engine need not be ready
-        (_state.phase == PublisherPhase.ready || (boxPull && _state.phase != PublisherPhase.starting && _state.phase != PublisherPhase.stopping)) &&
+        (_state.phase == PublisherPhase.ready ||
+            (boxPull &&
+                _state.phase != PublisherPhase.starting &&
+                _state.phase != PublisherPhase.stopping)) &&
         box.boxReachable &&
         box.busyDevice == null &&
         box.sessionId == null &&
@@ -1602,7 +2043,8 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
     final info = _rowInfo(box);
     final view = readOnly ? _viewFromBox(source, box) : source;
     // the box microphone is the main sound whenever the box pulls the camera, before the start and during the live
-    final boxPulledAudio = boxPulledLive || (source.external && (boxPull || ipad));
+    final boxPulledAudio =
+        boxPulledLive || (source.external && (boxPull || ipad));
     final camLost = live && (_state.camera?.isLost ?? false);
     final micInfo = info[idDeviceMic];
     final camBack =
@@ -1621,21 +2063,40 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
       camBack: camBack,
       muted: _state.muted,
       lang: lang,
-      micLabel: _routedMicName(ref.watch(micAutoProvider.select((m) => m.mic)), _state.micRoute, lang),
+      micLabel: _routedMicName(
+        ref.watch(micAutoProvider.select((m) => m.mic)),
+        _state.micRoute,
+        lang,
+      ),
       micUnavailable: _state.micUnavailable,
       trrsHint: ref.watch(micAutoProvider.select((m) => m.trrsHint)),
       // every input the live can hear is its own row; the lift and the volume of each are remembered (P1)
-      inputs: phoneInputs(ref.watch(micAutoProvider), routedId: _state.micRoute?.id, lang: lang),
+      inputs: phoneInputs(
+        ref.watch(micAutoProvider),
+        routedId: _state.micRoute?.id,
+        lang: lang,
+      ),
       lifts: ref.watch(audioPrefsProvider).lifts,
       inputVolumes: ref.watch(audioPrefsProvider).inputVolumes,
       // the main-microphone rows and the sync block belong to a box that has the new controls
       boxPulled: boxPulledAudio && box.canToggleKiosk,
     );
-    final rows = buildAudioRows(source: view, ctx: ctx, info: info);
+    // the Bunyi card is one choice among what exists now: the camera sound, the phone microphone, the MAXCOM microphone
+    final listedView = readOnly
+        ? view
+        : view.copyWith(
+            listed: {
+              ...view.listed,
+              if (view.external) idDeviceMic,
+              if (view.boxInputAvailable) idBoxInput,
+            },
+          );
+    final builtRows = buildAudioRows(source: listedView, ctx: ctx, info: info);
+    final rows = readOnly || builtRows.length < 2
+        ? builtRows
+        : [for (final r in builtRows) r.toggle != null ? r : r.asChoice()];
     final audioNotices = buildAudioNotices(source: view, ctx: ctx, info: info);
     final showMixer = view.external || view.mix.boxInput.enabled;
-    final canAddAudio =
-        !readOnly && ((view.external && !view.listed.contains(idDeviceMic)) || !view.listed.contains(idBoxInput)) && (!live || view.external);
 
     final catchUpOn =
         flags.isOn('youtubeCatchUp') && ref.watch(catchUpQueueProvider) != null;
@@ -1648,7 +2109,7 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
     final camName = view.camera.name;
     final lostSec = _state.camera?.lostSec ?? 0;
     final micInMix = view.mix.deviceMic.enabled && view.external;
-    final notices = <Widget>[
+    final allNotices = <Widget>[
       if (noticeInput != null || boxNotice != null)
         LiveNotice(
           key: const ValueKey('live-notice-banner'),
@@ -1664,7 +2125,11 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
       if (!box.boxReachable && !box.stopping)
         LiveNotice(
           icon: Icons.cloud_off_rounded,
-          leading: const LinkGlyph(kind: LinkKind.box, state: LinkState.disconnected, onDark: false),
+          leading: const LinkGlyph(
+            kind: LinkKind.box,
+            state: LinkState.disconnected,
+            onDark: false,
+          ),
           title: s.liveBoxUnreachable,
           danger: true,
         ),
@@ -1683,13 +2148,21 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
           body: liveOtherDeviceBody(lang),
         ),
       if (cameraBlocked && !control)
-        for (final u in box.cameraUse.where((u) => u.cameraId == externalCameraId).take(1))
+        for (final u
+            in box.cameraUse
+                .where((u) => u.cameraId == externalCameraId)
+                .take(1))
           LiveNotice(
             key: const ValueKey('live-camera-in-use'),
             icon: Icons.videocam_rounded,
             title: u.via == 'box'
                 ? s.liveCameraInUseByBox(_sinceText(context, u.since))
-                : s.liveCameraInUseBy(bidiIsolate(u.byName.isEmpty ? s.liveOtherDevice : u.byName), _sinceText(context, u.since)),
+                : s.liveCameraInUseBy(
+                    bidiIsolate(
+                      u.byName.isEmpty ? s.liveOtherDevice : u.byName,
+                    ),
+                    _sinceText(context, u.since),
+                  ),
             // the shared picture, through the box: never a second pull of the same camera (no picture at all in a
             // box-pulled live, where the note would promise one)
             body: boxPulledLive ? null : s.liveCameraJoinNote,
@@ -1706,13 +2179,19 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
             children: [
               OutlinedButton(
                 key: const ValueKey('live-mine-stop'),
-                style: OutlinedButton.styleFrom(foregroundColor: LiveColors.onAir, side: const BorderSide(color: LiveColors.onAir)),
-                onPressed: box.stopping || _resuming ? null : _confirmStop,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: LiveColors.onAir,
+                  side: const BorderSide(color: LiveColors.onAir),
+                ),
+                // a stop is possible while "Sambung semula" runs: the controller ends what the resume started
+                onPressed: box.stopping ? null : _confirmStop,
                 child: Text(s.liveStop),
               ),
               FilledButton(
                 key: const ValueKey('live-mine-resume'),
-                onPressed: box.stopping || _resuming ? null : () => unawaited(_resumeMine()),
+                onPressed: box.stopping || _resuming
+                    ? null
+                    : () => unawaited(_resumeMine()),
                 child: Text(s.liveMineResume),
               ),
             ],
@@ -1738,8 +2217,14 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
           danger: true,
           action: FilledButton(
             key: const ValueKey('live-stop-retry'),
-            style: FilledButton.styleFrom(backgroundColor: LiveColors.onAir, foregroundColor: Colors.white),
-            onPressed: box.stopping ? null : () => unawaited(ref.read(liveBoxProvider.notifier).retryStop()),
+            style: FilledButton.styleFrom(
+              backgroundColor: LiveColors.onAir,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: box.stopping
+                ? null
+                : () =>
+                      unawaited(ref.read(liveBoxProvider.notifier).retryStop()),
             child: Text(s.ra4StopRetry),
           ),
         ),
@@ -1749,24 +2234,44 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
           icon: Icons.videocam_off_rounded,
           title: s.uploadErrorEmptyFile,
         ),
-      if (box.notice != null && !(box.stopFailed && box.notice == s.ra4StopNotYet))
+      if (box.notice != null &&
+          !(box.stopFailed && box.notice == s.ra4StopNotYet))
         LiveNotice(icon: Icons.info_outline_rounded, title: box.notice!),
       if (source.error != null)
         LiveNotice(icon: Icons.info_outline_rounded, title: source.error!),
       if (box.warnings.contains(mediaPortsBlocked))
         LiveNotice(
+          code: 'media_ports_blocked',
           icon: Icons.shield_outlined,
           title: s.liveMediaPortsBlocked,
           danger: true,
         ),
       if (box.warnings.contains(noVideoFromDevice))
-        LiveNotice(icon: Icons.videocam_off_rounded, title: s.liveNoVideo),
+        LiveNotice(
+          code: 'no_video_from_device',
+          icon: Icons.videocam_off_rounded,
+          title: s.liveNoVideo,
+        ),
       if (box.warnings.contains(cameraH265))
-        LiveNotice(key: const ValueKey('live-warn-camera-h265'), icon: Icons.videocam_off_rounded, title: s.liveWarnCameraH265),
+        LiveNotice(
+          code: 'camera_h265',
+          key: const ValueKey('live-warn-camera-h265'),
+          icon: Icons.videocam_off_rounded,
+          title: s.liveWarnCameraH265,
+        ),
       if (box.warnings.contains(cameraBitrateHigh))
-        LiveNotice(key: const ValueKey('live-warn-camera-heavy'), icon: Icons.speed_rounded, title: s.liveCameraHeavyWarn),
+        LiveNotice(
+          code: 'camera_bitrate_high',
+          key: const ValueKey('live-warn-camera-heavy'),
+          icon: Icons.speed_rounded,
+          title: s.liveCameraHeavyWarn,
+        ),
       if (boxPullIdle) ...[
-        LiveNotice(key: const ValueKey('live-no-video-note'), icon: Icons.dns_rounded, title: s.liveCtlNoVideo),
+        LiveNotice(
+          key: const ValueKey('live-no-video-note'),
+          icon: Icons.dns_rounded,
+          title: s.liveCtlNoVideo,
+        ),
         LiveNotice(
           key: const ValueKey('live-close-camera-app'),
           icon: Icons.warning_amber_rounded,
@@ -1777,16 +2282,20 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
       // YouTube did not deliver: the box put the TV screen back on by itself (the Skrin switch reads on from the status)
       if (box.warnings.contains(kioskRestored) && (live || other != null))
         LiveNotice(
+          code: 'kiosk_restored',
           key: const ValueKey('live-kiosk-restored'),
           icon: Icons.tv_rounded,
           title: s.liveKioskRestored,
         ),
       if (startedPulledLive && box.warnings.contains(controllerQuiet))
         LiveNotice(
+          code: 'controller_quiet',
           key: const ValueKey('live-controller-quiet'),
           icon: Icons.warning_amber_rounded,
           title: s.liveQuietTitle,
-          body: s.liveQuietBody(((box.controllerQuietSeconds ?? 600) / 60).floor().clamp(10, 99999)),
+          body: s.liveQuietBody(
+            ((box.controllerQuietSeconds ?? 600) / 60).floor().clamp(10, 99999),
+          ),
           action: (other != null ? mayStopOther : canChoose)
               ? OutlinedButton.icon(
                   key: const ValueKey('live-quiet-stop'),
@@ -1795,7 +2304,9 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
                     side: const BorderSide(color: LiveColors.onAir),
                     minimumSize: const Size(48, 48),
                   ),
-                  onPressed: other != null ? () => _confirmStopOther(other) : _confirmStop,
+                  onPressed: other != null
+                      ? () => _confirmStopOther(other)
+                      : _confirmStop,
                   icon: const Icon(Icons.stop_rounded),
                   label: Text(s.liveQuietStop),
                 )
@@ -1803,6 +2314,7 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
         ),
       if (boxPulledLive && box.warnings.contains(cameraSlow))
         LiveNotice(
+          code: 'camera_slow',
           key: const ValueKey('live-warn-camera-slow'),
           icon: Icons.speed_rounded,
           title: s.liveCamSlowTitle,
@@ -1811,6 +2323,7 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
       // the box microphone benched while the camera sound carries the live: the broadcast is not silent
       if (boxPulledLive && box.boxMicBenched)
         LiveNotice(
+          code: 'audio_source_lost',
           key: const ValueKey('live-warn-audio-lost'),
           icon: Icons.mic_off_rounded,
           title: s.liveMicBenchedTitle,
@@ -1819,6 +2332,7 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
       // the box microphone is gone and the camera sound is not carrying (at 0, or lost too): honest, it may be silent
       if (boxPulledLive && box.boxMicLostSilent)
         LiveNotice(
+          code: 'audio_source_lost',
           key: const ValueKey('live-warn-box-mic-lost'),
           icon: Icons.mic_off_rounded,
           title: s.liveMicLostBoxTitle,
@@ -1828,6 +2342,7 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
       // build 5: the box microphone is on air but sends no signal
       if (boxPulledLive && box.boxMicSilent)
         LiveNotice(
+          code: 'box_mic_silent',
           key: const ValueKey('live-warn-box-mic-silent'),
           icon: Icons.mic_off_rounded,
           title: s.liveMicSilentTitle,
@@ -1836,11 +2351,18 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
               '\u2022 ${s.liveMicSilentTip1}\n\u2022 ${s.liveMicSilentTip2}\n\u2022 ${s.liveMicSilentTip3}',
           danger: true,
           // only the device that started the live, and only when the camera has a sound to use
-          action: (live || heldBoxPulled) && !readOnly && view.external && source.camera.hasAudio != false
+          action:
+              (live || heldBoxPulled) &&
+                  !readOnly &&
+                  view.external &&
+                  source.camera.hasAudio != false
               ? FilledButton.icon(
                   key: const ValueKey('live-mic-use-camera'),
-                  style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
-                  onPressed: () => unawaited(sourceNotifier.setVolume(idCamera, 100)),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                  ),
+                  onPressed: () =>
+                      unawaited(sourceNotifier.setVolume(idCamera, 100)),
                   icon: const Icon(Icons.videocam_rounded),
                   label: Text(s.liveMicSilentUseCamera),
                 )
@@ -1854,11 +2376,18 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
           body: s.liveMicSilentCamBody,
         ),
       // build 5: the live server is too busy; a holder of live:settings may switch this box's TV to its normal display
-      if (box.serverBusy && canSettings && (live || other != null) && _busyLaterFor != (box.sessionId ?? other?.sessionId))
+      if (box.serverBusy &&
+          canSettings &&
+          (live || other != null) &&
+          _busyLaterFor != (box.sessionId ?? other?.sessionId))
         LiveNotice(
+          code: 'server_busy',
           key: const ValueKey('live-warn-server-busy'),
           icon: Icons.speed_rounded,
-          title: s.liveBusyTitle(bidiIsolate(_selfTvName(box)), box.cpuPercent ?? 0),
+          title: s.liveBusyTitle(
+            bidiIsolate(_selfTvName(box)),
+            box.cpuPercent ?? 0,
+          ),
           body: s.liveBusyBody,
           action: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1866,7 +2395,9 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
               FilledButton.icon(
                 key: const ValueKey('live-busy-off'),
                 style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
-                onPressed: () => unawaited(_switchOwnTvOff(box.sessionId ?? other?.sessionId)),
+                onPressed: () => unawaited(
+                  _switchOwnTvOff(box.sessionId ?? other?.sessionId),
+                ),
                 icon: const Icon(Icons.tv_off_rounded),
                 label: Text(s.liveBusyAction, textAlign: TextAlign.center),
               ),
@@ -1874,7 +2405,9 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
               TextButton(
                 key: const ValueKey('live-busy-later'),
                 style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                onPressed: () => setState(() => _busyLaterFor = box.sessionId ?? other?.sessionId),
+                onPressed: () => setState(
+                  () => _busyLaterFor = box.sessionId ?? other?.sessionId,
+                ),
                 child: Text(s.liveBusyLater),
               ),
             ],
@@ -1883,6 +2416,7 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
       // build 6: the box microphone drops frames; the YouTube leg is behind; its picture was lowered; it reconnected
       if ((live || other != null) && box.boxMicDrops)
         LiveNotice(
+          code: 'box_mic_drops',
           key: const ValueKey('live-warn-box-mic-drops'),
           icon: Icons.mic_off_rounded,
           title: s.liveWarnMicDropsTitle,
@@ -1890,6 +2424,7 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
         ),
       if ((live || other != null) && box.uploadBehind)
         LiveNotice(
+          code: 'upload_behind',
           key: const ValueKey('live-warn-upload-behind'),
           icon: Icons.upload_rounded,
           title: s.liveWarnBehindTitle,
@@ -1897,19 +2432,38 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
         ),
       if ((live || other != null) && box.qualityLowered)
         LiveNotice(
+          code: 'quality_lowered',
           key: const ValueKey('live-warn-quality-lowered'),
           icon: Icons.speed_rounded,
           title: s.liveWarnQualityTitle,
           body: s.liveWarnQualityBody,
         ),
+      if ((live || other != null) && box.tvSoundFailed)
+        LiveNotice(
+          code: 'tv_sound_failed',
+          key: const ValueKey('live-warn-tv-sound-failed'),
+          icon: Icons.volume_off_rounded,
+          title: s.liveWarnTvSoundTitle,
+          body: s.liveWarnTvSoundBody,
+        ),
+      if ((live || other != null) && box.reencodeSteppedDown)
+        LiveNotice(
+          code: 'reencode_stepped_down',
+          key: const ValueKey('live-warn-reencode-stepped-down'),
+          icon: Icons.speed_rounded,
+          title: s.liveWarnStepDownTitle,
+          body: s.liveWarnStepDownBody,
+        ),
       if ((live || other != null) && box.relayRestarts > 0)
         LiveNotice(
+          code: 'relay_reconnects',
           key: const ValueKey('live-relay-reconnects'),
           icon: Icons.sync_rounded,
           title: s.liveRelayReconnects(box.relayRestarts),
         ),
       if (boxPulledLive && box.deviceMicLost)
         LiveNotice(
+          code: 'audio_source_lost',
           key: const ValueKey('live-warn-device-mic-lost'),
           icon: Icons.mic_off_rounded,
           title: s.liveMicLostDeviceTitle,
@@ -1918,6 +2472,7 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
         ),
       if (boxPulledLive && boxCameraGone)
         LiveNotice(
+          code: 'no_video_from_camera',
           key: const ValueKey('live-camera-gone'),
           icon: Icons.error_outline_rounded,
           title: s.liveCamGoneTitle,
@@ -1926,23 +2481,35 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
         ),
       if (box.warnings.contains(cloudUnreachable))
         LiveNotice(
+          code: 'cloud_unreachable',
           icon: Icons.cloud_off_rounded,
-          leading: const LinkGlyph(kind: LinkKind.cloud, state: LinkState.disconnected, onDark: false),
+          leading: const LinkGlyph(
+            kind: LinkKind.cloud,
+            state: LinkState.disconnected,
+            onDark: false,
+          ),
           title: s.liveCloudUnreachable,
         ),
       if (live && camLost && lostSec < 60)
         LiveNotice(
+          code: 'no_video_from_camera',
           key: const ValueKey('live-camera-reconnecting'),
           icon: Icons.warning_amber_rounded,
           title: liveCameraLostTitle(lang),
-          body: liveCameraReconnectBody(lang, mic: micInMix && !(info[idDeviceMic]?.state == 'lost'), source: ctx.micShort),
+          body: liveCameraReconnectBody(
+            lang,
+            mic: micInMix && !(info[idDeviceMic]?.state == 'lost'),
+            source: ctx.micShort,
+          ),
         ),
       if (live && camLost && lostSec >= 60)
         LiveNotice(
+          code: 'no_video_from_camera',
           key: const ValueKey('live-camera-lost'),
           icon: Icons.error_outline_rounded,
           title: liveCameraLostSeconds(lang, camName, (lostSec / 60).floor()),
-          body: liveCameraLostBody(lang, 
+          body: liveCameraLostBody(
+            lang,
             mic: micInMix,
             source: ctx.micShort,
             minutesLeft: (10 - (lostSec / 60).floor()).clamp(0, 10),
@@ -1955,6 +2522,44 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
           icon: Icons.check_circle_outline_rounded,
           title: liveCameraBackTitle(lang, camName),
           body: liveCameraBackBody(lang, ctx.micShort),
+        ),
+      if ((live || other != null) && box.smallLost)
+        LiveNotice(
+          code: smallLostWarning,
+          key: const ValueKey('live-warn-small-lost'),
+          icon: Icons.videocam_off_outlined,
+          title: picSmallLostTitle(lang),
+          body: picSmallLostBody(
+            lang,
+            (box.parts?.small?.name ?? box.picture?.small?.name ?? '').isEmpty
+                ? picSmall(lang)
+                : (box.parts?.small?.name ?? box.picture!.small!.name),
+          ),
+        ),
+      if ((live || other != null) && box.pipSteppedDown)
+        LiveNotice(
+          code: pipSteppedDownWarning,
+          key: const ValueKey('live-warn-pip-stepped-down'),
+          icon: Icons.layers_clear_outlined,
+          title: liveMsgPipTitle(lang),
+          body: liveMsgPipBody(lang),
+        ),
+      // The Box's status model says the picture is lost or names a headline this screen has no words of its own for: the
+      // message still says so (never a headline that goes unsaid).
+      if (box.hasStatusModel &&
+          (box.phase == 'live' || box.phase == 'attention') &&
+          box.parts?.picture.state == 'lost' &&
+          !(boxPulledLive &&
+              (box.warnings.contains(noVideoFromCamera) || boxCameraGone)) &&
+          !(live && camLost) &&
+          !box.warnings.contains(noVideoFromDevice))
+        LiveNotice(
+          code: noVideoFromCamera,
+          key: const ValueKey('live-picture-lost'),
+          icon: Icons.error_outline_rounded,
+          title: liveMsgPicLostTitle(lang),
+          body: liveMsgPicLostBody(lang),
+          danger: true,
         ),
       if (box.recordingsPending > 0 && !live)
         LiveNotice(
@@ -1980,7 +2585,8 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
         ),
     ];
 
-    final externalIdle = !live && !heldBoxPulled && !readOnly && source.external;
+    final externalIdle =
+        !live && !heldBoxPulled && !readOnly && source.external;
     final pullNote = externalIdle
         ? (ipad
               ? LiveNotice(
@@ -2000,16 +2606,21 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
 
     // The picture of a live this device does not pull itself comes THROUGH the box (its own still of the running
     // live), never from a second pull of the camera: another device's external-camera live, or the box's own pull.
-    final joinShared = control || (readOnly && (cameraBlocked || source.cameraRefused));
+    final joinShared =
+        control || (readOnly && (cameraBlocked || source.cameraRefused));
     final gatewayNow = ref.read(gatewayProvider);
     final Widget ownPicture = joinShared && gatewayNow != null
-        ? SharedPictureView(fetch: () => gatewayNow.getBytes('/api/live/notice/frame.jpg'))
+        ? SharedPictureView(
+            fetch: () => gatewayNow.getBytes('/api/live/notice/frame.jpg'),
+          )
         : idleBoxPull
         // nothing is pulled by this phone: no preview of its own
         ? const ColoredBox(
             key: ValueKey('live-box-pull-idle'),
             color: SurauColors.glass,
-            child: Center(child: Icon(Icons.dns_rounded, size: 44, color: Colors.white54)),
+            child: Center(
+              child: Icon(Icons.dns_rounded, size: 44, color: Colors.white54),
+            ),
           )
         : _publisher.preview(context);
     final picture = showMixer
@@ -2023,8 +2634,16 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
                 child: MixedLevelChip(
                   key: const ValueKey('live-mixed-level'),
                   level: _soundLevel(view, info),
-                  name: liveSoundChipName(lang, soundOnAir(view, info) ?? idDeviceMic, micName: ctx.micName),
-                  silent: mixAllMuted(view.mix, muted: _state.muted, phone: !ipad),
+                  name: liveSoundChipName(
+                    lang,
+                    soundOnAir(view, info) ?? idDeviceMic,
+                    micName: ctx.micName,
+                  ),
+                  silent: mixAllMuted(
+                    view.mix,
+                    muted: _state.muted,
+                    phone: !ipad,
+                  ),
                 ),
               ),
             ],
@@ -2034,7 +2653,7 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
         ? _liveSummary(
             s,
             kiosk: kioskOn,
-            youtube: box.sessionYoutube ?? (control ? box.youtubeViaBox : _state.outputs.youtube != null),
+            youtube: youtubeSession,
             recording: recAvailable && !boxPulledLive,
           )
         : null;
@@ -2049,13 +2668,48 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
             ),
           );
 
+    // One message for the Box's warnings when the Box sends its status model; one banner each, as before, when it does not.
+    final headlineText = box.headline;
+    final codedNotices = box.hasStatusModel
+        ? allNotices
+              .whereType<LiveNotice>()
+              .where((n) => n.code != null)
+              .toList()
+        : <LiveNotice>[];
+    if (box.hasStatusModel &&
+        headlineText != null &&
+        !codedNotices.any((n) => n.code == headlineText)) {
+      final words = kErrorCodeTexts[headlineText]?.call(s, const {});
+      codedNotices.add(
+        LiveNotice(
+          code: headlineText,
+          key: const ValueKey('live-headline-other'),
+          icon: Icons.info_outline_rounded,
+          title: words ?? liveMsgGenericTitle(lang),
+          body: words == null ? liveMsgGenericBody(lang) : null,
+        ),
+      );
+    }
+    final liveMessage = codedNotices.isEmpty
+        ? null
+        : LiveMessage(
+            notices: orderedMessage(codedNotices, headlineText),
+            lang: lang,
+          );
+    final messageInMonitor = liveMessage != null && live;
+    final notices = <Widget>[
+      if (liveMessage != null && !messageInMonitor) liveMessage,
+      for (final n in allNotices)
+        if (!(box.hasStatusModel && n is LiveNotice && n.code != null)) n,
+    ];
+
     // O34: a live that runs without YouTube offers to add it (the box signed in, the starter of this live).
     final laterGate = youtubeLaterGate(
       sessionOpen: box.sessionId != null || other != null,
       own: live || heldBoxPulled,
       readOnly: readOnly,
       youtubeFeature: youtubeFeature,
-      youtubeOn: box.sessionYoutube ?? (control ? box.youtubeViaBox : _state.outputs.youtube != null),
+      youtubeOn: youtubeSession,
       accountPhase: box.youtube.phase,
       boxReachable: box.boxReachable,
       stopping: box.stopping,
@@ -2090,7 +2744,10 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
           )
         : const SizedBox.shrink();
     final monitor = <Widget>[
-      ?liveDest,
+      if (messageInMonitor)
+        Padding(padding: const EdgeInsets.only(bottom: 12), child: liveMessage)
+      else
+        ?liveDest,
       if (laterGate != YoutubeLaterGate.hidden)
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
@@ -2099,25 +2756,34 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
             children: [
               OutlinedButton.icon(
                 key: const ValueKey('live-youtube-later'),
-                onPressed: laterGate != YoutubeLaterGate.ok || box.youtubeStarting
+                onPressed:
+                    laterGate != YoutubeLaterGate.ok || box.youtubeStarting
                     ? null
                     : () => unawaited(_askYoutubeLater()),
                 icon: const Icon(Icons.live_tv_rounded),
-                label: Text(box.youtubeStarting ? s.liveYoutubeLaterStarting : s.liveYoutubeLaterButton),
-                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+                label: Text(
+                  box.youtubeStarting
+                      ? s.liveYoutubeLaterStarting
+                      : s.liveYoutubeLaterButton,
+                ),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(52),
+                ),
               ),
               const SizedBox(height: 6),
               if (laterWhy != null)
                 Text(
                   laterWhy,
                   key: const ValueKey('live-youtube-later-why'),
-                  style: Theme.of(context).textTheme.bodySmall!.copyWith(color: SurauColors.muted),
+                  style: Theme.of(context).textTheme.bodySmall!
+                      .copyWith(color: SurauColors.muted),
                 )
               else
                 Text(
                   s.liveYoutubeLaterHint,
                   key: const ValueKey('live-youtube-later-hint'),
-                  style: Theme.of(context).textTheme.bodySmall!.copyWith(color: SurauColors.muted),
+                  style: Theme.of(context).textTheme.bodySmall!
+                      .copyWith(color: SurauColors.muted),
                 ),
             ],
           ),
@@ -2137,7 +2803,7 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
           onMinimise: () => ref.read(liveFoldedProvider.notifier).set(true),
         ),
         const SizedBox(height: 16),
-        LiveStatsStrip(state: _state),
+        LiveStatsStrip(state: shown),
         if (_state.warnings.isNotEmpty) ...[
           const SizedBox(height: 16),
           WarningChips(warnings: _state.warnings),
@@ -2149,15 +2815,6 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
       ],
     ];
 
-    final (kioskTone, kioskText) = outputStatus(
-      s,
-      live
-          ? (control
-                ? (box.ingestReady == true ? OutputState.up : OutputState.connecting)
-                : kioskLeg(_state.outputs.kiosk, box.ingestReady))
-          : null,
-      live: live,
-    );
     // A leg the box relays is as healthy as the box says (the iPad only
     // sends one stream); otherwise the publisher knows.
     final ytOut = control
@@ -2165,74 +2822,108 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
         : box.youtubeViaBox && _state.outputs.youtube != null
         ? (box.youtubeLeg ?? _state.outputs.youtube)
         : _state.outputs.youtube;
-    final (ytTone, ytText) = live
-        ? (ytOut == null
-              ? (LightTone.idle, s.liveNotUsed)
-              : outputStatus(s, ytOut, live: live))
-        : (LightTone.idle, youtubeOn ? s.liveReady : s.liveNotUsed);
     final rec = _state.recording;
     // With the box pulling the camera the phone receives no picture: nothing can be recorded on it.
     // Said once per surface, whatever the remembered choice: the Rakam sheet shows its reason whenever recording is not available.
     final recordingWhy = !recAvailable ? s.liveDestRecUnavailable : null;
     // a recording switched off (or stopped) during the live: what was recorded so far is kept, and the row says so
-    final recStopped = live && recAvailable && !recordingOn && (rec.segments > 0 || rec.bytes > 0 || rec.lastError != null);
+    final recStopped =
+        live &&
+        recAvailable &&
+        !recordingOn &&
+        (rec.segments > 0 || rec.bytes > 0 || rec.lastError != null);
 
-    final outputRows = <Widget>[
-      if (kioskFeature)
-        OutputRow(
-          key: const ValueKey('live-kiosk'),
-          icon: Icons.tv_rounded,
-          title: s.liveKiosk,
-          subtitle: s.liveKioskHint,
-          tone: kioskTone,
-          status: kioskText,
-        ),
-      if (youtubeFeature)
-        OutputRow(
-          key: const ValueKey('live-youtube'),
-          icon: Icons.smart_display_rounded,
-          title: s.liveYoutube,
-          subtitle: block ?? box.youtube.channel ?? s.liveYoutubeHint,
-          reason: block != null,
-          tone: ytTone,
-          // A blocked leg says why in its subtitle; no status words beside it.
-          status: block != null && !live ? '' : ytText,
-          // The leg is chosen with the chip above "Mula siaran" (single control, the surau setting liveYoutube.nextLiveOn).
-        ),
-      OutputRow(
-        key: const ValueKey('live-recording'),
-        icon: Icons.fiber_manual_record_rounded,
-        title: s.liveRecording,
-        subtitle: !recAvailable
-            ? liveRecordingNotAvailableShort(lang)
-            : !recordingOn
-            ? (recStopped ? s.liveRecordingStopped : s.liveRecordingOff)
-            : (live || rec.segments > 0)
-            ? s.liveRecordingParts(rec.segments, formatBytes(rec.bytes))
-            : s.liveRecordingWithLive,
-        tone: !recordingOn
-            ? LightTone.idle
-            : live && rec.active
-            ? LightTone.onAir
-            : LightTone.idle,
-        status: !recAvailable
-            ? ''
-            : !recordingOn
-            ? s.liveRecordingOff
-            : (live && rec.active ? s.liveRecordingOn : s.liveReady),
-      ),
-    ];
-    final outputs = LiveCard(children: outputRows);
+    // The state of each destination, ONE calculation for the three buttons and the folded view (findings 1, 15): during
+    // this device's live from its legs, during another admin's live from what the box says of that live.
+    final (
+      _DestState kioskState,
+      _DestState ytState,
+      _DestState recState,
+    ) = live
+        ? (
+            _legState(
+              kioskOn,
+              control
+                  ? (box.ingestReady == true
+                        ? OutputState.up
+                        : OutputState.connecting)
+                  : kioskLeg(_state.outputs.kiosk, box.ingestReady),
+            ),
+            _legState(youtubeNow, ytOut),
+            recordingOn
+                ? _DestState.on
+                // stopped by itself (no data, storage low, no recorder): a problem, not a choice
+                : (recAvailable &&
+                      rec.on &&
+                      rec.lastError != null &&
+                      rec.lastError != 'stopped')
+                ? _DestState.warn
+                : _DestState.off,
+          )
+        : (
+            _legState(box.sessionKiosk ?? true, null),
+            _legState(box.sessionYoutube == true, box.youtubeLeg),
+            box.sessionRecording == true ? _DestState.on : _DestState.off,
+          );
 
     // The destinations, always visible right above "Mula siaran" (not inside the folded card).
     final signedIn = box.youtube.signedIn;
     final unknownYoutube = box.youtube.phase == YoutubeAccountPhase.unknown;
     final lastOne = live && destCount == 1;
-    final _Dest? dest = (!readOnly && !heldBoxPulled && (kioskFeature || youtubeFeature) && (!live || canChoose))
+    final sessionYoutubeOn = box.sessionYoutube == true;
+    final _Dest? dest = readOnly
+        // another admin's live (finding 15): what that live sends, read from the box, nothing to switch from here; a
+        // live the box pulls has its control card instead
+        ? (!boxPulledLive && (kioskFeature || youtubeFeature)
+              ? (
+                  kiosk: kioskFeature,
+                  kioskOn: box.sessionKiosk ?? true,
+                  kioskState: kioskState,
+                  kioskEnabled: false,
+                  kioskNote: null,
+                  live: true,
+                  youtube: youtubeFeature,
+                  youtubeState: ytState,
+                  youtubeOn: sessionYoutubeOn,
+                  youtubeLabel: sessionYoutubeOn
+                      ? ((box.youtube.channel ?? '').isEmpty
+                            ? s.liveDestOnPlain
+                            : s.liveDestOn(bidiIsolate(box.youtube.channel!)))
+                      : s.liveDestOff,
+                  youtubeEnabled: false,
+                  wanted: wanted,
+                  saving: false,
+                  unconfirmed: false,
+                  recordingOn: box.sessionRecording == true,
+                  recordingState: recState,
+                  recordingLabel: box.sessionRecording == true
+                      ? s.liveDestRec
+                      : s.liveDestRecOff,
+                  recordingWhy: null,
+                  recordingEnabled: false,
+                  recordingNote: null,
+                  pickNote: null,
+                  note: null,
+                  noteIsSkip: false,
+                  connectLabel: null,
+                )
+              : null)
+        : (!heldBoxPulled &&
+              (kioskFeature || youtubeFeature) &&
+              (!live || canChoose))
         ? (
             kiosk: kioskFeature,
             kioskOn: kioskOn,
-            kioskEnabled: kioskFeature && box.canToggleKiosk && canChoose && !busy && !_starting && !(lastOne && kioskOn),
+            kioskState: live
+                ? kioskState
+                : (kioskOn ? _DestState.on : _DestState.off),
+            kioskEnabled:
+                kioskFeature &&
+                box.canToggleKiosk &&
+                canChoose &&
+                !busy &&
+                !_starting &&
+                !(lastOne && kioskOn),
             kioskNote: !box.canToggleKiosk
                 ? s.liveDestKioskOldBox
                 : (lastOne && kioskOn)
@@ -2241,26 +2932,46 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
             live: live,
             youtube: youtubeFeature,
             youtubeState: live
-                ? (youtubeNow ? _DestState.on : _DestState.off)
+                ? ytState
                 : unknownYoutube
                 ? _DestState.unknown
                 : !signedIn
                 ? _DestState.warn
-                : (youtubeChosen ? _DestState.on : _DestState.off),
+                // chosen but blocked now (no internet, the box's own reason): the "Keluaran" row said it, the pill does
+                : (youtubeChosen
+                      ? (block != null ? _DestState.warn : _DestState.on)
+                      : _DestState.off),
             youtubeOn: live ? youtubeNow : youtubeChosen,
             youtubeLabel: (live ? youtubeNow : youtubeChosen)
-                ? ((box.youtube.channel ?? '').isEmpty ? s.liveDestOnPlain : s.liveDestOn(bidiIsolate(box.youtube.channel!)))
+                ? ((box.youtube.channel ?? '').isEmpty
+                      ? s.liveDestOnPlain
+                      : s.liveDestOn(bidiIsolate(box.youtube.channel!)))
                 : s.liveDestOff,
             youtubeEnabled: canChoose && !busy && !_starting && !live,
             wanted: wanted,
             saving: destChoice.saving,
             // shown from an old copy: the box has not agreed with the last write, or does not answer now
-            unconfirmed: !live && (destChoice.unconfirmed || (!box.boxReachable && !destChoice.saving)),
+            unconfirmed:
+                !live &&
+                (destChoice.unconfirmed ||
+                    (!box.boxReachable && !destChoice.saving)),
             recordingOn: recordingOn,
-            recordingLabel: recordingWhy ?? (recordingOn ? s.liveDestRec : s.liveDestRecOff),
-            recordingWhy: recordingWhy != null ? s.liveRecNoBoxPullStart : (recStopped ? s.liveRecordingStopped : null),
+            recordingState: live
+                ? recState
+                : (recordingOn ? _DestState.on : _DestState.off),
+            recordingLabel:
+                recordingWhy ??
+                (recordingOn ? s.liveDestRec : s.liveDestRecOff),
+            recordingWhy: recordingWhy != null
+                ? s.liveRecNoBoxPullStart
+                : (recStopped ? s.liveRecordingStopped : null),
             recordingEnabled:
-                recAvailable && canChoose && !busy && !_starting && (!live || _publisher is LiveRecordingControl) && !(lastOne && recordingOn),
+                recAvailable &&
+                canChoose &&
+                !busy &&
+                !_starting &&
+                (!live || _publisher is LiveRecordingControl) &&
+                !(lastOne && recordingOn),
             recordingNote: !recAvailable
                 ? null
                 : (lastOne && recordingOn)
@@ -2273,12 +2984,18 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
                 ? null
                 : unknownYoutube
                 ? youtubeUnknownText(s, box.youtube.channel)
+                : (signedIn && block != null && wanted)
+                ? block
                 : (signedIn && block == null && !wanted)
                 ? s.liveDestSkip
                 : (!signedIn ? s.liveDestNone : null),
             noteIsSkip: signedIn || unknownYoutube,
             // Unknown with no last good channel (a box never signed in, its cloud away): Sambung is still offered.
-            connectLabel: !live && !signedIn && (!unknownYoutube || (box.youtube.channel ?? '').isEmpty) && canSettings
+            connectLabel:
+                !live &&
+                    !signedIn &&
+                    (!unknownYoutube || (box.youtube.channel ?? '').isEmpty) &&
+                    canSettings
                 ? s.liveDestLink
                 : null,
           )
@@ -2287,39 +3004,15 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _dest.value = dest;
     });
-    final destinations = dest == null ? null : _DestStrip(dest: dest, onOpen: _openDestSheet);
+    final destinations = dest == null
+        ? null
+        : _DestStrip(dest: dest, onOpen: _openDestSheet);
     final picker = _KuliahTile(
       choice: choice,
       kuliah: choice?.byId(_kuliahId),
       enabled: !live && !busy && choice != null && !readOnly,
       onTap: choice == null ? null : () => _pickKuliah(choice),
     );
-
-    // "Tetapan siaran": the four live forms and the YouTube account in ONE card, for a holder of `live:settings`.
-    final settingsCard = canSettings
-        ? FoldSection(
-            sectionKey: 'set',
-            icon: Icons.tune_rounded,
-            title: liveSectionSettings(lang),
-            summary: _settingsSummary(s, lang, box.youtube, source.camera.enabled),
-            open: _settingsOpen(
-              running: live || readOnly,
-              signingIn: youtubeFeature && !live && box.youtube.phase == YoutubeAccountPhase.signingIn,
-            ),
-            onToggle: () => _toggleSettings(
-              _settingsOpen(
-                running: live || readOnly,
-                signingIn: youtubeFeature && !live && box.youtube.phase == YoutubeAccountPhase.signingIn,
-              ),
-            ),
-            child: _SettingsLinks(
-              leading: const _TvShowSection(),
-              cameraOn: source.camera.enabled,
-              cameraName: camName,
-              account: youtubeFeature && !live ? YoutubeAccountCard(box: box) : null,
-            ),
-          )
-        : null;
 
     final button = LiveActionButton(
       // our own stop keeps the quiet "Menghentikan siaran" until the box is done
@@ -2329,37 +3022,30 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
       sessionHeld: sessionHeld,
       onStart: canStart
           ? () => (youtubeChosen && block != null)
-              ? _askTvOnly(_youtubeBlock(s, box, canSettings, asReason: true) ?? block)
-              : _start(youtubeChosen)
+                ? _askTvOnly(
+                    _youtubeBlock(s, box, canSettings, asReason: true) ?? block,
+                  )
+                : _start(youtubeChosen)
           : null,
       onStop: _confirmStop,
     );
 
-    // build 5: the 5 second test of every box microphone, on the start screen of a live the box pulls
-    final showMicTest = boxPulledAudio && !live && !readOnly && !heldBoxPulled && source.boxInputAvailable;
-    if (showMicTest && !_micTestAsked) {
-      _micTestAsked = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) async {
-        if (!mounted) return;
-        final n = ref.read(boxMicTestProvider.notifier);
-        await n.loadDevices();
-        if (mounted) await n.test();
-      });
-    }
-    final Widget? micTest = showMicTest ? _MicTestSection(canPick: canSettings) : null;
+    // the choice of the MAXCOM microphone and its test are on the page "Sumber audio" behind the gear
 
     // ---- the audio card (rows, messages) ----
     Widget audioBody() => AudioCardBody(
       rows: rows,
       notices: audioNotices,
-      canAdd: canAddAudio,
-      onAdd: _openAdd,
-      onVolume: (id, v) => ref.read(audioRowActionsProvider).volume(id, v, ctx.inputs),
-      onRemove: (id) => sourceNotifier.remove(id),
+      onVolume: (id, v) =>
+          ref.read(audioRowActionsProvider).volume(id, v, ctx.inputs),
       onMute: () => _publisher.setMuted(!_state.muted),
       onUseOnly: (id) => sourceNotifier.useOnly(id),
-      onToggle: (id, on) => _inputToggle(id, on, ctx.inputs),
-      onLift: (id, on) => ref.read(audioRowActionsProvider).lift(id, on, ctx.inputs),
+      onToggle: (id, on) =>
+          (id == idCamera ||
+              id == idBoxInput ||
+              (id == idDeviceMic && ctx.inputs.length < 2))
+          ? _chooseSound(id)
+          : _inputToggle(id, on, ctx.inputs),
       onRowMute: (id) => _rowMute(id, ctx.inputs),
     );
 
@@ -2371,48 +3057,149 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
         ? RowTone.off
         : RowTone.ok;
     final videoSummaryText = view.external
-        ? (cam.reachable == false ? s.liveCamUnreachable(camName) : s.liveCamReady(camName))
+        ? (cam.reachable == false
+              ? s.liveCamUnreachable(camName)
+              : s.liveCamReady(camName))
         : (ipad ? liveSourceIpadCamera(lang) : liveSourcePhoneCamera(lang));
 
     // Lane X: the camera's control row, only while the opt-in is on, the external camera is the picture, and this device
     // may act on the live. The box refuses the call itself (404) when the opt-in is off.
     final controlGateway = ref.read(gatewayProvider);
+    // a box with saved sources: the setting is that of the main picture's own source; an older box: the one camera's
+    final viaList = source.sourcesUi && source.external;
+    // only an address the box pulls can be controlled: a pushed source is never asked for
+    final controllable =
+        !source.sourcesUi ||
+        source.mainRef == legacySourceId ||
+        source.mainType == 'rtsp';
+    final mainId = source.mainRef;
+    if (viaList &&
+        controllable &&
+        canSettings &&
+        (_ctlRef != mainId || _ctlLive != live)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && (_ctlRef != mainId || _ctlLive != live))
+          _loadControl(mainId, live);
+      });
+    }
+    final ctl = viaList
+        ? (_ctlRef == mainId ? _ctl : null)
+        : source.camera.control;
     final Widget? cameraControlRow =
-        !readOnly && source.external && source.camera.offered && source.camera.control.enabled && controlGateway != null
+        !readOnly &&
+            source.external &&
+            source.camera.offered &&
+            ctl != null &&
+            ctl.enabled &&
+            controlGateway != null &&
+            controllable
         ? CameraControlRow(
             key: const ValueKey('live-camera-control'),
-            hasBrightness: source.camera.control.hasBrightness,
-            profile: source.camera.control.profile,
-            send: ({exposure, preset, resetPosition = false, aiTracking, applyProfile = false}) => controlGateway.controlLiveCamera(
-              exposure: exposure,
-              preset: preset,
-              resetPosition: resetPosition,
-              aiTracking: aiTracking,
-              applyProfile: applyProfile,
-            ),
+            hasBrightness: ctl.hasBrightness,
+            profile: ctl.profile,
+            send:
+                ({
+                  exposure,
+                  preset,
+                  resetPosition = false,
+                  aiTracking,
+                  applyProfile = false,
+                }) => !source.sourcesUi || mainId == legacySourceId
+                ? controlGateway.controlLiveCamera(
+                    exposure: exposure,
+                    preset: preset,
+                    resetPosition: resetPosition,
+                    aiTracking: aiTracking,
+                    applyProfile: applyProfile,
+                  )
+                : controlGateway.controlVideoSource(
+                    mainId,
+                    exposure: exposure,
+                    preset: preset,
+                    resetPosition: resetPosition,
+                    aiTracking: aiTracking,
+                    applyProfile: applyProfile,
+                  ),
           )
         : null;
 
+    final pipOk = ref.watch(videoPipSupportedProvider);
+    final pipReason = ref.watch(pipRefusedReasonProvider);
     final idleSections = <Widget>[
-      FoldSection(
-        sectionKey: 'video',
-        icon: Icons.videocam_rounded,
-        title: liveSourceVideoTitle(lang),
-        summary: DotSummary(videoTone, videoSummaryText),
-        open: _open['video'] ?? (!live && !readOnly),
-        onToggle: () => _toggle('video'),
-        child: VideoSourceBody(
-          source: source,
-          ipad: ipad,
-          readOnly: busy,
-          onPick: (k) async {
-            await sourceNotifier.selectVideo(k);
-          },
-          // "Video diambil oleh": the phone by default, the box by the admin's choice (a browser has no choice)
-          onPath: ipad ? null : (path) => unawaited(sourceNotifier.setVideoPath(path)),
-          onOpenCamera: canSettings ? () => GoRouter.of(context).go(AppRoutes.liveSettingsFor('liveCamera')) : null,
+      if (source.sourcesUi)
+        // a box with saved sources (2026.12.1): "Gambar utama" is the phone or one of them (mockups 3A and 3B)
+        FoldSection(
+          sectionKey: 'video',
+          icon: Icons.videocam_rounded,
+          groupLabel: liveSourceVideoTitle(lang),
+          title: picMain(lang),
+          summary: DotSummary(
+            mainSummaryTone(source),
+            source.mainSource == null
+                ? picPhoneOrIpad(lang, ipad: ipad)
+                : mainSummaryText(lang, source),
+          ),
+          open: _open['video'] ?? false,
+          onToggle: () => _toggle('video'),
+          child: MainPicturePicker(
+            source: source,
+            ipad: ipad,
+            readOnly: busy,
+            onPick: (r) => unawaited(sourceNotifier.selectMain(r)),
+            // "Tambah sumber" is behind the gear (S4): this list only chooses
+            onPath: ipad
+                ? null
+                : (path) => unawaited(sourceNotifier.setVideoPath(path)),
+          ),
+        )
+      else
+        FoldSection(
+          sectionKey: 'video',
+          icon: Icons.videocam_rounded,
+          title: liveSourceVideoTitle(lang),
+          summary: DotSummary(videoTone, videoSummaryText),
+          open: _open['video'] ?? false,
+          onToggle: () => _toggle('video'),
+          child: VideoSourceBody(
+            source: source,
+            ipad: ipad,
+            readOnly: busy,
+            onPick: (k) async {
+              await sourceNotifier.selectVideo(k);
+            },
+            // "Video diambil oleh": the phone by default, the box by the admin's choice (a browser has no choice)
+            onPath: ipad
+                ? null
+                : (path) => unawaited(sourceNotifier.setVideoPath(path)),
+            onOpenCamera: canSettings
+                ? () =>
+                      GoRouter.of(context)
+                          .go(AppRoutes.liveSettingsFor('liveCamera'))
+                : null,
+          ),
         ),
-      ),
+      // two pictures (Task 15b, mockups 3C, 3D, 5A): the small picture row for a box that reports `videoPip`; a box with
+      // saved sources and without it shows the one grey row and its note
+      if (source.sourcesUi && pipOk)
+        FoldSection(
+          sectionKey: 'small',
+          icon: Icons.picture_in_picture_alt_rounded,
+          title: picSmall(lang),
+          summary: smallSummary(lang, source, ipad: ipad),
+          open: _open['small'] ?? false,
+          onToggle: () => _toggle('small'),
+          child: SmallPicturePicker(
+            source: source,
+            ipad: ipad,
+            readOnly: busy,
+            onPick: sourceNotifier.selectSmall,
+            onCorner: sourceNotifier.selectCorner,
+            phoneAllowed:
+                ref.watch(livePublisherProvider) is LivePictureTrackControl,
+          ),
+        )
+      else if (source.sourcesUi)
+        SmallPictureUnavailable(reason: pipReason),
       FoldSection(
         sectionKey: 'audio',
         icon: Icons.volume_up_rounded,
@@ -2424,46 +3211,14 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
         ),
         open: _isOpen('audio'),
         onToggle: () => _toggle('audio'),
-        child: micTest == null
-            ? audioBody()
-            : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [micTest, audioBody()]),
+        child: audioBody(),
       ),
-      FoldSection(
-        sectionKey: 'out',
-        icon: Icons.tv_rounded,
-        title: liveSectionOutputs(lang),
-        summary: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              liveSectionOutputsSummary(
-                lang,
-                screen: kioskFeature && kioskOn,
-                youtube: youtubeNow,
-                recording: recordingOn,
-                ipad: ipad,
-              ),
-              key: const ValueKey('live-out-summary'),
-            ),
-          ],
-        ),
-        open: _isOpen('out'),
-        onToggle: () => _toggle('out'),
-        child: Column(
-          children: [
-            for (var i = 0; i < outputRows.length; i++) ...[
-              if (i > 0) const Divider(height: 1, indent: 20, endIndent: 20),
-              outputRows[i],
-            ],
-          ],
-        ),
-      ),
-      ?settingsCard,
       Padding(
         padding: const EdgeInsetsDirectional.fromSTEB(6, 0, 6, 0),
         child: Text(
           liveSourcesRemembered(lang),
-          style: Theme.of(context).textTheme.bodySmall!.copyWith(color: SurauColors.muted),
+          style: Theme.of(context).textTheme.bodySmall!
+              .copyWith(color: SurauColors.muted),
         ),
       ),
     ];
@@ -2472,7 +3227,10 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
     final liveCamStatus = switch (_state.camera?.link) {
       CameraLink.lost => (liveCamLinkLost(lang), RowTone.off),
       CameraLink.connecting => (liveCamLinkReconnecting(lang), RowTone.warn),
-      _ => camBack ? (liveCamLinkBack(lang), RowTone.ok) : (liveCamLinkReceived(lang), RowTone.ok),
+      _ =>
+        camBack
+            ? (liveCamLinkBack(lang), RowTone.ok)
+            : (liveCamLinkReceived(lang), RowTone.ok),
     };
     final liveSources = (live || readOnly) && showMixer
         ? Card(
@@ -2483,21 +3241,35 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
                 if (!boxPulledLive) _CardHead(liveSourceVideoTitle(lang)),
                 if (view.external && !boxPulledLive)
                   Padding(
-                    padding: const EdgeInsetsDirectional.fromSTEB(20, 4, 16, 12),
+                    padding: const EdgeInsetsDirectional.fromSTEB(
+                      20,
+                      4,
+                      16,
+                      12,
+                    ),
                     child: Row(
                       children: [
-                        const Icon(Icons.videocam_rounded, color: SurauColors.teal),
+                        const Icon(
+                          Icons.videocam_rounded,
+                          color: SurauColors.teal,
+                        ),
                         const SizedBox(width: 14),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(camName, style: Theme.of(context).textTheme.titleSmall),
+                              Text(
+                                camName,
+                                style: Theme.of(context).textTheme.titleSmall,
+                              ),
                               Text(
                                 ipad || control
                                     ? liveCamPulledByBox(lang)
-                                    : (camLost ? liveCamLastPicture(lang) : (view.camera.spec ?? '')),
-                                style: Theme.of(context).textTheme.bodySmall!.copyWith(color: SurauColors.muted),
+                                    : (camLost
+                                          ? liveCamLastPicture(lang)
+                                          : (view.camera.spec ?? '')),
+                                style: Theme.of(context).textTheme.bodySmall!
+                                    .copyWith(color: SurauColors.muted),
                               ),
                             ],
                           ),
@@ -2506,7 +3278,8 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
                         const SizedBox(width: 6),
                         Text(
                           ipad ? liveCamLinkReceived(lang) : liveCamStatus.$1,
-                          style: Theme.of(context).textTheme.labelMedium!.copyWith(color: _toneInkOf(liveCamStatus.$2)),
+                          style: Theme.of(context).textTheme.labelMedium!
+                              .copyWith(color: _toneInkOf(liveCamStatus.$2)),
                         ),
                       ],
                     ),
@@ -2517,7 +3290,80 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
             ),
           )
         : null;
-    final canSwitch = live && (_publisher is LiveSourceControl || _publisher is WebPublisher);
+    // ---- the main picture during a live (2026.12.1, mockup 5B): its name, whether it arrives, and "Pilih" ----
+    final pic = box.sessionId != null ? box.picture : null;
+    // a live that STARTED box-pulled can change its main picture (the route refuses any other); another device's live only
+    // for a member who may stop it; a member who cannot list the saved sources has no sheet to open
+    final mayChangeMain =
+        source.sourcesUi &&
+        pic != null &&
+        canChoose &&
+        (!readOnly || mayStopOther) &&
+        (box.sessionStartedBoxPulled ?? box.boxPulled) &&
+        !box.stopping;
+    final phoneAllowedMain = !readOnly && !control;
+    // no live (and none being started): the next one begins fresh
+    if (box.sessionId == null && !_starting) _startedTwo = false;
+    if (pic != null && pic.canPip && pic.small != null) _startedTwo = true;
+    final Widget? mainCard = pic == null
+        ? null
+        : pic.canPip
+        // two pictures (mockup 4A): one card that arranges both; only a box that reports it is shown this
+        ? LivePictureCard(
+            pic: pic,
+            lostInMessage: box.hasStatusModel && box.smallLost,
+            ipad: _ipad,
+            mayChange: mayChangeMain,
+            showAddWarning: !_startedTwo,
+            onChooseMain: mayChangeMain
+                ? () => unawaited(
+                    _openMainSheet(
+                      pic.main.ref,
+                      otherDevice: readOnly,
+                      phoneAllowed: phoneAllowedMain,
+                      soundFollows: false,
+                      smallRef: pic.small?.ref,
+                    ),
+                  )
+                : null,
+            onChooseSmall: mayChangeMain
+                ? () => unawaited(
+                    _openSmallSheet(
+                      pic.main.ref,
+                      pic.small?.ref,
+                      phoneAllowed:
+                          phoneAllowedMain &&
+                          ref.read(livePublisherProvider)
+                              is LivePictureTrackControl,
+                    ),
+                  )
+                : null,
+            onChange: ref.read(liveBoxProvider.notifier).changePicture,
+          )
+        : MainPictureCard(
+            name: pic.main.ref == phoneRef
+                ? picPhoneOrIpad(lang, ipad: ipad)
+                : pic.main.name,
+            lost: pic.main.lost,
+            phone: pic.main.ref == phoneRef,
+            onChoose: mayChangeMain
+                ? () => unawaited(
+                    _openMainSheet(
+                      pic.main.ref,
+                      otherDevice: readOnly,
+                      // this phone only controls a live the box pulls: it sends no picture of its own
+                      phoneAllowed: !readOnly && !control,
+                      soundFollows:
+                          soundOnAir(view, info) == idCamera &&
+                          pic.small == null,
+                    ),
+                  )
+                : null,
+          );
+    final canSwitch =
+        live &&
+        (_publisher is LiveSourceControl || _publisher is WebPublisher) &&
+        !mayChangeMain;
     final switchRow = canSwitch
         ? Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2525,14 +3371,20 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
               if (source.external)
                 OutlinedButton.icon(
                   key: const ValueKey('live-switch-phone'),
-                  onPressed: () => sourceNotifier.selectVideo(VideoSourceKind.phone),
+                  onPressed: () =>
+                      sourceNotifier.selectVideo(VideoSourceKind.phone),
                   icon: const Icon(Icons.smartphone_rounded),
-                  label: Text(ipad ? liveSwitchToIpad(lang) : liveSwitchToPhone(lang)),
+                  label: Text(
+                    ipad ? liveSwitchToIpad(lang) : liveSwitchToPhone(lang),
+                  ),
                 ),
-              if (!source.external && source.startedExternal && source.camera.offered)
+              if (!source.external &&
+                  source.startedExternal &&
+                  source.camera.offered)
                 OutlinedButton.icon(
                   key: const ValueKey('live-switch-external'),
-                  onPressed: () => sourceNotifier.selectVideo(VideoSourceKind.external),
+                  onPressed: () =>
+                      sourceNotifier.selectVideo(VideoSourceKind.external),
                   icon: const Icon(Icons.videocam_rounded),
                   label: Text(liveSwitchToExternal(lang)),
                 ),
@@ -2542,7 +3394,8 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
                   child: Text(
                     liveSwitchToPhoneHint(lang),
                     textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodySmall!.copyWith(color: SurauColors.muted),
+                    style: Theme.of(context).textTheme.bodySmall!
+                        .copyWith(color: SurauColors.muted),
                   ),
                 ),
             ],
@@ -2551,27 +3404,45 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
 
     // ---- the action area ----
     final starterName = other?.starter ?? '';
+    Widget stopOther(OtherLive o) => FilledButton.icon(
+      key: const ValueKey('live-stop-other'),
+      style: FilledButton.styleFrom(
+        minimumSize: const Size.fromHeight(60),
+        backgroundColor: LiveColors.onAir,
+        foregroundColor: Colors.white,
+      ),
+      onPressed: box.stopping ? null : () => _confirmStopOther(o),
+      icon: const Icon(Icons.stop_rounded, size: 28),
+      label: Text(s.liveStop),
+    );
     final Widget action = readOnly && startedPulledLive && mayStopOther
         // K1: any holder of live control may stop a live the box pulls; the sheet names who started it (U6)
-        ? FilledButton.icon(
-            key: const ValueKey('live-stop-other'),
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(60),
-              backgroundColor: LiveColors.onAir,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: box.stopping ? null : () => _confirmStopOther(other),
-            icon: const Icon(Icons.stop_rounded, size: 28),
-            label: Text(s.liveStop),
-          )
+        ? (destinations == null
+              ? stopOther(other)
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    destinations,
+                    const SizedBox(height: 10),
+                    stopOther(other),
+                  ],
+                ))
         : readOnly
         ? Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              // what the other admin's live sends, as the buttons of an own live show it (finding 15)
+              if (destinations != null) ...[
+                destinations,
+                const SizedBox(height: 10),
+              ],
               FilledButton.icon(
                 key: const ValueKey('live-stop-disabled'),
-                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(60)),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(60),
+                ),
                 onPressed: null,
                 icon: const Icon(Icons.stop_rounded, size: 28),
                 label: Text(s.liveStop),
@@ -2580,7 +3451,8 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
               Text(
                 liveOnlyStarterStops(lang, starterName),
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodySmall!.copyWith(color: SurauColors.muted),
+                style: Theme.of(context).textTheme.bodySmall!
+                    .copyWith(color: SurauColors.muted),
               ),
               if (canEmergency) ...[
                 const SizedBox(height: 10),
@@ -2612,7 +3484,8 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
                           dest!.pickNote!,
                           key: const ValueKey('live-dest-pick-one'),
                           textAlign: TextAlign.center,
-                          style: Theme.of(context).textTheme.bodySmall!.copyWith(color: LiveColors.waitingInk),
+                          style: Theme.of(context).textTheme.bodySmall!
+                              .copyWith(color: LiveColors.waitingInk),
                         ),
                       ),
                     const SizedBox(height: 10),
@@ -2635,8 +3508,19 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
               picture: ownPicture,
               state: shown,
               legs: [
-                if (kioskFeature) FoldedLeg('kiosk', s.liveKiosk, kioskTone),
-                if (youtubeFeature) FoldedLeg('youtube', s.liveYoutube, ytTone),
+                // before a live nothing is sent yet: the lights stay grey
+                if (kioskFeature)
+                  FoldedLeg(
+                    'kiosk',
+                    s.liveKiosk,
+                    live || readOnly ? _foldedTone(kioskState) : LightTone.idle,
+                  ),
+                if (youtubeFeature)
+                  FoldedLeg(
+                    'youtube',
+                    s.liveYoutube,
+                    live || readOnly ? _foldedTone(ytState) : LightTone.idle,
+                  ),
                 if (recordingOn)
                   FoldedLeg(
                     'recording',
@@ -2668,29 +3552,31 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
           w,
           SizedBox(height: gap),
           // the control row sits right under "Sumber video"
-          if (i == 0 && cameraControlRow != null) ...[cameraControlRow, SizedBox(height: gap)],
+          if (i == 0 && cameraControlRow != null) ...[
+            cameraControlRow,
+            SizedBox(height: gap),
+          ],
         ],
       ] else ...[
+        ?mainCard,
+        if (mainCard != null) SizedBox(height: gap),
         ?liveSources,
         if (liveSources != null) SizedBox(height: gap),
         if (switchRow != null) ...[switchRow, SizedBox(height: gap)],
-        if (cameraControlRow != null) ...[cameraControlRow, SizedBox(height: gap)],
-        if (!boxPulledLive) outputs,
-        if (noticeInput != null || boxNotice != null) ...[
+        // the destinations are the three buttons above Berhenti, the notice is shared from its banner (findings 1, 7)
+        if (cameraControlRow != null) ...[
+          cameraControlRow,
           SizedBox(height: gap),
-          OutlinedButton.icon(
-            key: const ValueKey('live-notice-share'),
-            onPressed: () => _openNotice(noticeInput),
-            icon: const Icon(Icons.share_rounded),
-            label: Text(s.liveNoticeShare),
-          ),
         ],
-        if (settingsCard != null) ...[SizedBox(height: gap), settingsCard],
       ],
     ];
 
     return ShellPage(
       title: s.liveTitle,
+      // the gear (B3-G): the live settings, for a holder of `live:settings`, beside the status icons
+      actions: [
+        if (canSettings) _SetupGear(onTap: () => unawaited(_openSetup())),
+      ],
       body: LayoutBuilder(
         builder: (context, c) {
           final wide = c.maxWidth >= 840;
@@ -2700,11 +3586,19 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
               children: [
                 Expanded(
                   child: ListView(
-                    padding: const EdgeInsetsDirectional.fromSTEB(28, 20, 24, 32),
+                    padding: const EdgeInsetsDirectional.fromSTEB(
+                      28,
+                      20,
+                      24,
+                      32,
+                    ),
                     children: [
                       ...notices.expand((n) => [n, const SizedBox(height: 16)]),
                       ...monitor,
-                      if (pullNote != null) ...[const SizedBox(height: 16), pullNote],
+                      if (pullNote != null) ...[
+                        const SizedBox(height: 16),
+                        pullNote,
+                      ],
                     ],
                   ),
                 ),
@@ -2712,13 +3606,20 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
                   width: 380,
                   decoration: const BoxDecoration(
                     color: SurauColors.paperDeep,
-                    border: BorderDirectional(start: BorderSide(color: SurauColors.line)),
+                    border: BorderDirectional(
+                      start: BorderSide(color: SurauColors.line),
+                    ),
                   ),
                   child: Column(
                     children: [
                       Expanded(
                         child: ListView(
-                          padding: const EdgeInsetsDirectional.fromSTEB(20, 20, 20, 20),
+                          padding: const EdgeInsetsDirectional.fromSTEB(
+                            20,
+                            20,
+                            20,
+                            20,
+                          ),
                           children: controls(16),
                         ),
                       ),
@@ -2734,11 +3635,19 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
               Expanded(
                 child: ContentColumn(
                   child: ListView(
-                    padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 16, 24),
+                    padding: const EdgeInsetsDirectional.fromSTEB(
+                      16,
+                      16,
+                      16,
+                      24,
+                    ),
                     children: [
                       ...notices.expand((n) => [n, const SizedBox(height: 12)]),
                       ...monitor,
-                      if (pullNote != null) ...[const SizedBox(height: 14), pullNote],
+                      if (pullNote != null) ...[
+                        const SizedBox(height: 14),
+                        pullNote,
+                      ],
                       const SizedBox(height: 14),
                       ...controls(14),
                     ],
@@ -2755,8 +3664,9 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
 }
 
 /// "sejak 9:05 PTG": when the camera was taken, in the phone's own time; empty words when the box did not say.
-String _sinceText(BuildContext context, DateTime? since) =>
-    since == null ? '' : TimeOfDay.fromDateTime(since.toLocal()).format(context);
+String _sinceText(BuildContext context, DateTime? since) => since == null
+    ? ''
+    : TimeOfDay.fromDateTime(since.toLocal()).format(context);
 
 Color _toneInkOf(RowTone t) => switch (t) {
   RowTone.ok => LiveColors.healthyInk,
@@ -2767,23 +3677,40 @@ Color _toneInkOf(RowTone t) => switch (t) {
 
 /// How a destination pill reads at a glance: its colour and the small badge on its icon.
 enum _DestState {
-  /// Chosen and usable: green with a check.
+  /// Chosen and usable (during a live: it works): green with a check.
   on,
 
   /// Not chosen: grey with a dash.
   off,
 
-  /// YouTube not connected (or its access withdrawn): amber with "!", Sambung is in the sheet.
+  /// Before a live, YouTube not connected (or its access withdrawn): amber with "!", Sambung is in the sheet. During a
+  /// live, the destination has a problem (its leg is down or retrying, the recording stopped by itself).
   warn,
 
   /// YouTube cannot be checked now: grey with "?".
   unknown,
 }
 
+/// A destination of a running live: off when it is not one, "!" while its leg is down or retrying, else on (a leg
+/// still connecting is not a problem yet).
+_DestState _legState(bool on, OutputState? leg) => !on
+    ? _DestState.off
+    : (leg?.phase == OutputPhase.down || leg?.phase == OutputPhase.retrying)
+    ? _DestState.warn
+    : _DestState.on;
+
+/// The light of a destination in the folded view, from the same state as its button.
+LightTone _foldedTone(_DestState state) => switch (state) {
+  _DestState.on => LightTone.healthy,
+  _DestState.warn => LightTone.waiting,
+  _DestState.off || _DestState.unknown => LightTone.idle,
+};
+
 /// Everything the strip and its sheet show (a record: equal values publish no change to an open sheet).
 typedef _Dest = ({
   bool kiosk,
   bool kioskOn,
+  _DestState kioskState,
   bool kioskEnabled,
   String? kioskNote,
   bool live,
@@ -2799,6 +3726,7 @@ typedef _Dest = ({
   bool saving,
   bool unconfirmed,
   bool recordingOn,
+  _DestState recordingState,
   String recordingLabel,
   String? recordingWhy,
   String? note,
@@ -2819,7 +3747,8 @@ class _DestStrip extends StatelessWidget {
     final hint = s.liveDestTapHint;
     // The note (not connected, cannot check, or off by choice: screen only) is said in the pill's label too.
     final ytSpoken = switch (dest.youtubeState) {
-      _DestState.warn || _DestState.unknown || _DestState.off when dest.note != null =>
+      _DestState.warn || _DestState.unknown || _DestState.off
+          when dest.note != null =>
         '${_noStop(dest.youtubeLabel)}. ${dest.note}',
       _ => dest.youtubeLabel,
     };
@@ -2831,7 +3760,7 @@ class _DestStrip extends StatelessWidget {
           label: s.liveDestShortKiosk,
           spoken: dest.kioskOn ? s.liveKiosk : s.liveDestKioskLabelOff,
           hint: hint,
-          state: dest.kioskOn ? _DestState.on : _DestState.off,
+          state: dest.kioskState,
           onTap: onOpen,
         ),
       if (dest.youtube)
@@ -2851,7 +3780,7 @@ class _DestStrip extends StatelessWidget {
         label: s.liveDestShortRecording,
         spoken: dest.recordingLabel,
         hint: hint,
-        state: dest.recordingOn ? _DestState.on : _DestState.off,
+        state: dest.recordingState,
         onTap: onOpen,
       ),
     ];
@@ -2867,7 +3796,8 @@ class _DestStrip extends StatelessWidget {
   }
 }
 
-String _noStop(String text) => text.endsWith('.') ? text.substring(0, text.length - 1) : text;
+String _noStop(String text) =>
+    text.endsWith('.') ? text.substring(0, text.length - 1) : text;
 
 class _DestPill extends StatelessWidget {
   const _DestPill({
@@ -2894,9 +3824,21 @@ class _DestPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (ink, border, fill) = switch (state) {
-      _DestState.on => (LiveColors.healthyInk, LiveColors.healthyInk, LiveColors.healthyInk.withValues(alpha: 0.10)),
-      _DestState.warn => (LiveColors.waitingInk, LiveColors.waiting, LiveColors.waitingSoft),
-      _DestState.off || _DestState.unknown => (SurauColors.muted, SurauColors.line, Colors.transparent),
+      _DestState.on => (
+        LiveColors.healthyInk,
+        LiveColors.healthyInk,
+        LiveColors.healthyInk.withValues(alpha: 0.10),
+      ),
+      _DestState.warn => (
+        LiveColors.waitingInk,
+        LiveColors.waiting,
+        LiveColors.waitingSoft,
+      ),
+      _DestState.off || _DestState.unknown => (
+        SurauColors.muted,
+        SurauColors.line,
+        Colors.transparent,
+      ),
     };
     const radius = BorderRadius.all(Radius.circular(14));
     return Semantics(
@@ -2907,7 +3849,10 @@ class _DestPill extends StatelessWidget {
       excludeSemantics: true,
       child: Material(
         color: fill,
-        shape: RoundedRectangleBorder(borderRadius: radius, side: BorderSide(color: border)),
+        shape: RoundedRectangleBorder(
+          borderRadius: radius,
+          side: BorderSide(color: border),
+        ),
         child: InkWell(
           borderRadius: radius,
           onTap: onTap,
@@ -2918,7 +3863,12 @@ class _DestPill extends StatelessWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  _BadgedIcon(icon: icon, color: ink, state: state, saving: saving),
+                  _BadgedIcon(
+                    icon: icon,
+                    color: ink,
+                    state: state,
+                    saving: saving,
+                  ),
                   const SizedBox(width: 8),
                   Flexible(
                     child: Text(
@@ -2926,7 +3876,8 @@ class _DestPill extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       softWrap: false,
-                      style: Theme.of(context).textTheme.labelMedium!.copyWith(color: ink),
+                      style: Theme.of(context).textTheme.labelMedium!
+                          .copyWith(color: ink),
                     ),
                   ),
                 ],
@@ -2941,7 +3892,12 @@ class _DestPill extends StatelessWidget {
 
 /// A 22 px icon with the 16 px status badge on its top end corner.
 class _BadgedIcon extends StatelessWidget {
-  const _BadgedIcon({required this.icon, required this.color, required this.state, this.saving = false});
+  const _BadgedIcon({
+    required this.icon,
+    required this.color,
+    required this.state,
+    this.saving = false,
+  });
 
   final IconData icon;
   final Color color;
@@ -2955,12 +3911,33 @@ class _BadgedIcon extends StatelessWidget {
       _DestState.warn => LiveColors.waiting,
       _DestState.off || _DestState.unknown => SurauColors.outline,
     };
-    const mark = TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800, height: 1);
+    const mark = TextStyle(
+      color: Colors.white,
+      fontSize: 10,
+      fontWeight: FontWeight.w800,
+      height: 1,
+    );
     final Widget glyph = switch (state) {
-      _DestState.on => const Icon(Icons.check_rounded, size: 11, color: Colors.white),
-      _DestState.off => const Icon(Icons.remove_rounded, size: 11, color: Colors.white),
-      _DestState.warn => const Text('!', style: mark, textScaler: TextScaler.noScaling),
-      _DestState.unknown => const Text('?', style: mark, textScaler: TextScaler.noScaling),
+      _DestState.on => const Icon(
+        Icons.check_rounded,
+        size: 11,
+        color: Colors.white,
+      ),
+      _DestState.off => const Icon(
+        Icons.remove_rounded,
+        size: 11,
+        color: Colors.white,
+      ),
+      _DestState.warn => const Text(
+        '!',
+        style: mark,
+        textScaler: TextScaler.noScaling,
+      ),
+      _DestState.unknown => const Text(
+        '?',
+        style: mark,
+        textScaler: TextScaler.noScaling,
+      ),
     };
     return SizedBox(
       width: 22,
@@ -2978,8 +3955,14 @@ class _BadgedIcon extends StatelessWidget {
                     width: 16,
                     height: 16,
                     padding: const EdgeInsets.all(2),
-                    decoration: const BoxDecoration(color: SurauColors.card, shape: BoxShape.circle),
-                    child: CircularProgressIndicator(strokeWidth: 2, color: color),
+                    decoration: const BoxDecoration(
+                      color: SurauColors.card,
+                      shape: BoxShape.circle,
+                    ),
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: color,
+                    ),
                   )
                 : Container(
                     key: ValueKey('live-dest-badge-${state.name}'),
@@ -3022,7 +4005,9 @@ class _DestSheet extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final note = dest.note;
     final warnNote = note != null && dest.connectLabel != null;
-    final noteInk = dest.noteIsSkip || warnNote ? LiveColors.waitingInk : SurauColors.muted;
+    final noteInk = dest.noteIsSkip || warnNote
+        ? LiveColors.waitingInk
+        : SurauColors.muted;
     final blocks = <Widget>[
       if (dest.kiosk)
         Column(
@@ -3032,7 +4017,12 @@ class _DestSheet extends StatelessWidget {
               child: _DestSheetRow(
                 icon: Icons.desktop_windows_outlined,
                 title: s.liveKiosk,
-                subtitle: dest.kioskOn ? s.liveKioskHint : s.liveDestKioskOffSub,
+                subtitle: dest.kioskOn
+                    ? s.liveKioskHint
+                    : s.liveDestKioskOffSub,
+                onTap: dest.kioskEnabled && onKiosk != null
+                    ? () => onKiosk!(!dest.kioskOn)
+                    : null,
                 trailing: SizedBox(
                   width: 60,
                   height: 48,
@@ -3048,7 +4038,10 @@ class _DestSheet extends StatelessWidget {
             ),
             if (dest.kioskNote != null)
               Padding(
-                padding: const EdgeInsetsDirectional.only(start: 58, bottom: 10),
+                padding: const EdgeInsetsDirectional.only(
+                  start: 58,
+                  bottom: 10,
+                ),
                 child: Text(
                   dest.kioskNote!,
                   key: const ValueKey('live-dest-kiosk-note'),
@@ -3074,6 +4067,7 @@ class _DestSheet extends StatelessWidget {
               child: _DestSheetRow(
                 icon: Icons.smart_display_rounded,
                 title: dest.youtubeLabel,
+                onTap: onYoutube == null ? null : () => onYoutube!(!dest.youtubeOn),
                 trailing: SizedBox(
                   width: 60,
                   height: 48,
@@ -3089,7 +4083,10 @@ class _DestSheet extends StatelessWidget {
             ),
             if (note != null)
               Padding(
-                padding: const EdgeInsetsDirectional.only(start: 58, bottom: 10),
+                padding: const EdgeInsetsDirectional.only(
+                  start: 58,
+                  bottom: 10,
+                ),
                 child: Container(
                   decoration: warnNote
                       ? const BoxDecoration(
@@ -3097,25 +4094,37 @@ class _DestSheet extends StatelessWidget {
                           borderRadius: BorderRadius.all(Radius.circular(12)),
                         )
                       : null,
-                  padding: warnNote ? const EdgeInsetsDirectional.only(start: 10, end: 4) : EdgeInsets.zero,
+                  padding: warnNote
+                      ? const EdgeInsetsDirectional.only(start: 10, end: 4)
+                      : EdgeInsets.zero,
                   constraints: BoxConstraints(minHeight: warnNote ? 48 : 0),
                   child: Row(
                     children: [
                       if (warnNote) ...[
-                        const Icon(Icons.warning_amber_rounded, size: 20, color: LiveColors.waitingInk),
+                        const Icon(
+                          Icons.warning_amber_rounded,
+                          size: 20,
+                          color: LiveColors.waitingInk,
+                        ),
                         const SizedBox(width: 8),
                       ],
                       Expanded(
                         child: Text(
                           note,
-                          key: ValueKey(dest.noteIsSkip ? 'live-dest-skip' : 'live-dest-none'),
+                          key: ValueKey(
+                            dest.noteIsSkip
+                                ? 'live-dest-skip'
+                                : 'live-dest-none',
+                          ),
                           style: text.bodySmall!.copyWith(color: noteInk),
                         ),
                       ),
                       if (dest.connectLabel != null)
                         TextButton(
                           key: const ValueKey('live-dest-connect'),
-                          style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size(48, 48),
+                          ),
                           onPressed: onConnect,
                           child: Text(dest.connectLabel!),
                         ),
@@ -3125,11 +4134,22 @@ class _DestSheet extends StatelessWidget {
               ),
             if (dest.saving || dest.unconfirmed)
               Padding(
-                padding: const EdgeInsetsDirectional.only(start: 58, bottom: 10),
+                padding: const EdgeInsetsDirectional.only(
+                  start: 58,
+                  bottom: 10,
+                ),
                 child: Text(
                   dest.saving ? s.liveDestSaving : s.liveDestUnconfirmed,
-                  key: ValueKey(dest.saving ? 'live-dest-saving-line' : 'live-dest-unconfirmed'),
-                  style: text.bodySmall!.copyWith(color: dest.saving ? SurauColors.muted : LiveColors.waitingInk),
+                  key: ValueKey(
+                    dest.saving
+                        ? 'live-dest-saving-line'
+                        : 'live-dest-unconfirmed',
+                  ),
+                  style: text.bodySmall!.copyWith(
+                    color: dest.saving
+                        ? SurauColors.muted
+                        : LiveColors.waitingInk,
+                  ),
                 ),
               ),
             // The memory is this box's own: each MAXCOM Kiosk Box has its own YouTube channel (operator decision).
@@ -3151,7 +4171,12 @@ class _DestSheet extends StatelessWidget {
               icon: Icons.radio_button_checked_rounded,
               title: dest.recordingLabel,
               // not offered with the box pulling the camera, and the sheet says why
-              subtitle: dest.recordingWhy ?? (dest.recordingOn ? s.liveRecordingWithLive : null),
+              subtitle:
+                  dest.recordingWhy ??
+                  (dest.recordingOn ? s.liveRecordingWithLive : null),
+              onTap: dest.recordingEnabled && onRecording != null
+                  ? () => onRecording!(!dest.recordingOn)
+                  : null,
               trailing: SizedBox(
                 width: 60,
                 height: 48,
@@ -3199,12 +4224,19 @@ class _DestSheet extends StatelessWidget {
             ),
             Padding(
               padding: const EdgeInsets.only(bottom: 4),
-              child: Semantics(header: true, child: Text(s.liveDestSheetTitle, style: text.titleMedium)),
+              child: Semantics(
+                header: true,
+                child: Text(s.liveDestSheetTitle, style: text.titleMedium),
+              ),
             ),
             for (var i = 0; i < blocks.length; i++)
               DecoratedBox(
                 decoration: BoxDecoration(
-                  border: i < blocks.length - 1 ? const Border(bottom: BorderSide(color: SurauColors.line)) : null,
+                  border: i < blocks.length - 1
+                      ? const Border(
+                          bottom: BorderSide(color: SurauColors.line),
+                        )
+                      : null,
                 ),
                 child: blocks[i],
               ),
@@ -3224,7 +4256,9 @@ class _DestSheet extends StatelessWidget {
                 minimumSize: const Size.fromHeight(48),
                 foregroundColor: SurauColors.teal,
                 side: const BorderSide(color: SurauColors.teal),
-                shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
+                shape: const RoundedRectangleBorder(
+                  borderRadius: BorderRadius.all(Radius.circular(14)),
+                ),
               ),
               onPressed: () => Navigator.of(context).pop(),
               child: Text(s.actionClose),
@@ -3237,7 +4271,12 @@ class _DestSheet extends StatelessWidget {
 }
 
 /// The hosts "Lihat di YouTube" may open.
-const _watchHosts = {'youtube.com', 'www.youtube.com', 'm.youtube.com', 'youtu.be'};
+const _watchHosts = {
+  'youtube.com',
+  'www.youtube.com',
+  'm.youtube.com',
+  'youtu.be',
+};
 
 /// The box's watch link as a link that may be opened: a secure address on YouTube's own hosts, nothing else (the link
 /// comes from the box's word and is never trusted to be a web page).
@@ -3252,22 +4291,38 @@ Uri? watchUri(String? url) {
 /// The one line above the controls of a running live: where it goes now. Skrin off is said, not hidden.
 ///
 /// Null when the screen and YouTube are both off and this device cannot record: "recording only" would be wrong.
-String? _liveSummary(S s, {required bool kiosk, required bool youtube, required bool recording}) => kiosk
+String? _liveSummary(
+  S s, {
+  required bool kiosk,
+  required bool youtube,
+  required bool recording,
+}) => kiosk
     ? (youtube ? s.liveDestLive2 : s.liveDestLive1)
     : (youtube ? s.liveDestLiveYt : (recording ? s.liveDestLiveRec : null));
 
 class _DestSheetRow extends StatelessWidget {
-  const _DestSheetRow({required this.icon, required this.title, this.subtitle, required this.trailing});
+  const _DestSheetRow({
+    required this.icon,
+    required this.title,
+    this.subtitle,
+    required this.trailing,
+    this.onTap,
+  });
 
   final IconData icon;
   final String title;
   final String? subtitle;
   final Widget trailing;
 
+  /// A tap anywhere on the row (null when the row is off limits): the same as a tap on its switch.
+  final VoidCallback? onTap;
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    return ConstrainedBox(
+    return InkWell(
+      onTap: onTap,
+      child: ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 64),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
@@ -3289,7 +4344,11 @@ class _DestSheetRow extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(title, style: text.titleSmall),
-                  if (subtitle != null) Text(subtitle!, style: text.bodySmall!.copyWith(color: SurauColors.muted)),
+                  if (subtitle != null)
+                    Text(
+                      subtitle!,
+                      style: text.bodySmall!.copyWith(color: SurauColors.muted),
+                    ),
                 ],
               ),
             ),
@@ -3298,6 +4357,7 @@ class _DestSheetRow extends StatelessWidget {
           ],
         ),
       ),
+    ),
     );
   }
 }
@@ -3316,7 +4376,6 @@ class _DestTick extends StatelessWidget {
   );
 }
 
-
 class _CardHead extends StatelessWidget {
   const _CardHead(this.title);
 
@@ -3327,69 +4386,46 @@ class _CardHead extends StatelessWidget {
     padding: const EdgeInsetsDirectional.fromSTEB(20, 14, 16, 6),
     child: Text(
       title,
-      style: Theme.of(context).textTheme.labelLarge!.copyWith(color: SurauColors.muted),
+      style: Theme.of(context).textTheme.labelLarge!
+          .copyWith(color: SurauColors.muted),
     ),
   );
 }
 
-/// "Tetapan siaran": where the holder of `live:settings` changes the camera, the screen, YouTube and the recording.
-class _SettingsLinks extends StatelessWidget {
-  const _SettingsLinks({required this.cameraOn, required this.cameraName, this.account, this.leading});
+/// The gear in the header: drawn as the status icons beside it (40 dp, rounded, the same faint fill on the dark bar).
+class _SetupGear extends StatelessWidget {
+  const _SetupGear({required this.onTap});
 
-  /// The first item of the block (the card "Paparkan siaran langsung").
-  final Widget? leading;
-
-  final bool cameraOn;
-  final String cameraName;
-
-  /// The YouTube account entry, last (null while a live runs or YouTube is not used).
-  final Widget? account;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final lang = appLangOf(context);
-    final text = Theme.of(context).textTheme;
-    Widget row(String key, IconData icon, String title, Widget sub) => InkWell(
-      key: ValueKey('live-settings-$key'),
-      onTap: () => GoRouter.of(context).go(AppRoutes.liveSettingsFor(key)),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 64),
-        child: Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(20, 10, 12, 10),
-          child: Row(
-            children: [
-              Icon(icon, color: SurauColors.teal),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: text.titleSmall),
-                    DefaultTextStyle(style: text.bodySmall!.copyWith(color: SurauColors.muted), child: sub),
-                  ],
-                ),
+    final label = liveSectionSettings(appLangOf(context));
+    return Tooltip(
+      key: const ValueKey('live-setup-gear'),
+      message: label,
+      child: Semantics(
+        button: true,
+        label: label,
+        excludeSemantics: true,
+        child: Material(
+          color: Colors.white.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(12),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: const SizedBox(
+              width: LinkButton.size,
+              height: LinkButton.size,
+              child: Icon(
+                Icons.settings_rounded,
+                size: 22,
+                color: Colors.white,
               ),
-              const Icon(Icons.chevron_right_rounded, color: SurauColors.outline),
-            ],
+            ),
           ),
         ),
       ),
-    );
-
-    return Column(
-      children: [
-        ?leading,
-        row(
-          'liveCamera',
-          Icons.videocam_rounded,
-          liveSettingsCameraRow(lang),
-          DotSummary(cameraOn ? RowTone.ok : RowTone.idle, cameraOn ? '${liveSettingsCameraOn(lang)}, $cameraName' : liveSettingsCameraOff(lang)),
-        ),
-        row('liveOnKiosk', Icons.tv_rounded, liveSettingsKioskRow(lang), Text(liveSettingsKioskHint(lang))),
-        row('liveYoutube', Icons.smart_display_rounded, liveSettingsYoutubeRow(lang), Text(liveSettingsYoutubeHint(lang))),
-        row('recording', Icons.fiber_manual_record_rounded, liveSettingsRecordingRow(lang), Text(liveSettingsRecordingHint(lang))),
-        if (account != null) ...[const Divider(height: 1, indent: 20, endIndent: 20), account!],
-      ],
     );
   }
 }
@@ -3606,12 +4642,16 @@ class _KuliahSheet extends ConsumerWidget {
 
 /// "YouTube: tidak dapat disemak sekarang (kali terakhir: saluran)": the sign-in could not be read, which is not a sign-out.
 String youtubeUnknownText(S s, String? lastChannel) =>
-    (lastChannel == null || lastChannel.isEmpty) ? s.liveYoutubeUnknownNoLast : s.liveYoutubeUnknown(bidiIsolate(lastChannel));
+    (lastChannel == null || lastChannel.isEmpty)
+    ? s.liveYoutubeUnknownNoLast
+    : s.liveYoutubeUnknown(bidiIsolate(lastChannel));
 
 /// The same cause as [youtubeUnknownText] as a clause after "YouTube tidak dapat digunakan sekarang:", without the
 /// "YouTube:" prefix that the dialog's own first words already carry.
 String youtubeUnknownReason(S s, String? lastChannel) =>
-    (lastChannel == null || lastChannel.isEmpty) ? s.liveYoutubeWhyUnknownNoLast : s.liveYoutubeWhyUnknown(bidiIsolate(lastChannel));
+    (lastChannel == null || lastChannel.isEmpty)
+    ? s.liveYoutubeWhyUnknownNoLast
+    : s.liveYoutubeWhyUnknown(bidiIsolate(lastChannel));
 
 class YoutubeAccountCard extends ConsumerWidget {
   const YoutubeAccountCard({super.key, required this.box});
@@ -3631,17 +4671,23 @@ class YoutubeAccountCard extends ConsumerWidget {
       // Away from the surau (2026.11.13): the grant is held by the MAXCOM at the surau. The cloud shows the flag
       // it pushed; signing in, signing out and changing the channel are made on the surau Wi-Fi only.
       final flag = yt.signedIn
-          ? s.liveYoutubeConnectedSnack(bidiIsolate(yt.channel ?? s.liveYoutube))
+          ? s.liveYoutubeConnectedSnack(
+              bidiIsolate(yt.channel ?? s.liveYoutube),
+            )
           : yt.phase == YoutubeAccountPhase.unknown
           ? youtubeUnknownText(s, yt.channel)
-          : (yt.reason == YoutubeSignOutReason.revoked ? s.liveSignInRevoked : s.liveYoutubeNotConnected);
+          : (yt.reason == YoutubeSignOutReason.revoked
+                ? s.liveSignInRevoked
+                : s.liveYoutubeNotConnected);
       body = [
         Row(
           key: const ValueKey('live-youtube-flag'),
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Icon(
-              yt.signedIn ? Icons.check_circle_rounded : Icons.info_outline_rounded,
+              yt.signedIn
+                  ? Icons.check_circle_rounded
+                  : Icons.info_outline_rounded,
               color: yt.signedIn ? LiveColors.healthy : LiveColors.waitingInk,
               size: 22,
             ),
@@ -3651,7 +4697,11 @@ class YoutubeAccountCard extends ConsumerWidget {
                 flag,
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
-                style: text.titleSmall!.copyWith(color: yt.signedIn ? LiveColors.healthyInk : LiveColors.waitingInk),
+                style: text.titleSmall!.copyWith(
+                  color: yt.signedIn
+                      ? LiveColors.healthyInk
+                      : LiveColors.waitingInk,
+                ),
               ),
             ),
           ],
@@ -3670,7 +4720,9 @@ class YoutubeAccountCard extends ConsumerWidget {
             children: [
               const Icon(Icons.wifi_rounded, color: SurauColors.teal, size: 20),
               const SizedBox(width: 10),
-              Expanded(child: Text(s.liveYoutubeAtSurauOnly, style: text.bodyMedium)),
+              Expanded(
+                child: Text(s.liveYoutubeAtSurauOnly, style: text.bodyMedium),
+              ),
             ],
           ),
         ),
@@ -3691,7 +4743,9 @@ class YoutubeAccountCard extends ConsumerWidget {
                 Expanded(
                   child: Text(
                     s.liveYoutubeConnected,
-                    style: text.titleSmall!.copyWith(color: LiveColors.healthyInk),
+                    style: text.titleSmall!.copyWith(
+                      color: LiveColors.healthyInk,
+                    ),
                   ),
                 ),
               ],
@@ -3725,12 +4779,18 @@ class YoutubeAccountCard extends ConsumerWidget {
               key: const ValueKey('live-youtube-unknown'),
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.info_outline_rounded, color: LiveColors.waitingInk, size: 22),
+                const Icon(
+                  Icons.info_outline_rounded,
+                  color: LiveColors.waitingInk,
+                  size: 22,
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     youtubeUnknownText(s, yt.channel),
-                    style: text.titleSmall!.copyWith(color: LiveColors.waitingInk),
+                    style: text.titleSmall!.copyWith(
+                      color: LiveColors.waitingInk,
+                    ),
                   ),
                 ),
               ],
@@ -3767,7 +4827,9 @@ class YoutubeAccountCard extends ConsumerWidget {
                   Expanded(
                     child: Text(
                       why,
-                      style: text.bodyMedium!.copyWith(color: LiveColors.waitingInk),
+                      style: text.bodyMedium!.copyWith(
+                        color: LiveColors.waitingInk,
+                      ),
                     ),
                   ),
                 ],
@@ -3791,7 +4853,11 @@ class YoutubeAccountCard extends ConsumerWidget {
               ? [
                   Row(
                     children: [
-                      const Icon(Icons.hourglass_top_rounded, size: 18, color: SurauColors.muted),
+                      const Icon(
+                        Icons.hourglass_top_rounded,
+                        size: 18,
+                        color: SurauColors.muted,
+                      ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
@@ -3804,63 +4870,70 @@ class YoutubeAccountCard extends ConsumerWidget {
                   ),
                 ]
               : [
-            Text(s.liveSignInCode, style: text.bodyMedium),
-            const SizedBox(height: 14),
-            Container(
-              key: const ValueKey('live-signin-code'),
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 12),
-              decoration: BoxDecoration(
-                color: SurauColors.glass,
-                borderRadius: BorderRadius.circular(SurauTheme.radiusControl),
-                border: Border.all(color: SurauColors.goldHairline),
-              ),
-              alignment: Alignment.center,
-              child: yt.userCode == null
-                  ? const Icon(
-                      Icons.more_horiz_rounded,
-                      color: SurauColors.gold,
-                      size: 40,
-                    )
-                  : FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        yt.userCode!,
-                        maxLines: 1,
-                        style: text.displaySmall!.copyWith(
-                          color: SurauColors.gold,
-                          letterSpacing: 3,
+                  Text(s.liveSignInCode, style: text.bodyMedium),
+                  const SizedBox(height: 14),
+                  Container(
+                    key: const ValueKey('live-signin-code'),
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 18,
+                      horizontal: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: SurauColors.glass,
+                      borderRadius: BorderRadius.circular(
+                        SurauTheme.radiusControl,
+                      ),
+                      border: Border.all(color: SurauColors.goldHairline),
+                    ),
+                    alignment: Alignment.center,
+                    child: yt.userCode == null
+                        ? const Icon(
+                            Icons.more_horiz_rounded,
+                            color: SurauColors.gold,
+                            size: 40,
+                          )
+                        : FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              yt.userCode!,
+                              maxLines: 1,
+                              style: text.displaySmall!.copyWith(
+                                color: SurauColors.gold,
+                                letterSpacing: 3,
+                              ),
+                            ),
+                          ),
+                  ),
+                  const SizedBox(height: 14),
+                  FilledButton.icon(
+                    onPressed: () => open(Uri.parse(url)),
+                    icon: const Icon(Icons.open_in_new_rounded),
+                    label: Text(s.liveSignInOpenGoogle),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.hourglass_top_rounded,
+                        size: 18,
+                        color: SurauColors.muted,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          key: const ValueKey('live-signin-waiting'),
+                          yt.expiresAt == null
+                              ? s.liveSignInWaiting
+                              : s.liveSignInWaitingMin(
+                                  _minutesLeft(ref, yt.expiresAt!),
+                                ),
+                          style: text.bodySmall,
                         ),
                       ),
-                    ),
-            ),
-            const SizedBox(height: 14),
-            FilledButton.icon(
-              onPressed: () => open(Uri.parse(url)),
-              icon: const Icon(Icons.open_in_new_rounded),
-              label: Text(s.liveSignInOpenGoogle),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                const Icon(
-                  Icons.hourglass_top_rounded,
-                  size: 18,
-                  color: SurauColors.muted,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    key: const ValueKey('live-signin-waiting'),
-                    yt.expiresAt == null
-                        ? s.liveSignInWaiting
-                        : s.liveSignInWaitingMin(_minutesLeft(ref, yt.expiresAt!)),
-                    style: text.bodySmall,
+                    ],
                   ),
-                ),
-              ],
-            ),
-          ];
+                ];
       }
     }
 
@@ -3911,7 +4984,9 @@ class YoutubeAccountCard extends ConsumerWidget {
         key: const ValueKey('live-youtube-signout-confirm'),
         title: Text(s.liveSignOutConfirmTitle),
         // Y5: the sign-out withdraws the access at Google, so every other box on the same account is signed out too
-        content: Text('${s.liveSignOutConfirmBody}\n\n${s.liveYoutubeSignOutOtherBoxes}'),
+        content: Text(
+          '${s.liveSignOutConfirmBody}\n\n${s.liveYoutubeSignOutOtherBoxes}',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
@@ -3927,26 +5002,6 @@ class YoutubeAccountCard extends ConsumerWidget {
     );
     if (ok == true) await notifier.signOut();
   }
-}
-
-/// The collapsed "Tetapan siaran" line: the connected channel with a check mark, else the plain summary.
-Widget _settingsSummary(S s, AppLang lang, YoutubeAccount yt, bool cameraOn) {
-  if (!yt.signedIn) return Text(liveSectionSettingsSummary(lang, cameraOn));
-  final camera = liveSettingsCameraShort(lang, cameraOn);
-  return Row(
-    key: const ValueKey('live-settings-summary-connected'),
-    children: [
-      const Icon(Icons.check_circle_rounded, color: LiveColors.healthy, size: 16),
-      const SizedBox(width: 6),
-      Expanded(
-        child: Text(
-          s.liveSettingsSummaryConnected(yt.channel ?? s.liveYoutube, camera),
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-        ),
-      ),
-    ],
-  );
 }
 
 // ---- after the stop ----
@@ -4085,9 +5140,15 @@ class LiveSummarySheet extends StatelessWidget {
                   key: const ValueKey('live-rec-none-why'),
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(Icons.info_outline_rounded, size: 20, color: SurauColors.teal),
+                    const Icon(
+                      Icons.info_outline_rounded,
+                      size: 20,
+                      color: SurauColors.teal,
+                    ),
                     const SizedBox(width: 10),
-                    Expanded(child: Text(noRecordingWhy!, style: text.bodyMedium)),
+                    Expanded(
+                      child: Text(noRecordingWhy!, style: text.bodyMedium),
+                    ),
                   ],
                 ),
               for (final k in recordingNotes) ...[
@@ -4097,9 +5158,17 @@ class LiveSummarySheet extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Icon(
-                      const {'joinFailed', 'joinNeedsWifi', 'badPiece', 'joinedUntracked', 'noSpace'}.contains(k)
+                      const {
+                            'joinFailed',
+                            'joinNeedsWifi',
+                            'badPiece',
+                            'joinedUntracked',
+                            'noSpace',
+                          }.contains(k)
                           ? Icons.warning_amber_rounded
-                          : (k == 'joined' ? Icons.merge_type_rounded : Icons.info_outline_rounded),
+                          : (k == 'joined'
+                                ? Icons.merge_type_rounded
+                                : Icons.info_outline_rounded),
                       size: 20,
                       color: SurauColors.teal,
                     ),
@@ -4116,7 +5185,9 @@ class LiveSummarySheet extends StatelessWidget {
                           'askLater' => s.liveRecAskLaterNote,
                           _ => s.liveRecKeptUnconfirmedNote,
                         },
-                        style: text.bodyMedium!.copyWith(color: SurauColors.muted),
+                        style: text.bodyMedium!.copyWith(
+                          color: SurauColors.muted,
+                        ),
                       ),
                     ),
                   ],
@@ -4332,20 +5403,27 @@ class ReplaceLiveSheet extends StatelessWidget {
   }
 }
 
-
 /// The microphone name under the meter: the device the system really routed (Android), else the one picked up by
 /// the watcher. The built-in microphone is the device's own (no name).
 String? _routedMicName(MicInfo? picked, MicRouteInfo? routed, AppLang lang) {
   if (routed != null) {
     if (routed.kind == 'builtin') return null;
-    return MicInfo(deviceId: routed.id, label: routed.name, kind: routed.kind).nameIn(lang);
+    return MicInfo(
+      deviceId: routed.id,
+      label: routed.name,
+      kind: routed.kind,
+    ).nameIn(lang);
   }
   return picked?.nameIn(lang);
 }
 
 /// The words under the summary about the recording: joined or not, and what happens with it. When the join failed
 /// the person is never told "you will be asked" or "kept, not confirmed": every piece is simply kept, and nobody is asked.
-List<String> recordingNotesFor(JoinOutcome? join, bool? covered, {required bool web}) {
+List<String> recordingNotesFor(
+  JoinOutcome? join,
+  bool? covered, {
+  required bool web,
+}) {
   final failed = join != null && join.failed;
   return [
     if (join != null && join.joined) 'joined',
@@ -4360,110 +5438,4 @@ List<String> recordingNotesFor(JoinOutcome? join, bool? covered, {required bool 
     if (!failed && !web && covered == true) 'askLater',
     if (!failed && !web && covered == false) 'keptUnconfirmed',
   ];
-}
-
-/// "Paparkan siaran langsung" (build 5): one switch per box in Tetapan siaran. A box that is a follower shows none; a box
-/// without the route (a build 4 box) hides the card for the session.
-class _TvShowSection extends ConsumerWidget {
-  const _TvShowSection();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final tv = ref.watch(liveTvShowProvider);
-    if (tv.unavailable) return const SizedBox.shrink();
-    final s = S.of(context);
-    final data = ref.watch(screensDataProvider).value;
-    if (data != null && data.isFollower) return const SizedBox.shrink();
-    final settings = ref.watch(settingsProvider).value?.value;
-    final box = ref.watch(liveBoxProvider);
-    final enrolled = ref.watch(enrolledBoxProvider);
-    final listed = data == null || data.lanOnly || data.olderBox ? const <ScreenRowData>[] : [for (final r in data.boxes) if (!r.removed) r];
-    // the list could not be read: the one row `self` with the name the app already has
-    final boxes = listed.isEmpty
-        ? [ScreenRowData(kind: ScreenKind.main, id: selfTvId, name: enrolled?.name ?? '')]
-        : listed;
-    final cpu = box.cpuPercent;
-    final last = box.lastLiveCpuPercent;
-    final rows = [
-      for (final r in boxes)
-        TvShowRow(
-          tvId: r.id,
-          name: r.name.isEmpty ? (enrolled?.name ?? 'MAXCOM') : r.name,
-          kindLabel: r.kind == ScreenKind.main ? s.tvsMainBox : s.tvsFollowerBox,
-          server: r.kind == ScreenKind.main,
-          show: tv.pending[r.id] ?? (tvProfileOf(settings, r.id).show != false),
-          cpuLine: r.kind == ScreenKind.main
-              ? (cpu != null ? s.liveTvShowCpuNow(cpu) : (last != null ? s.liveTvShowCpuLast(last) : null))
-              : null,
-          busy: tv.busy.contains(r.id),
-        ),
-    ];
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-      child: LiveTvShowCard(
-        rows: rows,
-        texts: TvShowTexts(
-          title: s.liveTvShowTitle,
-          hint: s.liveTvShowHint,
-          serverBadge: s.liveTvShowServer,
-          offLine: s.liveTvShowOff,
-          allOffNote: s.liveTvShowAllOff,
-          switchLabel: s.liveTvShowSwitch,
-        ),
-        onChanged: (tvId, show) async {
-          final ok = await ref.read(liveTvShowProvider.notifier).set(tvId, show);
-          if (!ok && context.mounted && !ref.read(liveTvShowProvider).unavailable) {
-            ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(S.of(context).liveTvShowFailed)));
-          }
-        },
-      ),
-    );
-  }
-}
-
-/// The 5 second test of every box microphone on the start screen (build 5). Never blocks Start.
-class _MicTestSection extends ConsumerWidget {
-  const _MicTestSection({required this.canPick});
-
-  final bool canPick;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final st = ref.watch(boxMicTestProvider);
-    if (st.testUnavailable || st.devices.isEmpty) return const SizedBox.shrink();
-    final s = S.of(context);
-    final notifier = ref.read(boxMicTestProvider.notifier);
-    MicTestState stateOf(BoxMicDevice d) {
-      if (st.testing) return MicTestState.testing;
-      return switch (d.code) {
-        'ok' => MicTestState.sound,
-        'silent' => MicTestState.silent,
-        null => MicTestState.none,
-        _ => MicTestState.failed,
-      };
-    }
-
-    final at = st.testedAt;
-    return BoxMicTestCard(
-      rows: [
-        for (final d in st.devices)
-          MicTestRow(name: d.name, selected: d.selected, state: stateOf(d), meter: micMeterOf(d.meanDb)),
-      ],
-      texts: MicTestTexts(
-        hint: s.liveMicTestHint,
-        testing: s.liveMicTestBusy,
-        sound: s.liveMicTestSound,
-        silent: s.liveMicTestSilent,
-        failed: s.liveMicTestFailed,
-        none: s.liveMicTestNone,
-        again: s.liveMicTestAgain,
-        testedAt: at == null ? null : s.liveMicTestAt(TimeOfDay.fromDateTime(at.toLocal()).format(context)),
-        silentTitle: s.liveMicTestSilentTitle,
-        silentBody: s.liveMicTestSilentBody,
-      ),
-      testing: st.testing,
-      onPick: canPick ? (name) => unawaited(notifier.pick(name)) : null,
-      onTestAgain: () => unawaited(notifier.test()),
-    );
-  }
 }

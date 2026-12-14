@@ -188,8 +188,8 @@ class BoxClient {
     await _send('POST', path, token: token, raw: bytes, contentType: contentType),
   );
 
-  Future<void> delete(String path, {required String token}) async {
-    await _send('DELETE', path, token: token);
+  Future<void> delete(String path, {required String token, Object? json}) async {
+    await _send('DELETE', path, token: token, json: json);
   }
 
   /// `POST /api/assets` with the raw file as body and its own Content-Type.

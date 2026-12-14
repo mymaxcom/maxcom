@@ -165,6 +165,33 @@
       ],
       "balances": { "f1": 104000, "f2": 0 },
       "month": { "inSen": 125000, "outSen": 28000 }
+    },
+    {
+      "name": "14 a correction dated before its original",
+      "entries": [
+        { "id": "a1", "kind": "in", "entryDate": "2026-11-06", "fundId": "f1", "amountSen": 100000, "editedAt": "2026-11-06T04:00:00.000Z" },
+        { "id": "c1", "kind": "adjust", "entryDate": "2026-11-05", "fundId": "f1", "correctsId": "a1", "correctionKind": "amount", "amountSen": 90000, "reason": "Salah taip jumlah: 900", "editedAt": "2026-11-10T04:00:00.000Z" }
+      ],
+      "balances": { "f1": 90000, "f2": 0 },
+      "reportCorrections": { "2026-10": [], "2026-11": [["c1", "2026-11-06", -10000]] }
+    },
+    {
+      "name": "15 a correction dated in the month before an original of the next month",
+      "entries": [
+        { "id": "a1", "kind": "in", "entryDate": "2026-11-02", "fundId": "f1", "amountSen": 100000, "editedAt": "2026-11-02T04:00:00.000Z" },
+        { "id": "c1", "kind": "adjust", "entryDate": "2026-10-31", "fundId": "f1", "correctsId": "a1", "correctionKind": "amount", "amountSen": 90000, "reason": "Salah taip jumlah: 900", "editedAt": "2026-11-10T04:00:00.000Z" }
+      ],
+      "balances": { "f1": 90000, "f2": 0 },
+      "reportCorrections": { "2026-10": [], "2026-11": [["c1", "2026-11-02", -10000]] }
+    },
+    {
+      "name": "16 two opening balances in a tabung and one moved to another",
+      "entries": [
+        { "id": "o1", "kind": "opening", "entryDate": "2026-11-01", "fundId": "f1", "amountSen": 90000, "editedAt": "2026-11-01T04:00:00.000Z" },
+        { "id": "o2", "kind": "opening", "entryDate": "2026-11-01", "fundId": "f1", "amountSen": 10000, "editedAt": "2026-11-01T04:01:00.000Z" },
+        { "id": "c1", "kind": "adjust", "entryDate": "2026-11-02", "fundId": "f1", "correctsId": "o1", "correctionKind": "fund", "toFundId": "f2", "amountSen": 0, "reason": "Salah tabung: pindah", "editedAt": "2026-11-02T04:00:00.000Z" }
+      ],
+      "balances": { "f1": 10000, "f2": 90000 }
     }
   ],
   "money": {

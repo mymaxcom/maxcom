@@ -30,7 +30,7 @@ void main() {
     await open(tester, page: Uri.parse('https://127.0.0.1:8443'), boxName: 'box1-surau.local', opened: opened);
     expect(find.text('Buka melalui nama MAXCOM'), findsOneWidget);
     expect(
-      find.textContaining('Untuk kekal, buka https://box1-surau.local:8443 dan daftarkan peranti ini di sana.'),
+      find.textContaining('Supaya pendaftaran kekal, buka https://box1-surau.local:8443 dan daftarkan peranti ini di sana.'),
       findsOneWidget,
     );
     expect(find.widgetWithText(FilledButton, 'Buka box1-surau.local'), findsOneWidget);

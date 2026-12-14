@@ -74,6 +74,20 @@ describe('WHIP proxy', () => {
     expect(h.fake.requests.length).toBe(before);
   });
 
+  it('Task 14: the picture track is refused unless the phone is a small picture, and any other track name is a bad request', async () => {
+    const h = await make();
+    const { liveUser } = await startWeb(h);
+    const before = h.fake.requests.length;
+    const refused = await sdp(h, '/api/live/whip?track=picture', liveUser.headers);
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json()).toMatchObject({ code: 'pip_unavailable' });
+    const odd = await sdp(h, '/api/live/whip?track=sound', liveUser.headers);
+    expect(odd.statusCode).toBe(400);
+    expect(odd.json()).toMatchObject({ code: 'bad_request' });
+    // nothing reached the media server for either
+    expect(h.fake.requests.length).toBe(before);
+  });
+
   it('403 when the live session belongs to another device', async () => {
     const h = await make();
     await startWeb(h);
@@ -165,7 +179,7 @@ describe('WHEP proxy', () => {
     h.fake.webOverride = { status: 404 };
     const r = await sdp(h, '/api/kiosk/live/whep', {}, SDP, '127.0.0.1');
     expect(r.statusCode).toBe(404);
-    expect(r.json()).toEqual({ errors: ['tiada siaran'] });
+    expect(r.json()).toEqual({ errors: ['tiada siaran'], code: 'no_stream' });
   });
 
   it('the 9th concurrent session evicts the oldest slot instead of being refused', async () => {

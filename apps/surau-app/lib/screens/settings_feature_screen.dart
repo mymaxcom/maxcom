@@ -19,12 +19,13 @@ import '../app/theme.dart';
 import '../box/box_client.dart';
 import '../features/labels.dart';
 import '../features/live/relay_capability.dart';
-import '../features/labels_cam.dart' show cameraUseOff, cameraUseOn, cameraUseTitle;
 import '../features/registry.g.dart';
 import '../features/settings_form.dart';
-import '../features/settings_widgets/camera_source_card.dart';
+import '../features/settings_widgets/video_sources/legacy_camera_page.dart';
+import '../features/settings_widgets/video_sources/video_sources_page.dart';
 import '../features/settings_repository.dart';
 import '../features/shell/box_gateway.dart';
+import '../features/shell/capability_words.dart' show reencodeUnavailableWords;
 import '../features/shell/connection_icons.dart' show LinkGlyph, LinkKind, LinkState;
 import '../features/shell/permissions.dart';
 import '../features/sync/sync_settings_screen.dart';
@@ -39,7 +40,7 @@ import 'widgets/pieces.dart';
 
 /// `/settings/:feature`.
 class SettingsFeatureScreen extends ConsumerWidget {
-  const SettingsFeatureScreen({super.key, required this.featureKey, this.scrollToLanjutan = false, this.backTo});
+  const SettingsFeatureScreen({super.key, required this.featureKey, this.scrollToLanjutan = false, this.backTo, this.legacyCard = false});
 
   final String featureKey;
 
@@ -48,6 +49,10 @@ class SettingsFeatureScreen extends ConsumerWidget {
 
   /// `?lj=1`: opened from the Lanjutan group, so go straight to its card.
   final bool scrollToLanjutan;
+
+  /// Kamera luaran only: the old card even on a box with saved sources. The Sumber video page opens it on a cloud
+  /// session, where the saved camera is not in the list.
+  final bool legacyCard;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -93,6 +98,12 @@ class SettingsFeatureScreen extends ConsumerWidget {
           ],
         ),
       );
+    }
+    // A box with saved video sources shows the new page. The old Kamera luaran card is gone (2026.12.1): an older box, or
+    // the first camera over the cloud, shows its camera read-only.
+    if (f.key == liveCameraFeatureKey) {
+      if (!legacyCard && ref.watch(videoSourcesSupportedProvider)) return VideoSourcesPage(backTo: backTo);
+      return LegacyCameraPage(backTo: backTo);
     }
     final canWrite = canWriteSettingsFeature(roles, f.key);
     final read = ref.watch(settingsProvider);
@@ -281,19 +292,9 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
 
   final GlobalKey _lanjutanKey = GlobalKey();
 
-  /// The sealed camera record behind the Kamera luaran form; saved with the same `Simpan`.
-  CameraSourceController? _camera;
-
   @override
   void initState() {
     super.initState();
-    if (widget.feature.key == liveCameraFeatureKey) {
-      _camera = CameraSourceController(() => ref.read(gatewayProvider), viaCloud: () => ref.read(isCloudGatewayProvider))
-        ..addListener(() {
-          if (mounted) setState(() {});
-        })
-        ..load();
-    }
     if (widget.scrollToLanjutan) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         final target = _lanjutanKey.currentContext;
@@ -359,12 +360,6 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
         target[e.key] = copyJson(v);
       }
     }
-  }
-
-  @override
-  void dispose() {
-    _camera?.dispose();
-    super.dispose();
   }
 
   Map<String, dynamic> get _patch => diffPatch(widget.original, _edited);
@@ -446,16 +441,20 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
       if (!ok || !mounted) return;
     }
     _set('enabled', on);
+    // Nothing else on the page is edited: the switch alone is saved at once, so it cannot be lost by leaving the page
+    // (Back, the bottom bar) with the page still saying on or off. With other edits pending it goes with them on Simpan.
+    final patch = _patch;
+    if (patch.isNotEmpty && patch.keys.every((k) => k == 'enabled') && !widget.readOnly && !_busy) {
+      final ok = validateFeatureSettings(widget.feature.key, patch, current: widget.original, s: S.of(context)).ok;
+      if (ok) await _save();
+    }
   }
 
   Future<void> _save() async {
     final s = S.of(context);
     final patch = _patch;
-    final camera = _camera;
-    if (patch.isEmpty && !(camera?.dirty ?? false)) return;
+    if (patch.isEmpty) return;
     await _run((repo) async {
-      // The address and login first: a refused address stops the save and shows under its field.
-      if (camera != null && !await camera.save()) return;
       if (patch.isNotEmpty) {
         // The first save of a feature with no stored row sends the whole page
         // (the switch and every value), not only the cell that was touched: a
@@ -493,7 +492,7 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
       context,
       title: s.settingsResetTitle(featureLabel(f, ref.read(appLangProvider))),
       // the camera keeps its switch, name, address and login (G2)
-      body: f.key == liveCameraFeatureKey ? s.cameraResetBody : s.settingsResetBody,
+      body: s.settingsResetBody,
       confirm: s.settingsReset,
     );
     if (!ok || !mounted) return;
@@ -530,11 +529,7 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
     };
     final enabled = _edited['enabled'] == true;
     final values = {..._edited}..remove('enabled');
-    final camera = _camera;
-    final canSave = (patch.isNotEmpty || (camera?.dirty ?? false)) &&
-        result.ok &&
-        (camera?.valid ?? true) &&
-        !readOnly;
+    final canSave = patch.isNotEmpty && result.ok && !readOnly;
 
     final saveButton = FilledButton.icon(
       key: const ValueKey('feature-save'),
@@ -609,8 +604,8 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
                   key: const ValueKey('feature-switch'),
                   value: enabled,
                   onChanged: readOnly || (needsOff && !enabled) ? null : (v) => _switch(v),
-                  title: Text(camera != null ? cameraUseTitle(lang) : featureLabel(f, lang)),
-                  subtitle: Text(camera != null ? (enabled ? cameraUseOn(lang) : cameraUseOff(lang)) : (enabled ? s.featureOn : s.featureOff)),
+                  title: Text(featureLabel(f, lang)),
+                  subtitle: Text(enabled ? s.featureOn : s.featureOff),
                   contentPadding: const EdgeInsetsDirectional.fromSTEB(20, 8, 12, 8),
                 ),
         ),
@@ -636,7 +631,7 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
             ),
           ),
         if (kOpsBuild && f.key == 'appLock' && ref.watch(isSuperadminProvider)) const DeviceLockCard(),
-        if (!f.locked && !enabled && f.key != 'appLock' && camera == null)
+        if (!f.locked && !enabled && f.key != 'appLock')
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
             child: Text(s.settingsFeatureOffHint, style: text.bodySmall),
@@ -660,17 +655,6 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
               style: text.bodyMedium!.copyWith(color: SurauColors.muted),
             ),
           )
-        else if (camera != null)
-          CameraSourceCard(
-            controller: camera,
-            enabled: enabled,
-            name: values['name'] is String ? values['name'] as String : '',
-            transport: values['transport'] is String ? values['transport'] as String : 'auto',
-            brightness: values['brightness'] is String ? values['brightness'] as String : 'auto',
-            readOnly: readOnly,
-            nameError: errors['name'],
-            onChanged: _set,
-          )
         else if (f.key == hadisFeatureKey)
           HadisSettingsBody(
             values: values,
@@ -689,6 +673,9 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
             lanjutanKey: _lanjutanKey,
             others: _othersOf(ref),
             relayReencode: f.key == 'liveYoutube' ? ref.watch(relayReencodeProvider).value : null,
+            relayReencodeReason: f.key == 'liveYoutube'
+                ? reencodeUnavailableWords(S.of(context), ref.watch(healthProvider).value?.value.capability)
+                : null,
             unsupported: widget.unsupported,
           ),
         if (_error != null && fieldError == null) ...[
@@ -731,7 +718,7 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
   }
 }
 
-/// The feature whose body is [CameraSourceCard].
+/// The feature whose body is the saved video sources page (or, on an older box, its read-only camera).
 const String liveCameraFeatureKey = 'liveCamera';
 
 /// The feature whose body is [HadisSettingsBody].

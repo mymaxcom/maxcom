@@ -45,6 +45,8 @@ export function useThemeHealth(o: {
   theme: ResolvedTheme;
   screen: StageScreenId;
   logoSet: boolean;
+  /** The zikir's "show clock" setting is off: the clock is left out on purpose. */
+  clockHidden?: boolean;
   reject: (reason: string) => void;
   /** Tell the box (not the preview). */
   report: boolean;
@@ -69,6 +71,7 @@ export function useThemeHealth(o: {
       }
       const result = checkScreenHealth(stage, o.screen, {
         logoSet: o.logoSet,
+        clockHidden: o.clockHidden === true,
         base: o.theme.base,
         viewport: { width: window.innerWidth, height: window.innerHeight },
         measure: realMeasure,
@@ -130,5 +133,5 @@ export function useThemeHealth(o: {
       for (const e of MOTION_EVENTS) document.removeEventListener(e, onMotion, true);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [o.active, o.theme.name, version, o.screen, o.logoSet]);
+  }, [o.active, o.theme.name, version, o.screen, o.logoSet, o.clockHidden]);
 }

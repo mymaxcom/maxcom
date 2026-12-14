@@ -13,7 +13,8 @@ import { enqueueCameraMark } from './workerOutbox.ts';
 /**
  * The cloud's half of "set the camera from anywhere" (RTSP address + login from a phone away from the surau). SECURITY code.
  *
- *  - The phone seals {address, login} to the BOX's public key (`cameraRelayCrypto.ts`). The cloud keeps and relays
+ *  - The phone seals {address, login}, or a clear, signed with its device key, to the BOX's public key
+ *    (`cameraRelayCrypto.ts`, `relaySignature.ts`). A clear with no sealed body is refused. The cloud keeps and relays
  *    that sealed value; it holds no key that opens it, and it never validates the address (the box does, with the
  *    same rules as the surau's Wi-Fi form, and reports the outcome in its acknowledgement).
  *  - One row per surau (`camera_relay`). `seq` grows by one per change and is part of what the phone seals, so a
@@ -41,7 +42,7 @@ export interface CameraRelayCloudDeps {
 const MSG = {
   notFound: 'not found',
   badRequest: 'Permintaan tidak sah',
-  noBox: 'Kotak belum disambung ke awan, jadi kamera hanya boleh ditetapkan di Wi-Fi surau.',
+  noBox: 'Box belum disambung ke awan, jadi kamera hanya boleh ditetapkan di Wi-Fi surau.',
   stale: 'Tetapan kamera telah berubah. Cuba lagi.',
   tooMany: 'Terlalu banyak percubaan. Cuba sebentar lagi.',
   testHere: 'Uji kamera hanya di Wi-Fi surau.',
@@ -51,7 +52,7 @@ const FIELD_MAX = 128;
 const BOX_ID_RE = /^[0-9a-f]{16}$/;
 const NO_CTRL = /^[^\u0000-\u001f\u007f]*$/;
 /** What a box may say about why it did not apply a change: a fixed vocabulary. */
-const FAIL_CODES = new Set(['bad_address', 'bad_login', 'password_again', 'unreadable', 'stale', 'error']);
+const FAIL_CODES = new Set(['bad_address', 'bad_login', 'password_again', 'unreadable', 'unsigned', 'stale', 'error']);
 
 export interface RelayRow {
   surauId: string;
@@ -247,7 +248,7 @@ export function registerCameraRelayCloudRoutes(app: FastifyInstance, deps: Camer
     return send(reply, 200, view(reqSurau(request)));
   });
 
-  const queue = (request: FastifyRequest, reply: FastifyReply, op: 'put' | 'delete', sealed: string | null, boxId: string | null, seq: number | null): FastifyReply => {
+  const queue = (request: FastifyRequest, reply: FastifyReply, op: 'put' | 'delete', sealed: string, boxId: string, seq: number): FastifyReply => {
     const surauId = reqSurau(request);
     const hit = writes.hit(limitKey(request));
     if (!hit.ok) return tooMany(reply, hit.retryAfterSec);
@@ -256,7 +257,7 @@ export function registerCameraRelayCloudRoutes(app: FastifyInstance, deps: Camer
     const row = readRow(db, surauId);
     const next = (row?.seq ?? 0) + 1;
     // a value sealed for another box, or numbered before the last change, is stale: the phone reads again and seals again
-    if (op === 'put' && (boxId !== site.boxId || seq !== next)) return send(reply, 409, { errors: [MSG.stale], code: 'stale' });
+    if (boxId !== site.boxId || seq !== next) return send(reply, 409, { errors: [MSG.stale], code: 'stale' });
     const at = now().toISOString();
     db.exec('BEGIN IMMEDIATE');
     try {
@@ -277,19 +278,25 @@ export function registerCameraRelayCloudRoutes(app: FastifyInstance, deps: Camer
     return send(reply, 200, view(surauId));
   };
 
-  app.put('/api/live/camera', async (request, reply) => {
-    if (!userOnly(request)) return send(reply, 404, { errors: [MSG.notFound] });
+  /** A save and a clear carry the same body: `{boxId, seq, sealed}`, the change sealed and signed on the phone. */
+  const sealedChange = (request: FastifyRequest, reply: FastifyReply, op: 'put' | 'delete'): FastifyReply => {
     const b = request.body;
     if (!isRec(b) || Object.keys(b).some((k) => k !== 'boxId' && k !== 'seq' && k !== 'sealed')) return send(reply, 400, { errors: [MSG.badRequest], code: 'invalid' });
     if (typeof b.boxId !== 'string' || !BOX_ID_RE.test(b.boxId) || typeof b.seq !== 'number' || !Number.isSafeInteger(b.seq) || b.seq < 1 || typeof b.sealed !== 'string' || !SEALED_RE.test(b.sealed)) {
       return send(reply, 400, { errors: [MSG.badRequest], code: 'invalid' });
     }
-    return queue(request, reply, 'put', b.sealed, b.boxId, b.seq);
+    return queue(request, reply, op, b.sealed, b.boxId, b.seq);
+  };
+
+  app.put('/api/live/camera', async (request, reply) => {
+    if (!userOnly(request)) return send(reply, 404, { errors: [MSG.notFound] });
+    return sealedChange(request, reply, 'put');
   });
 
+  // a clear is sealed and signed like a save: the box clears only what a phone of the surau asked for (gate finding X14)
   app.delete('/api/live/camera', async (request, reply) => {
     if (!userOnly(request)) return send(reply, 404, { errors: [MSG.notFound] });
-    return queue(request, reply, 'delete', null, null, null);
+    return sealedChange(request, reply, 'delete');
   });
 
   // A test needs the box's own network: over the cloud it says so, in the box's wording, instead of "not found".

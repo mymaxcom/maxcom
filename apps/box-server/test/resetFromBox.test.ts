@@ -405,7 +405,7 @@ void CLOUD_URL;
 
 // =====================================================================================================================
 describe('the agent and a sleeping surau', () => {
-  it('a 409 surau_asleep stops the agent: last_error says so, no retry is scheduled, and a later run sends nothing', async () => {
+  it('a 409 surau_asleep stops the agent: last_error says so; an ask by hand goes out once and finds it still asleep', async () => {
     const p = await makeLinkedPair();
     const agent = p.box.syncAgent!;
     seed(p.box.surau.db, p.boxDir, [entry('content:penceramah', 'p5', { name: 'Ustaz Baru' })]);
@@ -414,8 +414,9 @@ describe('the agent and a sleeping surau', () => {
     expect(agent.status().lastError).toBe('surau_asleep');
     expect(agent.nextDelayMs).toBeNull();
     const before = p.calls.length;
+    // "Selaraskan sekarang" is the only caller of runOnce: one question, then halted again
     await agent.runOnce();
-    expect(p.calls.length).toBe(before);
+    expect(p.calls.length).toBe(before + 1);
     expect(agent.status().lastError).toBe('surau_asleep');
   });
 });

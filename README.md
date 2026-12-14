@@ -7,11 +7,52 @@ feature can be switched on or off.
 *MAXCOM ialah perisian percuma untuk surau, masjid dan musalla: paparan waktu solat, kuliah, pengumuman dan
 kandungan Islam, dengan aplikasi pentadbir untuk telefon dan iPad. Berfungsi tanpa internet.*
 
-## MAXCOM R2 (2026.11.16)
+## MAXCOM R2 (2026.12.1)
 
-MAXCOM R2 is the current release, now at version 2026.11.16: a free, open source system for surau and masjid, used
+MAXCOM R2 is the current release, now at version 2026.12.1: a free, open source system for surau and masjid, used
 under its licence (CC BY-NC-SA 4.0, see "Licence" below). Downloads: [mymaxcom.my](https://mymaxcom.my) or the
 [Releases](https://github.com/mymaxcom/maxcom/releases) of this repository.
+
+### Kemas kini 2026.12.1 / Update 2026.12.1
+
+- **Two pictures in one live.** A small picture over the main picture, for example slides from a laptop with the
+  speaker in the corner. The corner is chosen before the live and remembered; during the live the pictures can be
+  swapped, the small one hidden, shown or moved. A phone or iPad in the web app can be the small picture over a saved
+  camera. It needs a main Box on a suitable Windows computer; an Android Box shows one picture only.
+- **Automatic framing of the preacher.** A Windows Box crops the camera picture so that the preacher fills most of
+  it, by itself, with one switch on the live gear page. It runs on the Box with no internet.
+- **Live setup redesigned.** A Live broadcast group in Settings with a Sound sources page, one camera form that
+  starts with a search of the musalla network, the Sound card as one choice, two buttons (Sound too early, Sound too
+  late) instead of the clap test, a Box measurement of the sound delay, and one warning message on the live screen.
+- **Saved video sources.** Up to eight sources: an IP camera or CCTV, a laptop for slides, a camera that sends a
+  stream and a camera that gives an SRT address. The main picture is chosen before or during a live, and the TV and
+  YouTube change together.
+- **Camera control that fits the camera.** MAXCOM asks an IP camera what it can control and shows only those
+  controls: saved positions, back to home, and standby and wake where the camera supports them.
+- **A clearer Live broadcast screen**, with its settings behind the gear.
+- **The TV screen.** A live that is starting or has ended is shown clearly. The live fills the screen on all eight themes, long musalla names are no longer cut off, and the
+  TV keeps its pictures, the donation QR code and the azan sound when the Box cannot be reached for a moment.
+- **Finance without restrictions.** Archive a fund that still has a balance, add entries to a closed month (marked as
+  added after closing), close and reopen months in any order; the totals on the screen match the reports.
+- **Quran and hadith in the language of the TV, with no internet.**
+- **Box capability**, measured by the Box itself and shown in the app.
+- **Changes from away are signed** by the phone that made them; a refused camera address change leaves the camera
+  as it was, a new camera address asks for the password again, and camera passwords are not part of the backup.
+- **Windows installer:** a silent installation no longer ties the MAXCOM screen to the installing account (a PC
+  already affected runs the installer once with `/KIOSKUSER=PC\name`); a still-valid Box certificate is kept; the
+  installer carries the parts that automatic framing needs (with their licences in the third-party notices).
+- **Security and reliability improvements**, including the bundled Node.js 24.24.0 and MediaMTX 1.22.1.
+
+*Kemas kini 2026.12.1: dua gambar dalam satu siaran (gambar kecil di atas gambar utama, perlu MAXCOM utama pada
+Windows); penceramah dibesarkan secara automatik oleh Box Windows; persediaan siaran langsung disusun semula; sumber
+video yang disimpan (sehingga lapan) dan pilihan gambar utama sebelum atau semasa siaran; kawalan kamera mengikut apa yang kamera boleh buat; skrin Siaran langsung yang lebih jelas; siaran memenuhi
+skrin TV pada kesemua lapan tema; kewangan tanpa sekatan; Al-Quran dan hadis dalam bahasa TV tanpa internet;
+keupayaan Box; perubahan dari luar surau ditandatangani telefon; pembetulan pemasang Windows; penambahbaikan
+keselamatan dan kebolehpercayaan.*
+
+Upgrading from 2026.11.16: update every MAXCOM Kiosk Box of a musalla together (main Box first), then the MAX Admin
+Client. The app and the Box must both be on 2026.12.1 to change video sources or the camera from away. Two pictures
+and automatic framing work only when the main Box is a suitable Windows computer.
 
 ### Kemas kini 2026.11.16 / Update 2026.11.16
 

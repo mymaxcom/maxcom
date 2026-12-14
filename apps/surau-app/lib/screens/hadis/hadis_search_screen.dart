@@ -129,14 +129,17 @@ class _HadisSearchScreenState extends ConsumerState<HadisSearchScreen> {
     final s = S.of(context);
     final state = ref.watch(hadisSearchProvider);
     final online = !state.statusLoaded || state.status.online;
+    // The box answers browse and search from its own catalog, so they stay
+    // open without internet while that catalog is filled.
+    final canBrowse = !state.statusLoaded || state.status.canBrowse;
 
     return ShellPage(
       title: s.hadisFind,
       body: LayoutBuilder(
         builder: (context, c) {
           final wide = c.maxWidth >= hadisTwoColumnsFrom;
-          final list = _listPane(s, state, online, wide);
-          if (!online || !wide) {
+          final list = _listPane(s, state, online, canBrowse, wide);
+          if (!canBrowse || !wide) {
             return ContentColumn(
               child: ListView(padding: SurauTheme.pagePadding, children: list),
             );
@@ -175,21 +178,21 @@ class _HadisSearchScreenState extends ConsumerState<HadisSearchScreen> {
     );
   }
 
-  List<Widget> _listPane(S s, HadisSearchState state, bool online, bool wide) {
+  List<Widget> _listPane(S s, HadisSearchState state, bool online, bool canBrowse, bool wide) {
     final tab = ref.watch(hadisCariTabProvider);
     final top = <Widget>[
       HadisNetBar(online: online),
       const SizedBox(height: 12),
       _SearchBox(
         controller: _query,
-        enabled: online,
+        enabled: canBrowse,
         onChanged: _typed,
         onSubmit: _go,
       ),
       const SizedBox(height: 12),
       HadisSegments<HadisCariTab>(
         value: tab,
-        onChanged: online ? _setTab : null,
+        onChanged: canBrowse ? _setTab : null,
         segments: [
           HadisSegment(HadisCariTab.categories, s.hadisTabCategories, key: const ValueKey('hadis-tab-categories')),
           HadisSegment(HadisCariTab.results, s.hadisTabResults, key: const ValueKey('hadis-tab-results')),
@@ -197,7 +200,8 @@ class _HadisSearchScreenState extends ConsumerState<HadisSearchScreen> {
       ),
       const SizedBox(height: 12),
     ];
-    if (!online) return [...top, _offlineCard(s)];
+    if (!canBrowse) return [...top, _offlineCard(s)];
+    if (!online) top.add(_catalogNote(s, state.status.entries));
     if (state.statusLoaded && state.status.catalogEmpty) {
       return [...top, _catalogEmptyCard(s, state)];
     }
@@ -207,6 +211,19 @@ class _HadisSearchScreenState extends ConsumerState<HadisSearchScreen> {
           ? _resultsPanel(s, state, wide)
           : _categoryPanel(s, state, wide),
     ];
+  }
+
+  /// The box has no internet but its catalog is filled: say where the list
+  /// comes from, in one line.
+  Widget _catalogNote(S s, int entries) {
+    return Padding(
+      key: const ValueKey('hadis-catalog-offline-note'),
+      padding: const EdgeInsets.fromLTRB(2, 0, 2, 12),
+      child: Text(
+        s.hadisOfflineCatalogNote(entries),
+        style: Theme.of(context).textTheme.bodySmall,
+      ),
+    );
   }
 
   Widget _offlineCard(S s) {

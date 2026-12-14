@@ -371,11 +371,16 @@ MonthReport monthReport(MonthReportInput input) {
     for (final c in e.corrections) {
       final prev = _contribution(e.kind, s);
       s = _step(s, c);
-      if (!_inMonth(c.entryDate, ym)) continue;
+      // A correction dated before its original takes effect on the day of
+      // the original, so it is listed in that month.
+      final at = c.entryDate.compareTo(e.entry.entryDate) < 0
+          ? e.entry.entryDate
+          : c.entryDate;
+      if (!_inMonth(at, ym)) continue;
       corrections.add(
         ReportCorrection(
           id: c.id,
-          date: c.entryDate,
+          date: at,
           refNo: c.refNo,
           originalRefNo: e.entry.refNo,
           kind: c.correctionKind ?? 'amount',

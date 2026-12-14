@@ -17,15 +17,12 @@ import 'link_controller.dart';
 import 'link_text.dart';
 import 'link_widgets.dart';
 
-/// The data this box keeps after an unlink, as `GET /api/link/backup` says; null when none, or when it did not answer.
-final linkKeptProvider = FutureProvider.autoDispose<LinkKept?>((ref) async {
+/// The data this box keeps after an unlink, as `GET /api/link/backup` says; null when none. A box that did not answer
+/// is an error, not "none here": the notice must not send the person to the other box on a slow answer (M10).
+final linkKeptProvider = FutureProvider.autoDispose<LinkKept?>(retry: (_, _) => null, (ref) async {
   final api = ref.watch(linkApiProvider);
   if (api == null) return null;
-  try {
-    return (await api.backup()).kept;
-  } on Object {
-    return null;
-  }
+  return (await api.backup()).kept;
 });
 
 class KeptDataNotice extends ConsumerWidget {
@@ -61,6 +58,15 @@ class KeptDataNotice extends ConsumerWidget {
                 },
               ),
               child: Text(s.backupKeptDrop),
+            ),
+          )
+        else if (kept.hasError && !kept.hasValue)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton(
+              key: const ValueKey('link-kept-retry'),
+              onPressed: () => ref.invalidate(linkKeptProvider),
+              child: Text(s.actionRetry),
             ),
           )
         else if (kept.hasValue) ...[

@@ -106,6 +106,23 @@ describe('S3: the store over live_sessions', () => {
     expect(store.get('S1')!.outputs).toEqual({ kiosk: true, youtube: true });
   });
 
+  it('the session record stores source_id; an old row reads as external', () => {
+    const db = openDb(':memory:');
+    closers.push(() => db.close());
+    const store = createLiveSessionStore(db);
+    store.begin(row('S1', { sourceId: 's1a2b3c4d', smallSourceId: 's5e6f7g8h' }));
+    expect(store.get('S1')).toMatchObject({ sourceId: 's1a2b3c4d', smallSourceId: 's5e6f7g8h' });
+    expect(db.prepare('SELECT source_id, small_source_id FROM live_sessions WHERE id = ?').get('S1')).toMatchObject({ source_id: 's1a2b3c4d', small_source_id: 's5e6f7g8h' });
+    // a row from before 2026.12.1 has no source id and an external picture: it is the old single camera
+    store.begin(row('S2'));
+    db.prepare('UPDATE live_sessions SET source_id = NULL, small_source_id = NULL WHERE id = ?').run('S2');
+    expect(store.get('S2')!.sourceId).toBe('external');
+    expect(store.get('S2')!.smallSourceId).toBeUndefined();
+    // a live on the phone's own camera has no source
+    store.begin(row('S3', { video: 'phone' }));
+    expect(store.get('S3')!.sourceId).toBeUndefined();
+  });
+
   it('O7: overlapping gaps are merged (counted once), separate gaps add, in either order', () => {
     const db = openDb(':memory:');
     closers.push(() => db.close());

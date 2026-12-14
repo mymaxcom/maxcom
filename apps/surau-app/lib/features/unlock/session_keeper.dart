@@ -116,7 +116,7 @@ class SessionKeeper {
       inFlight.then((_) {}, onError: (Object _) {});
       return;
     }
-    unawaited(_run(() => inFlight));
+    unawaited(_run(source: () => inFlight));
   }
 
   /// Try now (app resumed, the box answered, the banner's retry).
@@ -125,6 +125,20 @@ class SessionKeeper {
     _timer?.cancel();
     _timer = null;
     unawaited(_run());
+  }
+
+  /// The sync engine met a base that holds no token for this session. Offline
+  /// and cloud sessions: the same as [kick]. A box session (idle for the
+  /// loop) has no loop to wake, so one silent unlock is tried at once
+  /// wherever a base answers: away from the surau that is the cloud (H3).
+  void needsUnlock() {
+    final s = _session;
+    if (s == null || s.offline || s.via == SessionDto.viaCloud || ops) {
+      kick();
+      return;
+    }
+    if (_dead || _paused || _busy) return;
+    unawaited(_run(source: () => attempt(boxOnly: false), moveBoxSession: true));
   }
 
   /// The app went to the background: no tries until [resume].
@@ -195,31 +209,39 @@ class SessionKeeper {
     _later(steps[i]);
   }
 
-  Future<void> _run([Future<SessionDto> Function()? source]) async {
+  Future<void> _run({
+    Future<SessionDto> Function()? source,
+    bool moveBoxSession = false,
+  }) async {
     if (_busy || _dead) return;
     final mode = _mode;
     if (source == null && mode == _Mode.idle) return;
     _busy = true;
     try {
       final s = await (source ?? () => attempt(boxOnly: mode == _Mode.cloud))();
-      if (_dead || _mode == _Mode.idle) return;
+      if (_dead) return;
+      if (_mode == _Mode.idle && !(moveBoxSession && _session != null)) return;
       _failures = 0;
       onConnected(s);
     } on NeedsPin {
       // Nothing to try with: stay as is until the person unlocks.
     } on UnlockFailure catch (e) {
-      if (_dead || _mode == _Mode.idle) return;
-      if (_transient(e)) {
+      if (_dead || (_mode == _Mode.idle && !moveBoxSession)) return;
+      if (moveBoxSession) {
+        // The engine asks again on its next round; only a refusal ends it.
+        if (!_transient(e)) onRefused(e.message);
+      } else if (_transient(e)) {
         _backoff();
       } else {
         onRefused(e.message);
       }
     } on CloudWaking catch (w) {
+      if (moveBoxSession) return;
       final secs = w.retryAfterSec ?? 15;
       final wait = Duration(seconds: secs < 1 ? 1 : secs);
       _later(wait > wakeCap ? wakeCap : wait);
     } on Object {
-      _backoff();
+      if (!moveBoxSession) _backoff();
     } finally {
       _busy = false;
     }

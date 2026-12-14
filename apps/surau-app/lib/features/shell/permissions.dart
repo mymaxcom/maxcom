@@ -36,7 +36,11 @@ bool canWriteSettingsFeature(Set<String> roles, String feature) =>
 /// fall back to the registry default
 /// (`featureDefaultOn`, the generated registry: no hand-kept list, B2).
 class FeatureFlags {
-  const FeatureFlags([this._enabled = const {}]);
+  const FeatureFlags([this._enabled = const {}, this._unknown = false]);
+
+  /// The settings are still being read: no feature is judged off yet, so a page that is off by default (Kewangan, Laman
+  /// jemaah) is not refused for the moment it takes the answer to arrive (M11). Replaced by the real flags when it does.
+  static const FeatureFlags unknown = FeatureFlags({}, true);
 
   /// Everything at its registry default (no settings loaded yet).
   static const FeatureFlags defaults = FeatureFlags();
@@ -51,12 +55,13 @@ class FeatureFlags {
   }
 
   final Map<String, bool> _enabled;
+  final bool _unknown;
 
   /// A feature the Tetapan lists hide (planned) behaves as off whatever is stored: nobody could switch it off again.
   bool isOn(String feature) =>
-      !hiddenFeatures.contains(feature) && (_enabled[feature] ?? featureDefaultOn(feature));
+      !hiddenFeatures.contains(feature) && (_enabled[feature] ?? (_unknown || featureDefaultOn(feature)));
 
   /// For tests and previews: [defaults] with some features forced.
   FeatureFlags copyWith(Map<String, bool> changes) =>
-      FeatureFlags({..._enabled, ...changes});
+      FeatureFlags({..._enabled, ...changes}, _unknown);
 }

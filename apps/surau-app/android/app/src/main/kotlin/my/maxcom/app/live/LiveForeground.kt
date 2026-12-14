@@ -68,6 +68,13 @@ object LiveForeground {
      */
     fun onRefused(alreadyForeground: Boolean): Refused = if (alreadyForeground) Refused.KEEP else Refused.STOP
 
+    /**
+     * A stop asked while the start intent is still on its way to the service: the service goes to the foreground
+     * first and then stops itself, as Android ends an app whose `startForegroundService` is not followed by
+     * `startForeground` (audit 2 M9).
+     */
+    fun stopAfterForeground(startPending: Boolean): Boolean = startPending
+
     /** A refresh is asked for only when the types really change (a volume change must not touch the service). */
     fun needsRefresh(currentTypes: Int?, wanted: Int): Boolean = currentTypes == null || currentTypes != wanted
 }

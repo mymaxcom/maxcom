@@ -63,6 +63,7 @@ class SettingsForm extends StatelessWidget {
     this.lanjutanKey,
     this.others = const {},
     this.relayReencode,
+    this.relayReencodeReason,
     this.unsupported = const {},
   });
 
@@ -71,6 +72,10 @@ class SettingsForm extends StatelessWidget {
 
   /// Whether the box can encode H.264 (`relayReencode` of the live status); null = the box does not say (an older box): every choice stays on.
   final bool? relayReencode;
+
+  /// The sentence that says why "Kod semula" is not offered, from the Box's capability level (2026.12.1: the reason it does
+  /// not reach that level); null when the Box gives none. A reason greys the choice even when [relayReencode] is not false.
+  final String? relayReencodeReason;
 
   final FeatureDef feature;
 
@@ -363,7 +368,9 @@ class SettingsForm extends StatelessWidget {
           onChanged: onChanged,
         );
       case 'segment':
-        if (choiceHelpMs[name] != null) {
+        // "Kod semula" the Box cannot run is drawn as a card that says why (the segment control has no room for a reason).
+        final reencodeOff = name == 'relayVideo' && (relayReencode == false || relayReencodeReason != null);
+        if (choiceHelpMs[name] != null || reencodeOff) {
           return ChoiceCards(
             path: path,
             name: name,
@@ -372,8 +379,8 @@ class SettingsForm extends StatelessWidget {
             meta: meta,
             error: error,
             readOnly: ro,
-            extraDisabled: name == 'relayVideo' && relayReencode == false
-                ? {'reencode': S.of(context).settingsReencodeUnsupported}
+            extraDisabled: reencodeOff
+                ? {'reencode': relayReencodeReason ?? S.of(context).settingsReencodeUnsupported}
                 : const {},
             onChanged: onChanged,
           );
@@ -958,7 +965,11 @@ class ChoiceField extends StatelessWidget {
       control = SegmentedButton<String>(
         key: ValueKey('setting-$path'),
         segments: [
-          for (final c in choices) ButtonSegment(value: c, label: Text(choiceLabel(name, c, lang))),
+          for (final c in choices) ButtonSegment(
+              value: c,
+              // a label that does not fit shrinks as a whole, never breaks inside a word
+              label: FittedBox(fit: BoxFit.scaleDown, child: Text(choiceLabel(name, c, lang), maxLines: 1, softWrap: false)),
+            ),
         ],
         selected: {if (choices.contains(value)) value},
         emptySelectionAllowed: true,

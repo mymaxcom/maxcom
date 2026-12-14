@@ -46,6 +46,7 @@ String linkCodeText(S s, String code) => switch (code) {
   'kept_exists' => s.linkCodeKeptExists,
   'other_volume' => s.linkCodeOtherVolume,
   'confirm_required' => s.linkCodeConfirmRequired,
+  'too_many' => s.errorTooMany,
   'no_backup' => s.linkCodeNoBackup,
   'kept_data' => s.linkCodeKeptDataNoDate,
   // session outcomes

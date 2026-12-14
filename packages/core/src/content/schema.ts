@@ -367,6 +367,9 @@ function buildHadis(src: Record<string, unknown>, errors: string[]): ContentItem
   const source = checkText('source', src.source, errors);
   const title = checkOptionalText('title', src.title, errors, 300);
   const intro = checkOptionalText('intro', src.intro, errors, 400);
+  // The English translation of a HadeethEnc hadis (an English TV shows it); absent when there is none.
+  const textEn = checkOptionalText('textEn', src.textEn, errors) || undefined;
+  const introEn = checkOptionalText('introEn', src.introEn, errors, 400) || undefined;
   const grade = src.grade === undefined ? undefined : checkEnum('grade', src.grade, HADIS_GRADE_KEYS, errors);
   let shown: boolean | undefined;
   if (src.shown !== undefined) {
@@ -376,7 +379,7 @@ function buildHadis(src: Record<string, unknown>, errors: string[]): ContentItem
   const order = checkOptionalInt('order', src.order, 0, 1000000, errors);
   const ext = checkHadisExt('ext', src.ext, errors);
   if (!textMs || !source) return undefined;
-  return { textMs, textAr, source, title, intro, grade, shown, order, ext } as ContentItemOf<'hadis'>;
+  return { textMs, textAr, source, title, intro, textEn, introEn, grade, shown, order, ext } as ContentItemOf<'hadis'>;
 }
 
 function buildWorldTime(src: Record<string, unknown>, errors: string[]): ContentItemOf<'worldTime'> | undefined {

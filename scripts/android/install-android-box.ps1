@@ -181,7 +181,7 @@ function Test-BoxHasSu {
 function Fail-Whitelist([string]$why) {
   $again = ' Beritahu Pentadbir MAXCOM; jalankan semula dengan -CheckOnly selepas dibetulkan.'
   if ($CheckOnly) { $again = ' Beritahu Pentadbir MAXCOM.' }
-  Say 'GAGAL' 7 ($why + ' Kotak ini TIDAK akan bermula sendiri selepas bekalan elektrik terputus (aplikasi tersangkut pada skrin pembukaan) sehingga pakej ' + $Pkg + ' berada dalam senarai putih perkhidmatan background.' + $again)
+  Say 'GAGAL' 7 ($why + ' Box ini TIDAK akan bermula sendiri selepas bekalan elektrik terputus (aplikasi tersangkut pada skrin pembukaan) sehingga pakej ' + $Pkg + ' berada dalam senarai putih perkhidmatan background.' + $again)
   $script:Step7Failed = $true
 }
 function Invoke-Step7([bool]$ReadOnly) {
@@ -205,7 +205,7 @@ function Invoke-Step7([bool]$ReadOnly) {
   $w = Adb-Change (@('shell') + $callArgs)
   $viaSu = $false
   if (-not (Test-VendorCallAccepted $w) -and (Test-BoxHasSu)) {
-    Say 'SET' 7 'perkhidmatan background menolak pengguna shell; su sedia ada pada kotak dijumpai, mencuba semula melalui su 0'
+    Say 'SET' 7 'perkhidmatan background menolak pengguna shell; su sedia ada pada Box dijumpai, mencuba semula melalui su 0'
     $suArgs = @('shell', 'su', '0') + $callArgs
     Write-Host ('adb -s ' + $Serial + ' ' + ($suArgs -join ' '))
     $w = Adb-ChangeTimed $suArgs $SuTimeoutSec
@@ -226,7 +226,7 @@ function Invoke-Step7([bool]$ReadOnly) {
   Fail-Whitelist ('senarai putih berubah di luar jangkaan. Lama: [' + ($cur.List -join ', ') + ']. Baharu: [' + $now + '].')
 }
 # ---- input checks that need no device ----
-if ($Serial -notmatch '^[A-Za-z0-9._:\-]{3,64}$') { Fail 0 'nilai -Serial tidak sah (hanya huruf, angka, titik, noktah bertindih, sengkang)' }
+if ($Serial -notmatch '^[A-Za-z0-9._:\-]{3,64}$') { Fail 0 'nilai -Serial tidak sah (hanya huruf, angka, titik, noktah bertindih, sempang)' }
 if ($Version -ne '' -and $Version -notmatch '^\d{4}\.\d{1,2}\.\d{1,6}$') { Fail 0 '-Version mesti dalam bentuk YYYY.MM.N' }
 $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 if ($ApkDir -eq '') { $ApkDir = Join-Path $repoRoot 'dist\android' }
@@ -256,8 +256,8 @@ if ($CheckOnly) {
   $script:Step7Failed = $false
   Invoke-Step7 $true
   $sv = Adb-Read @('shell', 'dumpsys', 'activity', 'services', $Pkg)
-  if ($sv.Text -match [regex]::Escape($Pkg + '/.BoxService')) { Say 'OK' 'K' 'perkhidmatan kotak berjalan' }
-  else { Say 'GAGAL' 'K' ('perkhidmatan kotak (' + $Pkg + '/.BoxService) tidak berjalan. Mulakan aplikasi pada TV dan jalankan semula semakan ini.'); $script:Step7Failed = $true }
+  if ($sv.Text -match [regex]::Escape($Pkg + '/.BoxService')) { Say 'OK' 'K' 'perkhidmatan Box berjalan' }
+  else { Say 'GAGAL' 'K' ('perkhidmatan Box (' + $Pkg + '/.BoxService) tidak berjalan. Mulakan aplikasi pada TV dan jalankan semula semakan ini.'); $script:Step7Failed = $true }
   if ($script:Step7Failed) { Write-Host 'GAGAL: semakan tidak lulus.'; exit 1 }
   Write-Host 'Semakan lulus.'
   exit 0
@@ -409,14 +409,16 @@ if ($DryRun) {
   } finally {
     [void](Invoke-AdbRaw @('-s', $Serial, 'forward', '--remove', "tcp:$port"))
   }
-  if (-not $ok) { Fail 9 "kotak tidak menjawab /api/health dalam $HealthWaitSec saat (lihat skrin TV dan jalankan doctor-android-box.ps1)" }
-  Say 'OK' 9 'kotak menjawab /api/health'
+  if (-not $ok) { Fail 9 "Box tidak menjawab /api/health dalam $HealthWaitSec saat (lihat skrin TV dan jalankan doctor-android-box.ps1)" }
+  Say 'OK' 9 'Box menjawab /api/health'
 }
 
 # ---- step 10 ----
 $ip = Get-DeviceIp
-if ($ip -eq '') { Say 'AMARAN' 10 'alamat IP kotak tidak dapat dibaca; lihat alamat pada skrin TV'; $script:Warnings++ }
-else { Say 'OK' 10 "Alamat kotak: https://${ip}:8443/" }
+if ($ip -eq '') { Say 'AMARAN' 10 'alamat IP Box tidak dapat dibaca; lihat alamat pada skrin TV'; $script:Warnings++ }
+else { Say 'OK' 10 "Alamat Box: https://${ip}:8443/" }
+# the Windows installer measures the Box at its end; an Android box has no H.264 encoder in its ffmpeg, so nothing is measured here
+Say 'LANGKAU' 10 'tahap keupayaan Box tidak diukur semasa pemasangan: Box Android tiada pengekod H.264, jadi tahap Asas; Box menilainya sendiri apabila dimulakan'
 Write-Host 'Imbas kod QR pada skrin TV dengan aplikasi MAX Admin Client'
 
 # ---- step 11 ----

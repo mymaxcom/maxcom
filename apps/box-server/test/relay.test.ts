@@ -1174,6 +1174,34 @@ describe('B6: relay lag, low quality and the quality change', () => {
     expect(st.lastError).not.toBeNull();
   });
 
+  it('capability guard: stepDownToCopy restarts a re-encoding run as copy for the rest of the live, once; a copy run is left alone', async () => {
+    const r = await rig({ backoffBaseMs: 60_000, backoffMaxMs: 60_000 });
+    r.fake.setReady(true, { sourceType: 'webRTCSession', sourceId: 'w1' });
+    r.setMode('flow');
+    const relay = make(r);
+    expect(relay.stepDownToCopy()).toBe(false); // not started
+    relay.start({ key: KEY, relayVideo: 'reencode', maxBitrateKbps: 2500 });
+    await until(() => relay.status().state === 'running');
+    expect(r.runs()[0]).toContain('libx264');
+    expect(relay.stepDownToCopy()).toBe(true);
+    await until(() => r.runs().length === 2);
+    const second = r.runs()[1]!;
+    expect(second[second.indexOf('-c:v') + 1]).toBe('copy');
+    expect(second).not.toContain('libx264');
+    await until(() => relay.status().state === 'running');
+    expect(relay.status().lastError).toBeNull();
+    expect(relay.status().plannedRestarts).toBe(1);
+    // never twice, never back up
+    expect(relay.stepDownToCopy()).toBe(false);
+    const copy = await rig();
+    copy.fake.setReady(true, { sourceType: 'webRTCSession', sourceId: 'w1' });
+    copy.setMode('flow');
+    const c = make(copy);
+    c.start({ key: KEY, relayVideo: 'copy', maxBitrateKbps: 2500 });
+    await until(() => c.status().state === 'running');
+    expect(c.stepDownToCopy()).toBe(false);
+  });
+
   it('setQuality low without an encoder keeps the relay on full', async () => {
     const r = await rig();
     r.fake.setReady(true, { sourceType: 'webRTCSession', sourceId: 'w1' });

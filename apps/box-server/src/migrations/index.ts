@@ -34,6 +34,9 @@ import { migration as surauSleep033 } from './033-surau-sleep.ts';
 import { migration as liveSessionOutputs034 } from './034-live-session-outputs.ts';
 import { migration as liveNotice035 } from './035-live-notice.ts';
 import { migration as kuliahImport036 } from './036-kuliah-import.ts';
+import { migration as financePrayerDirty037 } from './037-finance-prayer-dirty.ts';
+import { migration as liveSessionSources038 } from './038-live-session-sources.ts';
+import { migration as sourceSecrets039 } from './039-source-secrets.ts';
 
 export interface Migration {
   name: string;
@@ -41,7 +44,7 @@ export interface Migration {
 }
 
 /** Add new migrations here. They are applied in name order, each recorded by name. */
-export const MIGRATIONS: readonly Migration[] = [content002, auth003, kioskCookies004, posterTitles005, assetDerivatives006, derivativeFailures007, sync008, workerOutbox009, gateFixes010, uploadReplace011, youtubePendingComplete012, boxCodes013, hadisSources014, prayerSources015, finance016, siteApprovals017, userFeedRepair018, multiSurau019, siteThemeSupport020, cameraSecret021, peopleRelook022, youtubeBox023, outboxCameraMark024, posterStretchKeep025, parkedSettings026, deletedPeoplePhone027, boxNameFollowsSurau028, linkedBoxes029, linkPeople030, liveSessions031, uploadSessionKey032, surauSleep033, liveSessionOutputs034, liveNotice035, kuliahImport036];
+export const MIGRATIONS: readonly Migration[] = [content002, auth003, kioskCookies004, posterTitles005, assetDerivatives006, derivativeFailures007, sync008, workerOutbox009, gateFixes010, uploadReplace011, youtubePendingComplete012, boxCodes013, hadisSources014, prayerSources015, finance016, siteApprovals017, userFeedRepair018, multiSurau019, siteThemeSupport020, cameraSecret021, peopleRelook022, youtubeBox023, outboxCameraMark024, posterStretchKeep025, parkedSettings026, deletedPeoplePhone027, boxNameFollowsSurau028, linkedBoxes029, linkPeople030, liveSessions031, uploadSessionKey032, surauSleep033, liveSessionOutputs034, liveNotice035, kuliahImport036, financePrayerDirty037, liveSessionSources038, sourceSecrets039];
 
 /**
  * Apply every migration whose name is not yet recorded, in name order, each in its own

@@ -557,7 +557,9 @@ class _SourcesFormState extends ConsumerState<_SourcesForm> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
+          InkWell(
+            onTap: write ? () => setState(() => _cross = !_cross) : null,
+            child: Row(
             children: [
               Expanded(
                 child: Column(
@@ -574,6 +576,7 @@ class _SourcesFormState extends ConsumerState<_SourcesForm> {
                 onChanged: write ? (v) => setState(() => _cross = v) : null,
               ),
             ],
+          ),
           ),
           if (_cross && cross != null && cross.compared == 0) ...[
             const SizedBox(height: 8),

@@ -9,6 +9,7 @@ import 'package:flutter/widgets.dart';
 import '../app/app_lang.dart';
 import '../l10n/generated/s.dart';
 import 'labels_ar.dart';
+import 'labels_cam.dart' show liveSettingsKioskRow;
 import 'labels_content.dart';
 import 'labels_ms.dart';
 import 'registry.g.dart';
@@ -114,7 +115,13 @@ String roleLabel(String role, AppLang lang) =>
     _pick(lang, roleLabelsAr[role], roleLabelsEn[role], roleLabelsMs[role]) ?? role;
 
 /// The name of a feature (registry labelMs, labelEn, labelAr).
-String featureLabel(FeatureDef f, AppLang lang) => switch (lang) {
+String featureLabel(FeatureDef f, AppLang lang) {
+  // the form of the TV carries the surau's own word for the screen ("TV surau"), not the registry's old "skrin"
+  if (f.key == 'liveOnKiosk') return liveSettingsKioskRow(lang);
+  return _featureLabelOf(f, lang);
+}
+
+String _featureLabelOf(FeatureDef f, AppLang lang) => switch (lang) {
       AppLang.ar => f.labelAr.isNotEmpty ? f.labelAr : (f.labelEn.isNotEmpty ? f.labelEn : f.labelMs),
       AppLang.en => f.labelEn.isNotEmpty ? f.labelEn : f.labelMs,
       AppLang.ms => f.labelMs,

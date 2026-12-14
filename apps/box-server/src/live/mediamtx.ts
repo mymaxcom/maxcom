@@ -217,6 +217,8 @@ export interface SupervisorOptions {
   onEvent?: (event: MediamtxEvent) => void;
   /** K5: after it gave up, the supervisor tries again this often (default 5 minutes); a box restart is no longer needed. */
   reviveMs?: number;
+  /** Each output line after the redaction (never the raw line). A throwing observer is ignored. */
+  onLine?: (line: string) => void;
 }
 
 const REVIVE_MS = 5 * 60_000;
@@ -347,16 +349,26 @@ export function startMediamtx(o: SupervisorOptions): MediamtxSupervisor {
   const clean = (text: string): string =>
     [...currentSecrets()].sort((a, b) => b.length - a.length).reduce((acc, s) => (s === '' ? acc : acc.split(s).join('***')), text);
 
+  function emitLine(tag: string, line: string): void {
+    const text = clean(line);
+    log.write(`${tag} ${text}\n`);
+    try {
+      o.onLine?.(text);
+    } catch {
+      /* observers never break supervision */
+    }
+  }
+
   function pipeLines(stream: NodeJS.ReadableStream, tag: string): () => void {
     let partial = '';
     stream.on('data', (chunk: Buffer) => {
       partial += chunk.toString('utf8');
       const lines = partial.split(/\r?\n/);
       partial = lines.pop() ?? '';
-      for (const line of lines) log.write(`${tag} ${clean(line)}\n`);
+      for (const line of lines) emitLine(tag, line);
     });
     return () => {
-      if (partial !== '') log.write(`${tag} ${clean(partial)}\n`);
+      if (partial !== '') emitLine(tag, partial);
       partial = '';
     };
   }
@@ -675,9 +687,45 @@ export class MediamtxApi {
       .map((x) => ({ ...x, ips: Array.isArray(x.ips) ? x.ips : [], permissions: Array.isArray(x.permissions) ? x.permissions : [] }));
   }
 
-  /** Disconnects the current publisher (WHIP session or SRT connection); other source types are left alone. */
+  /**
+   * Sets listener keys of the global config (the RTMP listener and its address). The user list is not set here: a whole
+   * list patch would race `authUserAdd` and `authUserRemove`, which read and write it one at a time.
+   */
+  globalPatch(patch: Record<string, unknown>): Promise<void> {
+    if (Object.prototype.hasOwnProperty.call(patch, 'authInternalUsers')) return Promise.reject(new Error('mediamtx api: authInternalUsers is set through the user calls'));
+    return this.serial(async () => {
+      await this.ok('PATCH', '/v3/config/global/patch', patch);
+    });
+  }
+
+  /** The global config as MediaMTX holds it now (the RTMP switch, its address and the user names are read from it). */
+  async globalGet(): Promise<Record<string, unknown>> {
+    const g = await this.ok('GET', '/v3/config/global/get');
+    return typeof g === 'object' && g !== null && !Array.isArray(g) ? (g as Record<string, unknown>) : {};
+  }
+
+  /** The RTMP and SRT connections on one path (a reader and a publisher alike), with ids that are safe to use in a URL. */
+  async connsOf(path: string): Promise<Array<{ type: 'rtmpConn' | 'srtConn'; id: string }>> {
+    if (!NAME_RE.test(path)) throw new Error('mediamtx api: bad path name');
+    const out: Array<{ type: 'rtmpConn' | 'srtConn'; id: string }> = [];
+    for (const [kind, type] of [['rtmpconns', 'rtmpConn'], ['srtconns', 'srtConn']] as const) {
+      const r = await this.request('GET', `/v3/${kind}/list?itemsPerPage=1000`);
+      // MediaMTX answers 404 for the RTMP list while the RTMP listener is off: no connection can exist then
+      if (r.status === 404 && kind === 'rtmpconns') continue;
+      if (r.status < 200 || r.status >= 300) throw new Error(`mediamtx api: GET failed with status ${r.status}`);
+      const j = r.json as { items?: unknown } | null;
+      const items = Array.isArray(j?.items) ? j.items : [];
+      for (const x of items) {
+        const c = x as { id?: unknown; path?: unknown } | null;
+        if (c !== null && typeof c === 'object' && c.path === path && typeof c.id === 'string' && ID_RE.test(c.id)) out.push({ type, id: c.id });
+      }
+    }
+    return out;
+  }
+
+  /** Disconnects the current publisher (WHIP session, SRT or RTMP connection); other source types are left alone. */
   async kickPublisher(source: { type: string; id: string }): Promise<void> {
-    const kind = source.type === 'webRTCSession' ? 'webrtcsessions' : source.type === 'srtConn' ? 'srtconns' : null;
+    const kind = source.type === 'webRTCSession' ? 'webrtcsessions' : source.type === 'srtConn' ? 'srtconns' : source.type === 'rtmpConn' ? 'rtmpconns' : null;
     if (kind === null || !ID_RE.test(source.id)) return;
     await this.ok('POST', `/v3/${kind}/kick/${source.id}`);
   }
@@ -714,6 +762,8 @@ export interface LiveRuntime {
   secrets: LiveSecrets;
   /** Called on every MediaMTX (re)spawn: its in-memory users and passphrase are gone and must be set again. */
   spawnListeners: Set<() => void>;
+  /** Called with every output line of MediaMTX after the redaction (the box counts refused inbound logins from it). */
+  lineListeners?: Set<(line: string) => void>;
 }
 
 declare module 'fastify' {
@@ -732,7 +782,7 @@ export function createLiveRuntime(o: { option: LiveToolsOption; dataDir: string;
   start: () => void;
   stop: () => Promise<void>;
 } {
-  const runtime: LiveRuntime = { tools: liveTools(o.option.dir), supervisor: null, api: null, webrtcPort: o.option.webrtcPort ?? 8889, secrets: createLiveSecrets(), spawnListeners: new Set() };
+  const runtime: LiveRuntime = { tools: liveTools(o.option.dir), supervisor: null, api: null, webrtcPort: o.option.webrtcPort ?? 8889, secrets: createLiveSecrets(), spawnListeners: new Set(), lineListeners: new Set() };
   return {
     runtime,
     start(): void {
@@ -754,6 +804,15 @@ export function createLiveRuntime(o: { option: LiveToolsOption; dataDir: string;
           configPath,
           dataDir: o.dataDir,
           redact: () => [password, encodeURIComponent(password), ...runtime.secrets.list()],
+          onLine: (line) => {
+            for (const l of [...(runtime.lineListeners ?? [])]) {
+              try {
+                l(line);
+              } catch {
+                /* a broken listener never breaks the supervisor */
+              }
+            }
+          },
           ...o.option.spawn,
           onEvent: (e) => {
             if (e.type === 'spawn') {

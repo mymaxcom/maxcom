@@ -41,6 +41,11 @@ export function registerAppStatic(app: FastifyInstance, appDir: string, connectO
     prefix: '/app/',
     decorateReply: false,
     index: ['index.html'],
+    // The build writes .br and .gz copies next to the big files (scripts/app-shell.mjs). The plugin picks one by Accept-Encoding
+    // (br, then gzip), keeps the type of the plain file, sets Vary and gives each copy its own ETag and 304; a file without a
+    // copy, and an install without any copy, is served plain as before. index.html, manifest.json and the icons are routes of
+    // surauLogo.ts (made per request) and win over this wildcard, so a stored copy of them is never sent.
+    preCompressed: true,
     // Flutter web file names (main.dart.js, assets/, canvaskit/, flutter.js, icons) are not
     // content-hashed, so every file is revalidated: ETag/Last-Modified give a cheap 304 and an
     // update is never hidden behind a long-lived cache entry.
@@ -50,6 +55,10 @@ export function registerAppStatic(app: FastifyInstance, appDir: string, connectO
     setHeaders: (res) => {
       res.header('Cache-Control', 'no-cache');
     },
+  });
+  // A Range request is answered from the plain file: a slice of a compressed copy is a range of bytes the client never asked for.
+  app.addHook('onRequest', async (request) => {
+    if (request.headers.range !== undefined && isAppPath((request.raw.url ?? '').split('?')[0] ?? '')) delete request.headers['accept-encoding'];
   });
   // Runs after the global security-header hook, so this replaces (never adds to) its CSP.
   app.addHook('onSend', async (request, reply, payload) => {

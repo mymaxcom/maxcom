@@ -110,7 +110,7 @@ function parseManifest(text: string): PackManifest {
   if (!isThemeName(name)) return fail(badJson('name mesti huruf kecil, nombor dan sempang (paling panjang 32)', 'name must be lowercase letters, digits and hyphens (at most 32)'));
   if (isReservedName(name)) {
     return fail(issue('reserved_name', 'theme.json', null,
-      `Nama tema ${name} dikhaskan untuk tema bawaan MAXCOM. Pilih nama lain.`,
+      `Nama tema ${name} dikhaskan untuk tema terbina dalam MAXCOM. Pilih nama lain.`,
       `The theme name ${name} is reserved for a built-in theme. Choose another name.`));
   }
   if (typeof title !== 'string' || title.length < 1 || title.length > 60 || TITLE_BAD.test(title)) {
@@ -122,7 +122,7 @@ function parseManifest(text: string): PackManifest {
   if (typeof contract !== 'number' || !Number.isInteger(contract) || contract < 1) {
     return fail(badJson('contract mesti nombor bulat sekurang-kurangnya 1', 'contract must be a whole number, at least 1'));
   }
-  if (!isBuiltInTheme(base)) return fail(badJson('base mesti salah satu tema bawaan', 'base must be one of the built-in themes'));
+  if (!isBuiltInTheme(base)) return fail(badJson('base mesti salah satu tema terbina dalam', 'base must be one of the built-in themes'));
   let defaults: Partial<ThemeStyleEntry> = {};
   if (Object.prototype.hasOwnProperty.call(raw, 'defaults')) {
     const d = raw.defaults;
@@ -155,7 +155,7 @@ export function readPack(buf: Buffer): PackFiles {
       return fail(issue('too_many_files', null, null, 'Fail tema mengandungi lebih daripada 60 fail.', 'The theme file holds more than 60 files.'));
     }
     if (m.includes('too large')) {
-      return fail(issue('too_big', null, null, 'Fail tema melebihi had saiz.', 'The theme file passes the size limit once unpacked.'));
+      return fail(issue('too_big', null, null, 'Fail tema melebihi had saiz.', 'The theme file exceeds the size limit once unpacked.'));
     }
     if (m.includes('a link is not allowed') || m.includes('duplicate entry name')) {
       return fail(badPath(m.includes('link') ? '(pautan)' : '(nama berganda)'));

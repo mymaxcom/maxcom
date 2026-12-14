@@ -55,7 +55,7 @@ Widget _frame(ui.Image image, {required bool rtl}) => Directionality(
 );
 
 const _bm = LiveCardFields(
-  badge: 'SIARAN LANGSUNG',
+  badge: 'LIVE',
   surau: 'Surau Perintis Contoh',
   slot: 'Kuliah Maghrib',
   speaker: 'Ustaz Ahmad Fauzi',
@@ -63,7 +63,7 @@ const _bm = LiveCardFields(
   time: '19:15',
 );
 const _en = LiveCardFields(
-  badge: 'LIVE NOW',
+  badge: 'LIVE',
   surau: 'Surau Perintis Contoh',
   slot: 'Maghrib Talk',
   speaker: 'Ustaz Ahmad Fauzi',
@@ -71,7 +71,7 @@ const _en = LiveCardFields(
   time: '19:15',
 );
 const _ar = LiveCardFields(
-  badge: 'بث مباشر',
+  badge: 'LIVE',
   surau: 'Surau Perintis Contoh',
   slot: 'درس المغرب',
   speaker: 'Ustaz Ahmad Fauzi',
@@ -102,7 +102,7 @@ void main() {
   });
 
   group('[W22-4] the plain card (no kuliah for the live)', () {
-    for (final (name, badge, rtl) in [('bm', 'SIARAN LANGSUNG', false), ('en', 'LIVE NOW', false), ('ar', 'بث مباشر', true)]) {
+    for (final (name, badge, rtl) in [('bm', 'LIVE', false), ('en', 'LIVE', false), ('ar', 'LIVE', true)]) {
       testWidgets('golden: plain card with the surau name and logo, $name', (tester) async {
         final image = await _card(
           tester,
@@ -116,7 +116,7 @@ void main() {
     }
 
     testWidgets('only the badge, or nothing at all, still gives a picture', (tester) async {
-      expect((await _card(tester, const LiveCardFields(badge: 'LIVE NOW'))).width, liveCardWidth);
+      expect((await _card(tester, const LiveCardFields(badge: 'LIVE'))).width, liveCardWidth);
       expect((await _card(tester, const LiveCardFields())).width, liveCardWidth);
     });
   });
@@ -124,7 +124,7 @@ void main() {
   group('[W22-4] the fields', () {
     test('slot and time are kept; an address, a link or a number is left out; a bad time is dropped', () {
       final f = liveCardFields(
-        badge: 'LIVE NOW',
+        badge: 'LIVE',
         surau: 'Surau Contoh',
         slot: 'Kuliah Maghrib',
         title: 'https://evil.example/x',

@@ -119,14 +119,14 @@ describe('two linked boxes carry the same picture through the real agent flow', 
     expect((await cloud.app.inject({ method: 'HEAD', url: `/assets/${PNG_ID}`, headers: admin.headers })).statusCode).toBe(200);
   });
 
-  it('the 409 says "this surau does not hold" when the bytes exist, "does not exist" when they do not', async () => {
+  it('the 409 says "this musalla does not hold" when the bytes exist, "does not exist" when they do not', async () => {
     const { cloud, a } = await twoBoxes();
     boxHoldsPhoto(a, 'pa');
     await a.box.syncAgent!.runOnce();
     const adminB = await loginAs(cloud.app, 'admin', TEST_PIN, B);
     const notHeld = await cloud.app.inject({ method: 'PUT', url: '/api/content/penceramah/pz', headers: adminB.headers, payload: { name: 'Z', photoAssetId: PNG_ID } });
     expect(notHeld.statusCode).toBe(409);
-    expect(notHeld.body).toContain('refers to an asset this surau does not hold');
+    expect(notHeld.body).toContain('refers to an asset this musalla does not hold');
     const unknown = await cloud.app.inject({ method: 'PUT', url: '/api/content/penceramah/pz', headers: adminB.headers, payload: { name: 'Z', photoAssetId: 'f'.repeat(64) } });
     expect(unknown.statusCode).toBe(409);
     expect(unknown.body).toContain('refers to an asset that does not exist');

@@ -140,7 +140,7 @@ describe('[L1] the cloud holds no YouTube sign-in for any surau', () => {
     expect(r.g.count('/device/code')).toBe(0);
   });
 
-  it('[L1] no site makes a broadcast on the cloud, on any surau: the old box leg answers youtube_at_box', async () => {
+  it('[L1] no site makes a broadcast on the cloud, on any surau: the old box leg no longer exists (404)', async () => {
     const r = await rig();
     for (const site of [r.siteA, r.siteB]) {
       const res = await r.app.inject({
@@ -149,8 +149,7 @@ describe('[L1] the cloud holds no YouTube sign-in for any surau', () => {
         headers: site.headers,
         payload: { sessionId: 'sess-1', meta: { title: 'Kuliah Maghrib', description: 'Bab Solat', privacy: 'unlisted' } },
       });
-      expect(res.statusCode).toBe(409);
-      expect(res.json().code).toBe('youtube_at_box');
+      expect(res.statusCode).toBe(404);
     }
     expect(r.g.calls).toHaveLength(0);
   });

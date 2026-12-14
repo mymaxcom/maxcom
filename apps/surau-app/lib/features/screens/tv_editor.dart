@@ -13,7 +13,7 @@ import '../../app/theme.dart';
 import '../../l10n/generated/s.dart';
 import '../../screens/widgets/pieces.dart' show ErrorLine, SectionLabel, toast;
 import '../settings_repository.dart';
-import '../theme/theme_api.dart' show themeSupportFullProvider;
+import '../theme/theme_api.dart' show ThemeSupportFull, themeSupportFullProvider;
 import '../theme/theme_providers.dart' show offeredThemeCards, themeCards;
 import 'screens_data.dart';
 import 'tv_profile.dart';
@@ -101,7 +101,12 @@ class _TvEditorScreenState extends ConsumerState<TvEditorScreen> {
     final s = S.of(context);
     // The same rule as the theme gallery: a theme that a box of the surau lacks is not offered (the box would refuse
     // its name), but this TV's own current choice stays in the list. An unreadable answer offers neither.
-    final full = await ref.read(themeSupportFullProvider.future);
+    ThemeSupportFull? full;
+    try {
+      full = await ref.read(themeSupportFullProvider.future);
+    } on Object {
+      full = null;
+    }
     if (!mounted) return;
     final cards = offeredThemeCards(themeCards(settings), full, uploads: true, keep: _draft.templateId);
     final picked = await showModalBottomSheet<String>(

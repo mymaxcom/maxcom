@@ -97,9 +97,46 @@ void main() {
   });
 
   group('ledger vectors', () {
-    test('there are 13 scenarios', () {
-      expect((vectors['scenarios'] as List).length, 13);
+    test('there are 16 scenarios', () {
+      expect((vectors['scenarios'] as List).length, 16);
     });
+
+    test(
+      'the corrections of a month are listed in the month they apply, whatever date they carry (vectors 14 and 15)',
+      () {
+        for (final sc
+            in (vectors['scenarios'] as List).cast<Map<String, dynamic>>()) {
+          final want = sc['reportCorrections'] as Map<String, dynamic>?;
+          if (want == null) continue;
+          for (final m in want.entries) {
+            final rep = monthReport(
+              MonthReportInput(
+                ym: m.key,
+                entries: entriesOf(sc),
+                funds: funds,
+                perihal: perihal,
+                now: '2026-11-10T00:00:00.000Z',
+                syncedUntil: null,
+                status: 'open',
+              ),
+            );
+            expect(
+              [
+                for (final c in rep.corrections) [c.id, c.date, c.deltaSen],
+              ],
+              m.value,
+              reason: '${sc['name']} ${m.key}',
+            );
+            for (final f in rep.funds) {
+              expect(
+                f.openingSen + f.inSen - f.outSen + f.correctionsSen,
+                f.closingSen,
+              );
+            }
+          }
+        }
+      },
+    );
 
     test('month totals use effective amounts (vector 13)', () {
       final sc = scenario('13');

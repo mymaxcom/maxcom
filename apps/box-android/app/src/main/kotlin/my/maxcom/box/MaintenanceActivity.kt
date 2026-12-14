@@ -390,7 +390,7 @@ class MaintenanceActivity : Activity() {
 
     private fun confirmRestart() {
         val d = AlertDialog.Builder(this)
-            .setMessage("Mula semula sekarang? Paparan akan terhenti seketika.")
+            .setMessage("Mulakan semula sekarang? Paparan akan terhenti seketika.")
             .setPositiveButton("Ya") { _, _ -> restartBox() }
             .setNegativeButton("Tidak", null)
             .create()

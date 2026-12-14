@@ -49,7 +49,8 @@ describe('kiosk tabung block', () => {
     expect(t.rows.map((x) => x.valueSen)).toEqual([135680, 5000, 0]);
     expect(t.rows[0]).toMatchObject({ subLabel: 'Kutipan Jumaat terakhir', subSen: 135680 });
     expect(t.rows[1]).toMatchObject({ subLabel: 'Bulan ini', subSen: 5000 });
-    expect(JSON.stringify(t)).not.toContain('777');
+    // the hidden tabung's amount; ids are random and may hold any digits
+    expect(JSON.stringify(t.rows.map((r) => ({ ...r, id: '' })))).not.toContain('777');
   });
 
   it('highlights the tabung that just changed for 20 seconds, then not', () => {

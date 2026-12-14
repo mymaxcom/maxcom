@@ -25,6 +25,7 @@ const holder = vi.hoisted(() => ({ view: null as unknown as KioskView }));
 vi.mock('../src/data/kiosk.ts', () => ({ useKiosk: () => holder.view }));
 
 import { App } from '../src/app.tsx';
+import { altText, findByAltText } from './mxHelpers.ts';
 
 afterEach(() => {
   cleanup();
@@ -353,7 +354,7 @@ describe('the setup screen', () => {
   for (const lang of LANGS) {
     it(`keeps its QR and says the link line in ${lang}; the link QR comes with the labels`, () => {
       const without = render(<Setup box={box} view={setupView} lang={lang} />);
-      expect(without.container.textContent).toContain(tl('setupHasMaxcom', lang));
+      expect(altText(without.container)).toContain(tl('setupHasMaxcom', lang).replace(/\s+/g, ' ').trim());
       expect(without.queryByTestId('link-qr')).toBeNull();
       expect(without.getByTestId('qr-card')).toBeTruthy();
       cleanup();
@@ -425,5 +426,30 @@ describe('the whole page', () => {
     const r = render(<App />);
     await waitFor(() => expect(r.container.querySelector('[data-kind="connecting"]')).not.toBeNull());
     expect(r.container.textContent).toContain('Menyambung ke Surau Al-Hidayah');
+  });
+});
+
+describe('the setup screen codes are large enough to scan (O3)', () => {
+  const size = { w: window.innerWidth, h: window.innerHeight, dpr: window.devicePixelRatio };
+  const stage = (w: number, h: number, dpr: number): void => {
+    for (const [k, v] of [['innerWidth', w], ['innerHeight', h], ['devicePixelRatio', dpr]] as const) Object.defineProperty(window, k, { configurable: true, writable: true, value: v });
+  };
+  afterEach(() => stage(size.w, size.h, size.dpr));
+
+  // Whether everything fits is proven in a browser: node scripts/box-screens-shots.mjs <out> setup (fails on an overflow).
+  it.each([
+    [1280, 720, 1, 4, 3],
+    [960, 540, 2, 6, 5],
+    [1920, 1080, 1, 6, 5],
+  ])('%ix%i at DPR %i: whole device pixels a module, %i for the setup code and %i for the link code', (w, h, dpr, setupPx, linkPx) => {
+    stage(w, h, dpr);
+    const box = boxView({ qr: { payload: qrPayload(), expiresAt: new Date(Date.now() + 300_000).toISOString() } });
+    const r = render(<Setup box={box} view={makeView('2026-11-03', '15:52')} lang="ms" link={link({ qr: QR })} linkOffsetMs={0} />);
+    const modulePx = (within: string): number => {
+      const svg = r.container.querySelector(`${within} svg[data-testid="qr"]`)!;
+      return (Number(svg.getAttribute('width')) / Number(svg.getAttribute('viewBox')!.split(' ')[2])) * dpr;
+    };
+    expect(modulePx('.qrcard__code')).toBeCloseTo(setupPx, 5);
+    expect(modulePx('.linkqr')).toBeCloseTo(linkPx, 5);
   });
 });

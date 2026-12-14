@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import Fastify from 'fastify';
 import type { FastifyInstance } from 'fastify';
 import { CAMERA_PROFILE_DEFAULT, parseCameraProfile } from '@surau/core';
+import type { CameraControlCapability } from '@surau/core';
 import { createLimiters } from '../src/auth/authz.ts';
 import { CameraStore } from '../src/live/camera.ts';
 import { CameraController, parseControlRequest } from '../src/live/cameraControl.ts';
@@ -268,6 +269,7 @@ afterEach(async () => {
   for (const h of harnesses.splice(0)) await h.close();
   for (const a of apps.splice(0)) await a.close();
 });
+const HTTP_CAPABILITY: CameraControlCapability = { protocol: 'http', found: ['http', 'osc'], actions: ['preset', 'reset', 'tracking', 'focus', 'exposure'], presets: 3, power: null, model: null, checkedAt: '2026-12-10T08:00:00.000Z', reachable: true, loginFailed: false };
 async function mini(o: { http: number; osc?: number }) {
   const h = await startLiveHarness();
   harnesses.push(h);
@@ -281,6 +283,8 @@ async function mini(o: { http: number; osc?: number }) {
   const handle = registerCameraRoutes(app, { db: h.app.surau.db, store, tester: null, sessions: { current: () => null }, limiters: createLimiters(), boxIps: [BOX], control: controller(o) });
   await app.ready();
   store.save({ url: ADDRESS });
+  // the scan of this camera (its own interface, with OSC for reset and exposure), as the scan route stores it
+  store.setControl({ ...store.getMasked().control, capability: HTTP_CAPABILITY });
   return { app, h, store, handle };
 }
 const put = (m: { app: FastifyInstance }, payload: object) => m.app.inject({ method: 'PUT', url: '/api/live/camera/control', payload });
@@ -290,9 +294,9 @@ describe('routes', () => {
   it('a new opt-in defaults to http with the default profile; the profile is saved and read back; a bad profile is 400 and changes nothing', async () => {
     const c = await cam();
     const m = await mini({ http: c.port });
-    expect(m.store.getMasked().control).toEqual({ enabled: false, protocol: 'http', profile: CAMERA_PROFILE_DEFAULT, applyOnLive: false });
+    expect(m.store.getMasked().control).toEqual({ enabled: false, protocol: 'http', profile: CAMERA_PROFILE_DEFAULT, applyOnLive: false, capability: HTTP_CAPABILITY, wakeOnLive: false });
     const on = await put(m, { enabled: true });
-    expect(on.json().control).toEqual({ enabled: true, protocol: 'http', profile: CAMERA_PROFILE_DEFAULT, applyOnLive: false });
+    expect(on.json().control).toEqual({ enabled: true, protocol: 'http', profile: CAMERA_PROFILE_DEFAULT, applyOnLive: false, capability: HTTP_CAPABILITY, wakeOnLive: false });
     const saved = await put(m, { enabled: true, profile: { preset: 2, focus: 'single', tracking: 'human', exposureEv: -1.5 }, applyOnLive: true });
     expect(saved.statusCode).toBe(200);
     expect(m.store.getMasked().control).toMatchObject({ profile: { preset: 2, focus: 'single', tracking: 'human', exposureEv: -1.5 }, applyOnLive: true, protocol: 'http' });
@@ -354,5 +358,77 @@ describe('routes', () => {
     // a camera that cannot be reached: still no throw
     await new Promise<void>((r) => (c.server.closeAllConnections(), c.server.close(() => r())));
     await expect(m.handle.applyOnLive()).resolves.toBeUndefined();
+  });
+});
+
+describe('B3-D: the on-live hook for another saved camera', () => {
+  const CAP: CameraControlCapability = { ...HTTP_CAPABILITY, actions: ['power', 'preset'], power: 'standby' };
+  const OTHER_URL = 'rtsp://viewer:lihat123@10.168.1.62:554/b';
+  const control = (enabled = true) => ({ enabled, protocol: 'http' as const, profile: CAMERA_PROFILE_DEFAULT, applyOnLive: true, capability: CAP, wakeOnLive: true });
+  async function rig2(src: Record<string, unknown>, onPower?: () => void) {
+    const h = await startLiveHarness();
+    harnesses.push(h);
+    const app = Fastify();
+    apps.push(app);
+    const legacy = new CameraStore(h.dataDir, { boxIps: [BOX] });
+    const sent: string[] = [];
+    const kept: Array<{ id: string; power: unknown; control?: unknown }> = [];
+    const fake = {
+      send: async (host: string, _p: string, a: { action: string }) => (sent.push(`send:${host}:${a.action}`), { sent: true, confirmed: true }),
+      powerState: async (host: string) => (sent.push(`power:${host}`), onPower?.(), 'on' as const),
+      applyProfile: async (host: string) => (sent.push(`profile:${host}`), { sent: true, confirmed: true, steps: [] }),
+    } as unknown as CameraController;
+    const handle = registerCameraRoutes(app, {
+      db: h.app.surau.db,
+      store: legacy,
+      tester: null,
+      sessions: { current: () => null },
+      limiters: createLimiters(),
+      boxIps: [BOX],
+      control: fake,
+      wake: { pollMs: 1, maxMs: 50, settleMs: 0 },
+      sources: { get: (id: string) => (src[id] ?? null) as never, setControl: (id: string, c: { capability: { power: unknown } | null }) => (kept.push({ id, power: c.capability?.power, control: c }), true) },
+    });
+    await app.ready();
+    return { h, handle, sent, kept };
+  }
+  const rtsp = (c: unknown) => ({ id: 's1', mode: 'pull', type: 'rtsp', camera: { url: OTHER_URL, ...(c !== undefined ? { control: c } : {}) } });
+
+  it('reads that source own record, wakes and sends its profile to its own host, and keeps the power state with setControl', async () => {
+    const m = await rig2({ s1: rtsp(control()) });
+    await m.handle.applyOnLive('s1');
+    expect(m.sent).toEqual(['send:10.168.1.62:power', 'power:10.168.1.62', 'profile:10.168.1.62']);
+    expect(m.kept.map((k) => ({ id: k.id, power: k.power }))).toEqual([{ id: 's1', power: 'on' }]);
+    // only the camera's own rows: the harness seeds other rows (with their own device ids) at its own pace
+    const log = JSON.stringify(m.h.app.surau.db.prepare("SELECT entity, entity_id, actor, before_json, after_json, device_id FROM change_log WHERE entity = 'live-camera'").all());
+    expect(log).toContain('applyProfile');
+    for (const secret of ['lihat123', 'viewer', '10.168.1.62', 'd1']) expect(log).not.toContain(secret);
+  });
+
+  it('a control change saved while the camera wakes survives; only the power state is kept', async () => {
+    const src: Record<string, unknown> = { s1: rtsp(control()) };
+    const m = await rig2(src, () => {
+      // an admin saves another preset and the profile switch off meanwhile
+      src.s1 = rtsp({ ...control(), profile: { ...CAMERA_PROFILE_DEFAULT, preset: 4 }, applyOnLive: false });
+    });
+    await m.handle.applyOnLive('s1');
+    expect(m.kept).toHaveLength(1);
+    expect(m.kept[0]!.control).toEqual({ ...control(), profile: { ...CAMERA_PROFILE_DEFAULT, preset: 4 }, applyOnLive: false, capability: { ...CAP, power: 'on' } });
+  });
+
+  it('a source removed while the camera wakes is not written back', async () => {
+    const src: Record<string, unknown> = { s1: rtsp(control()) };
+    const m = await rig2(src, () => {
+      delete src.s1;
+    });
+    await m.handle.applyOnLive('s1');
+    expect(m.kept).toEqual([]);
+  });
+
+  it('a pushed source, an unknown source and a camera with its control off send nothing', async () => {
+    const m = await rig2({ p1: { id: 'p1', mode: 'push', type: 'rtmp', slot: 1 }, s2: rtsp(control(false)), s3: rtsp(undefined) });
+    for (const id of ['p1', 'nope', 's2', 's3']) await m.handle.applyOnLive(id);
+    expect(m.sent).toEqual([]);
+    expect(m.kept).toEqual([]);
   });
 });

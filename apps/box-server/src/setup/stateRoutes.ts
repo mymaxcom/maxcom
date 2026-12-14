@@ -78,6 +78,20 @@ export function boxOrigin(tls: TlsMaterial | null, httpsPort: number): string {
 }
 
 /**
+ * The origins a linked box is told to use for this box: the LAN address first, then the numbered local name when the
+ * certificate carries one. A box whose address changed is still found again by its name; the certificate and the
+ * pinned root decide who answers, never the name.
+ */
+export function boxOrigins(tls: TlsMaterial | null, httpsPort: number): string[] {
+  const first = boxOrigin(tls, httpsPort);
+  if (first === '') return [];
+  const name = boxNameOf(tls);
+  if (name === null) return [first];
+  const named = `https://${name}${httpsPort === 443 ? '' : `:${httpsPort}`}`;
+  return named === first ? [first] : [first, named];
+}
+
+/**
  * The cloud's only state route: a public, secret-free `GET /api/box/info`. MAXCOM Ops reads `boxId` (the cloud's own
  * id, the one an ops device's signatures are verified against) before it enrols. No keys, names, QR or surau data.
  */

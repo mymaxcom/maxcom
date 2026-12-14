@@ -21,6 +21,7 @@ import '../app/theme.dart';
 import '../features/labels.dart';
 import '../features/labels_cam.dart';
 import '../features/labels_ms.dart';
+import '../features/live_setup/live_setup_page.dart' show LiveSettingsGroupRows;
 import '../features/registry.g.dart';
 import '../features/settings_repository.dart';
 import '../features/settings_search.dart';
@@ -49,7 +50,8 @@ class SettingsOpenGroups extends Notifier<Set<String>> {
   }
 }
 
-final settingsOpenGroupsProvider = NotifierProvider<SettingsOpenGroups, Set<String>>(SettingsOpenGroups.new);
+final settingsOpenGroupsProvider =
+    NotifierProvider<SettingsOpenGroups, Set<String>>(SettingsOpenGroups.new);
 
 class SettingsListScreen extends ConsumerStatefulWidget {
   const SettingsListScreen({super.key});
@@ -62,7 +64,8 @@ class _SettingsListScreenState extends ConsumerState<SettingsListScreen> {
   final _search = TextEditingController();
   String _q = '';
 
-  void _toggle(String group) => ref.read(settingsOpenGroupsProvider.notifier).toggle(group);
+  void _toggle(String group) =>
+      ref.read(settingsOpenGroupsProvider.notifier).toggle(group);
 
   void _clear() {
     _search.clear();
@@ -79,11 +82,15 @@ class _SettingsListScreenState extends ConsumerState<SettingsListScreen> {
   Widget build(BuildContext context) {
     final s = S.of(context);
     final text = Theme.of(context).textTheme;
-    final settings = ref.watch(settingsProvider).value?.value ?? const <String, dynamic>{};
+    final settings =
+        ref.watch(settingsProvider).value?.value ?? const <String, dynamic>{};
     final roles = ref.watch(rolesProvider);
     final canWrite = canSee(roles, 'settings:write');
     final location = settings['location'];
-    final outsideMalaysia = location is Map && location['country'] is String && location['country'] != 'MY';
+    final outsideMalaysia =
+        location is Map &&
+        location['country'] is String &&
+        location['country'] != 'MY';
     bool isOn(FeatureDef f) {
       final box = settings[f.key];
       final enabled = box is Map ? box['enabled'] : null;
@@ -95,15 +102,29 @@ class _SettingsListScreenState extends ConsumerState<SettingsListScreen> {
     final kandungan = groupLabel('kandungan', lang);
     final extras = [
       if (canWrite)
-        SearchExtra('order', s.settingsOrderRow, kandungan, keywords: const ['giliran', 'urutan', 'susunan']),
+        SearchExtra(
+          'order',
+          s.settingsOrderRow,
+          kandungan,
+          keywords: const ['giliran', 'urutan', 'susunan'],
+        ),
       if (canSee(roles, 'prayer:import'))
-        SearchExtra('prayer-data', s.statusPrayerData, solat, keywords: const ['import', 'csv']),
-      if (canSee(roles, 'settings:read')) SearchExtra('islamic', s.settingsIslamicRow, solat),
+        SearchExtra(
+          'prayer-data',
+          s.statusPrayerData,
+          solat,
+          keywords: const ['import', 'csv'],
+        ),
+      if (canSee(roles, 'settings:read'))
+        SearchExtra('islamic', s.settingsIslamicRow, solat),
     ];
     final searching = _q.trim().isNotEmpty;
     final openGroups = ref.watch(settingsOpenGroupsProvider);
     final hits = {
-      for (final h in SettingsSearchIndex(extras: extras).search(_q, roles: roles, lang: lang)) h.feature: h,
+      for (final h in SettingsSearchIndex(
+        extras: extras,
+      ).search(_q, roles: roles, lang: lang))
+        h.feature: h,
     };
     bool shown(String key) => !searching || hits.containsKey(key);
     String? why(String key) => hits[key]?.why;
@@ -132,7 +153,8 @@ class _SettingsListScreenState extends ConsumerState<SettingsListScreen> {
         );
       }
       for (final f in features) {
-        if (f.group != g || !shown(f.key) || hiddenFeatures.contains(f.key)) continue;
+        if (f.group != g || !shown(f.key) || hiddenFeatures.contains(f.key))
+          continue;
         // The pinned features have their own card above every group.
         if (pinnedFeatures.contains(f.key)) continue;
         // The live features are Siaran langsung's (their forms open from that page); a search points there.
@@ -153,6 +175,13 @@ class _SettingsListScreenState extends ConsumerState<SettingsListScreen> {
           ),
         );
       }
+      // Siaran langsung (revision 3, N4): the live features' entries, for a holder of live:settings, below the others
+      // while the list is not searched (a search points to the live screen's page, as before)
+      if (g == 'live' && !searching && canSee(roles, 'live:settings')) {
+        rows.add(
+          const LiveSettingsGroupRows(key: ValueKey('settings-live-rows')),
+        );
+      }
       if (g == 'solat') {
         if (canSee(roles, 'prayer:import') && shown('prayer-data')) {
           final daysAhead = ref.watch(healthProvider).value?.value.daysAhead;
@@ -161,7 +190,9 @@ class _SettingsListScreenState extends ConsumerState<SettingsListScreen> {
               key: const ValueKey('settings-prayer-data'),
               icon: Icons.calendar_month_outlined,
               label: s.statusPrayerData,
-              hint: daysAhead == null ? s.settingsPrayerDataHint : s.daysLeft(daysAhead),
+              hint: daysAhead == null
+                  ? s.settingsPrayerDataHint
+                  : s.daysLeft(daysAhead),
               why: why('prayer-data'),
               query: _q,
               onTap: () {
@@ -215,7 +246,13 @@ class _SettingsListScreenState extends ConsumerState<SettingsListScreen> {
       if (rows.isEmpty) continue;
       total += rows.length;
       final mine = features
-          .where((f) => f.group == g && !hiddenFeatures.contains(f.key) && !liveSettingsFeatureKeys.contains(f.key) && !pinnedFeatures.contains(f.key))
+          .where(
+            (f) =>
+                f.group == g &&
+                !hiddenFeatures.contains(f.key) &&
+                !liveSettingsFeatureKeys.contains(f.key) &&
+                !pinnedFeatures.contains(f.key),
+          )
           .toList();
       groups.add(
         _Group(
@@ -224,9 +261,18 @@ class _SettingsListScreenState extends ConsumerState<SettingsListScreen> {
           query: _q,
           subtitle: searching
               ? s.settingsGroupMatches(rows.length)
+              : g == 'live'
+              ? liveSettingsMovedHint(lang)
               : s.settingsGroupCount(mine.length, mine.where(isOn).length),
           open: searching || openGroups.contains(g),
-          count: searching ? rows.length : mine.length,
+          // the live group counts the rows the member can see: the one block of live entries only for a holder of live:settings
+          count: searching
+              ? rows.length
+              : (g == 'live'
+                    ? (canSee(roles, 'live:settings')
+                          ? rows.length - 1 + liveSettingsFeatureKeys.length + 1
+                          : rows.length)
+                    : mine.length),
           onToggle: () => _toggle(g),
           children: rows,
         ),
@@ -252,7 +298,9 @@ class _SettingsListScreenState extends ConsumerState<SettingsListScreen> {
               onTap: () {
                 ref.read(settingsOpenGroupsProvider.notifier).open('lanjutan');
                 context.go(
-                  r.deepLink ? '${AppRoutes.settingsFor(r.feature)}?lj=1' : AppRoutes.settingsFor(r.feature),
+                  r.deepLink
+                      ? '${AppRoutes.settingsFor(r.feature)}?lj=1'
+                      : AppRoutes.settingsFor(r.feature),
                 );
               },
             ),
@@ -264,7 +312,9 @@ class _SettingsListScreenState extends ConsumerState<SettingsListScreen> {
             group: 'lanjutan',
             title: lanjutanGroupTitleMs,
             query: _q,
-            subtitle: searching ? s.settingsGroupMatches(rows.length) : s.settingsLanjutanSubtitle,
+            subtitle: searching
+                ? s.settingsGroupMatches(rows.length)
+                : s.settingsLanjutanSubtitle,
             open: searching || openGroups.contains('lanjutan'),
             count: rows.length,
             onToggle: () => _toggle('lanjutan'),
@@ -310,7 +360,8 @@ class _SettingsListScreenState extends ConsumerState<SettingsListScreen> {
                     : canWrite
                     ? s.settingsListHint
                     : s.settingsReadOnlyHint,
-                style: (searching ? text.bodySmall! : text.bodyMedium!).copyWith(color: SurauColors.muted),
+                style: (searching ? text.bodySmall! : text.bodyMedium!)
+                    .copyWith(color: SurauColors.muted),
               ),
             ),
             if (pointer)
@@ -401,6 +452,7 @@ class _Group extends StatelessWidget {
   final bool open;
   final VoidCallback onToggle;
   final List<Widget> children;
+
   /// A group with its own edge colour and badge (the ops build's Lanjutan group); null for the rest.
   final Color? edgeColor;
   final Widget? badge;
@@ -415,7 +467,10 @@ class _Group extends StatelessWidget {
       child: Material(
         color: SurauColors.card,
         clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(borderRadius: radius, side: BorderSide(color: edge)),
+        shape: RoundedRectangleBorder(
+          borderRadius: radius,
+          side: BorderSide(color: edge),
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -448,7 +503,13 @@ class _Group extends StatelessWidget {
                               runSpacing: 4,
                               crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
-                                _marked(title, query, text.titleMedium!.copyWith(fontWeight: FontWeight.w700)),
+                                _marked(
+                                  title,
+                                  query,
+                                  text.titleMedium!.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
                                 ?badge,
                               ],
                             ),
@@ -460,7 +521,10 @@ class _Group extends StatelessWidget {
                       Container(
                         key: ValueKey('settings-group-count-$group'),
                         constraints: const BoxConstraints(minWidth: 28),
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           color: SurauColors.paperDeep,
@@ -468,14 +532,20 @@ class _Group extends StatelessWidget {
                         ),
                         child: Text(
                           '$count',
-                          style: text.labelMedium!.copyWith(color: SurauColors.muted, fontWeight: FontWeight.w700),
+                          style: text.labelMedium!.copyWith(
+                            color: SurauColors.muted,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 8),
                       AnimatedRotation(
                         turns: open ? 0.5 : 0,
                         duration: const Duration(milliseconds: 150),
-                        child: const Icon(Icons.expand_more_rounded, color: SurauColors.teal),
+                        child: const Icon(
+                          Icons.expand_more_rounded,
+                          color: SurauColors.teal,
+                        ),
                       ),
                     ],
                   ),
@@ -492,7 +562,13 @@ class _Group extends StatelessWidget {
 }
 
 class _RowText extends StatelessWidget {
-  const _RowText({required this.title, required this.desc, required this.why, required this.query, this.dim = false});
+  const _RowText({
+    required this.title,
+    required this.desc,
+    required this.why,
+    required this.query,
+    this.dim = false,
+  });
 
   final String title;
   final String desc;
@@ -509,7 +585,10 @@ class _RowText extends StatelessWidget {
         _marked(
           title,
           query,
-          text.bodyLarge!.copyWith(fontWeight: FontWeight.w600, color: dim ? SurauColors.muted : SurauColors.text),
+          text.bodyLarge!.copyWith(
+            fontWeight: FontWeight.w600,
+            color: dim ? SurauColors.muted : SurauColors.text,
+          ),
         ),
         if (desc.isNotEmpty) ...[
           const SizedBox(height: 2),
@@ -517,7 +596,13 @@ class _RowText extends StatelessWidget {
         ],
         if (why != null) ...[
           const SizedBox(height: 4),
-          Text(why!, style: text.labelSmall!.copyWith(color: SurauColors.teal, fontWeight: FontWeight.w600)),
+          Text(
+            why!,
+            style: text.labelSmall!.copyWith(
+              color: SurauColors.teal,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
         ],
       ],
     );
@@ -562,9 +647,19 @@ class _NavRow extends StatelessWidget {
                 Icon(icon, size: 24, color: SurauColors.teal),
                 const SizedBox(width: 14),
               ],
-              Expanded(child: _RowText(title: label, desc: hint, why: why, query: query)),
+              Expanded(
+                child: _RowText(
+                  title: label,
+                  desc: hint,
+                  why: why,
+                  query: query,
+                ),
+              ),
               const SizedBox(width: 10),
-              const Icon(Icons.chevron_right_rounded, color: SurauColors.outline),
+              const Icon(
+                Icons.chevron_right_rounded,
+                color: SurauColors.outline,
+              ),
             ],
           ),
         ),
@@ -610,7 +705,11 @@ class _FeatureRowState extends ConsumerState<_FeatureRow> {
       await repo.save(widget.feature.key, {'enabled': on});
       if (mounted) toast(context, s.settingsSavedShort);
     } catch (e) {
-      if (mounted) toast(context, e is SettingsSaveError ? e.text(s) : writeErrorText(s, e));
+      if (mounted)
+        toast(
+          context,
+          e is SettingsSaveError ? e.text(s) : writeErrorText(s, e),
+        );
     } finally {
       if (mounted) setState(() => _pending = null);
     }
@@ -624,7 +723,13 @@ class _FeatureRowState extends ConsumerState<_FeatureRow> {
     final lang = ref.watch(appLangProvider);
     final desc = featureDesc(f.key, lang);
     final noFields = f.defaults.isEmpty;
-    final body = _RowText(title: featureLabel(f, lang), desc: desc, why: widget.why, query: widget.query, dim: !on);
+    final body = _RowText(
+      title: featureLabel(f, lang),
+      desc: desc,
+      why: widget.why,
+      query: widget.query,
+      dim: !on,
+    );
 
     if (noFields && f.locked) {
       return Padding(
@@ -670,7 +775,11 @@ class _FeatureRowState extends ConsumerState<_FeatureRow> {
             else if (on)
               StateChip.on(label: s.featureOn)
             else
-              StateChip(label: s.featureOff, background: SurauColors.paperDeep, foreground: SurauColors.muted),
+              StateChip(
+                label: s.featureOff,
+                background: SurauColors.paperDeep,
+                foreground: SurauColors.muted,
+              ),
             const SizedBox(width: 6),
             const Icon(Icons.chevron_right_rounded, color: SurauColors.outline),
           ],
@@ -698,11 +807,21 @@ class _NoResults extends StatelessWidget {
           Container(
             width: 72,
             height: 72,
-            decoration: const BoxDecoration(color: SurauColors.paperDeep, shape: BoxShape.circle),
-            child: const Icon(Icons.search_rounded, size: 34, color: SurauColors.teal),
+            decoration: const BoxDecoration(
+              color: SurauColors.paperDeep,
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.search_rounded,
+              size: 34,
+              color: SurauColors.teal,
+            ),
           ),
           const SizedBox(height: 14),
-          Text(s.settingsNoResults, style: text.titleLarge!.copyWith(fontWeight: FontWeight.w700)),
+          Text(
+            s.settingsNoResults,
+            style: text.titleLarge!.copyWith(fontWeight: FontWeight.w700),
+          ),
           const SizedBox(height: 6),
           Text(
             s.settingsNoResultsBody(query),

@@ -10,7 +10,7 @@ class SEn extends S {
   SEn([String locale = 'en']) : super(locale);
 
   @override
-  String get appTitle => 'Surau';
+  String get appTitle => 'MAX Admin Client';
 
   @override
   String get actionSave => 'Save changes';
@@ -170,7 +170,7 @@ class SEn extends S {
 
   @override
   String get offlineWriteRefused =>
-      'Cannot reach MAXCOM. Try again at the surau.';
+      'Cannot reach MAXCOM. Try again at the musalla.';
 
   @override
   String get loading => 'Loading';
@@ -273,7 +273,7 @@ class SEn extends S {
 
   @override
   String get enrolPinCreateHint =>
-      '6 digits. Not all the same digit and not a run.';
+      '6 digits. Not all the same digit and not in sequence.';
 
   @override
   String get enrolPinNewHint => 'New PIN';
@@ -299,7 +299,7 @@ class SEn extends S {
       'You already have a PIN. Choose \"I already have a PIN\".';
 
   @override
-  String get enrolPinKnownSet => 'Use the same PIN as on your other device';
+  String get enrolPinKnownSet => 'Use the same PIN as on your other devices';
 
   @override
   String get enrolPinKnownNew => 'Create a 6-digit PIN for your account';
@@ -317,7 +317,7 @@ class SEn extends S {
 
   @override
   String get pinTooWeak =>
-      'This PIN is too easy. Choose 6 digits that are not all the same and not a run.';
+      'This PIN is too easy. Choose 6 digits that are not all the same and not in sequence.';
 
   @override
   String get pinNewTitle => 'Set a new PIN';
@@ -392,7 +392,7 @@ class SEn extends S {
 
   @override
   String get enrolReviewHint =>
-      'Check your name and this surau before continuing.';
+      'Check your name and this musalla before continuing.';
 
   @override
   String get enrolDoneHint => 'Next time, open this app and enter your PIN.';
@@ -406,10 +406,10 @@ class SEn extends S {
   }
 
   @override
-  String get helpContactAnyone => 'Contact the surau admin';
+  String get helpContactAnyone => 'Contact the musalla admin';
 
   @override
-  String get helpNoContact => 'Ask your surau admin for help.';
+  String get helpNoContact => 'Ask your musalla admin for help.';
 
   @override
   String get helpCall => 'Call';
@@ -454,7 +454,7 @@ class SEn extends S {
   }
 
   @override
-  String get errorUnreachableHint => 'Make sure you are on the surau WiFi.';
+  String get errorUnreachableHint => 'Make sure you are on the musalla Wi-Fi.';
 
   @override
   String get navPeople => 'Users & devices';
@@ -492,7 +492,13 @@ class SEn extends S {
 
   @override
   String daysLeft(int n) {
-    return '$n days left';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n days left',
+      one: '1 day left',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -508,7 +514,7 @@ class SEn extends S {
   }
 
   @override
-  String get techCheckContactAnyone => 'the surau admin';
+  String get techCheckContactAnyone => 'the musalla admin';
 
   @override
   String get techCheckDaysLeft => 'MAXCOM certificate expires in';
@@ -526,21 +532,27 @@ class SEn extends S {
 
   @override
   String get techCheckExplain =>
-      'Renewal runs by itself every day. If it keeps failing, MAXCOM needs to be checked before the date above.';
+      'Renewal runs automatically every day. If it keeps failing, MAXCOM needs to be checked before the date above.';
 
   @override
   String get previewShortcut => 'Preview the screen';
 
   @override
   String get previewShortcutHint =>
-      'See what the surau TV is showing right now.';
+      'See what the musalla TV is showing right now.';
 
   @override
   String get dashAttention => 'Needs attention';
 
   @override
   String dashPrayerDaysLeft(int n) {
-    return 'Prayer time data runs out in $n days';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Prayer time data runs out in $n days',
+      one: 'Prayer time data runs out in 1 day',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -584,10 +596,10 @@ class SEn extends S {
 
   @override
   String get comingContent =>
-      'Manage kuliah, speakers, announcements, posters, the calendar and other content shown on the TV.';
+      'Manage lectures, speakers, announcements, posters, the calendar and other content shown on the TV.';
 
   @override
-  String get comingPreview => 'See the surau TV live from this device.';
+  String get comingPreview => 'See the musalla TV live from this device.';
 
   @override
   String get comingIslamic =>
@@ -595,7 +607,7 @@ class SEn extends S {
 
   @override
   String get comingPrayerData =>
-      'Import JAKIM prayer time data for this surau\'s zone.';
+      'Import JAKIM prayer time data for this musalla\'s zone.';
 
   @override
   String get comingUsers =>
@@ -612,14 +624,20 @@ class SEn extends S {
 
   @override
   String get comingFinance =>
-      'Record the surau\'s funds, donations and spending, with the fund card on the TV.';
+      'Record the musalla\'s funds, donations and spending, with the fund card on the TV.';
 
   @override
   String get finTotalAll => 'Total of all funds';
 
   @override
   String finAsOf(String date, int n) {
-    return 'As of $date, $n funds';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'As of $date, $n funds',
+      one: 'As of $date, 1 fund',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -657,12 +675,18 @@ class SEn extends S {
 
   @override
   String finPendingTv(int n) {
-    return '$n entries not on the TV screen yet';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n entries not on the TV screen yet',
+      one: '1 entry not on the TV screen yet',
+    );
+    return '$_temp0';
   }
 
   @override
   String get finPendingHelp =>
-      'Saved on this device. Shown on the TV screen once it reaches MAXCOM at the surau.';
+      'Saved on this device. Shown on the TV screen once it reaches MAXCOM at the musalla.';
 
   @override
   String get finAllOnTv =>
@@ -680,7 +704,7 @@ class SEn extends S {
 
   @override
   String get finSuperBanner =>
-      'You are viewing Finance as the MAXCOM administrator, full access. Every view and action is recorded in this surau audit history.';
+      'You are viewing Finance as the MAXCOM Administrator, with full access. Every view and action is recorded in this musalla\'s audit history.';
 
   @override
   String get finCorrectionsTitle => 'All corrections';
@@ -723,7 +747,7 @@ class SEn extends S {
 
   @override
   String get finPrevMonthWarn =>
-      'This date is in the previous month. Make sure that month report has not been closed.';
+      'This date is in the previous month. Make sure that month\'s report has not been closed.';
 
   @override
   String get finDateFuture => 'The date cannot be later than today.';
@@ -733,14 +757,14 @@ class SEn extends S {
 
   @override
   String get finNoFunds =>
-      'There is no fund yet. The administrator must set up the funds first.';
+      'There is no fund yet. The admin must set up the funds first.';
 
   @override
   String get finPerihal => 'Purpose';
 
   @override
   String get finNoPerihal =>
-      'There is no purpose yet. The administrator must set it up first.';
+      'There is no purpose yet. The admin must set it up first.';
 
   @override
   String get finMethod => 'How received';
@@ -808,7 +832,7 @@ class SEn extends S {
 
   @override
   String get finReferenceHelp =>
-      'Counters are not needed for money paid straight into the surau bank account.';
+      'Witnesses are not needed for money paid straight into the musalla bank account.';
 
   @override
   String get finReferenceShort =>
@@ -896,7 +920,7 @@ class SEn extends S {
 
   @override
   String get finSavedWaiting =>
-      'Waiting to sync. It is sent by itself when MAXCOM at the surau or the cloud can be reached.';
+      'Waiting to sync. It is sent automatically when MAXCOM at the musalla or the cloud can be reached.';
 
   @override
   String get finNotOnTv => 'Not on the TV screen yet';
@@ -964,7 +988,7 @@ class SEn extends S {
 
   @override
   String get finNoPenceramahPerihal =>
-      'The Speaker purpose does not exist yet. Contact the administrator.';
+      'The Speaker purpose does not exist yet. Contact the admin.';
 
   @override
   String finSuggestFee(String amount) {
@@ -1048,7 +1072,13 @@ class SEn extends S {
 
   @override
   String finCorReasonOk(int n) {
-    return '$n characters';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n characters',
+      one: '1 character',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -1071,7 +1101,7 @@ class SEn extends S {
 
   @override
   String get finCorNote =>
-      'A correction is a new entry. It cannot be deleted, and every administrator can see it with its reason.';
+      'A correction is a new entry. It cannot be deleted, and every admin can see it with its reason.';
 
   @override
   String get finCorSave => 'Save correction';
@@ -1115,7 +1145,13 @@ class SEn extends S {
 
   @override
   String finHistAfter(int n, String amount) {
-    return 'Current value after $n corrections. Original $amount.';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Current value after $n corrections. Original $amount.',
+      one: 'Current value after 1 correction. Original $amount.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -1131,14 +1167,14 @@ class SEn extends S {
   String get finHistPhoto => 'Photo of the count sheet';
 
   @override
-  String get finHistPhotoNote => 'Seen through MAXCOM at the surau';
+  String get finHistPhotoNote => 'Seen through MAXCOM at the musalla';
 
   @override
   String get finHistFixAgain => 'Correct again';
 
   @override
   String get finHistLocked =>
-      'No deleting and no editing in place. This history is the same on the phone, MAXCOM at the surau and the cloud.';
+      'No deleting and no editing in place. This history is the same on the phone, MAXCOM at the musalla and the cloud.';
 
   @override
   String get finUnknownUser => 'Unknown user';
@@ -1169,7 +1205,8 @@ class SEn extends S {
   }
 
   @override
-  String get comingLive => 'Stream a kuliah live to the surau TV and YouTube.';
+  String get comingLive =>
+      'Stream a lecture live to the musalla TV and YouTube.';
 
   @override
   String get comingJemaah =>
@@ -1235,7 +1272,7 @@ class SEn extends S {
       'Everything: settings, users, devices and the change log';
 
   @override
-  String get roleTreasurerHint => 'Finance and the surau funds';
+  String get roleTreasurerHint => 'Finance and the musalla funds';
 
   @override
   String get roleMediaHint => 'Content and posters';
@@ -1245,7 +1282,7 @@ class SEn extends S {
 
   @override
   String get roleLiveHint =>
-      'Opens the Live menu and its settings: external camera, audio sources, screen, YouTube and recording';
+      'Opens the Live menu and its settings: external camera, sound sources, musalla TV, YouTube and recording';
 
   @override
   String get usersMediaNoLiveHint =>
@@ -1306,7 +1343,13 @@ class SEn extends S {
 
   @override
   String userResetPinDoneRevoked(String name, int n) {
-    return '$name\'s PIN has been reset. $n devices revoked.';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'The PIN of $name has been reset. $n devices revoked.',
+      one: 'The PIN of $name has been reset. 1 device revoked.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -1314,7 +1357,7 @@ class SEn extends S {
 
   @override
   String userDeactivateHint(String name) {
-    return 'All devices and codes of $name are cancelled. The name stays in the log and finance records.';
+    return 'All of $name\'s devices and codes are revoked. The name stays in the log and finance records.';
   }
 
   @override
@@ -1332,7 +1375,7 @@ class SEn extends S {
 
   @override
   String get enrolBoxOnly =>
-      'Device codes must be made by the surau box. Use the Surau Admin phone on the surau Wi-Fi.';
+      'Device codes must be made by MAXCOM at the musalla. Use the musalla admin\'s phone on the musalla Wi-Fi.';
 
   @override
   String get enrolQrTitle => 'Enrol a device';
@@ -1352,7 +1395,7 @@ class SEn extends S {
 
   @override
   String enrolQrScanHint(String name) {
-    return 'Ask $name to open the MAXCOM app on their device and scan this code.';
+    return 'Ask $name to open MAX Admin Client on their device and scan this code.';
   }
 
   @override
@@ -1468,16 +1511,28 @@ class SEn extends S {
 
   @override
   String get pairingStrangerHint =>
-      'Make sure that address is your surau TV, not a stranger\'s device.';
+      'Make sure that address is your musalla TV, not a stranger\'s device.';
 
   @override
   String ageSeconds(int n) {
-    return '$n seconds';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n seconds',
+      one: '1 second',
+    );
+    return '$_temp0';
   }
 
   @override
   String ageMinutes(int n) {
-    return '$n minutes';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n minutes',
+      one: '1 minute',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -1577,7 +1632,7 @@ class SEn extends S {
   String get thisDevicePlatform => 'Type';
 
   @override
-  String get thisDeviceUser => 'Enrolled in the name of';
+  String get thisDeviceUser => 'Enrolled as';
 
   @override
   String get thisDeviceChangePin => 'Change PIN';
@@ -1686,7 +1741,7 @@ class SEn extends S {
   String get settingsShortNameHint => 'e.g. SDM';
 
   @override
-  String get settingsShortNameHelper => 'Leave empty to use the surau name.';
+  String get settingsShortNameHelper => 'Leave empty to use the musalla name.';
 
   @override
   String get settingsDecrease => 'Less';
@@ -1782,7 +1837,13 @@ class SEn extends S {
 
   @override
   String contentCount(int n) {
-    return '$n records';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n records',
+      one: '1 record',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -1807,7 +1868,7 @@ class SEn extends S {
 
   @override
   String get contentDeleteBody =>
-      'It leaves the TV at once and cannot be brought back.';
+      'It is removed from the TV at once and cannot be restored.';
 
   @override
   String contentDeleted(String kind) {
@@ -1822,7 +1883,7 @@ class SEn extends S {
 
   @override
   String get contentCancelledHint =>
-      'A cancelled kuliah is marked Cancelled on the TV and is not deleted.';
+      'A cancelled lecture is marked Cancelled on the TV and is not deleted.';
 
   @override
   String contentRefMissing(String what) {
@@ -1886,7 +1947,13 @@ class SEn extends S {
 
   @override
   String contentMinutesBefore(int n, String slot) {
-    return '$n minutes before $slot';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n minutes before $slot',
+      one: '1 minute before $slot',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -1899,12 +1966,24 @@ class SEn extends S {
 
   @override
   String contentRepeat(int n) {
-    return '$n times';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n times',
+      one: 'once',
+    );
+    return '$_temp0';
   }
 
   @override
   String contentCharsLeft(int n) {
-    return '$n characters left';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n characters left',
+      one: '1 character left',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -2068,14 +2147,14 @@ class SEn extends S {
 
   @override
   String get previewIntro =>
-      'The surau TV screen as it really is. Choose a state to see how it looks; this preview is read only and changes nothing on MAXCOM.';
+      'The musalla TV screen as it really is. Choose a state to see how it looks; this preview is read only and changes nothing on MAXCOM.';
 
   @override
   String get previewPhaseNeedsData =>
       'The state buttons need prayer data from MAXCOM.';
 
   @override
-  String get previewLive => 'Live time';
+  String get previewLive => 'Real time';
 
   @override
   String previewClockFrom(String when) {
@@ -2110,7 +2189,7 @@ class SEn extends S {
 
   @override
   String get posterPreviewHint =>
-      'This is how the poster looks on the surau TV. Nothing changes on the real TV.';
+      'This is how the poster looks on the musalla TV. Nothing changes on the real TV.';
 
   @override
   String get posterPreviewNeedsImage => 'Choose the poster picture first.';
@@ -2151,7 +2230,24 @@ class SEn extends S {
 
   @override
   String islamicQuranDetail(int ayat, String version) {
-    return '$ayat verses, version $version';
+    String _temp0 = intl.Intl.pluralLogic(
+      ayat,
+      locale: localeName,
+      other: '$ayat verses, version $version',
+      one: '1 verse, version $version',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String islamicQuranCount(int ayat) {
+    String _temp0 = intl.Intl.pluralLogic(
+      ayat,
+      locale: localeName,
+      other: '$ayat verses',
+      one: '1 verse',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -2168,7 +2264,13 @@ class SEn extends S {
 
   @override
   String islamicSurahsStored(int n) {
-    return '$n surah stored';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n surahs stored',
+      one: '1 surah stored',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -2232,7 +2334,7 @@ class SEn extends S {
 
   @override
   String get prayerDataLow =>
-      'Data is running low. Download the next year now.';
+      'Data is running low. Download next year\'s data now.';
 
   @override
   String prayerDataNoYear(int year) {
@@ -2287,7 +2389,7 @@ class SEn extends S {
 
   @override
   String get prayerDataFetchHint =>
-      'MAXCOM downloads straight from JAKIM e-Solat. Needs internet at the surau.';
+      'MAXCOM downloads straight from JAKIM e-Solat. Needs internet at the musalla.';
 
   @override
   String get prayerDataUploadCsv => 'Upload CSV';
@@ -2337,31 +2439,31 @@ class SEn extends S {
 
   @override
   String get liveStopConfirmBody =>
-      'The surau screen and YouTube stop receiving this broadcast.';
+      'The musalla TV and YouTube stop receiving this broadcast.';
 
   @override
   String get liveStopConfirmAction => 'Stop';
 
   @override
-  String get liveStarting => 'Starting the broadcast';
+  String get liveStarting => 'Starting';
 
   @override
-  String get liveStopping => 'Stopping the broadcast';
+  String get liveStopping => 'Stopping';
 
   @override
   String get livePreparing => 'Getting the camera ready';
 
   @override
-  String get liveKiosk => 'Surau screen';
+  String get liveKiosk => 'Musalla TV';
 
   @override
-  String get liveKioskHint => 'Over the surau Wi-Fi';
+  String get liveKioskHint => 'Over the musalla Wi-Fi';
 
   @override
   String get liveYoutube => 'YouTube';
 
   @override
-  String get liveYoutubeHint => 'The surau\'s YouTube channel';
+  String get liveYoutubeHint => 'The musalla\'s YouTube channel';
 
   @override
   String get liveRecording => 'Recording';
@@ -2377,7 +2479,13 @@ class SEn extends S {
 
   @override
   String liveRecordingParts(int n, String size) {
-    return '$n parts, $size';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n parts, $size',
+      one: '1 part, $size',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -2387,18 +2495,18 @@ class SEn extends S {
   String get liveNotUsed => 'Not used';
 
   @override
-  String get liveConnecting => 'Connecting';
+  String get liveConnecting => 'Starting';
 
   @override
   String get liveOn => 'On air';
 
   @override
   String liveRetry(int n) {
-    return 'Retrying in $n s';
+    return 'Reconnecting in $n s';
   }
 
   @override
-  String get liveDown => 'Disconnected';
+  String get liveDown => 'Lost';
 
   @override
   String get liveDuration => 'Duration';
@@ -2416,19 +2524,19 @@ class SEn extends S {
   String get liveKuliahUpcoming => 'Upcoming';
 
   @override
-  String get liveKuliahPick => 'Choose a kuliah';
+  String get liveKuliahPick => 'Choose a lecture';
 
   @override
   String get liveKuliahChange => 'Change';
 
   @override
-  String get liveNoKuliah => 'No kuliah today';
+  String get liveNoKuliah => 'No lecture today';
 
   @override
-  String get liveNoKuliahOption => 'No kuliah';
+  String get liveNoKuliahOption => 'No lecture';
 
   @override
-  String get liveNoKuliahHint => 'A broadcast without a kuliah title';
+  String get liveNoKuliahHint => 'A broadcast without a lecture title';
 
   @override
   String get liveFlip => 'Switch camera';
@@ -2468,15 +2576,20 @@ class SEn extends S {
   String get liveYoutubeNeedsSignIn => 'Sign in to YouTube first';
 
   @override
-  String get liveYoutubeAskAdmin =>
-      'Ask an administrator to sign in to YouTube';
+  String get liveYoutubeAskAdmin => 'Ask an admin to sign in to YouTube';
 
   @override
   String get liveEnded => 'Broadcast ended';
 
   @override
   String liveYoutubeShort(int got, int total) {
-    return 'YouTube received $got of $total minutes';
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: 'YouTube received $got of $total minutes',
+      one: 'YouTube received $got of 1 minute',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -2489,11 +2602,11 @@ class SEn extends S {
   String get liveWatch => 'Watch on YouTube';
 
   @override
-  String get liveYoutubeAccount => 'The surau\'s YouTube account';
+  String get liveYoutubeAccount => 'The musalla\'s YouTube account';
 
   @override
   String get liveSignInHint =>
-      'Connect the surau\'s YouTube channel to MAXCOM once. After that every kuliah can go to YouTube.';
+      'Connect the musalla\'s YouTube channel to MAXCOM once. After that every lecture can go to YouTube.';
 
   @override
   String get liveSignIn => 'Sign in to YouTube';
@@ -2519,7 +2632,7 @@ class SEn extends S {
   String get errcCameraPasswordAgain => 'Type the camera password again.';
 
   @override
-  String get liveSignInByAdmin => 'An administrator is signing in to YouTube.';
+  String get liveSignInByAdmin => 'An admin is signing in to YouTube.';
 
   @override
   String liveSignedInAs(String channel) {
@@ -2539,7 +2652,7 @@ class SEn extends S {
 
   @override
   String get liveYoutubeAtSurauOnly =>
-      'Sign in to YouTube or change the channel on the surau Wi-Fi only.';
+      'Sign in to YouTube or change the channel on the musalla Wi-Fi only.';
 
   @override
   String get liveYoutubeNotConnected => 'YouTube is not connected';
@@ -2554,7 +2667,7 @@ class SEn extends S {
 
   @override
   String get liveDestSkip =>
-      'YouTube is not selected: the broadcast goes to the surau screen only.';
+      'YouTube is not selected: the broadcast goes to the musalla TV only.';
 
   @override
   String get liveDestNone => 'YouTube is not connected yet';
@@ -2572,7 +2685,7 @@ class SEn extends S {
 
   @override
   String liveYoutubeAskBody(String reason) {
-    return 'YouTube cannot be used right now: $reason. Start the broadcast to the surau screen only?';
+    return 'YouTube cannot be used right now: $reason. Start the broadcast to the musalla TV only?';
   }
 
   @override
@@ -2586,7 +2699,7 @@ class SEn extends S {
 
   @override
   String get liveYoutubeWhyAskAdmin =>
-      'it is not signed in, ask an administrator to sign in';
+      'it is not signed in, ask an admin to sign in';
 
   @override
   String get liveYoutubeWhyUnknownNoLast =>
@@ -2630,10 +2743,10 @@ class SEn extends S {
   String get liveDestLink => 'Connect';
 
   @override
-  String get liveDestLive2 => 'To the surau screen and YouTube';
+  String get liveDestLive2 => 'To the musalla TV and YouTube';
 
   @override
-  String get liveDestLive1 => 'To the surau screen only';
+  String get liveDestLive1 => 'To the musalla TV only';
 
   @override
   String get liveDestRec => 'Recording: Yes';
@@ -2682,7 +2795,7 @@ class SEn extends S {
 
   @override
   String get liveSignOutConfirmBody =>
-      'The next live will not reach YouTube until someone signs in again.';
+      'The next live broadcast will not reach YouTube until someone signs in again.';
 
   @override
   String get liveSignOutConfirmAction => 'Sign out';
@@ -2697,16 +2810,22 @@ class SEn extends S {
 
   @override
   String liveRecordingsPendingBody(int n) {
-    return '$n parts from the last broadcast are still on this device.';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n parts from the last broadcast are still on this device.',
+      one: '1 part from the last broadcast is still on this device.',
+    );
+    return '$_temp0';
   }
 
   @override
   String get liveBoxUnreachable =>
-      'MAXCOM cannot be reached. The broadcast to the surau screen cannot start.';
+      'MAXCOM cannot be reached. The broadcast to the musalla TV cannot start.';
 
   @override
   String get liveMediaPortsBlocked =>
-      'The media ports are blocked by the MAXCOM computer\'s firewall. Video does not reach the kiosk or YouTube. Run the installation as administrator.';
+      'The media ports are blocked by the MAXCOM computer\'s firewall. Video does not reach the musalla TV or YouTube. Run the installation as administrator.';
 
   @override
   String get liveNoVideo =>
@@ -2725,11 +2844,11 @@ class SEn extends S {
 
   @override
   String get appLockOffHint =>
-      'Anyone holding this device can open MAXCOM. An administrator can turn the lock on in Configuration.';
+      'Anyone holding this device can open MAXCOM. An admin can turn the lock on in Configuration.';
 
   @override
   String get appLockEnrolHint =>
-      'The app lock is turned off by the administrator. This device opens MAXCOM without a PIN.';
+      'The app lock is turned off by the admin. This device opens MAXCOM without a PIN.';
 
   @override
   String get appLockOnTitle => 'Turn on the app lock?';
@@ -2761,7 +2880,7 @@ class SEn extends S {
 
   @override
   String get unlockPinRequiredByAdmin =>
-      'The administrator turned on the app lock. Choose 6 new digits.';
+      'The admin turned on the app lock. Choose 6 new digits.';
 
   @override
   String get auditKeyAppLock => 'App lock';
@@ -2776,7 +2895,13 @@ class SEn extends S {
 
   @override
   String syncPending(int n) {
-    return '$n changes waiting';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n changes waiting',
+      one: '1 change waiting',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -2803,7 +2928,7 @@ class SEn extends S {
   String get syncViaCloud => 'Through the cloud';
 
   @override
-  String get syncViaBox => 'Through MAXCOM at the surau';
+  String get syncViaBox => 'Through MAXCOM at the musalla';
 
   @override
   String syncConflicts(int n) {
@@ -2823,16 +2948,16 @@ class SEn extends S {
   String get linkCloudDisconnected => 'MAXCOM cloud: not connected';
 
   @override
-  String get linkBoxConnected => 'MAXCOM at the surau: connected';
+  String get linkBoxConnected => 'MAXCOM at the musalla: connected';
 
   @override
-  String get linkBoxConnecting => 'MAXCOM at the surau: connecting';
+  String get linkBoxConnecting => 'MAXCOM at the musalla: connecting';
 
   @override
-  String get linkBoxSyncing => 'MAXCOM at the surau: sending changes';
+  String get linkBoxSyncing => 'MAXCOM at the musalla: sending changes';
 
   @override
-  String get linkBoxDisconnected => 'MAXCOM at the surau: cannot be reached';
+  String get linkBoxDisconnected => 'MAXCOM at the musalla: cannot be reached';
 
   @override
   String get syncNow => 'Sync now';
@@ -2876,7 +3001,7 @@ class SEn extends S {
 
   @override
   String get syncDeviceRevokedHint =>
-      'An administrator revoked this device. The local copy was erased. Enrol again with a new QR code from the administrator.';
+      'An admin revoked this device. The local copy was erased. Enrol again with a new QR code from the admin.';
 
   @override
   String get syncSeeConflicts => 'See conflicts';
@@ -2955,7 +3080,7 @@ class SEn extends S {
 
   @override
   String liveOnlyBody(String action) {
-    return 'This action needs a connection to MAXCOM at the surau or the cloud: $action. Try again when there is a network.';
+    return 'This action needs a connection to MAXCOM at the musalla or the cloud: $action. Try again when there is a network.';
   }
 
   @override
@@ -3012,11 +3137,11 @@ class SEn extends S {
 
   @override
   String get syncSettingsHelp =>
-      'MAXCOM at the surau sends changes to the cloud when there is internet, and checks the cloud for changes every two minutes. Changes made from home reach the surau screen within a few minutes.';
+      'MAXCOM at the musalla sends changes to the cloud when there is internet, and checks the cloud for changes every two minutes. Changes made from home reach the musalla screen within a few minutes.';
 
   @override
   String get syncSettingsLinkNote =>
-      'The link is made by the system administrator on MAXCOM.';
+      'The link is made by the system admin on MAXCOM.';
 
   @override
   String get syncSettingsRunDone => 'Sync finished';
@@ -3029,7 +3154,7 @@ class SEn extends S {
 
   @override
   String get devicesEnrolViaCloud =>
-      'You are outside the surau network. A QR code can only be made on the surau Wi-Fi.';
+      'You are outside the musalla network. A QR code can only be made on the musalla Wi-Fi.';
 
   @override
   String get navUpload => 'YouTube upload';
@@ -3039,11 +3164,11 @@ class SEn extends S {
 
   @override
   String get uploadIntro =>
-      'Kuliah recordings from this device go straight to the surau\'s YouTube channel, and resume by themselves after a break.';
+      'Lecture recordings from this device go straight to the musalla\'s YouTube channel, and resume automatically after a break.';
 
   @override
   String uploadQuotaLine(int n, int limit) {
-    return '$n of $limit uploads today';
+    return 'Uploads today: $n of $limit';
   }
 
   @override
@@ -3187,25 +3312,25 @@ class SEn extends S {
   String get uploadJoinFailed => 'The recording files were uploaded one by one';
 
   @override
-  String get uploadNoKuliah => 'Broadcast without a kuliah';
+  String get uploadNoKuliah => 'Broadcast without a lecture';
 
   @override
   String get uploadEmpty => 'No uploads';
 
   @override
   String get uploadEmptyHint =>
-      'If the YouTube broadcast broke off or there was no internet, the kuliah recording can be sent from here after the broadcast ends.';
+      'If the YouTube broadcast broke off or there was no internet, the lecture recording can be sent from here after the broadcast ends.';
 
   @override
   String get liveCloudUnreachable => 'YouTube: the cloud cannot be reached';
 
   @override
   String get uploadErrorNoCloud =>
-      'The cloud cannot be reached. The upload starts by itself once it can.';
+      'The cloud cannot be reached. The upload starts automatically once it can.';
 
   @override
   String get uploadErrorNoBox =>
-      'The upload starts by itself when the phone is on the surau Wi-Fi.';
+      'The upload starts automatically when the phone is on the musalla Wi-Fi.';
 
   @override
   String get uploadErrorUnlock =>
@@ -3213,7 +3338,7 @@ class SEn extends S {
 
   @override
   String get uploadErrorReauth =>
-      'The surau\'s YouTube sign-in must be renewed by an Administrator.';
+      'The musalla\'s YouTube sign-in must be renewed by an admin.';
 
   @override
   String get uploadErrorOther =>
@@ -3228,7 +3353,7 @@ class SEn extends S {
 
   @override
   String settingsCharMeter(int n, int max) {
-    return '$n / $max characters';
+    return 'Characters: $n / $max';
   }
 
   @override
@@ -3284,7 +3409,7 @@ class SEn extends S {
 
   @override
   String get settingsReencodeUnsupported =>
-      'Re-encode is not supported on this box. Use Copy as is.';
+      'Re-encode is not supported on this MAXCOM. Use Copy as is.';
 
   @override
   String get settingsComingSoon => 'Available in a future release';
@@ -3363,12 +3488,24 @@ class SEn extends S {
 
   @override
   String settingsAyatCount(int n) {
-    return '$n verses';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n verses',
+      one: '1 verse',
+    );
+    return '$_temp0';
   }
 
   @override
   String settingsAyatHelp(String name, int n) {
-    return '$name has $n verses. At most 3 verses at once.';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$name has $n verses. At most 3 verses at once.',
+      one: '$name has 1 verse. At most 3 verses at once.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -3442,22 +3579,40 @@ class SEn extends S {
 
   @override
   String settingsSearchFound(int n) {
-    return '$n settings match. Matching groups open by themselves.';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n settings match. Matching groups open automatically.',
+      one: '1 setting matches. Matching groups open automatically.',
+    );
+    return '$_temp0';
   }
 
   @override
   String settingsGroupCount(int n, int on) {
-    return '$n features, $on on';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n features, $on on',
+      one: '1 feature, $on on',
+    );
+    return '$_temp0';
   }
 
   @override
   String settingsGroupMatches(int n) {
-    return '$n matches';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n matches',
+      one: '1 match',
+    );
+    return '$_temp0';
   }
 
   @override
   String get settingsLanjutanSubtitle =>
-      'MAXCOM system settings, hidden from the Surau Administrator';
+      'MAXCOM system settings, hidden from the musalla admin';
 
   @override
   String get settingsNoResults => 'No results';
@@ -3478,7 +3633,7 @@ class SEn extends S {
 
   @override
   String settingsOrderRowHint(int n) {
-    return 'Drag to change the turn of $n cards.';
+    return 'Drag to change the order of the cards ($n).';
   }
 
   @override
@@ -3487,7 +3642,13 @@ class SEn extends S {
 
   @override
   String settingsOrderSeconds(int n) {
-    return '$n seconds';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n seconds',
+      one: '1 second',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -3533,11 +3694,17 @@ class SEn extends S {
 
   @override
   String enrolTtlMinutes(int n) {
-    return '$n minutes';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n minutes',
+      one: '1 minute',
+    );
+    return '$_temp0';
   }
 
   @override
-  String get startNotJoined => 'This phone has not joined any surau yet';
+  String get startNotJoined => 'This phone has not joined any musalla yet';
 
   @override
   String get startSetupHint =>
@@ -3545,7 +3712,7 @@ class SEn extends S {
 
   @override
   String get startJoinHint =>
-      'If you were invited, scan the QR that the Pentadbir shows you.';
+      'If you were invited, scan the QR that the admin shows you.';
 
   @override
   String get scanButton => 'Scan QR code';
@@ -3558,13 +3725,13 @@ class SEn extends S {
 
   @override
   String get setupFoundHint =>
-      'This MAXCOM is not set up yet. The first phone to set it up becomes the Pentadbir of the surau.';
+      'This MAXCOM is not set up yet. The first phone to set it up becomes the admin of the musalla.';
 
   @override
   String get setupNotSetUp => 'Not set up yet';
 
   @override
-  String get setupSurauName => 'Surau name';
+  String get setupSurauName => 'Musalla name';
 
   @override
   String get setupYourName => 'Your name';
@@ -3579,7 +3746,7 @@ class SEn extends S {
   String get setupBoxName => 'Name of this MAXCOM';
 
   @override
-  String get setupBoxNameHint => 'Example: MAXCOM Dewan Utama';
+  String get setupBoxNameHint => 'Example: MAXCOM Main Hall';
 
   @override
   String get setupFieldRequired => 'This field is required';
@@ -3589,7 +3756,7 @@ class SEn extends S {
 
   @override
   String get setupConfirmHint =>
-      'Make sure the surau name is right. You can change it in Configuration later.';
+      'Make sure the musalla name is right. You can change it in Configuration later.';
 
   @override
   String get setupFingerprintHint =>
@@ -3603,13 +3770,13 @@ class SEn extends S {
 
   @override
   String get setupOnlyFirst =>
-      'Only the first phone can set this MAXCOM up. Others join with a code from the Pentadbir.';
+      'Only the first phone can set this MAXCOM up. Others join with a code from the admin.';
 
   @override
   String get setupSubmit => 'Set up MAXCOM';
 
   @override
-  String get setupAlreadyDone => 'This surau is already set up';
+  String get setupAlreadyDone => 'This musalla is already set up';
 
   @override
   String get setupMismatch =>
@@ -3625,7 +3792,13 @@ class SEn extends S {
 
   @override
   String setupRetryAfter(int minutes) {
-    return 'Too many attempts. Try again in $minutes minutes.';
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: 'Too many attempts. Try again in $minutes minutes.',
+      one: 'Too many attempts. Try again in 1 minute.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -3640,7 +3813,7 @@ class SEn extends S {
 
   @override
   String get recoveryCodeWhy =>
-      'If every Pentadbir loses their phone, this code lets a new Pentadbir be set.';
+      'If every admin loses their phone, this code lets a new admin be set.';
 
   @override
   String get recoveryCodeNoShare =>
@@ -3662,7 +3835,7 @@ class SEn extends S {
   String get setupDoneHint => 'Next steps';
 
   @override
-  String get setupNextEnrol => 'Enrol another AJK phone';
+  String get setupNextEnrol => 'Enrol another committee member\'s phone';
 
   @override
   String get setupNextPair => 'Pair another TV screen';
@@ -3681,11 +3854,11 @@ class SEn extends S {
 
   @override
   String get recoveryFoundHint =>
-      'This MAXCOM has no Pentadbir who can sign in. Enter the recovery code written on paper.';
+      'This MAXCOM has no admin who can sign in. Enter the recovery code written on paper.';
 
   @override
   String get recoveryLinkedHint =>
-      'This MAXCOM is linked to the cloud. The Pentadbir MAXCOM will also be able to approve a new Pentadbir from the cloud (coming).';
+      'This MAXCOM is linked to the cloud. The MAXCOM Administrator will also be able to approve a new admin from the cloud (coming).';
 
   @override
   String get recoveryCodeField => 'Recovery code';
@@ -3702,14 +3875,13 @@ class SEn extends S {
       'The recovery code is wrong. The QR on the TV must be scanned again';
 
   @override
-  String get recoveryNotInRecovery =>
-      'This MAXCOM already has an active Pentadbir';
+  String get recoveryNotInRecovery => 'This MAXCOM already has an active admin';
 
   @override
-  String get recoverySubmit => 'Recover as Pentadbir';
+  String get recoverySubmit => 'Recover as admin';
 
   @override
-  String get recoveryDoneTitle => 'You are the Pentadbir of the surau';
+  String get recoveryDoneTitle => 'You are the admin of the musalla';
 
   @override
   String joinTitle(String surau) {
@@ -3733,20 +3905,20 @@ class SEn extends S {
 
   @override
   String get joinBoxFingerprintHint =>
-      'Compare with the fingerprint on the screen of the Pentadbir who gave you the code';
+      'Compare with the fingerprint on the screen of the admin who gave you the code';
 
   @override
-  String get joinYes => 'Yes, join this surau';
+  String get joinYes => 'Yes, join this musalla';
 
   @override
-  String get joinNo => 'This is not my surau';
+  String get joinNo => 'This is not my musalla';
 
   @override
   String get errCodeExpired => 'The code has expired';
 
   @override
   String errCodeExpiredBody(String time) {
-    return 'This code expired at $time. Ask the Pentadbir for a new one.';
+    return 'This code expired at $time. Ask the admin for a new one.';
   }
 
   @override
@@ -3757,10 +3929,10 @@ class SEn extends S {
 
   @override
   String get errCodeUsedBody =>
-      'This code was already used. If it was not you, tell the Pentadbir.';
+      'This code was already used. If it was not you, tell the admin.';
 
   @override
-  String get errOtherSurau => 'This phone has already joined another surau';
+  String get errOtherSurau => 'This phone has already joined another musalla';
 
   @override
   String errOtherSurauBody(String surau) {
@@ -3785,7 +3957,7 @@ class SEn extends S {
 
   @override
   String get errTryFirst1 =>
-      'Make sure the phone is on the main surau Wi-Fi, not the guest Wi-Fi.';
+      'Make sure the phone is on the main musalla Wi-Fi, not the guest Wi-Fi.';
 
   @override
   String get errTryFirst2 =>
@@ -3800,7 +3972,7 @@ class SEn extends S {
 
   @override
   String get errNoCloud =>
-      'This surau is not linked to the MAXCOM cloud, so joining works only on the surau Wi-Fi.';
+      'This musalla is not linked to the MAXCOM cloud yet, so joining works only on the musalla Wi-Fi.';
 
   @override
   String get errRetry => 'Try again';
@@ -3816,18 +3988,18 @@ class SEn extends S {
 
   @override
   String get devicesBoxRowHint =>
-      'The main screen at the surau. It is always there and cannot be deleted.';
+      'The main screen at the musalla. It is always there and cannot be deleted.';
 
   @override
   String get devicesAwayBanner =>
-      'You are away from the surau network. Changes reach MAXCOM at the next sync.';
+      'You are away from the musalla network. Changes reach MAXCOM at the next sync.';
 
   @override
-  String get devicesNeedLan => 'Needs the surau network';
+  String get devicesNeedLan => 'Needs the musalla network';
 
   @override
   String get devicesNeedLanBody =>
-      'Pairing a TV screen must be done on the surau Wi-Fi. Connect to it first.';
+      'Pairing a TV screen must be done on the musalla Wi-Fi. Connect to it first.';
 
   @override
   String devicesPairedMirrors(String screen, String box) {
@@ -3835,7 +4007,7 @@ class SEn extends S {
   }
 
   @override
-  String get leaveTitle => 'Leave the surau';
+  String get leaveTitle => 'Leave the musalla';
 
   @override
   String leaveBody(String surau) {
@@ -3844,7 +4016,13 @@ class SEn extends S {
 
   @override
   String leaveUnsynced(int n) {
-    return '$n changes not synced yet';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n changes not synced yet',
+      one: '1 change not synced yet',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -3854,18 +4032,18 @@ class SEn extends S {
   String get leaveConfirm => 'Leave';
 
   @override
-  String get leaveLastAdminTitle => 'This phone is the only Pentadbir device';
+  String get leaveLastAdminTitle => 'This phone is the only admin device';
 
   @override
   String get leaveLastAdminBody =>
-      'Enrol another Pentadbir device first, so the surau is not left without a Pentadbir.';
+      'Enrol another admin device first, so the musalla is not left without an admin.';
 
   @override
-  String get leaveEnrolOther => 'Enrol another Pentadbir device';
+  String get leaveEnrolOther => 'Enrol another admin device';
 
   @override
   String get leaveOfflineBody =>
-      'MAXCOM cannot be reached. This device stays active on MAXCOM until a Pentadbir cancels it.';
+      'MAXCOM cannot be reached. This device stays active on MAXCOM until an admin revokes it.';
 
   @override
   String get leaveForgetOnly => 'Only forget this device';
@@ -3879,7 +4057,7 @@ class SEn extends S {
   }
 
   @override
-  String get leftJoinOther => 'Join another surau';
+  String get leftJoinOther => 'Join another musalla';
 
   @override
   String get scanEntry => 'Scan QR code';
@@ -3933,7 +4111,13 @@ class SEn extends S {
 
   @override
   String codeReuseAttempts(int n) {
-    return 'Tried to use $n times';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Tried to use $n times',
+      one: 'Tried to use once',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -3951,7 +4135,7 @@ class SEn extends S {
 
   @override
   String get usersNoRecoveryWarning =>
-      'This MAXCOM has no recovery code yet. If every Pentadbir phone is lost there is no way back in. Tap New recovery code and keep the code somewhere safe.';
+      'This MAXCOM has no recovery code yet. If every admin phone is lost there is no way back in. Tap New recovery code and keep the code somewhere safe.';
 
   @override
   String get fingerprintCompare =>
@@ -4061,7 +4245,7 @@ class SEn extends S {
 
   @override
   String get hadisListHelp =>
-      'This order is the order on the TV when the source is Both. The source and turnover are in Configuration, Hadith. The switch hides a hadith from the TV but keeps it saved; Remove deletes it from the MAXCOM list.';
+      'This order is the rotation order on the TV when the source is Both. The source and rotation settings are in Configuration, Hadith. The switch hides a hadith from the TV but keeps it saved; Remove deletes it from the MAXCOM list.';
 
   @override
   String hadisNearFull(int n, int max) {
@@ -4201,6 +4385,21 @@ class SEn extends S {
   String get hadisOfflineSavedTail => 'and still shown on the TV.';
 
   @override
+  String hadisOfflineCatalogNote(int n) {
+    return 'MAXCOM has no internet. Browsing and search use the copy of the HadeethEnc list held on MAXCOM ($n hadith).';
+  }
+
+  @override
+  String get hadisSourceGone => 'This hadith has been removed from HadeethEnc.';
+
+  @override
+  String get hadisGoneNote =>
+      'This hadith has been removed from HadeethEnc. The TV still shows the saved text. The admin decides whether to remove it from the TV.';
+
+  @override
+  String get hadisTagGone => 'Removed from HadeethEnc';
+
+  @override
   String get hadisManageSaved => 'Manage saved hadith';
 
   @override
@@ -4216,8 +4415,7 @@ class SEn extends S {
       'Download this list to MAXCOM so hadith can be searched and chosen.';
 
   @override
-  String get hadisCatalogEmptyAsk =>
-      'Ask the Administrator to download this list.';
+  String get hadisCatalogEmptyAsk => 'Ask the admin to download this list.';
 
   @override
   String get hadisDownloadNow => 'Download now';
@@ -4244,7 +4442,13 @@ class SEn extends S {
 
   @override
   String hadisSubcategories(int n) {
-    return '$n subcategories';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n subcategories',
+      one: '1 subcategory',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -4267,7 +4471,13 @@ class SEn extends S {
 
   @override
   String hadisResultsCount(int n, String q) {
-    return '$n results for \"$q\"';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n results for \"$q\"',
+      one: '1 result for \"$q\"',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -4324,7 +4534,14 @@ class SEn extends S {
 
   @override
   String hadisLongNote(int n) {
-    return '($n characters). On the TV this hadith is split into parts that change by themselves.';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other:
+          '($n characters). On the TV this hadith is split into parts that change automatically.',
+      one: '(1 character). On the TV this hadith is split into parts that change automatically.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -4402,7 +4619,7 @@ class SEn extends S {
   String get hadisMixRandomHelp => 'A random order each day.';
 
   @override
-  String get hadisTurnTitle => 'Turnover';
+  String get hadisTurnTitle => 'Rotation';
 
   @override
   String get hadisChangeTitle => 'Change hadith';
@@ -4425,7 +4642,7 @@ class SEn extends S {
   String get hadisPerDay => 'Hadith per day';
 
   @override
-  String get hadisPerDayHelp => 'Take turns in the content cycle';
+  String get hadisPerDayHelp => 'Shown in turn in the content cycle';
 
   @override
   String get hadisPerDayNotUsed => 'Not used for Every appearance';
@@ -4581,7 +4798,7 @@ class SEn extends S {
   String get hadisTvPrayerIsyak => 'Isha';
 
   @override
-  String get locTitle => 'Surau location';
+  String get locTitle => 'Musalla location';
 
   @override
   String get locIntroMy =>
@@ -4612,7 +4829,13 @@ class SEn extends S {
 
   @override
   String locZonesCount(int n) {
-    return '$n time zones';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n time zones',
+      one: '1 time zone',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -4665,7 +4888,13 @@ class SEn extends S {
 
   @override
   String locResultsTitle(int n, String q) {
-    return '$n results for \"$q\"';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n results for \"$q\"',
+      one: '1 result for \"$q\"',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -4679,7 +4908,7 @@ class SEn extends S {
 
   @override
   String get locCoordinatesHelp =>
-      'For a MAXCOM without internet. Copy the coordinates from a map app on your phone (long press on the surau).';
+      'For a MAXCOM without internet. Copy the coordinates from a map app on your phone (long press on the musalla).';
 
   @override
   String get locConfirmed => 'Confirmed';
@@ -4793,14 +5022,15 @@ class SEn extends S {
 
   @override
   String zonWillFetch(String code) {
-    return 'The data for $code will be downloaded after saving, if this MAXCOM downloads by itself.';
+    return 'The data for $code will be downloaded after saving, if this MAXCOM downloads automatically.';
   }
 
   @override
-  String get zonMalaysiaOnly => 'JAKIM zones are for a surau in Malaysia only.';
+  String get zonMalaysiaOnly =>
+      'JAKIM zones are for a musalla in Malaysia only.';
 
   @override
-  String get zonPlaceUnnamed => 'Surau location';
+  String get zonPlaceUnnamed => 'Musalla location';
 
   @override
   String get zonNoCoordinates => 'Coordinates not set';
@@ -4810,12 +5040,26 @@ class SEn extends S {
 
   @override
   String zonListCount(int n) {
-    return '$n zones from e-Solat. The copy in MAXCOM is used when offline.';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n zones from e-Solat. The copy in MAXCOM is used when offline.',
+      one: '1 zone from e-Solat. The copy in MAXCOM is used when offline.',
+    );
+    return '$_temp0';
   }
 
   @override
   String zonListMeta(int n, String when) {
-    return '$n zones from e-Solat, updated $when. The copy in MAXCOM is used when offline.';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other:
+          '$n zones from e-Solat, updated $when. The copy in MAXCOM is used when offline.',
+      one:
+          '1 zone from e-Solat, updated $when. The copy in MAXCOM is used when offline.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -4823,7 +5067,13 @@ class SEn extends S {
 
   @override
   String zonRefreshed(int n) {
-    return 'Zone list updated: $n zones';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Zone list updated: $n zones',
+      one: 'Zone list updated: 1 zone',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -4885,11 +5135,17 @@ class SEn extends S {
   String get srcFile => 'Imported file';
 
   @override
-  String get srcFileDetail => 'The surau\'s own timetable';
+  String get srcFileDetail => 'The musalla\'s own timetable';
 
   @override
   String srcFileDays(int n) {
-    return '$n days ahead from a file.';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n days ahead from a file.',
+      one: '1 day ahead from a file.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -4913,7 +5169,7 @@ class SEn extends S {
   String get srcMadhabAuto => 'Auto';
 
   @override
-  String get srcMadhabShafi => 'Shafi';
+  String get srcMadhabShafi => 'Shafi\'i';
 
   @override
   String get srcMadhabHanafi => 'Hanafi';
@@ -4947,7 +5203,13 @@ class SEn extends S {
 
   @override
   String srcMinutes(int n) {
-    return '$n minutes';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n minutes',
+      one: '1 minute',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -4958,12 +5220,12 @@ class SEn extends S {
 
   @override
   String srcPreviewTitle(String date) {
-    return 'Today, $date';
+    return 'Today\'s preview, $date';
   }
 
   @override
   String get srcPreviewNone =>
-      'No times for today. Set the surau location first.';
+      'No times for today. Set the musalla location first.';
 
   @override
   String get srcPreviewPrayer => 'Prayer';
@@ -5041,7 +5303,13 @@ class SEn extends S {
 
   @override
   String pdFlagged(int n) {
-    return 'Cross-check: $n days flagged this month.';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Cross-check: $n days flagged this month.',
+      one: 'Cross-check: 1 day flagged this month.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -5162,7 +5430,7 @@ class SEn extends S {
 
   @override
   String get impTemplateHelp =>
-      'Filled with the surau name and every date of the year. Times in 24-hour format.';
+      'Filled with the musalla name and every date of the year. Times in 24-hour format.';
 
   @override
   String get impTemplateCsv => 'CSV';
@@ -5183,7 +5451,7 @@ class SEn extends S {
 
   @override
   String get impColumnsList =>
-      'date, imsak, subuh, syuruk, dhuha, zohor, asar, maghrib, isyak, note. Masjid only: jumaat_khutbah, iqamah_subuh, iqamah_zohor, iqamah_asar, iqamah_maghrib, iqamah_isyak.';
+      'date, imsak, subuh, syuruk, dhuha, zohor, asar, maghrib, isyak, note. Mosque only: jumaat_khutbah, iqamah_subuh, iqamah_zohor, iqamah_asar, iqamah_maghrib, iqamah_isyak.';
 
   @override
   String get impPick => 'Pick a file';
@@ -5214,7 +5482,13 @@ class SEn extends S {
 
   @override
   String impErrors(int n) {
-    return '$n errors. Nothing was saved.';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n errors. Nothing was saved.',
+      one: '1 error. Nothing was saved.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -5227,7 +5501,13 @@ class SEn extends S {
 
   @override
   String impClean(int n, String from, String to) {
-    return 'No errors. $n days, $from to $to. Not saved yet.';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'No errors. $n days, $from to $to. Not saved yet.',
+      one: 'No errors. 1 day, $from to $to. Not saved yet.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -5247,7 +5527,7 @@ class SEn extends S {
 
   @override
   String impOverlapCounts(int official, int file, int calc) {
-    return 'Already held: $official official days, $file days from a file, $calc calculated days.';
+    return 'Already held, official days: $official. Days from a file: $file. Calculated days: $calc.';
   }
 
   @override
@@ -5272,7 +5552,15 @@ class SEn extends S {
 
   @override
   String impWouldWrite(int total, int inserted, int replaced, int skipped) {
-    return 'To save: $total days. Added $inserted, replaced $replaced, skipped $skipped.';
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other:
+          'To save: $total days. Added $inserted, replaced $replaced, skipped $skipped.',
+      one:
+          'To save: 1 day. Added $inserted, replaced $replaced, skipped $skipped.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -5280,12 +5568,18 @@ class SEn extends S {
 
   @override
   String impConfirmTitle(int n, String target) {
-    return 'Save $n days to $target?';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Save $n days to $target?',
+      one: 'Save 1 day to $target?',
+    );
+    return '$_temp0';
   }
 
   @override
   String impConfirmBody(int inserted, int replaced) {
-    return '$inserted days added, $replaced days replaced. An import record is created and can be undone later.';
+    return 'Days added: $inserted. Days replaced: $replaced. An import record is created and can be undone later.';
   }
 
   @override
@@ -5318,7 +5612,7 @@ class SEn extends S {
 
   @override
   String get rekIntro =>
-      'Every import for this surau only. JAKIM downloads are not listed here; see the prayer data page.';
+      'Every import for this musalla only. JAKIM downloads are not listed here; see the prayer data page.';
 
   @override
   String get rekNone => 'No prayer time imports yet.';
@@ -5362,12 +5656,18 @@ class SEn extends S {
 
   @override
   String rekUndoBody(int inserted, int replaced) {
-    return '$inserted days removed, $replaced days restored to the data before this import.';
+    return 'Days removed: $inserted. Days restored to the data before this import: $replaced.';
   }
 
   @override
   String rekUndone(int n) {
-    return 'Import undone. $n days restored.';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Import undone. $n days restored.',
+      one: 'Import undone. 1 day restored.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -5428,7 +5728,14 @@ class SEn extends S {
 
   @override
   String finrPendingNote(int n) {
-    return '$n entries on this device have not synced yet. This screen shows them, but the PDF only holds entries that have reached MAXCOM.';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other:
+          '$n entries on this device have not synced yet. This screen shows them, but the PDF only holds entries that have reached MAXCOM.',
+      one: '1 entry on this device has not synced yet. This screen shows it, but the PDF only holds entries that have reached MAXCOM.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -5463,7 +5770,7 @@ class SEn extends S {
 
   @override
   String get finrCloseBody =>
-      'Once final, the report is frozen and entries dated in that month can no longer be added. An administrator can reopen it, and that is recorded in the audit history.';
+      'Once final, the report is frozen and entries dated in that month can no longer be added. An admin can reopen it, and that is recorded in the audit history.';
 
   @override
   String finrCloseOrder(String month) {
@@ -5493,7 +5800,7 @@ class SEn extends S {
 
   @override
   String get finrShareWarning =>
-      'This report holds the surau\'s financial data and donors\' names. Share it only with the committee. Sharing is recorded in the audit history.';
+      'This report holds the musalla\'s financial data and donors\' names. Share it only with the committee. Sharing is recorded in the audit history.';
 
   @override
   String get finrShareGo => 'Choose an app';
@@ -5639,7 +5946,7 @@ class SEn extends S {
 
   @override
   String get finrFundsIntro =>
-      'Administrators only. A fund cannot be deleted; a fund no longer in use is archived.';
+      'Admins only. A fund cannot be deleted; a fund no longer in use is archived.';
 
   @override
   String get finrFundsSection => 'Funds';
@@ -5664,9 +5971,6 @@ class SEn extends S {
   String get finrArchive => 'Archive';
 
   @override
-  String get finrArchiveNeedsZero => 'Balance must be RM 0.00';
-
-  @override
   String finrArchiveTitle(String name) {
     return 'Archive $name?';
   }
@@ -5676,8 +5980,31 @@ class SEn extends S {
       'This fund is hidden from new choices. Old history and reports stay, and the fund can be restored.';
 
   @override
-  String finrArchivedOn(String date) {
-    return 'Archived $date, balance RM 0.00';
+  String finrArchiveBalanceStays(String amount) {
+    return 'The balance of $amount stays on this fund.';
+  }
+
+  @override
+  String get finArchivedFundsTitle => 'Archived funds (balance still counted)';
+
+  @override
+  String get finFundsArchivedGroup => 'Archived funds';
+
+  @override
+  String get finClosedMonthLateNote =>
+      'This month is closed. The entry is kept and marked as added after closing. The saved report does not change.';
+
+  @override
+  String get finKuliahComingNote =>
+      'This lecture has not taken place yet. The payment is dated today.';
+
+  @override
+  String get finNoKuliahHelp =>
+      'Without a lecture, the name of the person paid can be written here.';
+
+  @override
+  String finrArchivedOn(String date, String balance) {
+    return 'Archived $date, balance $balance';
   }
 
   @override
@@ -5731,7 +6058,13 @@ class SEn extends S {
 
   @override
   String finrCardHighlight(int seconds) {
-    return 'Highlight a new entry: $seconds seconds';
+    String _temp0 = intl.Intl.pluralLogic(
+      seconds,
+      locale: localeName,
+      other: 'Highlight a new entry: $seconds seconds',
+      one: 'Highlight a new entry: 1 second',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -5790,7 +6123,13 @@ class SEn extends S {
 
   @override
   String finrOpeningDone(String date, int n) {
-    return 'Entered $date, $n funds';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Entered $date, $n funds',
+      one: 'Entered $date, 1 fund',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -5834,7 +6173,13 @@ class SEn extends S {
 
   @override
   String offlinePinWrong(int left) {
-    return 'Wrong PIN. $left tries left.';
+    String _temp0 = intl.Intl.pluralLogic(
+      left,
+      locale: localeName,
+      other: 'Wrong PIN. $left tries left.',
+      one: 'Wrong PIN. 1 try left.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -5928,7 +6273,7 @@ class SEn extends S {
 
   @override
   String get themeTarjamahNote =>
-      'Tetapan decides whether a translation shows. Here you only choose where it sits.';
+      'Configuration decides whether a translation is shown. Here you only choose where it sits.';
 
   @override
   String themeAll(int n) {
@@ -5943,12 +6288,18 @@ class SEn extends S {
 
   @override
   String themeChangedScreens(int n) {
-    return '$n screens customised.';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n screens customised.',
+      one: '1 screen customised.',
+    );
+    return '$_temp0';
   }
 
   @override
   String get themeNeedsUpdate =>
-      'Update MAXCOM at the surau to customise themes.';
+      'Update MAXCOM at the musalla to customise themes.';
 
   @override
   String get themeGalleryHint => 'Tap a theme to view and choose it.';
@@ -5963,7 +6314,7 @@ class SEn extends S {
   String get themeScreenAzan => 'Azan';
 
   @override
-  String get themeScreenMasukWaktu => 'Prayer time';
+  String get themeScreenMasukWaktu => 'Prayer time begins';
 
   @override
   String get themeScreenIqamah => 'Iqamah';
@@ -6129,7 +6480,15 @@ class SEn extends S {
 
   @override
   String themeApplyAllReplaces(String title, int n) {
-    return 'Use the look of this screen for every screen of the $title theme? The own choices of $n other screens will be deleted and replaced by the values of this screen.';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other:
+          'Use the look of this screen for every screen of the $title theme? The own choices of $n other screens will be deleted and replaced by the values of this screen.',
+      one:
+          'Use the look of this screen for every screen of the $title theme? The own choices of 1 other screen will be deleted and replaced by the values of this screen.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -6189,7 +6548,7 @@ class SEn extends S {
 
   @override
   String get themeUploadChecksNote =>
-      'MAXCOM at the surau will check this file: size, contents, CSS styles and version. Nothing is installed until you press Install.';
+      'MAXCOM at the musalla will check this file: size, contents, CSS styles and version. Nothing is installed until you press Install.';
 
   @override
   String get themeUploadCancel => 'Cancel';
@@ -6238,7 +6597,13 @@ class SEn extends S {
 
   @override
   String themeUploadContentValue(int n, String size) {
-    return '$n files, $size';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n files, $size',
+      one: '1 file, $size',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -6252,7 +6617,13 @@ class SEn extends S {
 
   @override
   String themeUploadWarnTitle(int n) {
-    return 'Can be installed, with $n warnings';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Can be installed, with $n warnings',
+      one: 'Can be installed, with 1 warning',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -6265,12 +6636,12 @@ class SEn extends S {
 
   @override
   String themeUploadInstalledNote(String current) {
-    return 'The theme is now in the gallery. The TV still wears $current until you choose this theme.';
+    return 'The theme is now in the gallery. The TV still uses $current until you choose this theme.';
   }
 
   @override
   String get themeUploadSavedNote =>
-      'Kept on the surau MAXCOM and synced to the cloud.';
+      'Kept on the musalla MAXCOM and synced to the cloud.';
 
   @override
   String get themeUploadBack => 'Back to the gallery';
@@ -6301,25 +6672,25 @@ class SEn extends S {
 
   @override
   String get themeInvalidNote =>
-      'The TV wears the base theme because this theme hides the clock, the prayer times or the logo. Fix the theme file and upload a new version.';
+      'The TV uses the base theme because this theme hides the clock, the prayer times or the logo. Fix the theme file and upload a new version.';
 
   @override
   String get themeNotReady => 'Not usable yet';
 
   @override
   String get themeNotReadyNote =>
-      'This theme cannot be used yet: a MAXCOM at the surau needs to be updated first.';
+      'This theme cannot be used yet: a MAXCOM at the musalla needs to be updated first.';
 
   @override
   String get themeCannotConfirm =>
-      'Cannot confirm all the surau MAXCOMs right now. Try again when the cloud connection is back.';
+      'Cannot confirm all the musalla MAXCOMs right now. Try again when the cloud connection is back.';
 
   @override
   String get themeDownloadTitle => 'Download theme';
 
   @override
   String get themeDownloadLine =>
-      'One file to edit outside MAXCOM or share with another surau.';
+      'One file to edit outside MAXCOM or share with another musalla.';
 
   @override
   String get themeFileName => 'File name';
@@ -6329,7 +6700,7 @@ class SEn extends S {
 
   @override
   String themeBakeNote(int n, int m) {
-    return 'The file will look the same as the surau TV now ($n screens changed, $m background pictures).';
+    return 'The file will look the same as the musalla TV now. Screens changed: $n. Background pictures: $m.';
   }
 
   @override
@@ -6371,7 +6742,13 @@ class SEn extends S {
 
   @override
   String valTooLong(int max) {
-    return 'Too long (at most $max characters)';
+    String _temp0 = intl.Intl.pluralLogic(
+      max,
+      locale: localeName,
+      other: 'Too long (at most $max characters)',
+      one: 'Too long (at most 1 character)',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -6481,7 +6858,13 @@ class SEn extends S {
 
   @override
   String valItemMax(int max) {
-    return 'An item may have at most $max characters';
+    String _temp0 = intl.Intl.pluralLogic(
+      max,
+      locale: localeName,
+      other: 'An item may have at most $max characters',
+      one: 'An item may have at most 1 character',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -6489,7 +6872,13 @@ class SEn extends S {
 
   @override
   String valMaxImages(int max) {
-    return 'At most $max pictures';
+    String _temp0 = intl.Intl.pluralLogic(
+      max,
+      locale: localeName,
+      other: 'At most $max pictures',
+      one: 'At most 1 picture',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -6507,12 +6896,18 @@ class SEn extends S {
 
   @override
   String valSurahAyat(String name, int ayat) {
-    return '$name has $ayat verses';
+    String _temp0 = intl.Intl.pluralLogic(
+      ayat,
+      locale: localeName,
+      other: '$name has $ayat verses',
+      one: '$name has 1 verse',
+    );
+    return '$_temp0';
   }
 
   @override
   String get valAyatOrder =>
-      'The start verse must come before or equal the last verse';
+      'The start verse must come before the last verse or be the same verse';
 
   @override
   String get valAyatMax => 'At most 3 verses per display';
@@ -6644,11 +7039,10 @@ class SEn extends S {
 
   @override
   String get liveWarnYoutubeNotSignedIn =>
-      'YouTube is not signed in on the box. The broadcast to the surau screen is running.';
+      'YouTube is not signed in on MAXCOM. The broadcast to the musalla TV is running.';
 
   @override
-  String get liveWarnYoutubeOff =>
-      'YouTube was switched off by the administrator';
+  String get liveWarnYoutubeOff => 'YouTube was switched off by the admin';
 
   @override
   String get liveWarnYoutubeQuota => 'Today\'s YouTube quota is used up.';
@@ -6674,12 +7068,12 @@ class SEn extends S {
 
   @override
   String liveExtBoxPullNote(String camera) {
-    return 'On the iPad, the MAXCOM box pulls the picture and audio from $camera and sends a preview to this iPad. The broadcast combined at the box reaches the surau screen and YouTube 1 to 2 seconds late.';
+    return 'On the iPad, MAXCOM pulls the picture and sound from $camera and sends a preview to this iPad. The broadcast combined on MAXCOM reaches the musalla TV and YouTube 1 to 2 seconds late.';
   }
 
   @override
   String get liveExtControllerOnly =>
-      'Camera audio only. This iPad controls the broadcast and shows the preview; it sends no sound.';
+      'Camera sound only. This iPad controls the broadcast and shows the preview; it sends no sound.';
 
   @override
   String get liveExtScreenLock =>
@@ -6694,7 +7088,7 @@ class SEn extends S {
 
   @override
   String liveExtMicLostCamera(String source) {
-    return '$source was cut off. The broadcast continues with the camera audio.';
+    return '$source was cut off. The broadcast continues with the camera sound.';
   }
 
   @override
@@ -6708,11 +7102,11 @@ class SEn extends S {
 
   @override
   String get liveExtMicRefused =>
-      'The iPad microphone could not be opened. The broadcast continues with the camera audio.';
+      'The iPad microphone could not be opened. The broadcast continues with the camera sound.';
 
   @override
   String get liveExtMicRefusedSilent =>
-      'The iPad microphone could not be opened and the camera has no audio. The broadcast continues without sound.';
+      'The iPad microphone could not be opened and the camera has no sound. The broadcast continues without sound.';
 
   @override
   String get liveExtChipRealign => 'Aligned again when back';
@@ -6727,14 +7121,14 @@ class SEn extends S {
   String get liveExtChipNotAligned => 'Not aligned yet';
 
   @override
-  String get liveExtChipManual => 'Audio time offset';
+  String get liveExtChipManual => 'Sound time offset';
 
   @override
   String get liveExtChipAligning => 'Aligning';
 
   @override
   String liveExtAlignFailedCamera(String source) {
-    return 'Automatic alignment has not worked yet, so the sound of $source may not match the picture. Make sure there is sound in the surau and the camera can hear it.';
+    return 'Automatic alignment has not worked yet, so the sound of $source may not match the picture. Make sure there is sound in the musalla and the camera can hear it.';
   }
 
   @override
@@ -6748,16 +7142,16 @@ class SEn extends S {
 
   @override
   String liveExtCameraNoAudioMic(String source) {
-    return 'This camera has no audio. $source is used alone. Set \'Audio time offset\' with \'Clap test\'.';
+    return 'This camera has no sound. $source is used alone, so there is no sound to line up with the picture.';
   }
 
   @override
   String get liveExtCameraNoAudioAlone =>
-      'This camera has no audio. Press \'Add audio\' to choose a microphone, or the broadcast has no sound.';
+      'This camera has no sound. Press \'Add sound\' to choose a microphone. Otherwise the broadcast has no sound.';
 
   @override
   String get liveExtAllMuted =>
-      'All audio sources are muted. The broadcast has no sound.';
+      'All sound sources are muted. The broadcast has no sound.';
 
   @override
   String get liveExtPreviewRetry => 'The preview was cut off. Reconnecting...';
@@ -6769,8 +7163,7 @@ class SEn extends S {
   String get liveOnlyRevoke => 'Delete a device';
 
   @override
-  String get liveOnlyRevokeWhy =>
-      'The administrator must see the device deleted';
+  String get liveOnlyRevokeWhy => 'The admin must see the device deleted';
 
   @override
   String get liveOnlyAddUser => 'Add a user';
@@ -6885,7 +7278,7 @@ class SEn extends S {
   String get kindDescProgramKhas => 'Upcoming events and programmes.';
 
   @override
-  String get kindDescTakwim => 'Important dates in the surau calendar.';
+  String get kindDescTakwim => 'Important dates in the musalla calendar.';
 
   @override
   String get kindDescWorldTime => 'Clocks of other cities shown on the TV.';
@@ -6925,7 +7318,7 @@ class SEn extends S {
 
   @override
   String get trustRootFetch =>
-      'The root certificate could not be fetched from the box';
+      'The root certificate could not be fetched from MAXCOM';
 
   @override
   String get trustNoHttps => 'This MAXCOM has no HTTPS certificate yet';
@@ -6939,7 +7332,13 @@ class SEn extends S {
 
   @override
   String errcLocked(int minutes) {
-    return 'PIN locked. Try again in $minutes minutes.';
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: 'PIN locked. Try again in $minutes minutes.',
+      one: 'PIN locked. Try again in 1 minute.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -6961,7 +7360,7 @@ class SEn extends S {
   String get errcAppLockOff => 'The app lock is not on';
 
   @override
-  String get errcSuspended => 'This surau is suspended for now';
+  String get errcSuspended => 'This musalla is suspended for now';
 
   @override
   String get errcBadEnrolCode =>
@@ -7025,15 +7424,14 @@ class SEn extends S {
   String get errcUploadNotFound => 'Upload not found';
 
   @override
-  String get errcLastAdmin => 'There must be at least one active administrator';
+  String get errcLastAdmin => 'There must be at least one active admin';
 
   @override
   String get errcLastSuperadmin =>
-      'There must be at least one active MAXCOM administrator';
+      'There must be at least one active MAXCOM Administrator';
 
   @override
-  String get errcLastAdminDevice =>
-      'Register another administrator\'s device first';
+  String get errcLastAdminDevice => 'Register another admin\'s device first';
 
   @override
   String get errcRefMismatch =>
@@ -7058,17 +7456,18 @@ class SEn extends S {
 
   @override
   String get errcSuperadminCloudOnly =>
-      'Manage MAXCOM administrators through the MAXCOM cloud';
+      'Manage MAXCOM Administrators through the MAXCOM cloud';
 
   @override
-  String get errcSuperadminExists => 'A MAXCOM administrator already exists';
+  String get errcSuperadminExists => 'A MAXCOM Administrator already exists';
 
   @override
   String get errcBoxOnly =>
-      'A device code must be made at the surau. Use the Surau Administrator\'s phone on the surau Wi-Fi.';
+      'A device code must be made at the musalla. Use the musalla admin\'s phone on the musalla Wi-Fi.';
 
   @override
-  String get errcNotEmpty => 'This surau still has data and cannot be deleted';
+  String get errcNotEmpty =>
+      'This musalla still has data and cannot be deleted';
 
   @override
   String get errcModuleOff => 'This module is not turned on';
@@ -7078,11 +7477,22 @@ class SEn extends S {
       'A live broadcast is running. Try again when it ends.';
 
   @override
+  String get errcControlUnsupported =>
+      'This camera cannot be controlled from MAXCOM, so control cannot be switched on.';
+
+  @override
+  String get errcCameraActionNotSupported =>
+      'This camera does not support that command.';
+
+  @override
+  String get errcNoCamera => 'No camera is saved yet.';
+
+  @override
   String get errcBadAddress => 'The camera address is not valid';
 
   @override
   String get errcUnknownVideo =>
-      'That video is not one of this surau\'s broadcasts';
+      'That video is not one of this musalla\'s broadcasts';
 
   @override
   String get ra4StopNotYet => 'The broadcast has not stopped yet. Try again.';
@@ -7091,7 +7501,7 @@ class SEn extends S {
   String get ra4StopRetry => 'Try again';
 
   @override
-  String get ra4EndedByBox => 'The broadcast was ended by the box.';
+  String get ra4EndedByBox => 'The broadcast was ended by MAXCOM.';
 
   @override
   String get ra4StillLive =>
@@ -7109,7 +7519,7 @@ class SEn extends S {
 
   @override
   String get ra4CamNotIpv4 =>
-      'Use the camera\'s IPv4 address on the surau network (like 10.168.1.20), not a name.';
+      'Use the camera\'s IPv4 address on the musalla network (like 10.168.1.20), not a name.';
 
   @override
   String get ra4CamNotPrivate =>
@@ -7117,7 +7527,7 @@ class SEn extends S {
 
   @override
   String get ra4CamIsBox =>
-      'This is the MAXCOM box\'s own address. Enter the camera\'s address.';
+      'This is MAXCOM\'s own address. Enter the camera\'s address.';
 
   @override
   String get ra4CamBadPort => 'The port must be a number from 1 to 65535.';
@@ -7135,7 +7545,7 @@ class SEn extends S {
       'The address is too long (at most 400 characters).';
 
   @override
-  String get errcUnusable => 'This audio input cannot be used';
+  String get errcUnusable => 'This sound input cannot be used';
 
   @override
   String get errcCameraError => 'The camera could not be processed';
@@ -7181,7 +7591,7 @@ class SEn extends S {
 
   @override
   String get errcYoutubeAtBox =>
-      'YouTube sign-in is now made on the MAXCOM at the surau. Update the app and try on the surau Wi-Fi.';
+      'YouTube sign-in is now made on the MAXCOM at the musalla. Update the app and try on the musalla Wi-Fi.';
 
   @override
   String get errcCatchupOff =>
@@ -7242,7 +7652,13 @@ class SEn extends S {
 
   @override
   String errcContentInUse(int count) {
-    return 'Still used by $count upcoming lectures';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Still used by $count upcoming lectures',
+      one: 'Still used by 1 upcoming lecture',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -7271,16 +7687,16 @@ class SEn extends S {
   String get liveOnlyRecoveryCode => 'Make a recovery code';
 
   @override
-  String get liveOnlyLeave => 'Leave the surau';
+  String get liveOnlyLeave => 'Leave the musalla';
 
   @override
   String get liveOnlyLogout => 'Sign out';
 
   @override
-  String get errcSurauNotFound => 'Surau not found';
+  String get errcSurauNotFound => 'Musalla not found';
 
   @override
-  String get errcSurauRequired => 'No surau selected';
+  String get errcSurauRequired => 'No musalla selected';
 
   @override
   String get errcNotRegistered =>
@@ -7531,7 +7947,7 @@ class SEn extends S {
 
   @override
   String get ra2WarnNotLocated =>
-      'The surau location is not set; prayer times cannot be calculated';
+      'The musalla location is not set; prayer times cannot be calculated';
 
   @override
   String get ra2WarnEmergencyToday => 'Today uses a temporary calculation';
@@ -7617,11 +8033,11 @@ class SEn extends S {
   String get errcAlreadyVoided => 'This entry has already been cancelled';
 
   @override
-  String get errcOpeningExists => 'This tabung already has an opening balance';
+  String get errcOpeningExists => 'This fund already has an opening balance';
 
   @override
   String get errcOpeningFundFixed =>
-      'An opening balance cannot be moved to another tabung';
+      'An opening balance cannot be moved to another fund';
 
   @override
   String get ra3MonthNames =>
@@ -7629,18 +8045,17 @@ class SEn extends S {
 
   @override
   String ra3LateEntries(int n) {
-    return '$n entries arrived after this month was closed';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n entries arrived after this month was closed',
+      one: '1 entry arrived after this month was closed',
+    );
+    return '$_temp0';
   }
 
   @override
-  String get ra3AskAdminClose => 'Ask an administrator to close this month';
-
-  @override
-  String get ra3ClosedMonthToday =>
-      'The month of this lecture is closed. The payment is dated today.';
-
-  @override
-  String get ra3DateClosedNote => 'A closed month cannot be chosen.';
+  String get ra3AskAdminClose => 'Ask an admin to close this month';
 
   @override
   String get ra3LateEntriesShow => 'View entries';
@@ -7650,7 +8065,7 @@ class SEn extends S {
 
   @override
   String get ra5CodeUnknownBody =>
-      'Check the code you typed, or ask the Pentadbir for a new one.';
+      'Check the code you typed, or ask the admin for a new one.';
 
   @override
   String get ra5CodeInvalid =>
@@ -7658,7 +8073,13 @@ class SEn extends S {
 
   @override
   String ra5UnlockTooMany(int minutes) {
-    return 'Too many attempts. Try again in $minutes minutes';
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: 'Too many attempts. Try again in $minutes minutes',
+      one: 'Too many attempts. Try again in 1 minute',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -7677,7 +8098,7 @@ class SEn extends S {
 
   @override
   String get ra5LeaveHint =>
-      'Leaving the surau is the only way to remove this device. The last Pentadbir must first enrol another Pentadbir device.';
+      'Leaving the musalla is the only way to remove this device. The last admin must first enrol another admin device.';
 
   @override
   String get ra6SyncErrorChip => 'Sync error';
@@ -7705,8 +8126,7 @@ class SEn extends S {
   String get ra6RefusedUserInactive => 'Refused: the user is not active';
 
   @override
-  String get ra6RefusedLastAdmin =>
-      'Refused: there must be at least one Pentadbir';
+  String get ra6RefusedLastAdmin => 'Refused: there must be at least one admin';
 
   @override
   String get ra6Rejected => 'Rejected';
@@ -7754,7 +8174,7 @@ class SEn extends S {
   String get ra6TplBook => 'Book';
 
   @override
-  String get ra6TplSurau => 'Surau name';
+  String get ra6TplSurau => 'Musalla name';
 
   @override
   String get ra6TplDate => 'Date';
@@ -7769,13 +8189,13 @@ class SEn extends S {
   String get ra6LinkCloudError => 'MAXCOM cloud: sync error';
 
   @override
-  String get ra6LinkBoxError => 'MAXCOM at the surau: error';
+  String get ra6LinkBoxError => 'MAXCOM at the musalla: error';
 
   @override
   String get liveNoticeShare => 'Share the link';
 
   @override
-  String get liveNoticeTitle => 'Live stream notice';
+  String get liveNoticeTitle => 'Live broadcast notice';
 
   @override
   String get liveNoticeEditHint => 'Check and edit the text before sharing.';
@@ -7796,13 +8216,13 @@ class SEn extends S {
   String get liveNoticePickEmpty => 'No user found.';
 
   @override
-  String get liveNoticeStarted => 'The live is running.';
+  String get liveNoticeStarted => 'The live broadcast is running.';
 
   @override
   String get liveNoticeShareGo => 'Share';
 
   @override
-  String get liveNoticeCardBadge => 'LIVE NOW';
+  String get liveNoticeCardBadge => 'LIVE';
 
   @override
   String get liveNoticePictureFailed =>
@@ -7872,14 +8292,14 @@ class SEn extends S {
 
   @override
   String get peopleFlagsBoxOnly =>
-      'Active status shows when you are on the surau Wi-Fi.';
+      'Active status shows when you are on the musalla Wi-Fi.';
 
   @override
   String get peopleNeedsAction => 'Needs action';
 
   @override
   String get peopleNoAdminPhone =>
-      'No Administrator has an active phone. Enrol an Administrator phone.';
+      'No admin has an active phone. Enrol an admin phone.';
 
   @override
   String get peopleActiveToday => 'active today';
@@ -7889,12 +8309,24 @@ class SEn extends S {
 
   @override
   String peopleActiveDaysAgo(int n) {
-    return 'active $n days ago';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'active $n days ago',
+      one: 'active 1 day ago',
+    );
+    return '$_temp0';
   }
 
   @override
   String peopleUnusedDays(int n) {
-    return 'unused for $n days';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'unused for $n days',
+      one: 'unused for 1 day',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -7919,7 +8351,13 @@ class SEn extends S {
 
   @override
   String usersNoDeviceYet(int n) {
-    return 'Added $n days ago, no phone enrolled yet';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Added $n days ago, no phone enrolled yet',
+      one: 'Added 1 day ago, no phone enrolled yet',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -8060,7 +8498,13 @@ class SEn extends S {
 
   @override
   String devicesUnusedCard(int n) {
-    return '$n devices unused for over 60 days';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n devices unused for over 60 days',
+      one: '1 device unused for over 60 days',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -8072,7 +8516,13 @@ class SEn extends S {
 
   @override
   String devicesRemoveAllConfirm(int n) {
-    return 'Delete $n unused devices?';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Delete $n unused devices?',
+      one: 'Delete 1 unused device?',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -8099,7 +8549,13 @@ class SEn extends S {
 
   @override
   String devicesCodeExpiresIn(String device, int n) {
-    return '$device, expires in $n minutes';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$device, expires in $n minutes',
+      one: '$device, expires in 1 minute',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -8113,7 +8569,7 @@ class SEn extends S {
       'A deleted device leaves the list at once. Its entries stay in the Change log.';
 
   @override
-  String get tvBoxTitle => 'MAXCOM at the surau';
+  String get tvBoxTitle => 'MAXCOM at the musalla';
 
   @override
   String tvExtraScreens(int n) {
@@ -8127,7 +8583,13 @@ class SEn extends S {
 
   @override
   String tvNotSeenDays(int n) {
-    return 'Not seen for $n days';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Not seen for $n days',
+      one: 'Not seen for 1 day',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -8155,17 +8617,35 @@ class SEn extends S {
 
   @override
   String tvSeenMinutes(int n) {
-    return '$n minutes ago';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n minutes ago',
+      one: '1 minute ago',
+    );
+    return '$_temp0';
   }
 
   @override
   String tvSeenHours(int n) {
-    return '$n hours ago';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n hours ago',
+      one: '1 hour ago',
+    );
+    return '$_temp0';
   }
 
   @override
   String tvSeenDays(int n) {
-    return '$n days ago';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n days ago',
+      one: '1 day ago',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -8197,7 +8677,13 @@ class SEn extends S {
 
   @override
   String addDeviceSummary(String device, int n) {
-    return '$device, code valid for $n minutes';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$device, code valid for $n minutes',
+      one: '$device, code valid for 1 minute',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -8213,12 +8699,12 @@ class SEn extends S {
 
   @override
   String addSavedNoQr(String name) {
-    return '$name saved. Make the QR code when you are on the surau Wi-Fi.';
+    return '$name saved. Make the QR code when you are on the musalla Wi-Fi.';
   }
 
   @override
   String addScanTitle(String name) {
-    return '$name scans this code with the MAXCOM app';
+    return '$name scans this code with MAX Admin Client';
   }
 
   @override
@@ -8231,12 +8717,20 @@ class SEn extends S {
 
   @override
   String addShareConfirmBody(String name) {
-    return 'Not to a group. Anyone who holds this code on the surau Wi-Fi can sign in as $name until the code is used.';
+    return 'Not to a group. Anyone who holds this code on the musalla Wi-Fi can sign in as $name until the code is used.';
   }
 
   @override
   String addShareText(String name, String surau, int n) {
-    return 'MAXCOM invitation for $name at $surau. Valid for $n minutes and single use. On the surau Wi-Fi, open the MAXCOM app, choose \"Enter the code manually\" and paste the text below. Do not share it with anyone else.';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other:
+          'MAXCOM invitation for $name at $surau. Valid for $n minutes and single use. On the musalla Wi-Fi, open MAX Admin Client, choose \"Enter the code manually\" and paste the text below. Do not share it with anyone else.',
+      one:
+          'MAXCOM invitation for $name at $surau. Valid for 1 minute and single use. On the musalla Wi-Fi, open MAX Admin Client, choose \"Enter the code manually\" and paste the text below. Do not share it with anyone else.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -8276,12 +8770,18 @@ class SEn extends S {
 
   @override
   String addNotTheirs(String name) {
-    return 'Not the phone of $name? Delete this device';
+    return 'Not $name\'s phone? Delete this device';
   }
 
   @override
   String addReuseWarning(int n) {
-    return 'This code was tried again $n times after that.';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'This code was tried again $n times after that.',
+      one: 'This code was tried again once after that.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -8333,7 +8833,7 @@ class SEn extends S {
 
   @override
   String userDeleteBody(String name, String ref) {
-    return '$name ($ref) can no longer sign in and disappears from every list. All of their devices are cancelled and their phone number is erased. The change log and finance records keep this name and ID.';
+    return '$name ($ref) can no longer sign in and disappears from every list. All of their devices are deleted and their phone number is erased. The change log and finance records keep this name and ID.';
   }
 
   @override
@@ -8370,7 +8870,13 @@ class SEn extends S {
 
   @override
   String autoCleanSoon(int n) {
-    return 'Deleted automatically in $n days';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Deleted automatically in $n days',
+      one: 'Deleted automatically in 1 day',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -8466,11 +8972,11 @@ class SEn extends S {
 
   @override
   String get errVideoNoSpace =>
-      'The box does not have enough storage. Delete an old video first.';
+      'MAXCOM does not have enough storage. Delete an old video first.';
 
   @override
   String get errVideoUploadFailed =>
-      'The video upload failed. Make sure the phone is still on the surau Wi-Fi, then try again.';
+      'The video upload failed. Make sure the phone is still on the musalla Wi-Fi, then try again.';
 
   @override
   String get kindDescVideo =>
@@ -8517,11 +9023,11 @@ class SEn extends S {
 
   @override
   String videoUploading(int percent) {
-    return 'Uploading to the box... $percent%';
+    return 'Uploading to MAXCOM... $percent%';
   }
 
   @override
-  String get videoUploadedOk => 'Uploaded to the box';
+  String get videoUploadedOk => 'Uploaded to MAXCOM';
 
   @override
   String videoPickedLine(String name, String size) {
@@ -8530,7 +9036,7 @@ class SEn extends S {
 
   @override
   String get videoCloudNote =>
-      'Videos can only be uploaded on the surau Wi-Fi. Connect the phone to the surau Wi-Fi, or add a YouTube video (possible from anywhere).';
+      'Videos can only be uploaded on the musalla Wi-Fi. Connect the phone to the musalla Wi-Fi, or add a YouTube video (possible from anywhere).';
 
   @override
   String videoStorageLeft(String size) {
@@ -8556,15 +9062,15 @@ class SEn extends S {
 
   @override
   String get videoYoutubeLive =>
-      'This is a live broadcast. To show a live on the TV, use Live. After it ends, its recording can be chosen here.';
+      'This is a live broadcast. To show a live broadcast on the TV, use Live. After it ends, its recording can be chosen here.';
 
   @override
   String get videoYoutubeNote =>
-      'Videos from other channels may show ads or be removed by their owner. Needs internet at the surau; without it the video is skipped.';
+      'Videos from other channels may show ads or be removed by their owner. Needs internet at the musalla; without it the video is skipped.';
 
   @override
   String get videoRakamanNote =>
-      'A clip of the surau\'s lecture recording on YouTube. Set when it starts and stops.';
+      'A clip of the musalla\'s lecture recording on YouTube. Set when it starts and stops.';
 
   @override
   String get videoClipStart => 'Start (mm:ss)';
@@ -8597,14 +9103,14 @@ class SEn extends S {
 
   @override
   String get videoCloudReadOnly =>
-      'The details of an uploaded video can only be changed on the surau Wi-Fi.';
+      'The details of an uploaded video can only be changed on the musalla Wi-Fi.';
 
   @override
   String get videoPreview => 'Preview';
 
   @override
   String get videoPreviewHint =>
-      'On the TV: the video fills the screen with the surau name and the clock over it. No other text.';
+      'On the TV: the video fills the screen with the musalla name and the clock over it. No other text.';
 
   @override
   String videoRowUpload(String length) {
@@ -8628,25 +9134,25 @@ class SEn extends S {
 
   @override
   String get videoFileLost =>
-      'The file is not on this box; it is skipped on the TV.';
+      'The file is not on this MAXCOM; it is skipped on the TV.';
 
   @override
   String get videoFetching => 'Getting the title from YouTube...';
 
   @override
-  String get errcNoMicDevice => 'No Mic-in was found on the MAXCOM box.';
+  String get errcNoMicDevice => 'No microphone input was found on MAXCOM.';
 
   @override
   String get errcMicAccessDenied =>
-      'Windows does not allow MAXCOM to use the Mic-in. Run MAXCOM Check.';
+      'Windows does not allow MAXCOM to use the microphone input. Run MAXCOM Check.';
 
   @override
   String get errcMicListFailed =>
-      'The list of Mic-in inputs could not be read. Try again in a moment.';
+      'The list of microphone inputs could not be read. Try again in a moment.';
 
   @override
   String get errcMicNoTool =>
-      'The MAXCOM sound tool is missing, so the Mic-in cannot be used.';
+      'The MAXCOM sound tool is missing, so the microphone input cannot be used.';
 
   @override
   String get errcPlayLiveRunning =>
@@ -8669,7 +9175,7 @@ class SEn extends S {
 
   @override
   String get boxNameFollowsHint =>
-      'This name follows the surau name unless you change it yourself.';
+      'This name follows the musalla name unless you change it yourself.';
 
   @override
   String get phoneWhatsAppHint =>
@@ -8722,7 +9228,7 @@ class SEn extends S {
 
   @override
   String get liveRecJoinNeedsWifiNote =>
-      'MAXCOM could not be reached. Join the surau Wi-Fi and try again. Every part is kept as it was.';
+      'MAXCOM could not be reached. Join the musalla Wi-Fi and try again. Every part is kept as it was.';
 
   @override
   String get liveRecJoinedUntrackedNote =>
@@ -8730,11 +9236,11 @@ class SEn extends S {
 
   @override
   String get errcMicDeviceUnavailable =>
-      'Mic-in could not be opened. Make sure the microphone is plugged in and not used by another program.';
+      'The microphone input could not be opened. Make sure the microphone is plugged in and not used by another program.';
 
   @override
   String get errcMicSilent =>
-      'Mic-in is sending no sound. Make sure the microphone is plugged in and not muted.';
+      'The microphone input is sending no sound. Make sure the microphone is plugged in and not muted.';
 
   @override
   String get liveRecBadPieceNote =>
@@ -8749,7 +9255,7 @@ class SEn extends S {
 
   @override
   String get linkCheckLan =>
-      'MAXCOM Kiosk Boxes can only be linked on the surau Wi-Fi.';
+      'MAXCOM Kiosk Boxes can only be linked on the musalla Wi-Fi.';
 
   @override
   String get linkCheckLive => 'Stop the live broadcast first, then try again.';
@@ -8802,7 +9308,7 @@ class SEn extends S {
 
   @override
   String get linkWaitBody =>
-      'Ask the admin of the other MAXCOM Kiosk Box to scan that code with the MAXCOM app connected to their Box.';
+      'Ask the admin of the other MAXCOM Kiosk Box to scan that code with MAX Admin Client connected to their Box.';
 
   @override
   String linkWaitExpires(String time) {
@@ -8830,7 +9336,7 @@ class SEn extends S {
 
   @override
   String get linkScanHint =>
-      'Point at the link code on the TV of the other MAXCOM Kiosk Box. This phone and both Boxes must be on the same surau Wi-Fi.';
+      'Point at the link code on the TV of the other MAXCOM Kiosk Box. This phone and both Boxes must be on the same musalla Wi-Fi.';
 
   @override
   String get linkScanPasteLabel => 'Paste the link code';
@@ -8878,7 +9384,7 @@ class SEn extends S {
 
   @override
   String linkCodeApproveFacts(int users, int content) {
-    return '$users users, $content content items';
+    return 'Users: $users. Content items: $content.';
   }
 
   @override
@@ -8962,21 +9468,21 @@ class SEn extends S {
 
   @override
   String get linkQ3DirectHint =>
-      'Everyone who has a phone, admins included, connects to the main Box by themselves with no join code. Both admins already agreed with their PIN.';
+      'Everyone who has a phone, admins included, connects to the main Box on their own, with no join code. Both admins already agreed with their PIN.';
 
   @override
   String get linkQ3Code => 'Ask for a join code for admins';
 
   @override
   String get linkQ3CodeHint =>
-      'Other people connect by themselves. Admins need a join code from an admin of the main Box.';
+      'Other people connect on their own. Admins need a join code from an admin of the main Box.';
 
   @override
   String get linkFactContent => 'Content';
 
   @override
   String linkFactContentValue(int content, int posters, int videos) {
-    return '$content items, $posters posters, $videos videos';
+    return 'Items: $content, posters: $posters, videos: $videos';
   }
 
   @override
@@ -9064,7 +9570,7 @@ class SEn extends S {
     int finance,
     String kept,
   ) {
-    return 'The data of $name will be replaced: $content items, $posters posters, $videos videos, $finance finance records. The data of $kept is kept.';
+    return 'The data of $name will be replaced. Items: $content, posters: $posters, videos: $videos, finance records: $finance. The data of $kept is kept.';
   }
 
   @override
@@ -9084,7 +9590,13 @@ class SEn extends S {
 
   @override
   String linkFinanceCount(int n, String name) {
-    return '$n finance records of $name stay in the backup.';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n finance records of $name stay in the backup.',
+      one: '1 finance record of $name stays in the backup.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -9113,7 +9625,7 @@ class SEn extends S {
 
   @override
   String get linkMoreCamera =>
-      'Surau camera: the camera settings follow the data that is kept.';
+      'Musalla camera: the camera settings follow the data that is kept.';
 
   @override
   String get linkMoreBrowser =>
@@ -9213,12 +9725,12 @@ class SEn extends S {
 
   @override
   String linkFollowerTitle(String name) {
-    return 'Your surau is now managed from the main MAXCOM Kiosk Box $name.';
+    return 'Your musalla is now managed from the main MAXCOM Kiosk Box $name.';
   }
 
   @override
   String get linkFollowerTitleNoName =>
-      'Your surau is now managed from the main MAXCOM Kiosk Box.';
+      'Your musalla is now managed from the main MAXCOM Kiosk Box.';
 
   @override
   String get linkCodePinRequired => 'Enter your PIN to continue.';
@@ -9266,7 +9778,7 @@ class SEn extends S {
 
   @override
   String get linkCodePeerUnreachable =>
-      'The other MAXCOM Kiosk Box cannot be reached. Make sure both Boxes are on the same surau Wi-Fi.';
+      'The other MAXCOM Kiosk Box cannot be reached. Make sure both Boxes are on the same musalla Wi-Fi.';
 
   @override
   String get linkCodePeerRefused =>
@@ -9348,11 +9860,11 @@ class SEn extends S {
 
   @override
   String get tvsIntro =>
-      'One main MAXCOM Kiosk Box for the whole surau. Settings and content are made once; every TV follows within seconds.';
+      'One main MAXCOM Kiosk Box for the whole musalla. Settings and content are made once; every TV follows within seconds.';
 
   @override
   String tvsCount(int a, int b) {
-    return '$a of $b screens connected';
+    return 'Screens connected: $a of $b';
   }
 
   @override
@@ -9443,14 +9955,14 @@ class SEn extends S {
 
   @override
   String tvEdFor(String name) {
-    return 'For $name only. The others follow the surau settings.';
+    return 'For $name only. The others follow the musalla settings.';
   }
 
   @override
   String get tvEdName => 'TV name';
 
   @override
-  String get tvEdFollows => 'Follows the surau';
+  String get tvEdFollows => 'Follows the musalla';
 
   @override
   String get tvEdChanged => 'Changed';
@@ -9505,7 +10017,7 @@ class SEn extends S {
 
   @override
   String get tvEdTemplatePickHint =>
-      'Choose one for this TV only, or follow the surau.';
+      'Choose one for this TV only, or follow the musalla.';
 
   @override
   String get tvEdLang => 'TV language';
@@ -9599,10 +10111,10 @@ class SEn extends S {
   String get tvKindTugasan => 'Duties';
 
   @override
-  String get tvKindZikir => 'Dhikr';
+  String get tvKindZikir => 'Zikir';
 
   @override
-  String get tvKindTabung => 'Surau fund';
+  String get tvKindTabung => 'Musalla fund';
 
   @override
   String backupLine(String time, String size) {
@@ -9696,16 +10208,16 @@ class SEn extends S {
       'The old data is still kept. Remove the old data to link now.';
 
   @override
-  String get liveViewersTitle => 'TVs showing the live';
+  String get liveViewersTitle => 'TVs showing the live broadcast';
 
   @override
   String get liveViewerPlaying => 'showing';
 
   @override
-  String get liveViewerConnecting => 'joining';
+  String get liveViewerConnecting => 'connecting';
 
   @override
-  String get liveViewerOff => 'not showing the live';
+  String get liveViewerOff => 'not showing the live broadcast';
 
   @override
   String get peopleTabScreens => 'TVs and Boxes';
@@ -9804,7 +10316,7 @@ class SEn extends S {
 
   @override
   String moveAskTitle(String master) {
-    return 'Your surau is now managed from the main MAXCOM Kiosk Box $master. Connect now?';
+    return 'Your musalla is now managed from the main MAXCOM Kiosk Box $master. Connect now?';
   }
 
   @override
@@ -9851,7 +10363,7 @@ class SEn extends S {
 
   @override
   String get moveAway =>
-      'Open the app on the surau Wi-Fi once to connect to the main Box';
+      'Open the app on the musalla Wi-Fi once to connect to the main Box';
 
   @override
   String get moveTooMany => 'Too many attempts. Try again shortly.';
@@ -9875,17 +10387,17 @@ class SEn extends S {
 
   @override
   String get moveJoinHint =>
-      'An admin of the main box makes the join code in Users & devices. Scan that QR code or paste its text.';
+      'An admin of the main Box makes the join code in Users & devices. Scan that QR code or paste its text.';
 
   @override
   String get moveJoinCodeLabel => 'Join code';
 
   @override
-  String get moveBannerTitle => 'Connect to the main box';
+  String get moveBannerTitle => 'Connect to the main Box';
 
   @override
   String get moveBannerBody =>
-      'Your surau is now run from the main box. Connect to keep using the app.';
+      'Your musalla is now run from the main Box. Connect to keep using the app.';
 
   @override
   String get openByNameTitle => 'Open by the MAXCOM name';
@@ -10013,10 +10525,102 @@ class SEn extends S {
   String get liveCamCtlTrackingHuman => 'Person';
 
   @override
-  String get liveCamCtlApplyOnLive => 'Apply when the live starts';
+  String get liveCamCtlApplyOnLive => 'Apply when the live broadcast starts';
 
   @override
   String get liveCamCtlProfileTitle => 'Camera settings';
+
+  @override
+  String get liveCamCtlAllowNa => 'Not available for this camera.';
+
+  @override
+  String get liveCamCtlScanning => 'Checking the camera...';
+
+  @override
+  String get liveCamCtlScanningNote =>
+      'MAXCOM is asking the camera what it can control. This usually takes a few seconds.';
+
+  @override
+  String get liveCamCtlSupported => 'This camera can be controlled from MAXCOM';
+
+  @override
+  String liveCamCtlModel(String model) {
+    return 'Model $model';
+  }
+
+  @override
+  String get liveCamCtlVia => 'via';
+
+  @override
+  String get liveCamCtlCheckAgain => 'Check again';
+
+  @override
+  String get liveCamCtlCheckNotDuringLive =>
+      'The camera cannot be checked while a live broadcast is running.';
+
+  @override
+  String get liveCamCtlStdNote =>
+      'This camera is controlled through a common standard, so only positions and back to home are available.';
+
+  @override
+  String get liveCamCtlNoneTitle =>
+      'This camera cannot be controlled from MAXCOM.';
+
+  @override
+  String get liveCamCtlNoneNote =>
+      'Picture and sound still work as usual. If the camera settings were just changed, check again.';
+
+  @override
+  String get liveCamCtlBackHome => 'Back to home';
+
+  @override
+  String get liveCamCtlPowerTitle => 'Camera power';
+
+  @override
+  String get liveCamCtlPowerOn => 'On';
+
+  @override
+  String get liveCamCtlPowerStandby => 'Standby';
+
+  @override
+  String get liveCamCtlToStandby => 'Standby';
+
+  @override
+  String get liveCamCtlTurnOn => 'Turn on';
+
+  @override
+  String get liveCamCtlPowerNote =>
+      'Standby is not a full shutdown. The camera stays on the network so it can be turned on again from here.';
+
+  @override
+  String get liveCamCtlStandbyNotDuringLive =>
+      'It cannot be put on standby while a live broadcast is running.';
+
+  @override
+  String get liveCamCtlWakeOnLive =>
+      'Turn the camera on before the live broadcast starts';
+
+  @override
+  String get liveCamCtlWakeOnLiveNote =>
+      'If the camera is on standby, MAXCOM turns it on first.';
+
+  @override
+  String get liveCamCtlStandbyTitle => 'The camera is on standby';
+
+  @override
+  String get liveCamCtlStandbyNote =>
+      'Turn the camera on first. The other controls work after that.';
+
+  @override
+  String get liveCamCtlTurnOnCamera => 'Turn on camera';
+
+  @override
+  String get liveCamCtlWaking =>
+      'The camera is turning on. Its state is checked again shortly.';
+
+  @override
+  String get liveCamCtlResting =>
+      'The camera is going to standby. Its state is checked again shortly.';
 
   @override
   String get liveCameraHeavyWarn =>
@@ -10047,6 +10651,21 @@ class SEn extends S {
   @override
   String get errcCameraInUse =>
       'The camera is in use by another device. The picture is shared through MAXCOM.';
+
+  @override
+  String get errcSourceInUse =>
+      'This video source is in use in a live broadcast. Change it after the broadcast ends.';
+
+  @override
+  String get errcSourceNotFound => 'This video source is gone. Choose another.';
+
+  @override
+  String get errcSourceError =>
+      'The video source could not be processed. Try again.';
+
+  @override
+  String get errcBoxOld =>
+      'Update MAXCOM at the musalla before video sources can be set from outside the musalla.';
 
   @override
   String get liveWarnWeakPhoneWifi =>
@@ -10082,6 +10701,15 @@ class SEn extends S {
 
   @override
   String get liveNotifStop => 'Stop the broadcast';
+
+  @override
+  String get liveNotifTitle => 'MAXCOM is broadcasting';
+
+  @override
+  String get uploadNotifTitle => 'MAXCOM is uploading a recording';
+
+  @override
+  String get uploadNotifChannel => 'Recording uploads';
 
   @override
   String get syncBoxFailed => 'Cannot sync with MAXCOM';
@@ -10202,7 +10830,7 @@ class SEn extends S {
 
   @override
   String get unlinkChoiceCarryNoteFollower =>
-      'This Box keeps the current content and settings and becomes a surau of its own.';
+      'This Box keeps the current content and settings and becomes a musalla of its own.';
 
   @override
   String get unlinkChoiceCarryNoteMaster =>
@@ -10217,7 +10845,13 @@ class SEn extends S {
 
   @override
   String unlinkNumChanges(int n, String date) {
-    return '$n changes since $date will not be on this Box afterwards.';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n changes since $date will not be on this Box afterwards.',
+      one: '1 change since $date will not be on this Box afterwards.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -10234,17 +10868,36 @@ class SEn extends S {
 
   @override
   String unlinkNumPeopleBack(int n, String names) {
-    return '$n people removed after that come back: $names.';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n people removed after that come back: $names.',
+      one: '1 person removed after that comes back: $names.',
+    );
+    return '$_temp0';
   }
 
   @override
   String unlinkNumPeopleAbsent(int n, String names) {
-    return '$n people added after that are not there: $names.';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n people added after that are not there: $names.',
+      one: '1 person added after that is not there: $names.',
+    );
+    return '$_temp0';
   }
 
   @override
   String unlinkNumFinance(int n) {
-    return '$n finance entries stay on the main Box. This Box starts with an empty ledger.';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other:
+          '$n finance records stay on the main Box. This Box starts with an empty ledger.',
+      one: '1 finance record stays on the main Box. This Box starts with an empty ledger.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -10253,7 +10906,13 @@ class SEn extends S {
 
   @override
   String unlinkNumVideos(int n) {
-    return '$n videos do not fit and are not copied:';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n videos do not fit and are not copied:',
+      one: '1 video does not fit and is not copied:',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -10263,7 +10922,13 @@ class SEn extends S {
 
   @override
   String unlinkRemovePeople(String name, int n) {
-    return 'Remove the users who came from $name ($n people)';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Remove the users who came from $name ($n people)',
+      one: 'Remove the users who came from $name (1 person)',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -10473,7 +11138,7 @@ class SEn extends S {
 
   @override
   String get unlinkCodeHasBackup =>
-      'This Box has a backup. Use go back to the data from before the link.';
+      'This Box has a backup. Use \"Go back to the data from before the link\".';
 
   @override
   String unlinkKeptMasterNamed(String master, String follower) {
@@ -10502,14 +11167,14 @@ class SEn extends S {
 
   @override
   String get errcSurauAsleep =>
-      'This surau\'s cloud copy is being brought up to date from its MAXCOM Kiosk Box. Try again shortly.';
+      'This musalla\'s cloud copy is being brought up to date from its MAXCOM Kiosk Box. Try again shortly.';
 
   @override
   String get liveYoutubeLaterButton => 'Broadcast on YouTube';
 
   @override
   String get liveYoutubeLaterHint =>
-      'This live is going to the surau screen only. You can add YouTube now.';
+      'This live broadcast is going to the musalla TV only. You can add YouTube now.';
 
   @override
   String get liveYoutubeLaterStarting => 'Starting YouTube';
@@ -10520,7 +11185,7 @@ class SEn extends S {
 
   @override
   String get liveYoutubeLaterNotOwner =>
-      'Only the device that started this live, or an administrator, can add YouTube to it.';
+      'Only the device that started this live broadcast, or an admin, can add YouTube to it.';
 
   @override
   String get liveYoutubeLaterBusy =>
@@ -10532,7 +11197,7 @@ class SEn extends S {
 
   @override
   String get uploadErrorClaimLost =>
-      'The upload was stopped because another device took over this live. Nothing more is needed.';
+      'The upload was stopped because another device took over this live broadcast. Nothing more is needed.';
 
   @override
   String get liveYoutubeLaterSheetTitle => 'Broadcast on YouTube';
@@ -10557,14 +11222,14 @@ class SEn extends S {
 
   @override
   String get liveYoutubeLaterConfirmNote =>
-      'The live will start to show on YouTube with this title and visibility.';
+      'The live broadcast will start to show on YouTube with this title and visibility.';
 
   @override
   String get liveYoutubeLaterUpdateBox => 'Update MAXCOM to use this feature.';
 
   @override
   String get liveYoutubeLaterNoSession =>
-      'This live has already ended. Start a new live.';
+      'This live broadcast has already ended. Start a new live broadcast.';
 
   @override
   String get liveYoutubeLaterBadRequest =>
@@ -10584,7 +11249,7 @@ class SEn extends S {
 
   @override
   String get liveYoutubeLaterPrivacyNotAllowed =>
-      'This visibility is more open than the surau settings allow. Choose a more restricted one.';
+      'This visibility is more open than the musalla settings allow. Choose a more restricted one.';
 
   @override
   String unlinkJoinWebBody(String name) {
@@ -10633,7 +11298,7 @@ class SEn extends S {
 
   @override
   String get liveCtlCloseAppWhy =>
-      'Two readers drop the picture to 4 to 6 frames a second.';
+      'When two apps use the camera at once, the picture drops to 4 to 6 frames a second.';
 
   @override
   String get liveCtlLevels => 'Sound levels';
@@ -10649,13 +11314,13 @@ class SEn extends S {
   }
 
   @override
-  String get liveCtlTvsSub => 'The surau screens, over the surau Wi-Fi';
+  String get liveCtlTvsSub => 'The musalla TVs, over the musalla Wi-Fi';
 
   @override
-  String get liveCtlTvsWaiting => 'The waiting card is shown';
+  String get liveCtlTvsWaiting => 'The broadcast will resume shortly';
 
   @override
-  String get liveCtlTvsOff => 'The surau screens are off for this broadcast';
+  String get liveCtlTvsOff => 'The musalla TVs are off for this broadcast';
 
   @override
   String get liveCtlYtWaiting => 'Waiting for the picture';
@@ -10665,7 +11330,7 @@ class SEn extends S {
 
   @override
   String liveCtlCamOk(String mbps) {
-    return 'Connected, $mbps Mbps';
+    return 'Connected';
   }
 
   @override
@@ -10673,11 +11338,11 @@ class SEn extends S {
 
   @override
   String liveCtlCamSlow(String mbps) {
-    return 'Connected, slow picture ($mbps Mbps)';
+    return 'Connected, slow picture';
   }
 
   @override
-  String get liveCtlCamGone => 'Disconnected';
+  String get liveCtlCamGone => 'Lost';
 
   @override
   String liveCtlSubOnAir(int vol) {
@@ -10690,7 +11355,7 @@ class SEn extends S {
   }
 
   @override
-  String get liveCtlSubBenched => 'Paused for now, tried again later';
+  String get liveCtlSubBenched => 'Paused for now, will be tried again';
 
   @override
   String get liveCtlSubWaitingCam => 'Waiting for the camera';
@@ -10710,7 +11375,14 @@ class SEn extends S {
 
   @override
   String liveQuietBody(int minutes) {
-    return 'The device that started the broadcast has not been seen for $minutes minutes. The broadcast to the TVs and YouTube goes on.';
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other:
+          'The device that started the broadcast has not been seen for $minutes minutes. The broadcast to the musalla TV and YouTube goes on.',
+      one: 'The device that started the broadcast has not been seen for 1 minute. The broadcast to the musalla TV and YouTube goes on.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -10718,7 +11390,7 @@ class SEn extends S {
 
   @override
   String get liveKioskRestored =>
-      'YouTube could not be broadcast. The surau screen was switched back on so the broadcast stays on air.';
+      'YouTube could not be broadcast. The musalla TV was switched back on so the broadcast stays on air.';
 
   @override
   String get liveCamSlowTitle => 'The camera picture is slow';
@@ -10729,7 +11401,7 @@ class SEn extends S {
 
   @override
   String get liveMicBenchedBody =>
-      'The broadcast is not silent. The MAXCOM microphone is tried again by itself within 1 minute.';
+      'The broadcast is not silent. MAXCOM tries the microphone again automatically within 1 minute.';
 
   @override
   String get liveCamGoneTitle =>
@@ -10737,7 +11409,7 @@ class SEn extends S {
 
   @override
   String get liveCamGoneBody =>
-      'The TVs show the waiting card. The picture and sound return by themselves when the camera connects again. The broadcast is not stopped automatically; press Stop when the lecture is over.';
+      'The musalla TV shows \"The broadcast will resume shortly\". The picture and sound return automatically when the camera connects again. The broadcast is not stopped automatically; press Stop when the lecture is over.';
 
   @override
   String get liveStopOtherTitle => 'Stop the broadcast';
@@ -10766,7 +11438,7 @@ class SEn extends S {
 
   @override
   String get liveAudioBoxMicMainHint =>
-      'Mic-in on MAXCOM. When on, it is the only sound of the broadcast.';
+      'The microphone input on MAXCOM. When on, it is the only sound of the broadcast.';
 
   @override
   String get liveAudioCamBoxHint =>
@@ -10786,7 +11458,7 @@ class SEn extends S {
 
   @override
   String get liveSyncAutoBody =>
-      'The MAXCOM microphone sound is delayed to match the camera picture. It is measured by itself from the camera sound.';
+      'The MAXCOM microphone sound is delayed to match the camera picture. The delay is measured automatically from the camera sound.';
 
   @override
   String get liveSyncBusy => 'Syncing (the sound stays on air)';
@@ -10830,7 +11502,7 @@ class SEn extends S {
   String get liveDestKioskOffSub => 'Off for this broadcast';
 
   @override
-  String get liveDestKioskLabelOff => 'Surau screens: No';
+  String get liveDestKioskLabelOff => 'Musalla TV: No';
 
   @override
   String get liveDestRecSwitchNotNow =>
@@ -10860,7 +11532,7 @@ class SEn extends S {
   String get liveRecordingStopped => 'Stopped, the file so far is kept';
 
   @override
-  String get liveRetrying => 'Trying again';
+  String get liveRetrying => 'Reconnecting';
 
   @override
   String get liveDestYoutubeLive =>
@@ -10875,30 +11547,30 @@ class SEn extends S {
 
   @override
   String get liveDestLiveRec =>
-      'Recording only, nothing goes to the surau screen or YouTube';
+      'Recording only, nothing goes to the musalla TV or YouTube';
 
   @override
   String get liveCtlSubMicLost => 'Not detected';
 
   @override
-  String get liveTvShowTitle => 'Show the live on this TV';
+  String get liveTvShowTitle => 'Show the live broadcast on this TV';
 
   @override
   String get liveTvShowHint =>
-      'Turn it off for a Box that is slow during a live. That Box\'s TV keeps its normal display.';
+      'Turn it off for a Box that is slow during a live broadcast. That Box\'s TV keeps its normal display.';
 
   @override
   String get liveTvShowServer => 'Live server';
 
   @override
-  String get liveTvShowOff => 'Normal display during a live';
+  String get liveTvShowOff => 'Normal display during a live broadcast';
 
   @override
-  String get liveTvShowAllOff => 'No TV will show the live.';
+  String get liveTvShowAllOff => 'No TV will show the live broadcast.';
 
   @override
   String liveTvShowSwitch(String name) {
-    return 'Show the live, $name';
+    return 'Show the live broadcast, $name';
   }
 
   @override
@@ -10908,12 +11580,12 @@ class SEn extends S {
 
   @override
   String liveTvShowCpuLast(int n) {
-    return 'CPU $n% during the last live';
+    return 'CPU $n% during the last live broadcast';
   }
 
   @override
   String liveCtlTvsShowing(int n, String names) {
-    return 'TVs showing the live: $n ($names)';
+    return 'TVs showing the live broadcast: $n ($names)';
   }
 
   @override
@@ -10922,26 +11594,27 @@ class SEn extends S {
   }
 
   @override
-  String get liveViewerShowing => 'showing the live';
+  String get liveViewerShowing => 'showing the live broadcast';
 
   @override
   String get liveViewerNormal => 'normal display';
 
   @override
   String get liveViewersHint =>
-      'Change it in Live settings, Show the live on this TV.';
+      'Change it in Live settings, Show the live broadcast on this TV.';
 
   @override
   String liveBusyTitle(String name, int n) {
-    return '$name is too busy (CPU $n%)';
+    return '$name is too busy';
   }
 
   @override
   String get liveBusyBody =>
-      'The picture may be jerky on the TVs and YouTube. Another TV shows the live, so this Box\'s TV can go back to its normal display. It can be turned back on in Live settings.';
+      'The picture may be jerky on the TVs and YouTube. Another TV shows the live broadcast, so this Box\'s TV can go back to its normal display. It can be turned back on in Live settings.';
 
   @override
-  String get liveBusyAction => 'Turn off the live display on this Box';
+  String get liveBusyAction =>
+      'Turn off the live broadcast display on this Box';
 
   @override
   String get liveBusyLater => 'Not now';
@@ -10951,12 +11624,19 @@ class SEn extends S {
 
   @override
   String liveMicSilentBody(int n) {
-    return 'The live has been on air without the speaker\'s voice for $n minutes.';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other:
+          'The live broadcast has been on air for $n minutes with no voice from the speaker.',
+      one: 'The live broadcast has been on air for 1 minute with no voice from the speaker.',
+    );
+    return '$_temp0';
   }
 
   @override
   String get liveMicSilentTip1 =>
-      'Check the microphone cable in the MAXCOM mic-in socket.';
+      'Check the microphone cable in the MAXCOM microphone socket.';
 
   @override
   String get liveMicSilentTip2 =>
@@ -10978,11 +11658,11 @@ class SEn extends S {
 
   @override
   String get liveMicSilentCamBody =>
-      'The live now has sound from the external camera. If the MAXCOM microphone gets sound again, it is heard again.';
+      'The live broadcast now has sound from the external camera. If the MAXCOM microphone gets sound again, it is heard again.';
 
   @override
   String get liveMicTestHint =>
-      'Speak into the microphone during the 5 second test. Pick an input that has sound.';
+      'Speak into the microphone during the 5-second test. Pick an input that has sound.';
 
   @override
   String get liveMicTestBusy => 'Testing...';
@@ -11012,7 +11692,7 @@ class SEn extends S {
 
   @override
   String get liveMicTestSilentBody =>
-      'The live would go on air without the speaker\'s voice. Pick another input or check the cable, then test again.';
+      'The live broadcast would go on air without the speaker\'s voice. Pick another input or check the cable, then test again.';
 
   @override
   String get liveYoutubeLaterWhySignIn =>
@@ -11023,7 +11703,7 @@ class SEn extends S {
 
   @override
   String get liveYoutubeLaterWhyStarter =>
-      'Only the device that started the live can add YouTube.';
+      'Only the device that started the live broadcast can add YouTube.';
 
   @override
   String get liveTvShowFailed => 'The choice could not be saved. Try again.';
@@ -11054,7 +11734,13 @@ class SEn extends S {
 
   @override
   String liveWarnBehindBody(int seconds) {
-    return 'The broadcast is $seconds seconds behind. It carries on.';
+    String _temp0 = intl.Intl.pluralLogic(
+      seconds,
+      locale: localeName,
+      other: 'The broadcast is $seconds seconds behind. It carries on.',
+      one: 'The broadcast is 1 second behind. It carries on.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -11062,11 +11748,24 @@ class SEn extends S {
 
   @override
   String get liveWarnQualityBody =>
-      'The internet is slow. The quality returns by itself when the internet recovers.';
+      'The internet is slow. The quality returns automatically when the internet recovers.';
+
+  @override
+  String get liveWarnTvSoundTitle => 'The TV sound could not be brought back';
+
+  @override
+  String get liveWarnTvSoundBody =>
+      'The picture is fine. MAXCOM is trying the TV sound again automatically.';
 
   @override
   String liveRelayReconnects(int count) {
-    return 'The connection to YouTube was resumed $count times';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'The connection to YouTube was resumed $count times',
+      one: 'The connection to YouTube was resumed once',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -11092,7 +11791,13 @@ class SEn extends S {
 
   @override
   String kimpStripReadyBody(String file, int count, String time) {
-    return '$file: $count rows waiting for review. Kept until $time.';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$file: $count rows waiting for review. Kept until $time.',
+      one: '$file: 1 row waiting for review. Kept until $time.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -11155,19 +11860,19 @@ class SEn extends S {
 
   @override
   String get kimpLimitsNote =>
-      'One timetable for this surau. Handwriting cannot be read yet.';
+      'One timetable for this musalla. Handwriting cannot be read yet.';
 
   @override
-  String get kimpQuotaTitle => 'Remaining for this surau';
+  String get kimpQuotaTitle => 'Remaining for this musalla';
 
   @override
   String kimpQuotaMonth(int left, int max) {
-    return '$left of $max files this month';
+    return 'Files this month: $left of $max';
   }
 
   @override
   String kimpQuotaDay(int left, int max) {
-    return '$left of $max files today';
+    return 'Files today: $left of $max';
   }
 
   @override
@@ -11182,7 +11887,14 @@ class SEn extends S {
 
   @override
   String kimpRefusedPages(int pages) {
-    return 'This PDF has $pages pages. The limit is 6 pages. Save only the timetable page as a new PDF, or take a picture of the timetable.';
+    String _temp0 = intl.Intl.pluralLogic(
+      pages,
+      locale: localeName,
+      other:
+          'This PDF has $pages pages. The limit is 6 pages. Save only the timetable page as a new PDF, or take a picture of the timetable.',
+      one: 'This PDF has 1 page. The limit is 6 pages. Save only the timetable page as a new PDF, or take a picture of the timetable.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -11201,17 +11913,17 @@ class SEn extends S {
 
   @override
   String get kimpNoCloudTitle =>
-      'This surau is not linked to the MAXCOM cloud yet';
+      'This musalla is not linked to the MAXCOM cloud yet';
 
   @override
   String get kimpNoCloudBody =>
-      'The timetable is read automatically in the MAXCOM cloud. The surau must be linked to the cloud first. Lectures can still be added one by one.';
+      'The timetable is read automatically in the MAXCOM cloud. The musalla must be linked to the cloud first. Lectures can still be added one by one.';
 
   @override
   String get kimpNoCloudHowTitle => 'How to link';
 
   @override
-  String get kimpNoCloudHow1 => 'Open Settings, Cloud.';
+  String get kimpNoCloudHow1 => 'Open Configuration, Cloud.';
 
   @override
   String get kimpNoCloudHow2 => 'Turn on Cloud sync and follow its steps.';
@@ -11224,7 +11936,7 @@ class SEn extends S {
 
   @override
   String get kimpNoCloudMedia =>
-      'Only the surau Administrator can link the surau to the cloud. Ask the Administrator to open Settings, Cloud.';
+      'Only the musalla admin can link the musalla to the cloud. Ask the admin to open Configuration, Cloud.';
 
   @override
   String get kimpOfflineTitle => 'The MAXCOM cloud cannot be reached';
@@ -11322,11 +12034,19 @@ class SEn extends S {
   String get kimpFailRetryNote => 'Trying again does not count as a new file.';
 
   @override
-  String get kimpFailMonthTitle => 'This surau has reached its monthly limit';
+  String get kimpFailMonthTitle => 'This musalla has reached its monthly limit';
 
   @override
   String kimpFailMonthBody(int max, String when) {
-    return 'This surau has already sent $max files this month. Timetable import can be used again on $when.';
+    String _temp0 = intl.Intl.pluralLogic(
+      max,
+      locale: localeName,
+      other:
+          'This musalla has already sent $max files this month. Timetable import can be used again on $when.',
+      one:
+          'This musalla has already sent 1 file this month. Timetable import can be used again on $when.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -11334,7 +12054,13 @@ class SEn extends S {
 
   @override
   String kimpFailDayBody(int max, String when) {
-    return 'This surau has already sent $max files today. Try again $when.';
+    String _temp0 = intl.Intl.pluralLogic(
+      max,
+      locale: localeName,
+      other: 'This musalla has already sent $max files today. Try again $when.',
+      one: 'This musalla has already sent 1 file today. Try again $when.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -11342,7 +12068,7 @@ class SEn extends S {
 
   @override
   String kimpFailBusyBody(String name, String file, String time) {
-    return '$name sent $file at $time. One timetable is read at a time for each surau.';
+    return '$name sent $file at $time. One timetable is read at a time for each musalla.';
   }
 
   @override
@@ -11465,7 +12191,7 @@ class SEn extends S {
 
   @override
   String kimpEditTimeComputed(String prayer, String time, int gap, int round) {
-    return 'Computed: $prayer time $time plus $gap minutes, rounded to $round minutes. Change it to set your own.';
+    return 'Computed: $prayer time $time plus $gap min, rounded to $round min. Change it to set your own.';
   }
 
   @override
@@ -11510,7 +12236,7 @@ class SEn extends S {
 
   @override
   String get kimpHowBody =>
-      'This timetable does not print a time. The time is taken from the prayer time of this surau on that date, including corrections, then the gap is added.';
+      'This timetable does not print a time. The time is taken from the prayer time of this musalla on that date, including corrections, then the gap is added.';
 
   @override
   String kimpHowPrayer(String prayer, String date) {
@@ -11525,7 +12251,13 @@ class SEn extends S {
 
   @override
   String kimpHowRounded(int round) {
-    return 'Rounded up to $round minutes';
+    String _temp0 = intl.Intl.pluralLogic(
+      round,
+      locale: localeName,
+      other: 'Rounded up to $round minutes',
+      one: 'Rounded up to 1 minute',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -11542,7 +12274,7 @@ class SEn extends S {
 
   @override
   String kimpNoPrayerBody(String date, String last) {
-    return 'No prayer times for $date. The prayer time data of this surau ends on $last, so the time cannot be computed.';
+    return 'No prayer times for $date. The prayer time data of this musalla ends on $last, so the time cannot be computed.';
   }
 
   @override
@@ -11587,7 +12319,13 @@ class SEn extends S {
 
   @override
   String kimpDoneTitle(int count) {
-    return '$count lectures saved';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count lectures saved',
+      one: '1 lecture saved',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -11602,7 +12340,7 @@ class SEn extends S {
 
   @override
   String get kimpRecIntro =>
-      'Every lecture timetable import for this surau only. Lectures added one by one are not listed here.';
+      'Every lecture timetable import for this musalla only. Lectures added one by one are not listed here.';
 
   @override
   String get kimpRecActive => 'Active';
@@ -11635,7 +12373,14 @@ class SEn extends S {
 
   @override
   String kimpUndoBody(int count, String file) {
-    return '$count lectures from $file are removed from the timetable and the TV.';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count lectures from $file are removed from the timetable and the TV.',
+      one: '1 lecture from $file is removed from the timetable and the TV.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -11664,7 +12409,7 @@ class SEn extends S {
 
   @override
   String kimpUndoDone(int lectures, int lecturers) {
-    return 'Import undone. $lectures lectures and $lecturers lecturers removed.';
+    return 'Import undone. Lectures removed: $lectures. Lecturers removed: $lecturers.';
   }
 
   @override
@@ -11693,7 +12438,13 @@ class SEn extends S {
 
   @override
   String kimpPageCount(int count) {
-    return '$count pages';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pages',
+      one: '1 page',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -11714,7 +12465,13 @@ class SEn extends S {
 
   @override
   String kimpUseTimeForMissing(int count, String month) {
-    return 'Use this time for $count rows in $month';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Use this time for $count rows in $month',
+      one: 'Use this time for 1 row in $month',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -11754,4 +12511,1282 @@ class SEn extends S {
   String kimpConfirmLecturerNoFace(String name) {
     return '$name without a picture';
   }
+
+  @override
+  String get capTitle => 'Box capability';
+
+  @override
+  String get capLevelLabel => 'Level';
+
+  @override
+  String get capLevelBasic => 'Basic';
+
+  @override
+  String get capLevelReencode => 'Re-encode';
+
+  @override
+  String get capLevelPip => 'Two pictures';
+
+  @override
+  String get capMeasuredLabel => 'Last measured';
+
+  @override
+  String get capNotMeasured => 'Not measured yet';
+
+  @override
+  String get capMeasuring => 'Measuring now';
+
+  @override
+  String get capMeasureQueued => 'Will be measured when the Box is idle';
+
+  @override
+  String get capReportedNote => 'As the Box last reported';
+
+  @override
+  String get capUnavailableHeading => 'Not available';
+
+  @override
+  String get capLimitTitle => 'Limit for this Box';
+
+  @override
+  String get capLimitFollow => 'As measured';
+
+  @override
+  String get capLimitHelp =>
+      'The limit can only be lowered, never set above what was measured.';
+
+  @override
+  String get capLimitAtSurau =>
+      'This limit can be changed on the musalla Wi-Fi only.';
+
+  @override
+  String get capMeasureAgain => 'Measure again';
+
+  @override
+  String capNumRow(String trial, String what) {
+    return '$trial: $what';
+  }
+
+  @override
+  String get capNumTrialReencode => 'Re-encode trial';
+
+  @override
+  String get capNumTrialPip => 'Two-picture trial';
+
+  @override
+  String get capNumProcessors => 'Processors';
+
+  @override
+  String get capNumMemory => 'Memory';
+
+  @override
+  String get capNumEncoder => 'Hardware encoder';
+
+  @override
+  String get capNumNone => 'None';
+
+  @override
+  String get capNumOutcome => 'Result';
+
+  @override
+  String get capOutcomeDone => 'Done';
+
+  @override
+  String get capOutcomeTimeout => 'Timed out';
+
+  @override
+  String get capOutcomeError => 'Error';
+
+  @override
+  String get capNumFrames => 'Frames';
+
+  @override
+  String get capNumGap => 'Longest gap between frames';
+
+  @override
+  String get capNumLoop => 'Box delay';
+
+  @override
+  String get capNumHealth => 'Slowest health reply';
+
+  @override
+  String get capNumFree => 'Lowest free memory';
+
+  @override
+  String get capReasonAndroidNoEncoder => 'An Android Box cannot encode video.';
+
+  @override
+  String get capReasonNoFfmpeg =>
+      'The video software is missing from this Box.';
+
+  @override
+  String get capReasonNoEncoder =>
+      'The video encoder is missing from this Box.';
+
+  @override
+  String get capReasonNoHardwareEncoder =>
+      'This Box has no hardware video encoder.';
+
+  @override
+  String get capReasonFewProcessors => 'This Box has too few processors.';
+
+  @override
+  String get capReasonLittleMemory => 'This Box does not have enough memory.';
+
+  @override
+  String get capReasonEncoderBehind =>
+      'During the test, this Box could not encode video fast enough.';
+
+  @override
+  String get capReasonBoxSlow =>
+      'During the test, this Box became too slow to answer commands.';
+
+  @override
+  String get capReasonMemoryLow =>
+      'During the test, this Box ran too low on free memory.';
+
+  @override
+  String get capReasonNotMeasured => 'This Box has not been measured yet.';
+
+  @override
+  String get capReasonUnreliable =>
+      'This level had to be lowered several times in recent live broadcasts. The level comes back when the Box is measured again.';
+
+  @override
+  String get capReasonLimitedByAdmin =>
+      'An admin has set a lower limit for this Box.';
+
+  @override
+  String get errcCapabilityUnavailable =>
+      'This Box does not measure its capability.';
+
+  @override
+  String get errcCapabilityNotReady =>
+      'This Box has not finished reading its details. Try again in a moment.';
+
+  @override
+  String settingsReencodeUnavailable(String reason) {
+    return 'Re-encode is not available. $reason Use Copy as is.';
+  }
+
+  @override
+  String get liveWarnStepDownTitle => 'Re-encoding stopped';
+
+  @override
+  String get liveWarnStepDownBody =>
+      'The Box could not keep up with re-encoding. The picture to YouTube is now copied as is until this live broadcast ends.';
+
+  @override
+  String get errcScanRunning =>
+      'A camera check is already running. Try again in a moment.';
+
+  @override
+  String get errcCameraChanged =>
+      'The camera address changed during the check. Check again.';
+
+  @override
+  String get liveCamCtlUnreachable =>
+      'The camera did not answer during the check';
+
+  @override
+  String get liveCamCtlLoginHint =>
+      'Fix the camera address or sign-in, then check again.';
+
+  @override
+  String get liveAutoFrameTitle => 'Enlarge the preacher automatically';
+
+  @override
+  String get liveAutoFrameHint =>
+      'The broadcast picture is cropped so that the preacher fills the screen. For the TV, YouTube and the recording.';
+
+  @override
+  String get liveAutoFrameNoAndroid =>
+      'Not available on this MAXCOM. An Android Box cannot provide the cropped picture.';
+
+  @override
+  String get liveAutoFrameNoLevel =>
+      'Not available on this MAXCOM. It needs the level \"Two pictures\", which this Box has not reached.';
+
+  @override
+  String get liveAutoFrameChecking =>
+      'Checking. This changes by itself when the check is done.';
+
+  @override
+  String get liveAutoFrameNoDetector =>
+      'The preacher detector is not ready on this Box.';
+
+  @override
+  String get liveAutoFrameNo => 'Not available on this MAXCOM.';
+
+  @override
+  String get liveMeasureButton => 'Let MAXCOM measure';
+
+  @override
+  String get liveMeasureRunning =>
+      'MAXCOM is checking. Speak near the microphone for about 10 seconds.';
+
+  @override
+  String get liveMeasureDone => 'The sound is now matched to the picture.';
+
+  @override
+  String get errcMeasureUnsupported =>
+      'Measuring is not available for this microphone. Use the two buttons.';
+
+  @override
+  String get errcMeasureNoMic => 'MAXCOM has no usable microphone.';
+
+  @override
+  String get errcMeasureBusy =>
+      'The camera is in use for another check. Try again shortly.';
+
+  @override
+  String get errcMeasureNoCameraSound =>
+      'This camera has no sound of its own. Use the two buttons.';
+
+  @override
+  String get errcMeasureCameraUnreachable =>
+      'The camera cannot be reached. Check the camera address and login.';
+
+  @override
+  String get errcMeasureNoSound =>
+      'There was no clear sound in the room. Speak near the microphone, then try again.';
+
+  @override
+  String get errcMeasureOutOfRange =>
+      'The microphone sound is later than the camera, and a delay cannot fix that. Use the two buttons.';
+
+  @override
+  String get errcMeasureRate => 'Wait 15 seconds, then try again.';
+
+  @override
+  String get errcMeasureFailed => 'The measurement failed. Try again.';
+
+  @override
+  String get cameraUseTitle => 'Offer the external camera';
+
+  @override
+  String get cameraUseOn => 'Shown as a choice before the broadcast';
+
+  @override
+  String get cameraUseOff => 'Not shown as a broadcast choice';
+
+  @override
+  String get cameraUrlLabel => 'RTSP address';
+
+  @override
+  String get cameraUrlHelp =>
+      'From the camera manual or app. If the address already contains the user name and password, it is saved as entered and the fields below can be left empty.';
+
+  @override
+  String get cameraDiscover => 'Find cameras on the network';
+
+  @override
+  String get cameraDiscoverTitle => 'Cameras on the musalla network';
+
+  @override
+  String get cameraDiscoverSearching =>
+      'Searching for cameras on the musalla network';
+
+  @override
+  String get cameraDiscoverHelp => 'Tap a camera to fill in its address.';
+
+  @override
+  String get cameraDiscoverNone => 'No camera found';
+
+  @override
+  String get cameraDiscoverNoneHelp =>
+      'No camera was found on the musalla network. Make sure the camera is on and ONVIF is enabled, or paste the RTSP address.';
+
+  @override
+  String get cameraDiscoverAgain => 'Search again';
+
+  @override
+  String get cameraDiscoverClose => 'Close';
+
+  @override
+  String get cameraDiscoverNoName => 'Camera';
+
+  @override
+  String get cameraLoginTitle => 'Camera sign-in';
+
+  @override
+  String get cameraLoginHelp =>
+      'Enter the user name and password of this camera, if it has any. MAXCOM uses them to get the RTSP address.';
+
+  @override
+  String get cameraLoginFill => 'Fill in the address';
+
+  @override
+  String get cameraLoginBack => 'Back';
+
+  @override
+  String get cameraLoginFilling => 'MAXCOM is asking the camera';
+
+  @override
+  String get cameraUserLabel => 'User name';
+
+  @override
+  String get cameraOptional => 'optional';
+
+  @override
+  String get cameraPassLabel => 'Password';
+
+  @override
+  String get cameraPassAgain => 'Enter the password again for the new address';
+
+  @override
+  String get cameraUserMissing =>
+      'Enter the user name together with the password.';
+
+  @override
+  String get externalMixFailedMessage =>
+      'The MAXCOM sound mixer failed. The broadcast may have no picture or sound; try stopping and starting again.';
+
+  @override
+  String get cameraPassShow => 'Show password';
+
+  @override
+  String get cameraPassHide => 'Hide password';
+
+  @override
+  String get cameraPassHelpKept =>
+      'Saved encrypted on MAXCOM only, never in the cloud. It is not shown again.';
+
+  @override
+  String get cameraPassHelpNew =>
+      'Saved encrypted on MAXCOM only, never in the cloud.';
+
+  @override
+  String get cameraTest => 'Test connection';
+
+  @override
+  String get cameraTestRunning => 'MAXCOM is connecting to the camera';
+
+  @override
+  String cameraTestRunningDetail(String host) {
+    return 'Contacting $host. This takes up to 15 seconds.';
+  }
+
+  @override
+  String get cameraTestOk =>
+      'It worked. MAXCOM receives the picture from the camera.';
+
+  @override
+  String get cameraTestUnreachable => 'Failed: the camera cannot be reached';
+
+  @override
+  String cameraTestUnreachableDetail(String host) {
+    return 'MAXCOM got no answer from $host. Check the address and make sure the camera is on and on the same Wi-Fi or musalla network.';
+  }
+
+  @override
+  String get cameraTestLogin => 'Failed: wrong user name or password';
+
+  @override
+  String get cameraTestLoginDetail =>
+      'The camera refused the sign-in. Check the user name and password here or inside the RTSP address. Some cameras lock the account after a few wrong attempts.';
+
+  @override
+  String get cameraTestPath => 'Failed: the stream address was not found';
+
+  @override
+  String get cameraTestPathDetail =>
+      'The camera answered but there is no stream at this address. Check the path in the camera manual, for example /stream1 or /live/ch0.';
+
+  @override
+  String get cameraTestCodec =>
+      'Failed: the video format is not supported, use H.264';
+
+  @override
+  String get cameraTestCodecDetail =>
+      'The camera sends a video format that cannot be read. Change the main stream encoding to H.264 in the camera settings, then test again.';
+
+  @override
+  String get cameraTestNeedUrl => 'Enter the camera address first.';
+
+  @override
+  String get cameraTestOther => 'The test could not be run';
+
+  @override
+  String get cameraTestBoxAway =>
+      'MAXCOM cannot be reached. Try again at the musalla.';
+
+  @override
+  String get cameraTransportHelp =>
+      'Automatic tries TCP first, then UDP if the picture does not arrive. Choose TCP or UDP only if Automatic does not work.';
+
+  @override
+  String get cameraBrightnessHelp =>
+      'Automatic brightens the picture only when it is dark, such as at dusk. Choose Bright or Brighter if the picture is always too dark.';
+
+  @override
+  String get cameraTestSurauOnly =>
+      'The camera test works only on the musalla Wi-Fi.';
+
+  @override
+  String get cameraCloudNoBox =>
+      'MAXCOM is not linked to the cloud, so the camera can only be set on the musalla Wi-Fi.';
+
+  @override
+  String get cameraCloudUnsigned =>
+      'This phone may not make this change from away. Sign in again or update MAX Admin Client, or ask the admin.';
+
+  @override
+  String get cameraLoadFailed => 'The camera settings could not be loaded.';
+
+  @override
+  String get liveSourceVideoTitle => 'Video source';
+
+  @override
+  String get liveSourcePhoneCamera => 'Phone camera';
+
+  @override
+  String get liveSourceIpadCamera => 'iPad camera';
+
+  @override
+  String get liveSourceExternalCamera => 'External camera';
+
+  @override
+  String get liveAudioTitle => 'Sound';
+
+  @override
+  String get liveAudioCameraRow => 'External camera sound';
+
+  @override
+  String get liveAudioPhoneMicRow => 'This phone\'s microphone';
+
+  @override
+  String get liveAudioIpadMicRow => 'This iPad\'s microphone';
+
+  @override
+  String get liveAudioPhoneMicShort => 'Phone microphone';
+
+  @override
+  String get liveAudioIpadMicShort => 'iPad microphone';
+
+  @override
+  String get liveAudioBoxInputRow => 'MAXCOM microphone';
+
+  @override
+  String get liveAudioVolume => 'Volume';
+
+  @override
+  String get liveAudioBoxInputMissing => 'This Box has no sound input';
+
+  @override
+  String get liveAudioCameraNone => 'This camera has no sound';
+
+  @override
+  String get liveAudioPhoneNearSpeaker =>
+      'Put the phone near the speaker and keep the screen on.';
+
+  @override
+  String get liveAudioCameraVolumeHint =>
+      'The camera microphone is usually far away and noisy. Lower its volume if voices are not clear.';
+
+  @override
+  String get liveAudioAllMuted =>
+      'All sound sources are muted. The broadcast has no sound.';
+
+  @override
+  String get liveAudioBoxInputInPhoneLive =>
+      'The recording on the phone does not contain the MAXCOM microphone sound.';
+
+  @override
+  String get liveAudioNoCameraNoneAdded =>
+      'This camera has no sound. Press Add sound to choose a microphone. Otherwise the broadcast has no sound.';
+
+  @override
+  String liveAudioSourceLostAudible(String source) {
+    return '$source was cut off. The broadcast continues with the camera sound.';
+  }
+
+  @override
+  String liveAudioSourceLostMuted(String source) {
+    return '$source was cut off. The broadcast continues without sound.';
+  }
+
+  @override
+  String get liveSourceSwitchFailed =>
+      'The video source could not be changed. The previous source is still in use.';
+
+  @override
+  String get liveSoundChangeFailed =>
+      'The sound could not be changed. The previous sound is still in use.';
+
+  @override
+  String get liveCameraSourceFailed =>
+      'The external camera address could not be fetched from MAXCOM. The phone camera is used.';
+
+  @override
+  String get liveAudioStatusReceived => 'Received';
+
+  @override
+  String liveMicNewToast(String name) {
+    return 'New microphone: $name. Used for the live.';
+  }
+
+  @override
+  String liveMicUnplugged(String name) {
+    return 'Microphone $name was unplugged. Back to the device microphone.';
+  }
+
+  @override
+  String get liveMicBuiltinName => 'Device microphone';
+
+  @override
+  String get liveMicExternalName => 'External microphone';
+
+  @override
+  String liveMicUnavailable(String name) {
+    return 'The microphone $name cannot be used; the live uses the device microphone.';
+  }
+
+  @override
+  String get liveMicTrrsHint =>
+      'Headphones are detected without a microphone. Use a 4-pole (TRRS) microphone or a TRRS adapter.';
+
+  @override
+  String get liveMicUndo => 'Undo';
+
+  @override
+  String get liveAudioLift => 'Lift quiet sound';
+
+  @override
+  String get liveAudioInputUse => 'Use this source';
+
+  @override
+  String get liveAudioStatusOff => 'Not used';
+
+  @override
+  String get liveAudioInputGone => 'Not connected';
+
+  @override
+  String get liveAudioOnePhoneInput =>
+      'One microphone at a time on this device. Turning this one on turns the other microphone on the device off.';
+
+  @override
+  String get liveAudioBluetoothQuality =>
+      'Bluetooth sound is telephone quality.';
+
+  @override
+  String get liveAudioBluetoothDenied =>
+      'Bluetooth permission is needed for this microphone. Allow it in the phone settings. The live goes on with the current microphone.';
+
+  @override
+  String get liveMicBluetoothName => 'Bluetooth microphone';
+
+  @override
+  String get liveAudioMuteSource => 'Mute this source';
+
+  @override
+  String get liveAudioUnmuteSource => 'Unmute this source';
+
+  @override
+  String get liveAudioStatusReady => 'Ready';
+
+  @override
+  String get liveCameraUnreachableShort => 'The camera cannot be reached';
+
+  @override
+  String get liveAudioStatusCameraLost => 'Cut off together with the picture';
+
+  @override
+  String get liveAudioStatusCameraBack => 'Back';
+
+  @override
+  String get liveAudioStatusMuted => 'Muted';
+
+  @override
+  String get liveAudioStatusBoxSignal => 'Signal detected on MAXCOM';
+
+  @override
+  String liveAudioOffsetChip(int ms) {
+    return 'Offset +$ms ms';
+  }
+
+  @override
+  String get liveAudioStatusAlone => 'Used alone';
+
+  @override
+  String get liveAudioStatusMicLost => 'Cut off. Reconnecting';
+
+  @override
+  String get liveAudioAllMutedBody =>
+      'Raise the volume of at least one source if the broadcast needs sound.';
+
+  @override
+  String get liveBoxLateNote =>
+      'This microphone is processed by MAXCOM first, so the broadcast reaches the musalla TV and YouTube 1 to 2 seconds late.';
+
+  @override
+  String liveBoxPullNote(String cameraName) {
+    return 'On the iPad, MAXCOM pulls the picture and sound from $cameraName and sends a preview to this iPad. The broadcast through MAXCOM reaches the musalla TV and YouTube 1 to 2 seconds late.';
+  }
+
+  @override
+  String get liveAudioSummaryMuted => 'All sources are muted';
+
+  @override
+  String get liveAudioSummaryCamera => 'Camera sound';
+
+  @override
+  String get liveAudioSummaryNoCameraAudio => ', the camera has no sound';
+
+  @override
+  String get liveAudioSummaryNone => 'No sound';
+
+  @override
+  String get liveAudioMute => 'Mute microphone';
+
+  @override
+  String get liveAudioUnmute => 'Unmute microphone';
+
+  @override
+  String get liveSectionOutputsNoRecording =>
+      'Recording: Not available, the video is taken by the MAXCOM Kiosk Box';
+
+  @override
+  String get liveSectionSettings => 'Live settings';
+
+  @override
+  String get liveSettingsMovedRow =>
+      'Live settings are now in the Live broadcast menu';
+
+  @override
+  String get liveSettingsMovedHint =>
+      'Video and audio sources, live on the musalla TV, YouTube and recording';
+
+  @override
+  String get liveSettingsCameraRow => 'External camera';
+
+  @override
+  String get liveSettingsKioskRow => 'Live on the musalla TV';
+
+  @override
+  String get liveSettingsAudioRow => 'Audio sources';
+
+  @override
+  String get liveSettingsAudioHint => 'MAXCOM microphone and quiet speech';
+
+  @override
+  String get liveAudioSetupMicTitle => 'MAXCOM microphone';
+
+  @override
+  String get liveAudioSetupNoMic => 'This MAXCOM has no microphone to test.';
+
+  @override
+  String get liveAudioSetupLiftHelp =>
+      'Raises quiet speech to a comfortable level. This choice is kept on this phone.';
+
+  @override
+  String get liveSetupAllAdmins =>
+      'Changes here apply to every admin from the next live.';
+
+  @override
+  String get liveSettingsKioskHint => 'Sound, volume, screen fill';
+
+  @override
+  String get liveSettingsYoutubeRow => 'YouTube live';
+
+  @override
+  String get liveSettingsYoutubeHint => 'Visibility, title and description';
+
+  @override
+  String get liveSettingsRecordingRow => 'Recording';
+
+  @override
+  String get liveSettingsRecordingHint => 'File length and storage';
+
+  @override
+  String get liveSettingsCameraOn => 'Offered as a choice';
+
+  @override
+  String get liveSettingsCameraOff => 'Not offered';
+
+  @override
+  String get liveSourcesRemembered =>
+      'The last video source and broadcast sound are remembered for the next live.';
+
+  @override
+  String get liveSourcePhoneCameraHint =>
+      'The back camera of this phone, with its microphone';
+
+  @override
+  String get liveSourceIpadCameraHint =>
+      'The back camera of this iPad, with its microphone';
+
+  @override
+  String get liveSourceExternalHint => 'The camera picture and sound together';
+
+  @override
+  String get liveSourceExternalOffTitle => 'The external camera is off';
+
+  @override
+  String liveSourceExternalOffBody(String name) {
+    return '$name is not shown because its switch is off in Live settings. Its settings are still kept.';
+  }
+
+  @override
+  String get liveSourceOpenCamera => 'Open External camera';
+
+  @override
+  String liveSourceCameraUnreachableNote(String name) {
+    return '$name cannot be reached now. The broadcast will start without the camera picture until it is connected; the musalla TV and YouTube show \"The broadcast will resume shortly\".';
+  }
+
+  @override
+  String get liveSourceCameraReady => 'Ready';
+
+  @override
+  String get liveSourceCameraUnreachable => 'Cannot be reached';
+
+  @override
+  String get liveSourceCameraUntested => 'Not tested yet';
+
+  @override
+  String get liveNoSound => 'No sound';
+
+  @override
+  String get liveCameraLostTitle =>
+      'The camera picture was cut off for a moment';
+
+  @override
+  String get liveSwitchToPhone => 'Switch to the phone camera';
+
+  @override
+  String get liveSwitchToPhoneHint =>
+      'The sound switches to this phone\'s microphone only. The YouTube broadcast does not stop.';
+
+  @override
+  String get liveSwitchToIpad => 'Switch to the iPad camera';
+
+  @override
+  String get liveSwitchToExternal => 'Switch to the external camera';
+
+  @override
+  String get liveEmergencyStop => 'Emergency stop';
+
+  @override
+  String liveEmergencyTitle(String starter) {
+    return 'Stop the broadcast of $starter?';
+  }
+
+  @override
+  String liveEmergencyBody(String starter) {
+    return 'This broadcast was started by $starter. The musalla TV and YouTube will stop receiving the broadcast. This stop is recorded in the change log.';
+  }
+
+  @override
+  String liveOtherDeviceTitle(String starter) {
+    return 'A broadcast is running from $starter';
+  }
+
+  @override
+  String get liveOtherDeviceBody =>
+      'Only that device can change the volume or stop the broadcast.';
+
+  @override
+  String liveOnlyStarterStops(String starter) {
+    return 'Only $starter can stop this broadcast.';
+  }
+
+  @override
+  String get liveAudioUseOnlyNote =>
+      'The camera sound volume is set to 0%. Alignment continues in the background.';
+
+  @override
+  String liveCameraBackTitle(String name) {
+    return 'The picture from $name is back';
+  }
+
+  @override
+  String liveCameraBackBody(String source) {
+    return 'The broadcast sound stays $source.';
+  }
+
+  @override
+  String get liveCamLinkLost => 'Lost';
+
+  @override
+  String get liveCamLinkReconnecting => 'Reconnecting';
+
+  @override
+  String get liveCamLinkBack => 'Back';
+
+  @override
+  String get liveCamLinkReceived => 'Received';
+
+  @override
+  String get liveCamPulledByBox => 'Pulled by MAXCOM';
+
+  @override
+  String get liveCamLastPicture => 'Last picture';
+
+  @override
+  String get liveLipSyncTitle => 'Match the sound to the picture';
+
+  @override
+  String get liveLipSyncHelp =>
+      'If the speaker\'s voice does not match the lips, press one button until it does. MAXCOM remembers it for this microphone and camera.';
+
+  @override
+  String get liveLipSyncEarly => 'Sound too early';
+
+  @override
+  String get liveLipSyncLate => 'Sound too late';
+
+  @override
+  String get srcPageTitle => 'Video sources';
+
+  @override
+  String get srcAdd => 'Add a source';
+
+  @override
+  String srcCount(int n, int max) {
+    return '$n of $max sources used.';
+  }
+
+  @override
+  String get srcFull => 'Eight sources are saved. Delete one to add another.';
+
+  @override
+  String get srcEmptyTitle => 'No video source yet';
+
+  @override
+  String get srcEmptyBody =>
+      'Add the musalla camera or the slides laptop so it can be chosen before a broadcast. The phone camera always works without being added here.';
+
+  @override
+  String get srcNetworkNote =>
+      'The camera and laptop must be on the same musalla Wi-Fi or network as MAXCOM. No internet is needed to show on the musalla TV.';
+
+  @override
+  String get srcStateReady => 'Ready';
+
+  @override
+  String get srcStateUnreachable => 'Cannot be reached';
+
+  @override
+  String get srcStateWaitingLaptop => 'Waiting for the laptop to send';
+
+  @override
+  String get srcStateWaitingCamera => 'Waiting for the camera to send';
+
+  @override
+  String get srcPickTitle => 'What do you have?';
+
+  @override
+  String get srcPickBody => 'Pick the closest one. You can change it later.';
+
+  @override
+  String get srcPickHint =>
+      'Not sure? Look for RTSP, RTMP or SRT in the camera manual or menu.';
+
+  @override
+  String get srcKindIpCamera => 'IP camera or CCTV';
+
+  @override
+  String get srcKindIpCameraSub =>
+      'MAXCOM takes the picture from a camera on the musalla network.';
+
+  @override
+  String get srcKindLaptop => 'Laptop or computer';
+
+  @override
+  String get srcKindLaptopSub =>
+      'For slides. A streaming app on the laptop sends the picture to MAXCOM.';
+
+  @override
+  String get srcKindPushCamera => 'A camera that can send a stream';
+
+  @override
+  String get srcKindPushCameraSub =>
+      'Copy the MAXCOM address into the camera menu.';
+
+  @override
+  String get srcKindSrtCamera => 'A camera that gives an SRT address';
+
+  @override
+  String get srcKindSrtCameraSub =>
+      'Copy the address from the camera into MAXCOM.';
+
+  @override
+  String get srcKindNdi => 'NDI network camera';
+
+  @override
+  String get srcSoon => 'Coming soon';
+
+  @override
+  String get srcChange => 'Change';
+
+  @override
+  String get srcName => 'Source name';
+
+  @override
+  String get srcNameHint =>
+      'This name is shown as a choice before the broadcast.';
+
+  @override
+  String get srcNameTaken => 'This name is already used.';
+
+  @override
+  String get srcOffer => 'Offer this source';
+
+  @override
+  String get srcSrtAddress => 'SRT address';
+
+  @override
+  String get srcStepCopyAddress => 'Copy this address into the streaming app';
+
+  @override
+  String get srcStepCopyKey => 'Copy this stream key';
+
+  @override
+  String srcKeyNote(String name) {
+    return 'This key is for $name only. Anyone on the musalla network who has it can send a picture.';
+  }
+
+  @override
+  String get srcStepStartLaptop => 'Start sending from the laptop';
+
+  @override
+  String get srcStepStartCamera => 'Start sending from the camera';
+
+  @override
+  String get srcWaitingLaptopPicture =>
+      'Waiting for the picture from the laptop';
+
+  @override
+  String get srcWaitingCameraPicture =>
+      'Waiting for the picture from the camera';
+
+  @override
+  String get srcCopy => 'Copy';
+
+  @override
+  String get srcCopied => 'Copied';
+
+  @override
+  String get srcNewKey => 'Make a new key';
+
+  @override
+  String get srcNewKeyAsk => 'The old key stops working at once. Go on?';
+
+  @override
+  String get srcKeyRemade =>
+      'A new key was made. Copy it again to the laptop or camera.';
+
+  @override
+  String get srcCameraMenuSays => 'The camera menu says';
+
+  @override
+  String get srcPreferSrt => 'If both are there, pick SRT.';
+
+  @override
+  String get srcStepCopyIntoCamera => 'Copy into the camera menu';
+
+  @override
+  String get srcAddress => 'Address';
+
+  @override
+  String get srcStreamId => 'Stream ID';
+
+  @override
+  String get srcPassphrase => 'Password';
+
+  @override
+  String srcTestOk(String name) {
+    return 'It works. MAXCOM receives the picture from $name.';
+  }
+
+  @override
+  String get srcHasPicture => 'Picture';
+
+  @override
+  String get srcHasSound => 'Sound';
+
+  @override
+  String get srcNoSound => 'No sound';
+
+  @override
+  String get srcNoSoundNote =>
+      'No sound from the laptop is fine. The broadcast sound is chosen before the broadcast, for example the MAXCOM microphone.';
+
+  @override
+  String srcTestFailPush(String name) {
+    return 'Failed: no picture from $name yet';
+  }
+
+  @override
+  String get srcCheckLaptop => 'Check on the laptop:';
+
+  @override
+  String get srcCheck1 => 'The streaming app has started sending.';
+
+  @override
+  String get srcCheck2 => 'The address and key were copied exactly.';
+
+  @override
+  String get srcCheck3 => 'The laptop is on the same musalla Wi-Fi.';
+
+  @override
+  String get srcShowAddressKey => 'Show the address and key';
+
+  @override
+  String get srcSaveFirstNote =>
+      'The source can be saved now and tested later.';
+
+  @override
+  String get srcDelete => 'Delete this source';
+
+  @override
+  String get srcInUse =>
+      'This source is in use in a broadcast. Stop the broadcast first.';
+
+  @override
+  String get srcWrongKey => 'Something tried to send with a wrong key.';
+
+  @override
+  String get srcRtmpAfterLive =>
+      'This laptop source can send once the live has ended.';
+
+  @override
+  String get srcRtmpPortBlocked =>
+      'A laptop cannot connect to MAXCOM yet. Run Semak MAXCOM on the MAXCOM computer.';
+
+  @override
+  String get srcIdentityTitle => 'Name, address and password';
+
+  @override
+  String get srcIdentitySrtTitle => 'Name and address';
+
+  @override
+  String get srcIdentityMore => 'Also the network protocol';
+
+  @override
+  String get srcFirewallNote =>
+      'If the laptop cannot connect, run Semak MAXCOM on the MAXCOM computer.';
+
+  @override
+  String get srcSrtBad =>
+      'The SRT address is not valid. Start with srt://, use a private address and give the port, for example srt://10.168.1.60:9000.';
+
+  @override
+  String get srcDeleteAskTitle => 'Delete this source?';
+
+  @override
+  String srcDeleteAskBody(String name) {
+    return '$name is deleted from MAXCOM. You must add it again to use it.';
+  }
+
+  @override
+  String get srcSecretAgain => 'The camera password must be typed again.';
+
+  @override
+  String get srcLoadFailed => 'The list of sources could not be loaded.';
+
+  @override
+  String get srcViaCloudSent =>
+      'The change was sent. MAXCOM at the musalla will apply it at its next check.';
+
+  @override
+  String get srcKeyOnlyAtSurau =>
+      'The address and key can only be seen when you are on the musalla network.';
+
+  @override
+  String get srcSavedFirst =>
+      'Save the source first to get the address and key.';
+
+  @override
+  String get picMain => 'Main picture';
+
+  @override
+  String get picPhone => 'Phone camera';
+
+  @override
+  String get picPhoneSub => 'This phone\'s back camera';
+
+  @override
+  String get picChoose => 'Choose';
+
+  @override
+  String get picReceived => 'Received';
+
+  @override
+  String get picLost => 'Lost';
+
+  @override
+  String get picChooseMainTitle => 'Choose the main picture';
+
+  @override
+  String get picChooseMainBody =>
+      'The TV and YouTube change together. The sound does not change.';
+
+  @override
+  String get picChooseMainBodyTogether => 'The TV and YouTube change together.';
+
+  @override
+  String picMainSoundNote(String name) {
+    return 'The camera sound will also change to $name.';
+  }
+
+  @override
+  String get picInUse => 'In use';
+
+  @override
+  String get picChangeBtn => 'Change picture';
+
+  @override
+  String get picUnavailable => 'Not available on this MAXCOM';
+
+  @override
+  String get picRefuseGone => 'This source is gone. Choose another.';
+
+  @override
+  String get picRefuseOff =>
+      'This source is no longer offered. Choose another.';
+
+  @override
+  String get picRefuseNotSet =>
+      'This source is not set up yet. Choose another.';
+
+  @override
+  String get picRefuseTestBusy =>
+      'A camera connection test is running. Try again in a moment.';
+
+  @override
+  String get picRefuseH265 =>
+      'This camera sends H.265 and MAXCOM cannot pull it. Change the camera to H.264.';
+
+  @override
+  String get picRefuseNotPulled =>
+      'The picture of this broadcast cannot be changed while it runs.';
+
+  @override
+  String get picRefuseServerDown =>
+      'The MAXCOM broadcast server is not running. Try again in a moment.';
+
+  @override
+  String get picRefuseFailed =>
+      'The picture could not be changed. The old one goes on.';
+
+  @override
+  String get picRefuseAway =>
+      'MAXCOM cannot be reached. The old picture goes on.';
+
+  @override
+  String get picSmall => 'Small picture';
+
+  @override
+  String get picNone => 'None';
+
+  @override
+  String get picNoneSub => 'Main picture only';
+
+  @override
+  String get picAlreadyMain => 'Already chosen as the main picture';
+
+  @override
+  String get picCorner => 'Small picture position';
+
+  @override
+  String get picCornerTl => 'Top left';
+
+  @override
+  String get picCornerTr => 'Top right';
+
+  @override
+  String get picCornerBl => 'Bottom left';
+
+  @override
+  String get picCornerBr => 'Bottom right';
+
+  @override
+  String get picSwap => 'Swap places';
+
+  @override
+  String get picShowSmall => 'Show the small picture';
+
+  @override
+  String get picHidden => 'Hidden';
+
+  @override
+  String get picSmallLostTitle => 'Small picture lost, the broadcast goes on';
+
+  @override
+  String picSmallLostBody(String name) {
+    return 'The TV and YouTube show the main picture only. The sound is not affected. $name comes back by itself when it reconnects.';
+  }
+
+  @override
+  String get picInUseAsSmall => 'In use as the small picture';
+
+  @override
+  String get picOneOnlyTitle => 'This MAXCOM shows one picture only';
+
+  @override
+  String get picOneOnlyBody =>
+      'This surau\'s main MAXCOM is an Android box. For slides and the speaker together, the main MAXCOM needs a suitable Windows computer.';
+
+  @override
+  String get picOneOnlyBodyPc =>
+      'This MAXCOM computer cannot combine two pictures.';
+
+  @override
+  String get picChooseSmallTitle => 'Choose the small picture';
+
+  @override
+  String get picSmallAddWarning =>
+      'Picture and sound pause for a moment when a small picture is added.';
+
+  @override
+  String liveMsgMore(int n) {
+    return 'and $n more';
+  }
+
+  @override
+  String get liveMsgAllTitle => 'Needs attention';
+
+  @override
+  String get liveMsgGenericTitle => 'Something needs a look';
+
+  @override
+  String get liveMsgGenericBody =>
+      'MAXCOM is still broadcasting. Open the broadcast destinations for the details.';
+
+  @override
+  String get liveMsgPicLostTitle => 'Picture lost';
+
+  @override
+  String get liveMsgPicLostBody =>
+      'MAXCOM is reconnecting. The broadcast goes on and the last picture stays on.';
+
+  @override
+  String get liveMsgPipTitle => 'Two pictures stopped, the broadcast goes on';
+
+  @override
+  String get liveMsgPipBody =>
+      'MAXCOM could not combine two pictures. The TV and YouTube show the main picture only.';
+
+  @override
+  String get srcFindManual => 'Can\'t find your camera?';
+
+  @override
+  String get srcFindManualSub =>
+      'Choose the kind of source and enter its address yourself.';
+
+  @override
+  String get srcLegacyUpdate => 'Update MAXCOM';
+
+  @override
+  String get srcLegacyOldBody =>
+      'This MAXCOM cannot keep several video sources yet. The saved camera is still used in a broadcast. Update MAXCOM to add or change a camera.';
+
+  @override
+  String get srcLegacyCloudBody =>
+      'This camera is changed when the phone is on the musalla Wi-Fi. A remote connection only shows it.';
+
+  @override
+  String get srcLegacyNone => 'No camera saved yet';
 }

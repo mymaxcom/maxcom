@@ -45,7 +45,7 @@ void main() {
     expect(find.byKey(const ValueKey('loc-zone-row')), findsNothing);
     await reveal(tester, find.byKey(const ValueKey('loc-save')));
     expect(_save(tester).onPressed, isNull, reason: 'the Malaysian coordinates were cleared');
-    expect(find.text('Lokasi perlukan koordinat kerana waktu solat dikira'), findsOneWidget);
+    expect(find.text('Lokasi memerlukan koordinat kerana waktu solat dikira'), findsOneWidget);
 
     await tester.drag(find.byType(ListView).first, const Offset(0, 2000));
     await settle(tester);

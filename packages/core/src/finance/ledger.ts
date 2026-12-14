@@ -194,9 +194,11 @@ export function monthReport(input: MonthReportInput): MonthReport {
     for (const c of e.corrections) {
       const prev = contribution(e.kind, s);
       s = step(s, c);
-      if (!inMonth(c.entryDate, ym)) continue;
+      // a correction dated before its original takes effect on the day of the original, so it is listed in that month
+      const at = c.entryDate < e.entryDate ? e.entryDate : c.entryDate;
+      if (!inMonth(at, ym)) continue;
       corrections.push({
-        id: c.id, date: c.entryDate, refNo: c.refNo, originalRefNo: e.refNo, kind: c.correctionKind ?? 'amount',
+        id: c.id, date: at, refNo: c.refNo, originalRefNo: e.refNo, kind: c.correctionKind ?? 'amount',
         reason: c.reason ?? '', deltaSen: contribution(e.kind, s) - prev,
         fundName: fundName.get(s.fund) ?? s.fund, lastMonth: e.entryDate < start,
       });

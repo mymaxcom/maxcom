@@ -1,3 +1,4 @@
+import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { parseBoxQr } from '@surau/core';
 import type { BoxState, NetCheckView, Settings } from '@surau/core';
@@ -6,6 +7,7 @@ import { BOX_LANGS, tb } from '../i18n-box.ts';
 import type { BoxLang } from '../i18n-box.ts';
 import { navKeyOf } from '../ui/LangSwitch.tsx';
 import { QrCard } from '../ui/QrCard.tsx';
+import { MxText } from '../ui/MxText.tsx';
 import { BoxHead, fmtAtBox, textAttrs } from './BoxChrome.tsx';
 import type { BoxLangProps } from './BoxChrome.tsx';
 import { StatusItem } from './Setup.tsx';
@@ -48,7 +50,7 @@ function serverUrl(net: NetCheckView, eth: Iface | undefined, wifi: Iface | unde
   return ip !== undefined && net.https.port !== null ? `https://${ip}:${net.https.port}` : null;
 }
 
-function Row({ state, label, value }: { state: 'ok' | 'bad' | 'off'; label: string; value: string }) {
+function Row({ state, label, value }: { state: 'ok' | 'bad' | 'off'; label: ComponentChildren; value: ComponentChildren }) {
   return (
     <div class={`netcheck__row${state === 'bad' ? ' is-bad' : ''}`}>
       <StatusItem state={state} label={label} value={value} />
@@ -169,28 +171,34 @@ export function NetCheck({ lang, onLang, settings, boxState, keyFp, onClose, fet
           {boxState === 'setup' ? <Row state="off" label={tb('netInternet', lang)} value={tb('netInternetNotNeeded', lang)} /> : null}
           <Row
             state={url !== null ? 'ok' : 'bad'}
-            label={tb('netServer', lang)}
+            label={<MxText text={tb('netServer', lang)} />}
             value={url !== null ? tb('netServerOn', lang, { url }) : tb('netServerOff', lang)}
           />
           <Row
             state={phoneAt !== null ? 'ok' : 'bad'}
             label={tb('netPhone', lang)}
-            value={phoneAt !== null ? tb('netPhoneSeen', lang, { time: phoneAt }) : tb('netPhoneNone', lang)}
+            value={<MxText text={phoneAt !== null ? tb('netPhoneSeen', lang, { time: phoneAt }) : tb('netPhoneNone', lang)} />}
           />
-          <Row state={net.linked ? 'ok' : 'off'} label={tb('netCloud', lang)} value={cloud} />
+          <Row state={net.linked ? 'ok' : 'off'} label={<MxText text={tb('netCloud', lang)} />} value={cloud} />
         </div>
         {phoneAt !== null ? (
           <div class="netcheck__cause is-ok">
-            <h2>{tb('netOk', lang)}</h2>
+            <h2>
+              <MxText text={tb('netOk', lang)} />
+            </h2>
             <p>{tb('netOkHint', lang)}</p>
           </div>
         ) : (
           <div class="netcheck__cause">
             <h2>{tb('netIsolation', lang)}</h2>
             <ol>
-              <li>{tb('netIsolation1', lang)}</li>
+              <li>
+                <MxText text={tb('netIsolation1', lang)} />
+              </li>
               <li>{tb('netIsolation2', lang)}</li>
-              {!net.linked ? <li>{tb('netUnlinkedHint', lang)}</li> : null}
+              {!net.linked ? <li>
+                  <MxText text={tb('netUnlinkedHint', lang)} />
+                </li> : null}
             </ol>
           </div>
         )}

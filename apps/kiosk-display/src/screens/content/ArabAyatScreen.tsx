@@ -1,6 +1,6 @@
 import { arabicIndic, pageAt, useFit } from '../../content/paging.ts';
 import type { CardProps } from '../../content/ContentLayer.tsx';
-import { creditFor, textSizeOf } from '../../content/cards/AyatCard.tsx';
+import { ayatTranslationCredit, ayatTranslationLines, creditFor, textSizeOf } from '../../content/cards/AyatCard.tsx';
 import { useScale } from '../../content/scale.ts';
 import { surahNameFor, t } from '../../i18n.ts';
 import { useArabEnv } from '../../themes/arabContext.ts';
@@ -27,8 +27,10 @@ export function ArabAyatScreen({ view, lang, content, startedAt, durationSeconds
   const pageNo = groups.length > 1 ? pageAt(view.now, startedAt, durationSeconds / groups.length, groups.length, view.tz) : 0;
   const idx = groups[pageNo] ?? groups[0]!;
   const multi = a.ayatTo > a.ayatFrom;
-  // Tetapan decides on every TV, an Arabic one too (F30: only the zikir is Arabic-only).
-  const mode = tarjamahMode(env.style, f.showTranslation !== false);
+  // The translation of the TV's language (operator 9 Dec): Malay on BM, English on English, none on Arabic; never the Malay
+  // under another label. Tetapan then decides whether it shows at all.
+  const lines = ayatTranslationLines(a, lang);
+  const mode = lines.length === 0 ? 'hidden' : tarjamahMode(env.style, f.showTranslation !== false);
   const range = multi ? `${a.ayatFrom}-${a.ayatTo}` : String(a.ayatFrom);
   const verses = idx.map((i) => `${a.arabic[i]} \u06dd${arabicIndic(a.ayatFrom + i)}`).join(' ');
   return (
@@ -42,13 +44,13 @@ export function ArabAyatScreen({ view, lang, content, startedAt, durationSeconds
           {idx.map((i) => (
             <span key={i}>
               {multi ? <span class="tr-n num">{a.ayatFrom + i}</span> : null}
-              {` ${a.malay[i] ?? ''} `}
+              {` ${lines[i] ?? ''} `}
             </span>
           ))}
         </p>
       ) : null}
       <div class="aa-credit">
-        <span>{creditFor(content.credits.translation, lang)}</span>
+        <span>{mode === 'hidden' ? '' : creditFor(ayatTranslationCredit(content.credits, lang), lang)}</span>
         {groups.length > 1 ? <span class="num">{`${pageNo + 1} / ${groups.length}`}</span> : null}
       </div>
     </article>

@@ -26,6 +26,8 @@
   /* The highlight colour and its ink, kept as the stage has them: inside the panel --accent turns blue for text. */
   --jl-hi: var(--accent);
   --jl-on-hi: var(--ink);
+  /* The navy, for grounds inside the panel, where --ink turns white for text on blue. */
+  --jl-navy: var(--ink);
   /* The live screen: the video frame at the inline start, as wide as the panel, centred in the height (the app's video
      element takes the same box from these). */
   --live-pad-top: 7.5rem;
@@ -169,7 +171,7 @@
 .stage[data-template='bar'] .strip .pcell-time {
   margin: 0.2rem 0 0;
   padding: 0;
-  font-size: 4.9rem;
+  font-size: 4.6rem;
   font-weight: 800;
   line-height: 1;
   letter-spacing: -0.02em;
@@ -180,7 +182,7 @@
 .stage[data-template='bar'] .pbar .pcell.is-minor .pcell__label,
 .stage[data-template='bar'] .strip .pcell.is-minor .pcell-label { font-size: 1.771rem; }
 .stage[data-template='bar'] .pbar .pcell.is-minor .pcell__time,
-.stage[data-template='bar'] .strip .pcell.is-minor .pcell-time { padding: 0; font-size: 4.167rem; opacity: 1; }
+.stage[data-template='bar'] .strip .pcell.is-minor .pcell-time { padding: 0; font-size: 3.9rem; opacity: 1; }
 /* The tab: the highlighted prayer drops below the bar. Its label and time sit on the same lines as the other cells'
    (the same top padding as a centred cell), the tag line sits in the drop. */
 .stage[data-template='bar'] .pbar .pcell.is-current,
@@ -213,6 +215,8 @@
   white-space: nowrap;
 }
 
+.stage[data-template='bar'] .pcell.is-minor .pcell-tag { font-size: 1.3rem; letter-spacing: 0.02em; }
+
 /* ---- Row 2, side column: brand, clock, dates, next prayer ---- */
 .stage[data-template='bar'] .screen--main .ident__head,
 .stage[data-template='bar'] .screen--phase .ident__head {
@@ -236,18 +240,32 @@
   margin: 0;
   min-width: 0;
   color: var(--text);
-  font-size: 2.396rem;
+  font-size: max(0.9375rem, calc(2.396rem * var(--bn-fk, 1)));
   font-weight: 800;
   line-height: 1.22;
-  letter-spacing: 0.02em;
+  letter-spacing: calc(0.02em * var(--bn-lk, 1));
   text-transform: uppercase;
   overflow-wrap: anywhere;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
 }
 .stage[data-template='bar'] .screen--shell .brand-name { grid-area: name; align-self: center; --bn-fs: 2.396rem; --bn-ls: 0.02em; }
+
+/* The side column is 35rem: a long name is whole in two or three lines beside the logo. */
+.stage[data-template='bar'] .region-brand.name-t2 { --bn-fk: 0.78; }
+.stage[data-template='bar'] .region-brand.name-t3 { --bn-fk: 0.68; }
+.stage[data-template='bar'] .region-brand.name-t4 { --bn-fk: 0.62; }
+.stage[data-template='bar'][data-kind='content'] .region-brand.name-t2 .brand-name { --bn-fk: 0.78; }
+.stage[data-template='bar'][data-kind='content'] .region-brand.name-t3 .brand-name { --bn-fk: 0.68; }
+.stage[data-template='bar'][data-kind='content'] .region-brand.name-t4 .brand-name { --bn-fk: 0.62; }
+.stage[data-template='bar'] .region-brand.live-screen__ident:is(.name-t1, .name-t2) { --bn-fk: 0.96; }
+.stage[data-template='bar'] .region-brand.live-screen__ident.name-t3 { --bn-fk: 0.86; }
+.stage[data-template='bar'] .region-brand.live-screen__ident.name-t4 { --bn-fk: 0.76; }
+.stage[data-template='bar'] .screen--main.is-idle .region-brand.name-t3 { --bn-fk: 0.8; }
+.stage[data-template='bar'] .screen--main.is-idle .region-brand.name-t4 { --bn-fk: 0.74; }
+
+.stage[data-template='bar'] .region-brand.name-ar { --bn-fk: 0.86; }
+.stage[data-template='bar'][data-kind='content'] .region-brand.name-ar .brand-name { --bn-fk: 0.86; }
+.stage[data-template='bar'] .screen--main.is-idle .region-brand.name-ar { --bn-fk: 1; }
+.stage[data-template='bar'] .region-brand.live-screen__ident.name-ar { --bn-fk: 1; }
 
 /* The clock: the hours and minutes large, the AM/PM word over the seconds beside them (all three variants). */
 .stage[data-template='bar'] .screen--main .clock {
@@ -438,6 +456,7 @@
   box-shadow: none;
   /* inside the panel the accent is the blue (text on a pale ground); the yellow stays for the tags (--jl-hi) */
   --accent: var(--accent-2);
+  --accent-rgb: var(--jl-blue-rgb);
   --ink: var(--paper);
 }
 /* The Arabic-led zikir (Tetapan zikir look "Arab") is drawn for the whole stage: in the panel at 0.58 of its size (the
@@ -472,9 +491,21 @@
 /* Kuliah (mockup kuliah): the round photo with a blue ring, "Hari ini" on the yellow tag, the name large. */
 .stage[data-template='bar'] .screen .kuliah { gap: 2.292rem; padding: 1.25rem 2.396rem; }
 .stage[data-template='bar'] .screen .kul-photo { width: 17.188rem; height: 17.188rem; border: 0.521rem solid var(--accent-2); }
-.stage[data-template='bar'] .screen .kuliah.has-kitab { gap: 1.8rem; }
-.stage[data-template='bar'] .screen .kuliah.has-kitab .kul-photo { width: 12.5rem; height: 12.5rem; }
-.stage[data-template='bar'] .screen .kuliah.has-kitab .kul-kitab { width: 9.6rem; height: 13.6rem; }
+/* With a book: the photo over the cover in one narrow column, so the words keep two thirds of the panel. */
+.stage[data-template='bar'] .screen .kuliah.has-kitab {
+  display: grid;
+  grid-template-columns: 12.6rem minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  align-content: center;
+  align-items: center;
+  justify-items: center;
+  gap: 1.3rem 2.2rem;
+}
+.stage[data-template='bar'] .screen .kuliah.has-kitab .kul-photo { grid-column: 1; grid-row: 1; width: 12.6rem; height: 12.6rem; }
+.stage[data-template='bar'] .screen .kuliah.has-kitab .kul-kitab { position: relative; inset: auto; grid-column: 1; grid-row: 2; width: 9.4rem; height: 13.3rem; }
+.stage[data-template='bar'] .screen .kuliah.has-kitab .kul-body { grid-column: 2; grid-row: 1 / 3; justify-self: stretch; }
+/* The printed title of a book without a cover picture, on the small cover: whole words, never broken into letters. */
+.stage[data-template='bar'] .screen .kuliah .kul-kitab-title { top: 0.6rem; bottom: 0.6rem; inset-inline-start: 1.1rem; inset-inline-end: 0.4rem; font-size: 1.4rem; line-height: 1.2; overflow-wrap: break-word; }
 .stage[data-template='bar'] .screen .kul-day-word { font-size: calc(2.083rem * var(--scale, 1) * var(--fit, 1)); color: var(--accent-2); }
 .stage[data-template='bar'] .screen .kul-day.is-today .kul-day-word { background: var(--jl-hi); color: var(--jl-on-hi); padding: 0.1rem 1.15rem 0.2rem; border-radius: 0.625rem; }
 .stage[data-template='bar'] .screen .kul-day-date { font-size: calc(1.875rem * var(--scale, 1) * var(--fit, 1)); color: var(--muted); }
@@ -509,12 +540,36 @@
 }
 /* The tabung screen is drawn for the whole width; in the panel it keeps its own layout at a smaller size. */
 .stage[data-template='bar'] .screen .tabung { zoom: 0.6; }
-.stage[data-template='bar'] .screen .tabung__title { line-height: 1.3; }
+.stage[data-template='bar'] .screen .tabung__title { font-size: calc(2.6rem * var(--scale, 1)); line-height: 1.24; }
+.stage[data-template='bar'] .screen .tabung__updated { font-size: calc(1.8rem * var(--scale, 1)); }
+.stage[data-template='bar'] .screen .tabung__rows :is(.tabung__tgt, .tabung__sub) { font-size: calc(1.9rem * var(--f, 1)); }
+.stage[data-template='bar'] .screen .tabung__rows .tabung__name { font-size: calc(var(--nm, 2.4rem) * 1.22 * var(--f, 1) * var(--name-fit, 1)); }
+.stage[data-template='bar'] .screen .tabung__qrname { font-size: 1.9rem; }
+.stage[data-template='bar'] .screen .tabung__qrhint { font-size: 1.65rem; }
 .stage[data-template='bar'] .screen :is(.tabung__panel, .tabung__qr) { background: none; border: 0; box-shadow: none; border-radius: var(--radius-md); }
 .stage[data-template='bar'] .screen .tabung__qrbox { box-shadow: none; }
 /* The calendar, the duty roster and the world clocks are also drawn for the whole width: smaller in the panel. */
 .stage[data-template='bar'] .screen :is(.card--takwim, .card--wt) { zoom: 0.72; }
 .stage[data-template='bar'] .screen .card--tugasan { zoom: 0.62; }
+/* Their small words are set larger than on the whole stage, so they read from the hall at the panel's size too. */
+.stage[data-template='bar'][data-kind='content'] :is(.card--takwim, .card--wt) .card__tag { font-size: 2.2rem; }
+.stage[data-template='bar'][data-kind='content'] .card--tugasan .card__tag { font-size: 2.6rem; }
+.stage[data-template='bar'][data-kind='content'] .card--tugasan { padding: 2rem 2.6rem 1.8rem; }
+.stage[data-template='bar'][data-kind='content'] .card--tugasan .tugasan__date { font-size: 2.9rem; }
+.stage[data-template='bar'][data-kind='content'] .card--tugasan .tugasan__role { font-size: 2.1rem; }
+.stage[data-template='bar'][data-kind='content'] .card--tugasan .tugasan__name:not(.is-long) { font-size: 2.75rem; }
+.stage[data-template='bar'][data-kind='content'] .card--tugasan .tugasan__name.is-long { font-size: 2.6rem; }
+.stage[data-template='bar'][data-kind='content'] .card--takwim { padding: 2rem 2.6rem; }
+.stage[data-template='bar'][data-kind='content'] .card--takwim .takwim__row { gap: 2rem; }
+.stage[data-template='bar'][data-kind='content'] .card--takwim .takwim__days { width: 16rem; }
+.stage[data-template='bar'][data-kind='content'] .card--takwim .takwim__days small { font-size: 2rem; }
+.stage[data-template='bar'][data-kind='content'] .card--takwim .takwim__list .takwim__date { font-size: calc(2.3rem * min(var(--scale, 1), 1.1)); white-space: normal; line-height: 1.25; }
+.stage[data-template='bar'][data-kind='content'] .card--wt .wt__grid.cols-3.is-two-rows .wt__time { font-size: 5.1rem; }
+.stage[data-template='bar'][data-kind='content'] .card--wt .wt__tile { padding: 0.6rem 0.5rem; }
+.stage[data-template='bar'][data-kind='content'] .card--wt .wt__city { font-size: 2.5rem; }
+.stage[data-template='bar'][data-kind='content'] .card--wt .wt__clock { gap: 0.5rem; }
+.stage[data-template='bar'][data-kind='content'] .card--wt .wt__period { font-size: 1.9rem; letter-spacing: 0.02em; }
+.stage[data-template='bar'][data-kind='content'] .card--wt .wt__offset { font-size: 2.1rem; }
 /* An event's name may take two lines in the panel rather than end in an ellipsis. */
 .stage[data-template='bar'][data-kind='content'] .card--takwim .takwim__list .takwim__title {
   display: -webkit-box;
@@ -573,11 +628,21 @@
 /* With the emergency band as well as the notice line, the rows close up so the side column keeps its room. */
 .stage[data-template='bar'] .screen.has-emergency .ticker,
 .stage[data-template='bar'] .screen.has-emergency .emergency-band { margin-top: 0.8rem; }
-.stage[data-template='bar'] .screen.has-emergency :is(.clock, .clock--compact) { margin-top: 0.3rem; }
-.stage[data-template='bar'] .screen.has-emergency :is(.next, .next--chip) { padding-top: 0.9rem; padding-bottom: 0.95rem; }
-.stage[data-template='bar'] .screen.has-emergency :is(.next .num, .next--chip .chip-cd > b) { font-size: 4.4rem; }
+.stage[data-template='bar'] .screen.has-emergency:not(.is-idle) :is(.clock, .clock--compact) { margin-top: 0.3rem; }
+/* The notice line takes 5rem of the side column: the clock and the next block step down together, so the dates keep clear
+   air above the block (with the emergency band as well, one step more). */
+.stage[data-template='bar'] .screen:is(.has-ticker, .has-emergency):not(.is-idle) .clock--compact .hm { font-size: 9.2rem; }
+.stage[data-template='bar'] .screen:is(.has-ticker, .has-emergency):not(.is-idle) .clock--compact { margin-top: 0.7rem; }
+.stage[data-template='bar'] .screen:is(.has-ticker, .has-emergency):not(.is-idle) :is(.next, .next--chip) { padding-top: 0.9rem; padding-bottom: 0.95rem; }
+.stage[data-template='bar'] .screen:is(.has-ticker, .has-emergency):not(.is-idle) :is(.next .num, .next--chip .chip-cd > b) { font-size: 4.4rem; }
+.stage[data-template='bar'] .screen.has-ticker.has-emergency .clock--compact .hm { font-size: 7.8rem; }
+.stage[data-template='bar'] .screen.has-ticker.has-emergency :is(.shell-date) { margin-top: 0.3rem; font-size: 1.95rem; }
+.stage[data-template='bar'] .screen.has-ticker.has-emergency .next--chip { row-gap: 0.1rem; padding-top: 0.7rem; padding-bottom: 0.75rem; }
+.stage[data-template='bar'] .screen.has-ticker.has-emergency .next--chip .chip-cd > b { font-size: 3.9rem; }
+.stage[data-template='bar'] .screen.has-ticker:not(.is-idle) .region-brand:is(.name-t3, .name-t4) .brand-name { line-height: 1.14; }
 
-/* ---- The main screen with nothing in rotation: the clock is the screen, the next prayer fills the panel's place ---- */
+/* ---- The main screen with nothing in rotation: the clock is the screen, the next prayer is a block beside it on the
+   same middle line ---- */
 .stage[data-template='bar'] .screen--main.is-idle {
   grid-template-columns: 3.125rem auto minmax(0, 1fr) 3.125rem 38rem 3.125rem;
   grid-template-rows: 13.021rem 4.167rem minmax(0, 1fr) auto auto auto minmax(0, 1fr) auto auto 2.1rem;
@@ -598,15 +663,17 @@
 .stage[data-template='bar'] .screen--main.is-idle .clock__aside { font-size: 4.167rem; margin-inline-start: 1.2rem; padding-bottom: 1rem; }
 .stage[data-template='bar'] .screen--main.is-idle .clock__aside .num { font-size: 3.75rem; }
 .stage[data-template='bar'] .screen--main.is-idle .ident__dates { font-size: 2.604rem; margin-top: 1rem; }
-.stage[data-template='bar'] .screen--main.is-idle .ident__name { font-size: 2.604rem; }
+.stage[data-template='bar'] .screen--main.is-idle .ident__name { font-size: max(0.9375rem, calc(2.604rem * var(--bn-fk, 1))); }
 .stage[data-template='bar'] .screen--main.is-idle .next {
   grid-area: band;
-  align-self: stretch;
+  align-self: center;
   display: flex;
   flex-direction: column;
   justify-content: center;
+  align-items: center;
   margin: 0;
-  padding: 2.6rem 2.4rem;
+  padding: 3.4rem 1.6rem 3.8rem;
+  text-align: center;
   border-radius: var(--radius-lg);
   font-size: 3.125rem;
   font-weight: 700;
@@ -701,7 +768,7 @@
    it, the words take the whole width below. (Named twice so it wins over screens/azan-full.css, which loads later.) */
 .stage[data-template='bar'][data-azan-full] .screen--phase.screen--azanfull {
   display: grid;
-  grid-template-columns: 3.125rem auto minmax(0, 1fr) auto 3.125rem;
+  grid-template-columns: 3.125rem minmax(0, 1fr) auto auto 3.125rem;
   grid-template-rows: 13.021rem 4.167rem auto minmax(0, 1fr) auto 2.1rem;
   grid-template-areas:
     'bar   bar   bar   bar   bar'
@@ -768,9 +835,9 @@
 }
 .stage[data-template='bar'][data-azan-full] .screen--phase.screen--azanfull .strip .pcell.is-current + .pcell { border-inline-start: 0; }
 .stage[data-template='bar'][data-azan-full] .screen--phase.screen--azanfull .strip .pcell-label { font-size: 2.083rem; opacity: 1; }
-.stage[data-template='bar'][data-azan-full] .screen--phase.screen--azanfull .strip .pcell-time { font-size: 4.9rem; opacity: 1; }
+.stage[data-template='bar'][data-azan-full] .screen--phase.screen--azanfull .strip .pcell-time { font-size: 4.6rem; opacity: 1; }
 .stage[data-template='bar'][data-azan-full] .screen--phase.screen--azanfull .strip .pcell.is-minor .pcell-label { font-size: 1.771rem; }
-.stage[data-template='bar'][data-azan-full] .screen--phase.screen--azanfull .strip .pcell.is-minor .pcell-time { font-size: 4.167rem; }
+.stage[data-template='bar'][data-azan-full] .screen--phase.screen--azanfull .strip .pcell.is-minor .pcell-time { font-size: 3.9rem; }
 
 /* ---- Poster and video: the picture fills the panel on navy (no blurred copy) ---- */
 .stage[data-template='bar'][data-screen='poster'] .screen .content,
@@ -779,7 +846,7 @@
   position: relative;
   inset: auto;
   z-index: 1;
-  background: var(--ink);
+  background: var(--jl-navy);
 }
 .stage[data-template='bar'] .poster-fill { display: none; }
 .stage[data-template='bar'] .poster-frame { top: 1.042rem; bottom: 1.042rem; inset-inline-start: 1.042rem; inset-inline-end: 1.042rem; }
@@ -787,35 +854,38 @@
 .stage[data-template='bar'][data-screen='poster'] .screen :is(.region-brand, .region-clock, .brand-name, .clock--compact) { text-shadow: none; }
 .stage[data-template='bar'][data-screen='video'] .screen :is(.region-brand, .region-clock) { text-shadow: none; }
 
-/* ---- Live: the framed video, the kuliah strip under it and the side column beside it (the shared live layout: the video
-   and its frame take one box from the --live-* variables, so a theme sets those and dresses the pieces, never moves them) ---- */
+/* ---- Live: the video is the stage. The top edge keeps the look of the bar without taking a row from the picture: the
+   name and the clock are two blue blocks that hang from the screen's edge, and the next prayer is the yellow tab that
+   drops from under the clock. The strip is the navy notice line with its yellow caption.
+   The rules named [data-live-layout='framed'] are the earlier framed look, kept for the packs made on it. ---- */
 .stage[data-template='bar'] .screen--live { color: var(--text); }
-.stage[data-template='bar'] .screen--live .live-screen__frame { box-shadow: 0 0 0 0.26rem var(--accent-2); }
+.stage[data-template='bar'][data-live-layout='framed'] .screen--live .live-screen__frame { box-shadow: 0 0 0 0.26rem var(--accent-2); }
 .stage[data-template='bar'] .screen--live .live-screen__waiting { color: var(--paper); }
 .stage[data-template='bar'] .screen--live .live-screen__waiting-tag { color: var(--jl-hi); }
-.stage[data-template='bar'] .screen--live .live-screen__side { gap: 1.4rem; justify-content: flex-start; }
-.stage[data-template='bar'] .screen--live .live-screen__ident { gap: 1.146rem; flex-wrap: nowrap; }
-.stage[data-template='bar'] .screen--live .live-screen__ident .ident__logo { height: min(5rem, var(--logo-cap, 999rem)); max-width: 16rem; }
-.stage[data-template='bar'] .screen--live .live-screen__ident .brand-name { font-size: 2.396rem; letter-spacing: 0.02em; }
-.stage[data-template='bar'] .screen--live .live-screen__dates { display: flex; flex-direction: column; margin-top: 0.521rem; font-size: 2.188rem; font-weight: 700; line-height: 1.25; color: var(--text); }
-.stage[data-template='bar'] .screen--live .live-screen__hijri { color: var(--muted); opacity: 1; }
-.stage[data-template='bar'][data-kind='live'] .screen--live .live-screen__time .region-clock { align-items: end; column-gap: 0.938rem; margin: 0; }
-.stage[data-template='bar'][data-kind='live'] .screen--live .live-screen__time .clock--compact .hm { font-size: 10.417rem; }
-.stage[data-template='bar'][data-kind='live'] .screen--live .live-screen__time .clock--compact small { margin: 0 0 0.625rem; font-size: 3.333rem; }
-.stage[data-template='bar'][data-kind='live'] .screen--live .live-screen__time .clock--compact small.num { font-size: 3.021rem; }
-.stage[data-template='bar'][data-kind='live'] .screen--live .next--chip {
+.stage[data-template='bar'][data-live-layout='framed'] .screen--live .live-screen__side { gap: 1.4rem; justify-content: flex-start; }
+.stage[data-template='bar'][data-live-layout='framed'] .screen--live .live-screen__ident { gap: 1.146rem; flex-wrap: nowrap; }
+.stage[data-template='bar'][data-live-layout='framed'] .screen--live .live-screen__ident .ident__logo { height: min(5rem, var(--logo-cap, 999rem)); max-width: 16rem; }
+.stage[data-template='bar'][data-live-layout='framed'] .screen--live .live-screen__ident .brand-name { font-size: 2.396rem; letter-spacing: 0.02em; }
+.stage[data-template='bar'][data-live-layout='framed'] .screen--live .live-screen__dates { display: flex; flex-direction: column; margin-top: 0.521rem; font-size: 2.188rem; font-weight: 700; line-height: 1.25; color: var(--text); }
+.stage[data-template='bar'][data-live-layout='framed'] .screen--live .live-screen__hijri { color: var(--muted); opacity: 1; }
+.stage[data-template='bar'][data-live-layout='framed'][data-kind='live'] .screen--live .live-screen__time .region-clock { align-items: end; column-gap: 0.938rem; margin: 0; }
+.stage[data-template='bar'][data-live-layout='framed'][data-kind='live'] .screen--live .live-screen__time .clock--compact .hm { font-size: 10.417rem; }
+.stage[data-template='bar'][data-live-layout='framed'][data-kind='live'] .screen--live .live-screen__time .clock--compact small { margin: 0 0 0.625rem; font-size: 3.333rem; }
+.stage[data-template='bar'][data-live-layout='framed'][data-kind='live'] .screen--live .live-screen__time .clock--compact small.num { font-size: 3.021rem; }
+.stage[data-template='bar'][data-live-layout='framed'][data-kind='live'] .screen--live .next--chip {
   align-self: stretch;
   margin-top: auto;
   padding: 1.25rem 1.771rem 1.35rem;
   text-align: start;
   border-radius: var(--radius-md);
 }
-.stage[data-template='bar'][data-kind='live'] .screen--live .next--chip .chip-t { font-size: 2.083rem; line-height: 1.15; }
-.stage[data-template='bar'][data-kind='live'] .screen--live .next--chip .chip-cd { height: auto; margin-top: 0; }
-.stage[data-template='bar'][data-kind='live'] .screen--live .next--chip .chip-cd > b { font-size: 5rem; }
+.stage[data-template='bar'][data-live-layout='framed'][data-kind='live'] .screen--live .next--chip .chip-t { font-size: 2.083rem; line-height: 1.15; }
+.stage[data-template='bar'][data-live-layout='framed'][data-kind='live'] .screen--live .next--chip .chip-cd { height: auto; margin-top: 0; }
+.stage[data-template='bar'][data-live-layout='framed'][data-kind='live'] .screen--live .next--chip .chip-cd > b { font-size: 5rem; }
 .stage[data-template='bar'] .live-strip { background: var(--ink); color: var(--paper); border: 0; border-radius: 0.729rem; box-shadow: none; text-shadow: none; }
 .stage[data-template='bar'] .live-strip__tag { background: var(--jl-hi); color: var(--jl-on-hi); border-inline-end: 0; }
-.stage[data-template='bar'] .screen--live .live-screen__strip { align-self: start; }
+.stage[data-template='bar'][data-live-layout='framed'] .screen--live .live-screen__strip { align-self: start; }
+.stage[data-template='bar'] .live-strip__tag .live-strip__dot { box-shadow: 0 0 0 0.22rem var(--paper); }
 .stage[data-template='bar'] .live-strip__label { color: var(--jl-hi); }
 .stage[data-template='bar'] .live-strip .sep { background: var(--jl-hi); }
 /* The notice of syuruk, isyraq or dhuha in the strip's place: the strip's navy field and radius, the yellow of its
@@ -823,6 +893,42 @@
 .stage[data-template='bar'] .live-notice { background: var(--ink); color: var(--paper); border: 0; border-inline-start: 0.729rem solid var(--jl-hi); border-radius: 0.729rem; box-shadow: none; text-shadow: none; }
 .stage[data-template='bar'] .screen--live .live-notice { align-self: start; min-height: 6.667rem; }
 .stage[data-template='bar'] .live-notice__value { color: var(--jl-hi); }
+
+/* (the picture is the whole stage) */
+.stage[data-template='bar'][data-live-layout='full'] { --live-edge-top: 0rem; --live-stack-gap: 0rem; --live-plate: var(--accent-2); --live-name-fs: 1.9rem; --live-name-ls: 0.02em; }
+.stage[data-template='bar'][data-kind='live'][data-live-layout='full'] .live-screen__ident {
+  min-height: 6.4rem;
+  padding-top: 1.1rem;
+  border: 0;
+  border-radius: 0 0 1.146rem 1.146rem;
+}
+.stage[data-template='bar'][data-kind='live'][data-live-layout='full'] .screen--live .live-screen__ident .brand-name { color: var(--paper); font-weight: 800; }
+.stage[data-template='bar'][data-kind='live'][data-live-layout='full'] .live-screen__time {
+  justify-self: stretch;
+  padding: 1.1rem 1.5rem 0.7rem;
+  border: 0;
+  border-radius: 0;
+}
+.stage[data-template='bar'][data-kind='live'][data-live-layout='full'] .screen--live .live-screen__time .region-clock { display: flex; justify-content: center; color: var(--paper); line-height: 0.92; }
+.stage[data-template='bar'][data-kind='live'][data-live-layout='full'] .screen--live .live-screen__time .clock--compact .hm { font-size: 5.2rem; }
+.stage[data-template='bar'][data-kind='live'][data-live-layout='full'] .screen--live .live-screen__time .clock--compact small { margin-bottom: 0; font-size: 2rem; color: var(--jl-hi); }
+.stage[data-template='bar'][data-kind='live'][data-live-layout='full'] .screen--live .live-screen__time .clock--compact small.num { color: var(--paper); }
+.stage[data-template='bar'][data-kind='live'][data-live-layout='full'] .screen--live .next--chip {
+  display: flex;
+  align-self: start;
+  justify-self: stretch;
+  justify-content: center;
+  height: auto;
+  padding: 0.7rem 1.5rem 0.8rem;
+  background: var(--jl-hi);
+  color: var(--jl-on-hi);
+  border-radius: 0 0 1.146rem 1.146rem;
+  box-shadow: 0 0.3rem 0 var(--ink);
+}
+.stage[data-template='bar'][data-kind='live'][data-live-layout='full'] .screen--live .next--chip :is(.chip-k, .chip-t) { font-size: 1.9rem; font-weight: 800; line-height: 1.1; }
+.stage[data-template='bar'][data-kind='live'][data-live-layout='full'] .screen--live .next--chip .chip-cd { display: flex; height: auto; margin-inline-start: 0.5rem; color: var(--jl-on-hi); }
+.stage[data-template='bar'][data-kind='live'][data-live-layout='full'] .screen--live .next--chip .chip-cd > b { font-size: 2.5rem; }
+.stage[data-template='bar'][data-kind='live'][data-live-layout='full'] .screen--live .next--chip .chip-cd--now { font-size: 2.1rem; }
 
 /* ---- The safe screen (a screen that failed to draw is replaced by it for a moment): the name, the clock, the date
    and the day's times as the blue bar, on the white page ---- */
@@ -895,7 +1001,7 @@
 .stage[data-template='bar'][data-picture][data-kind] .screen .ticker { background-color: var(--ink); }
 .stage[data-template='bar'][data-picture][data-kind] .screen--shell > .region-main.content,
 .stage[data-template='bar'][data-picture][data-kind] .screen--main > .region-main.content { background-color: var(--hair); }
-.stage[data-template='bar'][data-picture][data-screen='poster'] .screen--shell > .region-main.content { background-color: var(--ink); }
+.stage[data-template='bar'][data-picture][data-screen='poster'] .screen--shell > .region-main.content { background-color: var(--jl-navy); }
 /* The glow of the picture is for the free text only: the solid bar, panel and blocks need none. */
 .stage[data-template='bar'][data-picture][data-picture] .screen :is(.pbar, .strip, .region-main, .region-next, .ticker, .emergency-band),
 .stage[data-template='bar'][data-picture][data-picture] .screen :is(.pbar, .strip, .region-main, .region-next, .ticker, .emergency-band) * { text-shadow: none; }

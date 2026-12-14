@@ -73,12 +73,12 @@ const MSG: Record<string, string> = {
   sha_mismatch: 'Fail berubah sejak semakan. Semak semula.',
   not_ready: 'Jadual belum siap dibaca',
   expired: 'Masa menyemak sudah tamat. Muat naik semula.',
-  row_blocked: 'Penceramah satu baris tidak lagi ada',
+  row_blocked: 'Penceramah yang dipilih untuk satu baris sudah tiada',
   nothing_to_save: 'Tiada kuliah baharu untuk disimpan',
   storage_full: 'Ruang simpanan surau penuh',
   already_undone: 'Import ini sudah dibatalkan',
   undo_blocked: 'Satu kuliah telah diubah selepas import ini',
-  clock: 'Jam MAXCOM Kiosk Box tidak tepat. Semak tarikh dan masa kotak.',
+  clock: 'Jam MAXCOM Kiosk Box tidak tepat. Semak tarikh dan masa Box.',
   replay: 'Permintaan ini sudah diterima',
 };
 

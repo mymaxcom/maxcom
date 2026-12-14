@@ -126,7 +126,7 @@ export function buildProfile(input: ProfileInput): string {
   if (rootDer !== null) {
     payloads += dict(
       plistData('PayloadContent', rootDer, i3) +
-        plistString('PayloadDescription', 'Sijil akar kotak MAXCOM surau ini.', i3) +
+        plistString('PayloadDescription', 'Sijil akar MAXCOM surau ini.', i3) +
         plistString('PayloadDisplayName', rootName, i3) +
         plistString('PayloadIdentifier', `my.maxcom.box.${boxId}.ios.root`, i3) +
         plistString('PayloadType', 'com.apple.security.root', i3) +
@@ -139,7 +139,7 @@ export function buildProfile(input: ProfileInput): string {
       (icon !== null ? plistData('Icon', icon, i3) : '') +
       plistBool('IsRemovable', true, i3) +
       plistString('Label', label, i3) +
-      plistString('PayloadDescription', 'Ikon aplikasi MAXCOM pada skrin utama.', i3) +
+      plistString('PayloadDescription', 'Ikon MAX Admin Client pada skrin utama.', i3) +
       plistString('PayloadDisplayName', `MAXCOM ${label}`, i3) +
       plistString('PayloadIdentifier', `my.maxcom.box.${boxId}.ios.webclip`, i3) +
       plistString('PayloadType', 'com.apple.webClip.managed', i3) +
@@ -154,7 +154,7 @@ export function buildProfile(input: ProfileInput): string {
     '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n' +
     '<plist version="1.0">\n<dict>\n' +
     `${i1}<key>PayloadContent</key>\n${i1}<array>\n${payloads}${i1}</array>\n` +
-    plistString('PayloadDescription', 'Pasang sijil kotak MAXCOM surau ini dan ikon aplikasi pentadbiran pada skrin utama.', i1) +
+    plistString('PayloadDescription', 'Pasang sijil MAXCOM surau ini dan ikon MAX Admin Client pada skrin utama.', i1) +
     plistString('PayloadDisplayName', `MAXCOM ${surauName}`, i1) +
     plistString('PayloadIdentifier', `my.maxcom.box.${boxId}.ios`, i1) +
     plistString('PayloadOrganization', 'MAXCOM', i1) +
@@ -182,15 +182,15 @@ p.warn{margin:20px 0 0;padding:12px 14px;border-radius:12px;border:2px solid #f2
 </style></head><body><main>
 <h1>MAXCOM untuk iPhone / iPad</h1>
 <p class="sub">Setup MAXCOM on iPhone / iPad in one profile.</p>
-<a class="btn" href="/app/ios.mobileconfig">Muat turun profil (kotak surau)<small>Download profile (surau box)</small></a>
+<a class="btn" href="/app/ios.mobileconfig">Muat turun profil (MAXCOM di surau)<small>Download profile (MAXCOM at the musalla)</small></a>
 <a class="btn alt" href="/app/ios.mobileconfig?via=cloud">Muat turun profil (awan)<small>Download profile (cloud)</small></a>
 <ol>
 <li>Muat turun profil.<small>Download the profile.</small></li>
 <li>Tetapan &gt; Profil dimuat turun &gt; Pasang.<small>Settings &gt; Profile Downloaded &gt; Install.</small></li>
-<li>Tetapan &gt; Umum &gt; Perihal &gt; Tetapan Kepercayaan Sijil &gt; hidupkan sijil ${rootName === null ? 'MAXCOM' : `<b>${xmlEscape(rootName)}</b>`} (varian kotak sahaja).<small>Settings &gt; General &gt; About &gt; Certificate Trust Settings &gt; switch on ${rootName === null ? 'the MAXCOM certificate' : `<b>${xmlEscape(rootName)}</b>`} (box profile only). iOS does not let a profile switch this on for you.</small></li>
-<li>Buka ikon MAXCOM pada skrin utama sekali semasa di Wi-Fi surau, supaya aplikasi disimpan untuk luar talian, kemudian daftar peranti di dalamnya.<small>Open the MAXCOM icon once on the surau Wi-Fi so the app is saved for offline use, then register the device inside it.</small></li>
+<li>Tetapan &gt; Umum &gt; Perihal &gt; Tetapan Kepercayaan Sijil &gt; hidupkan sijil ${rootName === null ? 'MAXCOM' : `<b>${xmlEscape(rootName)}</b>`} (profil MAXCOM di surau sahaja).<small>Settings &gt; General &gt; About &gt; Certificate Trust Settings &gt; switch on ${rootName === null ? 'the MAXCOM certificate' : `<b>${xmlEscape(rootName)}</b>`} (profile for MAXCOM at the musalla only). iOS does not let a profile switch this on for you.</small></li>
+<li>Buka MAX Admin Client daripada ikonnya pada skrin utama sekali semasa di Wi-Fi surau, supaya ia disimpan untuk luar talian, kemudian daftar peranti di dalamnya.<small>Open MAX Admin Client from its icon on the home screen once on the musalla Wi-Fi so it is saved for offline use, then register the device inside it.</small></li>
 </ol>
-<p class="warn">Pasang profil MAXCOM hanya untuk kotak surau anda sendiri. Apabila kotak diganti atau kuncinya dijana semula, buang profil MAXCOM yang lama di Tetapan &gt; Umum &gt; VPN &amp; Pengurusan Peranti.<small>Install a MAXCOM profile only for your own surau box. When a box is replaced or re-keyed, remove the old MAXCOM profiles in Settings &gt; General &gt; VPN &amp; Device Management.</small></p>
+<p class="warn">Pasang profil MAXCOM hanya untuk MAXCOM di surau anda sendiri. Apabila Box diganti atau kuncinya dijana semula, buang profil MAXCOM yang lama di Tetapan &gt; Umum &gt; VPN &amp; Pengurusan Peranti.<small>Install a MAXCOM profile only for your own MAXCOM at the musalla. When a Box is replaced or re-keyed, remove the old MAXCOM profiles in Settings &gt; General &gt; VPN &amp; Device Management.</small></p>
 </main></body></html>
 `;
 

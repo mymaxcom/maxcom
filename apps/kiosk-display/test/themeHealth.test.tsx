@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render } from '@testing-library/preact';
-import { buildRotation, currentSlot } from '@surau/core';
+import { buildRotation, currentSlot, zikirWindow } from '@surau/core';
 import type { KioskContent } from '@surau/core';
-import { makeView } from './helpers.tsx';
+import { days, makeView } from './helpers.tsx';
+import { tarawihMonthFor } from '../src/data/tarawih.ts';
 import type { KioskView } from '../src/data/kiosk.ts';
 import type { ContentView } from '../src/data/content.ts';
 import type { ElMetrics } from '../src/themes/health.ts';
@@ -205,6 +206,27 @@ describe('the health check', () => {
     expect(requiredRoles('dhuha', true)).toEqual(['clock', 'prayers', 'logo']);
   });
 
+  it('M12: a video card needs the clock and the next chip only (it has no prayer strip)', () => {
+    expect(requiredRoles('video', false)).toEqual(['clock', 'next']);
+    expect(requiredRoles('video', true)).toEqual(['clock', 'next', 'logo']);
+    expect(run('video', { clock: good, next: good })).toEqual({ ok: true, failed: [] });
+  });
+
+  it('M12: the zikir does not need the clock when the setting hides it, and still needs the next chip', () => {
+    expect(requiredRoles('zikir', false)).toEqual(['clock', 'next']);
+    expect(requiredRoles('zikir', false, true)).toEqual(['next']);
+    expect(requiredRoles('arab-zikir', true, true)).toEqual(['next', 'logo']);
+    // a hidden clock stays required on every other screen
+    expect(requiredRoles('biasa', false, true)).toEqual(['clock', 'prayers', 'next']);
+    const stage = document.createElement('div');
+    const next = document.createElement('div');
+    next.setAttribute('data-role', 'next');
+    stage.appendChild(next);
+    const m = (): ElMetrics => good;
+    expect(checkScreenHealth(stage, 'zikir', { logoSet: false, base: 'creative', viewport: vp, measure: m, clockHidden: true })).toEqual({ ok: true, failed: [] });
+    expect(checkScreenHealth(stage, 'zikir', { logoSet: false, base: 'creative', viewport: vp, measure: m }).failed).toEqual(['clock']);
+  });
+
   it('a screen with no table entry uses the smallest value of that role across the theme', () => {
     const smallest = Math.min(...Object.values(MIN.creative!).map((s) => s.clock).filter((v): v is number => v !== undefined));
     expect(minSizeOf('creative', 'tarawih', 'clock')).toBe(smallest);
@@ -295,6 +317,25 @@ describe('the health check on the stage', () => {
     expect(posts).toEqual([{ url: '/api/kiosk/theme-health', body: { theme: 'hijau-siti', version: 3, screen: 'biasa', ok: true, failed: [] } }]);
     advance(60_000);
     expect(posts).toHaveLength(1);
+  });
+
+  it('M12: a pack stays when the zikir shows with "show clock" off and the clock is the only thing missing', () => {
+    const zikirItem = { id: 'z1', order: 1, textAr: 'أَسْتَغْفِرُ اللهَ', textMs: 'Aku memohon keampunan Allah', repeat: 3, updatedAt: '2026-11-01T00:00:00Z', updatedBy: 'test' };
+    const v = makeView('2026-11-03', '16:45:05', { settings: { kioskTemplate: { enabled: true, templateId: 'hijau-siti' }, themeStyle: { styles: {}, packs }, zikirSelepasSolat: { showClock: false } } as never });
+    const c = { ...content(), zikir: [zikirItem] } as unknown as KioskContent;
+    const rotation = buildRotation(c, v.settings, v.now);
+    const today = v.state.today;
+    const month = tarawihMonthFor(v.now, today ? [today] : [], v.settings) ?? v.hijri?.m;
+    holder.view = v;
+    holder.cv = { content: c, rotation, current: currentSlot(rotation, v.now), zikir: zikirWindow(v.now, days, v.settings, month, 1), override: null };
+    holder.metrics = (el) => ((el as HTMLElement).getAttribute('data-role') === 'clock' ? { ...sound(), displayed: false } : sound());
+    const r = render(<App />);
+    act(() => { link()!.dispatchEvent(new Event('load')); });
+    expect(stage(r).getAttribute('data-screen')).toBe('zikir');
+    expect(r.container.querySelector('[data-role="clock"]')).toBeNull();
+    advance(HEALTH_DELAY_MS + HEALTH_RECHECK_MS + 1000);
+    expect(stage(r).getAttribute('data-pack')).toBe('ready');
+    expect(posts.every((p) => (p.body as { ok: boolean }).ok)).toBe(true);
   });
 
   it('the check runs again on a screen change', () => {

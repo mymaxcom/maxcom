@@ -192,15 +192,26 @@ class LocalStoreAndroid implements LocalStore {
     Uint8List.fromList(utf8.encode(jsonEncode(_meta))),
   );
 
+  /// [_readSealed] twice: one failed read can be a passing error (a file being moved, a busy keystore), and a file
+  /// treated as lost is replaced by the next save (M13).
+  Future<Uint8List?> _readSealedTwice(File f, String name) async {
+    try {
+      return await _readSealed(f, name);
+    } catch (_) {
+      return _readSealed(f, name);
+    }
+  }
+
   Future<Map<String, String>> _loadMeta() async {
     final cached = _meta;
     if (cached != null) return cached;
     try {
-      final b = await _readSealed(_metaFile, 'meta');
+      final b = await _readSealedTwice(_metaFile, 'meta');
       if (b == null) return _meta = {};
       final j = jsonDecode(utf8.decode(b)) as Map<String, dynamic>;
       return _meta = {for (final e in j.entries) e.key: e.value as String};
     } catch (_) {
+      await _setAside(_metaFile);
       _meta = {};
       await _markNeedsSnapshot();
       return _meta!;
@@ -212,7 +223,7 @@ class LocalStoreAndroid implements LocalStore {
     if (cached != null) return cached;
     await _loadMeta();
     try {
-      final b = await _readSealed(_file(collection), 'c:$collection');
+      final b = await _readSealedTwice(_file(collection), 'c:$collection');
       if (b == null) return _cache[collection] = {};
       final j = jsonDecode(utf8.decode(b)) as Map<String, dynamic>;
       return _cache[collection] = {
@@ -220,25 +231,25 @@ class LocalStoreAndroid implements LocalStore {
       };
     } catch (_) {
       _cache[collection] = {};
-      if (collection == Collections.outbox) await _setAsideOutbox();
+      // Never replaced by the next save: every unreadable file is kept, not only the outbox (M13).
+      await _setAside(_file(collection));
+      if (collection == Collections.outbox) {
+        (_meta ??= {})[metaOutboxUnreadable] = DateTime.now().toUtc().toIso8601String();
+      }
       await _markNeedsSnapshot();
       return _cache[collection]!;
     }
   }
 
-  /// Keeps an unreadable outbox file (never silently replaced) and tells the
-  /// engine that queued edits could not be read.
-  Future<void> _setAsideOutbox() async {
-    final f = _file(Collections.outbox);
-    final now = DateTime.now().toUtc();
+  /// Keeps an unreadable file under another name, so the next save cannot replace it.
+  Future<void> _setAside(File f) async {
     try {
       if (await f.exists()) {
-        await f.rename('${f.path}.unreadable-${now.millisecondsSinceEpoch}');
+        await f.rename('${f.path}.unreadable-${DateTime.now().toUtc().millisecondsSinceEpoch}');
       }
     } catch (_) {
       // Could not move it: it stays, and the next write replaces it.
     }
-    (_meta ??= {})[metaOutboxUnreadable] = now.toIso8601String();
   }
 
   Future<void> _save(String collection) => _writeSealed(

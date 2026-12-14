@@ -1,5 +1,6 @@
 // Operator decision 2026-11-18: the live settings (Kamera luaran, Siaran langsung di skrin, Siaran langsung YouTube,
-// Rakaman) and the YouTube account have ONE home, the "Tetapan siaran" card of the Siaran langsung page.
+// Rakaman) and the YouTube account have ONE home on the Siaran langsung page: since build 3 (2026.12.1, B3-G) the page
+// behind the gear in its header, in place of the "Tetapan siaran" card.
 // Konfigurasi lists none of them (a search gives one pointer row); their forms open under /live/settings/<feature>
 // with the bottom bar on Lagi and Back to /live; the old /settings/<feature> addresses redirect.
 
@@ -31,13 +32,14 @@ Future<ShellHarness> _pump(WidgetTester tester, List<String> roles, {AppLang lan
 
 void main() {
   group('Konfigurasi', () {
-    testWidgets('the list shows no live feature row and no live group', (tester) async {
+    testWidgets('the list has no live feature row; the group Siaran langsung (revision 3, N4) lists the live entries for live:settings', (tester) async {
       final h = await _pump(tester, const ['admin']);
       h.router.go('/settings');
       await settle(tester);
-      expect(k('settings-group-live'), findsNothing);
+      await reveal(tester, k('settings-group-live'));
+      expect(k('settings-group-live'), findsOneWidget, reason: 'the group is back, for a holder of live:settings');
       for (final f in _live) {
-        expect(k('settings-row-$f'), findsNothing, reason: f);
+        expect(k('settings-row-$f'), findsNothing, reason: '$f is not a generic feature row');
       }
       // Every other group is still there.
       expect(k('settings-group-solat'), findsOneWidget);
@@ -75,7 +77,7 @@ void main() {
       await tester.tap(k('settings-live-moved'));
       await settle(tester);
       expect(h.location, '/live');
-      expect(k('live-settings-liveCamera'), findsOneWidget, reason: 'the Tetapan siaran card is open');
+      expect(k('live-settings-liveCamera'), findsOneWidget, reason: 'the gear\'s page is open');
     });
 
     test('the pointer says the same in the three languages', () {
@@ -94,15 +96,15 @@ void main() {
   });
 
   group('the Siaran langsung page', () {
-    testWidgets('a holder of live:settings sees the Tetapan siaran card with its five entries in order', (tester) async {
+    testWidgets('a holder of live:settings opens the gear\'s page: its five entries in order, no fold on the live screen', (tester) async {
       final h = await _pump(tester, const ['live']);
       tester.view.physicalSize = const Size(412, 3600) * 2;
       addTearDown(tester.view.resetPhysicalSize);
       h.router.go('/live');
       await settle(tester);
-      expect(k('live-section-set'), findsOneWidget);
-      expect(find.descendant(of: k('live-section-set'), matching: find.text('Tetapan siaran')), findsOneWidget);
-      // idle: open
+      expect(k('live-section-set'), findsNothing);
+      await tester.tap(k('live-setup-gear'));
+      await settle(tester);
       final entries = [
         k('live-settings-liveCamera'),
         k('live-settings-liveOnKiosk'),
@@ -115,30 +117,6 @@ void main() {
       }
       final tops = [for (final e in entries) tester.getTopLeft(e).dy];
       expect([...tops]..sort(), tops, reason: 'Kamera luaran, skrin, YouTube, Rakaman, Akaun YouTube surau');
-      // Folding it hides them all.
-      await tester.tap(k('live-section-set-head'));
-      await settle(tester);
-      for (final e in entries) {
-        expect(e, findsNothing);
-      }
-    });
-
-    testWidgets('the folded or open choice is remembered on the phone', (tester) async {
-      final h = await _pump(tester, const ['live']);
-      tester.view.physicalSize = const Size(412, 3600) * 2;
-      addTearDown(tester.view.resetPhysicalSize);
-      h.router.go('/live');
-      await settle(tester);
-      await tester.tap(k('live-section-set-head'));
-      await settle(tester);
-      expect(k('live-settings-liveCamera'), findsNothing);
-      // Away and back: still folded.
-      h.router.go('/');
-      await settle(tester);
-      h.router.go('/live');
-      await settle(tester);
-      expect(k('live-section-set'), findsOneWidget);
-      expect(k('live-settings-liveCamera'), findsNothing);
     });
 
     testWidgets('a user without live:settings has no card (and no page)', (tester) async {
@@ -146,13 +124,13 @@ void main() {
       h.router.go('/live');
       await settle(tester);
       expect(h.location, '/', reason: 'the page is refused');
-      expect(k('live-section-set'), findsNothing);
+      expect(k('live-setup-gear'), findsNothing);
       h.router.go('/live/settings/liveCamera');
       await settle(tester);
       expect(h.location, '/');
     });
 
-    testWidgets('tapping Kamera luaran opens /live/settings/liveCamera; the bar stays on Lagi; Back returns', (
+    testWidgets('tapping Kamera luaran opens /live/settings/liveCamera; the bar lights Konfigurasi; Back returns', (
       tester,
     ) async {
       final h = await _pump(tester, const ['admin']);
@@ -160,17 +138,19 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       h.router.go('/live');
       await settle(tester);
+      await tester.tap(k('live-setup-gear'));
+      await settle(tester);
       await tester.tap(k('live-settings-liveCamera'));
       await settle(tester);
       expect(h.location, '/live/settings/liveCamera');
-      expect(k('feature-liveCamera'), findsOneWidget, reason: 'the same form screen as before');
+      expect(k('src-legacy').evaluate().isNotEmpty || k('src-list').evaluate().isNotEmpty || k('src-empty').evaluate().isNotEmpty, isTrue, reason: 'the camera page (read-only on a box without saved sources)');
       expect(find.descendant(of: find.byType(AppBar), matching: find.text('Kamera luaran')), findsOneWidget);
-      // the bottom bar: Lagi holds Siaran langsung and is the selected tab
+      // the bottom bar: a live settings page is a configuration page, so Konfigurasi is the selected tab
       Finder tab(String label, bool selected) => find.byWidgetPredicate(
         (w) => w is Semantics && w.properties.label == label && w.properties.selected == selected,
       );
-      expect(tab('Lagi', true), findsOneWidget);
-      expect(tab('Konfigurasi', true), findsNothing);
+      expect(tab('Konfigurasi', true), findsOneWidget);
+      expect(tab('Lagi', true), findsNothing);
       // Back
       await tester.tap(k('page-back'));
       await settle(tester);

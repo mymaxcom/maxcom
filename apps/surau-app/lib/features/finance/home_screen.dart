@@ -100,45 +100,19 @@ class FinanceHomeScreen extends ConsumerWidget {
           SectionLabel(s.finFundsTitle),
           RowsCard(
             children: [
-              for (final f in summary.funds)
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 12,
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Wrap(
-                          spacing: 8,
-                          runSpacing: 4,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            Text(
-                              f.fund.name,
-                              style: Theme.of(context).textTheme.bodyMedium!
-                                  .copyWith(fontWeight: FontWeight.w700),
-                            ),
-                            if (f.fund.public)
-                              FinPill(s.finOnTv, icon: Icons.tv_rounded),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Text(
-                        finLtr(s, formatRm(f.balanceSen)),
-                        key: Key('fin-fund-balance-${f.fund.id}'),
-                        style: Theme.of(context).textTheme.titleSmall!.copyWith(
-                          fontWeight: FontWeight.w800,
-                          color: f.balanceSen < 0 ? SurauColors.danger : null,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+              for (final f in summary.funds) _FundRow(f),
             ],
           ),
+          if (summary.archived.isNotEmpty) ...[
+            const SizedBox(height: 18),
+            SectionLabel(s.finArchivedFundsTitle),
+            RowsCard(
+              key: const Key('fin-archived-funds'),
+              children: [
+                for (final f in summary.archived) _FundRow(f, archived: true),
+              ],
+            ),
+          ],
           const SizedBox(height: 18),
         ],
         right: [
@@ -513,6 +487,53 @@ class _SyncCardState extends ConsumerState<_SyncCard> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// One tabung with its balance; a negative balance reads in red.
+class _FundRow extends StatelessWidget {
+  const _FundRow(this.f, {this.archived = false});
+
+  final FundBalance f;
+  final bool archived;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Row(
+        children: [
+          Expanded(
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  f.fund.name,
+                  style: Theme.of(context).textTheme.bodyMedium!.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                if (f.fund.public && !archived)
+                  FinPill(s.finOnTv, icon: Icons.tv_rounded),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Text(
+            finLtr(s, formatRm(f.balanceSen)),
+            key: Key('fin-fund-balance-${f.fund.id}'),
+            style: Theme.of(context).textTheme.titleSmall!.copyWith(
+              fontWeight: FontWeight.w800,
+              color: f.balanceSen < 0 ? SurauColors.danger : null,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
       ),
     );
   }

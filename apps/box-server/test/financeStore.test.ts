@@ -74,7 +74,7 @@ describe('seeds and lookups', () => {
     expect(fin.startedOn).toBe('2026-11-10');
   });
 
-  it('refuses a duplicate tabung name, renames, and archives only at zero balance', () => {
+  it('refuses a duplicate tabung name, renames, and archives at any balance', () => {
     const s = setup();
     const a = listFunds(s.db, undefined, 'sdm')[0]!;
     expect(code(() => putFundIn(s.db, 'new1', { name: 'tabung am', public: false }, 'test', undefined, 'sdm'))).toEqual({ status: 409, code: 'name_taken' });
@@ -83,10 +83,8 @@ describe('seeds and lookups', () => {
     appendEntry(s.db, cash(s, 'e1', 1), 'test', box);
     expect(fundBalance(s.db, a.id, 'sdm')).toBe(1);
     const arch = { name: 'Tabung Jumaat Utama', public: true, jumaat: true, sortOrder: 1, archivedAt: '2026-11-10T02:00:00.000Z' };
-    expect(code(() => putFundIn(s.db, a.id, arch, 'test', undefined, 'sdm'))).toEqual({ status: 409, code: 'balance_not_zero' });
-    appendEntry(s.db, { id: 'e2', kind: 'out', entryDate: '2026-11-07', fundId: a.id, perihalId: s.perOut, amountSen: 1, method: 'bank', reference: 'FPX1' }, 'test', box);
-    expect(fundBalance(s.db, a.id, 'sdm')).toBe(0);
     expect(putFundIn(s.db, a.id, arch, 'test', undefined, 'sdm').archivedAt).not.toBeNull();
+    expect(fundBalance(s.db, a.id, 'sdm')).toBe(1);
   });
 
   it('the penceramah perihal cannot be renamed or archived', () => {
@@ -155,7 +153,7 @@ describe('append-only ledger', () => {
     expect(listEntries(s.db, undefined, 'sdm')[0]!.cloudReceivedAt).toBe('2026-11-10T03:00:00.000Z');
   });
 
-  it('refuses a counter who is not an active user, and a correction to an archived tabung', () => {
+  it('refuses a counter who is not an active user; a correction to an archived tabung is allowed', () => {
     const s = setup();
     const gone = createUser(s.db, { name: 'Lama', roles: ['ajk'] }, 'test', 'sdm').id;
     deactivateUser(s.db, gone, 'test');
@@ -165,16 +163,18 @@ describe('append-only ledger', () => {
     const empty = listFunds(s.db, undefined, 'sdm')[3]!;
     putFundIn(s.db, empty.id, { name: empty.name, public: false, archivedAt: '2026-11-10T02:00:00.000Z' }, 'test', undefined, 'sdm');
     const adj = { id: 'c1', kind: 'adjust', entryDate: '2026-11-10', fundId: s.fundA, correctsId: 'e1', correctionKind: 'fund', toFundId: empty.id, amountSen: 0, reason: 'Salah tabung: pindah' };
-    expect(code(() => appendEntry(s.db, adj, 'test', box))).toEqual({ status: 409, code: 'fund_archived' });
-    expect(appendEntry(s.db, { ...adj, toFundId: s.fundB }, 'test', box).refNo).toBe('P-0001');
+    expect(appendEntry(s.db, adj, 'test', box).refNo).toBe('P-0001');
+    expect(fundBalance(s.db, empty.id, 'sdm')).toBe(100);
+    expect(appendEntry(s.db, { ...adj, id: 'c2', toFundId: s.fundB }, 'test', box).refNo).toBe('P-0002');
+    expect(fundBalance(s.db, s.fundB, 'sdm')).toBe(100);
   });
 
-  it('a perihal of the wrong direction, an archived perihal and an unknown tabung are refused', () => {
+  it('a perihal of the wrong direction and an unknown tabung are refused; an archived perihal is allowed', () => {
     const s = setup();
     expect(code(() => appendEntry(s.db, cash(s, 'e1', 100, { perihalId: s.perOut }), 'test', box)).status).toBe(400);
     expect(code(() => appendEntry(s.db, cash(s, 'e1', 100, { fundId: 'nope' }), 'test', box)).status).toBe(400);
     putPerihalIn(s.db, s.perIn, { direction: 'in', label: 'Lama', sortOrder: 1, archivedAt: '2026-11-10T02:00:00.000Z' }, 'test', undefined, undefined, 'sdm');
-    expect(code(() => appendEntry(s.db, cash(s, 'e1', 100), 'test', box)).code).toBe('perihal_archived');
+    expect(appendEntry(s.db, cash(s, 'e1', 100), 'test', box).perihalId).toBe(s.perIn);
   });
 });
 
@@ -196,36 +196,36 @@ describe('penceramah payments', () => {
     expect(e.kuliahId).toBe(k);
     expect(e.refNo).toBe('B-0001');
   });
-  it('a future kuliah is 409, none is 400, a cancelled one is allowed, an unknown one is 404', () => {
+  it('a future kuliah and none are allowed, a cancelled one is allowed, an unknown one is 404', () => {
     const s = setup();
-    expect(code(() => appendEntry(s.db, pay(s, 'p1', { kuliahId: kuliahOn(s.db, '2026-11-11') }), 'test', box))).toEqual({ status: 409, code: 'kuliah_future' });
-    expect(code(() => appendEntry(s.db, pay(s, 'p1', {}), 'test', box)).status).toBe(400);
-    expect(code(() => appendEntry(s.db, pay(s, 'p1', { kuliahId: 'nope' }), 'test', box)).status).toBe(404);
-    expect(appendEntry(s.db, pay(s, 'p2', { kuliahId: kuliahOn(s.db, '2026-11-08', 'batal') }), 'test', box).refNo).toBe('B-0001');
+    expect(appendEntry(s.db, pay(s, 'p1', { kuliahId: kuliahOn(s.db, '2026-11-11') }), 'test', box).penceramahName).toBe('Ustaz Ahmad');
+    expect(appendEntry(s.db, pay(s, 'p3', {}), 'test', box).kuliahId).toBeNull();
+    expect(code(() => appendEntry(s.db, pay(s, 'p4', { kuliahId: 'nope' }), 'test', box)).status).toBe(404);
+    expect(appendEntry(s.db, pay(s, 'p2', { kuliahId: kuliahOn(s.db, '2026-11-08', 'batal') }), 'test', box).refNo).toBe('B-0003');
   });
 });
 
 describe('months', () => {
-  it('an entry dated in a closed month is 409; a correction dated today against it is accepted', () => {
+  it('an entry dated in a closed month is kept and noted; a correction dated today against it is accepted', () => {
     const s = setup();
     appendEntry(s.db, cash(s, 'e1', 100000, { entryDate: '2026-10-30' }), 'test', box);
     const ctx = { surauId: 'sdm', now: NOW, role: 'box' as const, freeze: () => '{"frozen":true}' };
     putMonthIn(s.db, '2026-10', { status: 'closed' }, 'test', ctx);
-    expect(code(() => appendEntry(s.db, cash(s, 'e2', 100, { entryDate: '2026-10-31' }), 'test', box))).toEqual({ status: 409, code: 'month_closed' });
+    expect(appendEntry(s.db, cash(s, 'e2', 100, { entryDate: '2026-10-31' }), 'test', box).id).toBe('e2');
+    expect(listMonths(s.db, 'sdm')[0]!.lateEntries).toEqual(['e2']);
     const c = appendEntry(s.db, { id: 'c1', kind: 'adjust', entryDate: '2026-11-10', fundId: s.fundA, correctsId: 'e1', correctionKind: 'amount', amountSen: 90000, reason: 'Salah taip jumlah: 900' }, 'test', box);
     expect(c.refNo).toBe('P-0001');
-    expect(fundBalance(s.db, s.fundA, 'sdm')).toBe(90000);
+    expect(fundBalance(s.db, s.fundA, 'sdm')).toBe(90100);
     const row = s.db.prepare("SELECT report_json FROM finance_months WHERE ym = '2026-10'").get();
     expect(row!.report_json).toBe('{"frozen":true}');
   });
-  it('closing November before October is 409 month_order; October first works; reopening clears the frozen report', () => {
+  it('November closes before October without a refusal; reopening clears the frozen report', () => {
     const s = setup();
     appendEntry(s.db, cash(s, 'e1', 100000, { entryDate: '2026-10-30' }), 'test', box);
     appendEntry(s.db, cash(s, 'e2', 100, { entryDate: '2026-11-02' }), 'test', box);
     const ctx = { surauId: 'sdm', now: NOW, role: 'box' as const, freeze: () => '{}' };
-    expect(code(() => putMonthIn(s.db, '2026-11', { status: 'closed' }, 'test', ctx)).code).toBe('month_order');
-    putMonthIn(s.db, '2026-10', { status: 'closed' }, 'test', ctx);
     expect(putMonthIn(s.db, '2026-11', { status: 'closed' }, 'test', ctx).status).toBe('closed');
+    putMonthIn(s.db, '2026-10', { status: 'closed' }, 'test', ctx);
     expect(putMonthIn(s.db, '2026-11', { status: 'open' }, 'test', ctx).status).toBe('open');
     expect(s.db.prepare("SELECT report_json FROM finance_months WHERE ym = '2026-11'").get()!.report_json).toBeNull();
     expect(listMonths(s.db, 'sdm').map((m) => m.status)).toEqual(['closed', 'open']);
@@ -287,59 +287,60 @@ describe('correction rules', () => {
     reason: 'Salah taip jumlah: 900', ...over,
   });
 
-  it('refuses an amount or void correction while the original tabung is archived; a fund move out of it is allowed', () => {
+  it('an amount or void correction and a fund move are allowed while the original tabung is archived', () => {
     const s = setup();
     appendEntry(s.db, cash(s, 'e1', 100000, { fundId: listFunds(s.db, undefined, 'sdm')[3]!.id }), 'test', box);
     const f = listFunds(s.db, undefined, 'sdm')[3]!;
     // archived with money in it can only arrive by replication (trusted)
     putFundIn(s.db, f.id, { name: f.name, public: false, archivedAt: '2026-11-10T02:00:00.000Z' }, 'test', { trusted: true }, 'sdm');
-    expect(code(() => appendEntry(s.db, adj(s, {}), 'test', box))).toEqual({ status: 409, code: 'fund_archived' });
-    expect(code(() => appendEntry(s.db, adj(s, { correctionKind: 'void', amountSen: 0 }), 'test', box))).toEqual({ status: 409, code: 'fund_archived' });
-    expect(appendEntry(s.db, adj(s, { correctionKind: 'fund', toFundId: s.fundB, amountSen: 0, reason: 'Salah tabung: pindah' }), 'test', box).refNo).toBe('P-0001');
-    // now it sits in an active tabung, so an amount correction is fine again
-    expect(appendEntry(s.db, adj(s, { id: 'c2' }), 'test', box).correctionKind).toBe('amount');
+    expect(appendEntry(s.db, adj(s, {}), 'test', box).correctionKind).toBe('amount');
+    expect(fundBalance(s.db, f.id, 'sdm')).toBe(90000);
+    expect(appendEntry(s.db, adj(s, { id: 'c2', correctionKind: 'fund', toFundId: s.fundB, amountSen: 0, reason: 'Salah tabung: pindah' }), 'test', box).refNo).toBe('P-0002');
+    expect(appendEntry(s.db, adj(s, { id: 'c3', correctionKind: 'void', amountSen: 0 }), 'test', box, { editedAt: '2026-11-10T09:59:00.000Z' }).correctionKind).toBe('void');
+    expect(fundBalance(s.db, f.id, 'sdm')).toBe(0);
+    expect(fundBalance(s.db, s.fundB, 'sdm')).toBe(0);
   });
 
-  it('refuses a correction dated before its original; the same day and later are allowed', () => {
+  it('a correction dated before its original is allowed, and so are the same day and later', () => {
     const s = setup();
     appendEntry(s.db, cash(s, 'e1', 100000, { entryDate: '2026-11-06' }), 'test', box);
-    expect(code(() => appendEntry(s.db, adj(s, { entryDate: '2026-11-05' }), 'test', box))).toEqual({ status: 409, code: 'correction_before_original' });
-    expect(appendEntry(s.db, adj(s, { entryDate: '2026-11-06' }), 'test', box).id).toBe('c1');
-    expect(appendEntry(s.db, adj(s, { id: 'c2', entryDate: '2026-11-09', amountSen: 80000 }), 'test', box).id).toBe('c2');
+    expect(appendEntry(s.db, adj(s, { entryDate: '2026-11-05' }), 'test', box).id).toBe('c1');
+    expect(appendEntry(s.db, adj(s, { id: 'c3', entryDate: '2026-11-06' }), 'test', box, { editedAt: '2026-11-10T08:00:00.000Z' }).id).toBe('c3');
+    expect(appendEntry(s.db, adj(s, { id: 'c2', entryDate: '2026-11-09', amountSen: 80000 }), 'test', box, { editedAt: '2026-11-10T09:00:00.000Z' }).id).toBe('c2');
     expect(fundBalance(s.db, s.fundA, 'sdm')).toBe(80000);
   });
 });
 
-describe('month order holds both ways', () => {
+describe('months in any order', () => {
   const ctx = { surauId: 'sdm', now: NOW, role: 'box' as const, freeze: () => '{}' };
   const adj = (s: ReturnType<typeof setup>, over: Record<string, unknown>) => ({
     id: 'c1', kind: 'adjust', entryDate: '2026-10-31', fundId: s.fundA, correctsId: 'e1', correctionKind: 'amount', amountSen: 90000,
     reason: 'Salah taip jumlah: 900', ...over,
   });
 
-  it('a reopen is refused while a later month is closed; reopening in reverse order works', () => {
+  it('a reopen works while a later month is closed, and so does reopening in reverse order', () => {
     const s = setup();
     appendEntry(s.db, cash(s, 'e1', 100000, { entryDate: '2026-10-30' }), 'test', box);
     appendEntry(s.db, cash(s, 'e2', 100, { entryDate: '2026-11-02' }), 'test', box);
     putMonthIn(s.db, '2026-10', { status: 'closed' }, 'test', ctx);
     putMonthIn(s.db, '2026-11', { status: 'closed' }, 'test', ctx);
-    expect(code(() => putMonthIn(s.db, '2026-10', { status: 'open' }, 'test', ctx))).toEqual({ status: 409, code: 'later_month_closed' });
-    expect(listMonths(s.db, 'sdm').map((m) => m.status)).toEqual(['closed', 'closed']);
-    expect(putMonthIn(s.db, '2026-11', { status: 'open' }, 'test', ctx).status).toBe('open');
     expect(putMonthIn(s.db, '2026-10', { status: 'open' }, 'test', ctx).status).toBe('open');
+    expect(listMonths(s.db, 'sdm').map((m) => m.status)).toEqual(['open', 'closed']);
+    expect(putMonthIn(s.db, '2026-11', { status: 'open' }, 'test', ctx).status).toBe('open');
     expect(appendEntry(s.db, cash(s, 'e5', 100, { entryDate: '2026-10-31' }), 'test', box).id).toBe('e5');
   });
 
-  it('an entry or correction dated in an open month is refused while a later month is closed; the closed month and a later one still behave', () => {
+  it('an entry or correction dated in an open month is kept while a later month is closed, and the later month is told', () => {
     const s = setup();
     appendEntry(s.db, cash(s, 'e1', 100000, { entryDate: '2026-10-30' }), 'test', box);
     appendEntry(s.db, cash(s, 'e2', 100, { entryDate: '2026-11-02' }), 'test', box);
     putMonthIn(s.db, '2026-10', { status: 'closed' }, 'test', ctx);
     putMonthIn(s.db, '2026-11', { status: 'closed' }, 'test', ctx);
     putMonthIn(s.db, '2026-10', { status: 'open' }, 'test', ctx, { trusted: true }); // a replicated reopen leaves October open under a closed November
-    expect(code(() => appendEntry(s.db, cash(s, 'e3', 100, { entryDate: '2026-10-31' }), 'test', box))).toEqual({ status: 409, code: 'later_month_closed' });
-    expect(code(() => appendEntry(s.db, adj(s, {}), 'test', box))).toEqual({ status: 409, code: 'later_month_closed' });
-    expect(code(() => appendEntry(s.db, cash(s, 'e4', 100, { entryDate: '2026-11-03' }), 'test', box)).code).toBe('month_closed');
+    expect(appendEntry(s.db, cash(s, 'e3', 100, { entryDate: '2026-10-31' }), 'test', box).id).toBe('e3');
+    expect(appendEntry(s.db, adj(s, {}), 'test', box).id).toBe('c1');
+    expect(appendEntry(s.db, cash(s, 'e4', 100, { entryDate: '2026-11-03' }), 'test', box).id).toBe('e4');
+    expect(listMonths(s.db, 'sdm').map((m) => m.lateEntries)).toEqual([undefined, ['e3', 'c1', 'e4']]);
   });
 });
 
@@ -371,14 +372,15 @@ describe('rectification RS3', () => {
     expect(code(() => appendEntry(s.db, cash(s, 'e4', 500, { entryDate: '2026-12-02' }), 'test', dec, { editedAt: klInstant('2026-11-30', '22:00').toISOString() }))).toMatchObject({ status: 400 });
   });
 
-  it('[F5][F8] opening balances dated on startedOn are accepted whatever their age, once per tabung', () => {
+  it('[F5][F8] opening balances dated on startedOn are accepted whatever their age', () => {
     const s = setup();
     putFeature(s.db, 'finance', { startedOn: '2026-08-10' }, 'test', undefined, 'sdm');
     const open = (id: string, fundId: string, amountSen: number) => ({ id, kind: 'opening', entryDate: '2026-08-10', fundId, amountSen });
     appendEntry(s.db, open('o1', s.fundA, 90000), 'test', box);
     expect(fundBalance(s.db, s.fundA, 'sdm')).toBe(90000);
-    expect(code(() => appendEntry(s.db, open('o2', s.fundA, 90000), 'test', box))).toEqual({ status: 409, code: 'opening_exists' });
-    expect(fundBalance(s.db, s.fundA, 'sdm')).toBe(90000);
+    // a second opening balance is kept and both are counted
+    expect(appendEntry(s.db, open('o2', s.fundA, 5000), 'test', box).id).toBe('o2');
+    expect(fundBalance(s.db, s.fundA, 'sdm')).toBe(95000);
     // a retry of the first is still a quiet no-op, and another tabung can have its own
     expect(appendEntry(s.db, open('o1', s.fundA, 90000), 'test', box).id).toBe('o1');
     appendEntry(s.db, open('o3', s.fundB, 100), 'test', box);
@@ -386,13 +388,14 @@ describe('rectification RS3', () => {
     expect(code(() => appendEntry(s.db, cash(s, 'e1', 100, { entryDate: '2026-08-10' }), 'test', box))).toMatchObject({ status: 400 });
   });
 
-  it('[G-Q3] a fund correction of an opening balance is refused 409 opening_fund_fixed', () => {
+  it('[G-Q3] a fund correction of an opening balance moves it', () => {
     const s = setup();
     putFeature(s.db, 'finance', { startedOn: '2026-08-10' }, 'test', undefined, 'sdm');
     appendEntry(s.db, { id: 'o1', kind: 'opening', entryDate: '2026-08-10', fundId: s.fundA, amountSen: 90000 }, 'test', box);
     const adj = { id: 'c1', kind: 'adjust', entryDate: '2026-11-10', fundId: s.fundA, correctsId: 'o1', correctionKind: 'fund', toFundId: s.fundB, amountSen: 0, reason: 'Salah tabung: pindah' };
-    expect(code(() => appendEntry(s.db, adj, 'test', box))).toEqual({ status: 409, code: 'opening_fund_fixed' });
-    expect(fundBalance(s.db, s.fundA, 'sdm')).toBe(90000);
+    expect(appendEntry(s.db, adj, 'test', box).correctionKind).toBe('fund');
+    expect(fundBalance(s.db, s.fundA, 'sdm')).toBe(0);
+    expect(fundBalance(s.db, s.fundB, 'sdm')).toBe(90000);
   });
 
   it('[F6] a tabung move or a second void of a cancelled entry is 409 already_voided and changes nothing', () => {

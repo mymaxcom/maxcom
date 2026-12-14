@@ -10,7 +10,7 @@ class SAr extends S {
   SAr([String locale = 'ar']) : super(locale);
 
   @override
-  String get appTitle => 'المصلى';
+  String get appTitle => 'MAX Admin Client';
 
   @override
   String get actionSave => 'حفظ التغييرات';
@@ -79,7 +79,7 @@ class SAr extends S {
   String get navDevices => 'الأجهزة';
 
   @override
-  String get navPairing => 'اقتران الكشك';
+  String get navPairing => 'اقتران شاشات التلفاز';
 
   @override
   String get navAudit => 'سجل التغييرات';
@@ -127,7 +127,7 @@ class SAr extends S {
   String get enrolPinCreate => 'إنشاء رمز PIN جديد';
 
   @override
-  String get pinLabel => 'PIN';
+  String get pinLabel => 'رمز PIN';
 
   @override
   String get pinHint => 'أدخل رمز PIN';
@@ -185,7 +185,7 @@ class SAr extends S {
   String get featureOn => 'مفعّل';
 
   @override
-  String get featureOff => 'متوقف';
+  String get featureOff => 'معطّل';
 
   @override
   String get featureLocked => 'مفعّل دائمًا';
@@ -213,7 +213,7 @@ class SAr extends S {
   String get roleMedia => 'الإعلام';
 
   @override
-  String get roleAjk => 'أعضاء اللجنة';
+  String get roleAjk => 'عضو اللجنة';
 
   @override
   String get enrolScanButton => 'مسح رمز QR';
@@ -347,7 +347,7 @@ class SAr extends S {
       'مفتاح هذا الجهاز مفقود. سجّله من جديد برمز جديد من المسؤول.';
 
   @override
-  String get biometricFailed => 'لم يتم التعرف على البصمة. أدخل رمز PIN.';
+  String get biometricFailed => 'تعذّر التعرف على البصمة. أدخل رمز PIN.';
 
   @override
   String get biometricLocked => 'بصمة الإصبع مقفلة مؤقتًا. استخدم رمز PIN.';
@@ -389,7 +389,7 @@ class SAr extends S {
   String get enrolStepReview => 'مراجعة';
 
   @override
-  String get enrolStepPin => 'تحديد PIN';
+  String get enrolStepPin => 'تحديد رمز PIN';
 
   @override
   String get enrolReviewHint => 'راجع اسمك وهذا المصلى قبل المتابعة.';
@@ -495,7 +495,16 @@ class SAr extends S {
 
   @override
   String daysLeft(int n) {
-    return 'بقي $n يوم';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'بقي $n يوم',
+      many: 'بقي $n يومًا',
+      few: 'بقيت $n أيام',
+      two: 'بقي يومان',
+      one: 'بقي يوم واحد',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -543,7 +552,16 @@ class SAr extends S {
 
   @override
   String dashPrayerDaysLeft(int n) {
-    return 'تنتهي بيانات مواقيت الصلاة بعد $n يوم';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'تنتهي بيانات مواقيت الصلاة بعد $n يوم',
+      many: 'تنتهي بيانات مواقيت الصلاة بعد $n يومًا',
+      few: 'تنتهي بيانات مواقيت الصلاة بعد $n أيام',
+      two: 'تنتهي بيانات مواقيت الصلاة بعد يومين',
+      one: 'تنتهي بيانات مواقيت الصلاة بعد يوم واحد',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -555,7 +573,7 @@ class SAr extends S {
   }
 
   @override
-  String get dashLockedHint => 'افتح القفل من صفحة المستخدمون والأجهزة.';
+  String get dashLockedHint => 'افتح قفل حساباتهم من «المستخدمون والأجهزة».';
 
   @override
   String get dashOnTv => 'على شاشة التلفاز الآن';
@@ -601,7 +619,7 @@ class SAr extends S {
 
   @override
   String get comingUsers =>
-      'أضف أعضاء اللجنة وحدّد أدوارهم وأعد تعيين رمز PIN وأدر الأجهزة واقتران الكشك.';
+      'أضف أعضاء اللجنة وحدّد أدوارهم وأعد تعيين رمز PIN وأدر الأجهزة واقتران شاشات التلفاز.';
 
   @override
   String get comingDevices => 'اعرض الأجهزة المسجّلة وألغِ الجهاز المفقود.';
@@ -614,14 +632,23 @@ class SAr extends S {
 
   @override
   String get comingFinance =>
-      'سجّل صناديق التبرعات والتبرعات ونفقات المصلى، مع بطاقة صندوق التبرعات على التلفاز.';
+      'سجّل صناديق التبرعات في المصلى وتبرعاته ونفقاته، مع بطاقة صندوق التبرعات على التلفاز.';
 
   @override
   String get finTotalAll => 'إجمالي صناديق التبرعات';
 
   @override
   String finAsOf(String date, int n) {
-    return 'حتى $date، $n صناديق تبرعات';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'حتى $date، $n صندوق تبرعات',
+      many: 'حتى $date، $n صندوق تبرعات',
+      few: 'حتى $date، $n صناديق تبرعات',
+      two: 'حتى $date، صندوقا تبرعات',
+      one: 'حتى $date، صندوق تبرعات واحد',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -659,7 +686,16 @@ class SAr extends S {
 
   @override
   String finPendingTv(int n) {
-    return '$n قيود لم تصل إلى شاشة التلفاز';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n قيد لم يصل إلى شاشة التلفاز بعد',
+      many: '$n قيدًا لم يصل إلى شاشة التلفاز بعد',
+      few: '$n قيود لم تصل إلى شاشة التلفاز بعد',
+      two: 'قيدان لم يصلا إلى شاشة التلفاز بعد',
+      one: 'قيد واحد لم يصل إلى شاشة التلفاز بعد',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -736,10 +772,10 @@ class SAr extends S {
       'لا توجد صناديق تبرعات بعد. على المسؤول تحديد صندوق التبرعات أولًا.';
 
   @override
-  String get finPerihal => 'البيان';
+  String get finPerihal => 'البند';
 
   @override
-  String get finNoPerihal => 'لا يوجد بيان بعد. على المسؤول تحديده أولًا.';
+  String get finNoPerihal => 'لا توجد بنود بعد. على المسؤول تحديدها أولًا.';
 
   @override
   String get finMethod => 'طريقة الاستلام';
@@ -810,7 +846,8 @@ class SAr extends S {
       'لا حاجة إلى شاهد للمبالغ التي تدخل مباشرة إلى الحساب المصرفي للمصلى.';
 
   @override
-  String get finReferenceShort => 'رقم المرجع 3 أحرف على الأقل.';
+  String get finReferenceShort =>
+      'يجب أن يتكوّن رقم المرجع من 3 أحرف على الأقل.';
 
   @override
   String get finPhotoCount => 'صورة ورقة العدّ';
@@ -926,7 +963,7 @@ class SAr extends S {
   String get finKuliahPick => 'اختر الدرس';
 
   @override
-  String get finKuliahNone => 'لا توجد دروس للدفع.';
+  String get finKuliahNone => 'لا يوجد درس مستحق الدفع.';
 
   @override
   String get finKuliahPaid => 'مدفوع';
@@ -959,7 +996,7 @@ class SAr extends S {
 
   @override
   String get finNoPenceramahPerihal =>
-      'بيان المحاضر غير موجود بعد. تواصل مع المسؤول.';
+      'بند المحاضر غير موجود بعد. تواصل مع المسؤول.';
 
   @override
   String finSuggestFee(String amount) {
@@ -995,7 +1032,7 @@ class SAr extends S {
       'اختر القيد المراد تصحيحه. لا يُعدَّل القيد الأصلي ولا يُحذف؛ يُضاف التصحيح كقيد جديد.';
 
   @override
-  String get finCorSearch => 'ابحث بالرقم أو صندوق التبرعات أو البيان';
+  String get finCorSearch => 'ابحث بالرقم أو صندوق التبرعات أو البند';
 
   @override
   String get finCorLocked => 'القيد الأصلي، مقفل';
@@ -1034,7 +1071,7 @@ class SAr extends S {
 
   @override
   String get finCorReasonHint =>
-      'مثال: أظهر العدّ مجددًا من عضوين في اللجنة أن ...';
+      'مثال: أظهرت إعادة العدّ التي أجراها عضوان في اللجنة أن ...';
 
   @override
   String finCorReasonCount(int n) {
@@ -1043,7 +1080,16 @@ class SAr extends S {
 
   @override
   String finCorReasonOk(int n) {
-    return '$n حرفًا';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n حرف',
+      many: '$n حرفًا',
+      few: '$n أحرف',
+      two: 'حرفان',
+      one: 'حرف واحد',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -1110,7 +1156,16 @@ class SAr extends S {
 
   @override
   String finHistAfter(int n, String amount) {
-    return 'القيمة الحالية بعد $n تصحيحات. الأصل $amount.';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'القيمة الحالية بعد $n تصحيح. الأصل $amount.',
+      many: 'القيمة الحالية بعد $n تصحيحًا. الأصل $amount.',
+      few: 'القيمة الحالية بعد $n تصحيحات. الأصل $amount.',
+      two: 'القيمة الحالية بعد تصحيحين. الأصل $amount.',
+      one: 'القيمة الحالية بعد تصحيح واحد. الأصل $amount.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -1191,7 +1246,7 @@ class SAr extends S {
   String get peopleTabDevices => 'الأجهزة';
 
   @override
-  String get peopleTabPairing => 'شاشة التلفاز';
+  String get peopleTabPairing => 'شاشات التلفاز';
 
   @override
   String get usersAdd => 'إضافة مستخدم';
@@ -1241,7 +1296,7 @@ class SAr extends S {
 
   @override
   String get roleLiveHint =>
-      'يفتح قائمة البث المباشر وإعداداتها: الكاميرا الخارجية ومصدر الصوت والشاشة وYouTube والتسجيل';
+      'يفتح قائمة البث المباشر وإعداداتها: الكاميرا الخارجية ومصادر الصوت وتلفاز المصلى وYouTube والتسجيل';
 
   @override
   String get usersMediaNoLiveHint =>
@@ -1270,7 +1325,7 @@ class SAr extends S {
   }
 
   @override
-  String get userResetPin => 'إعادة تعيين PIN';
+  String get userResetPin => 'إعادة تعيين رمز PIN';
 
   @override
   String userResetPinHint(String name) {
@@ -1279,7 +1334,7 @@ class SAr extends S {
 
   @override
   String userResetPinTitle(String name) {
-    return 'إعادة تعيين PIN الخاص بـ $name؟';
+    return 'إعادة تعيين رمز PIN لـ $name؟';
   }
 
   @override
@@ -1287,7 +1342,7 @@ class SAr extends S {
 
   @override
   String get userResetPinLostHint =>
-      'حدّد الجهاز المفقود. يُلغى هذا الجهاز فورًا ولا يستطيع تحديد رمز PIN جديد.';
+      'حدّد الجهاز المفقود. يُلغى هذا الجهاز في الوقت نفسه ولا يستطيع تحديد رمز PIN الجديد.';
 
   @override
   String userResetPinNoDevices(String name) {
@@ -1296,12 +1351,21 @@ class SAr extends S {
 
   @override
   String userResetPinDone(String name) {
-    return 'تمت إعادة تعيين PIN الخاص بـ $name.';
+    return 'أُعيد تعيين رمز PIN لـ $name.';
   }
 
   @override
   String userResetPinDoneRevoked(String name, int n) {
-    return 'تمت إعادة تعيين PIN الخاص بـ $name. تم إلغاء $n أجهزة.';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'أُعيد تعيين رمز PIN لـ $name. أُلغي $n جهاز.',
+      many: 'أُعيد تعيين رمز PIN لـ $name. أُلغي $n جهازًا.',
+      few: 'أُعيد تعيين رمز PIN لـ $name. أُلغيت $n أجهزة.',
+      two: 'أُعيد تعيين رمز PIN لـ $name. أُلغي جهازان.',
+      one: 'أُعيد تعيين رمز PIN لـ $name. أُلغي جهاز واحد.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -1323,7 +1387,7 @@ class SAr extends S {
   }
 
   @override
-  String get userNotFound => 'لم يتم العثور على المستخدم.';
+  String get userNotFound => 'المستخدم غير موجود.';
 
   @override
   String get enrolBoxOnly =>
@@ -1347,7 +1411,7 @@ class SAr extends S {
 
   @override
   String enrolQrScanHint(String name) {
-    return 'اطلب من $name فتح تطبيق MAXCOM على جهازه ومسح هذا الرمز.';
+    return 'اطلب من $name فتح تطبيق MAX Admin Client على جهازه ومسح هذا الرمز.';
   }
 
   @override
@@ -1401,7 +1465,7 @@ class SAr extends S {
   }
 
   @override
-  String get devicesKioskGroup => 'شاشة التلفاز';
+  String get devicesKioskGroup => 'شاشات التلفاز';
 
   @override
   String get platformAndroid => 'Android';
@@ -1458,7 +1522,7 @@ class SAr extends S {
 
   @override
   String pairingDoneDetail(String ip, String age) {
-    return 'طلب من $ip، عمر الرمز $age.';
+    return 'طلب من $ip، أُنشئ الرمز قبل $age.';
   }
 
   @override
@@ -1467,12 +1531,28 @@ class SAr extends S {
 
   @override
   String ageSeconds(int n) {
-    return '$n ثانية';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n ثانية',
+      few: '$n ثوانٍ',
+      two: 'ثانيتين',
+      one: 'ثانية واحدة',
+    );
+    return '$_temp0';
   }
 
   @override
   String ageMinutes(int n) {
-    return '$n دقيقة';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n دقيقة',
+      few: '$n دقائق',
+      two: 'دقيقتين',
+      one: 'دقيقة واحدة',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -1575,7 +1655,7 @@ class SAr extends S {
   String get thisDeviceUser => 'مسجّل باسم';
 
   @override
-  String get thisDeviceChangePin => 'تغيير PIN';
+  String get thisDeviceChangePin => 'تغيير رمز PIN';
 
   @override
   String get thisDeviceChangePinHint => 'يُستخدم رمز PIN نفسه في جميع أجهزتك.';
@@ -1584,11 +1664,11 @@ class SAr extends S {
   String get pinCurrentLabel => 'رمز PIN الحالي';
 
   @override
-  String get pinChanged => 'تم تغيير PIN';
+  String get pinChanged => 'تم تغيير رمز PIN';
 
   @override
   String get thisDeviceBiometricHint =>
-      'افتح القفل ببصمة الإصبع دون كتابة PIN.';
+      'افتح القفل ببصمة الإصبع دون كتابة رمز PIN.';
 
   @override
   String get thisDeviceBiometricOnTitle => 'أدخل رمز PIN الخاص بك';
@@ -1632,7 +1712,7 @@ class SAr extends S {
 
   @override
   String get settingsFeatureOffHint =>
-      'هذه الميزة متوقفة. تُحفظ إعداداتها وتُستخدم من جديد عند تفعيلها.';
+      'هذه الميزة معطّلة. تُحفظ إعداداتها وتُستخدم من جديد عند تفعيلها.';
 
   @override
   String get settingsNoSettings =>
@@ -1687,7 +1767,7 @@ class SAr extends S {
   String get settingsIncrease => 'أكثر';
 
   @override
-  String get settingsNotFound => 'لم يتم العثور على الميزة.';
+  String get settingsNotFound => 'الميزة غير موجودة.';
 
   @override
   String settingsSwitchedOn(String feature) {
@@ -1755,7 +1835,7 @@ class SAr extends S {
 
   @override
   String contentEmpty(String kind) {
-    return 'لا يوجد $kind بعد.';
+    return 'لم يُضف شيء إلى $kind بعد.';
   }
 
   @override
@@ -1773,12 +1853,21 @@ class SAr extends S {
 
   @override
   String contentCount(int n) {
-    return '$n سجلات';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n سجل',
+      many: '$n سجلًا',
+      few: '$n سجلات',
+      two: 'سجلان',
+      one: 'سجل واحد',
+    );
+    return '$_temp0';
   }
 
   @override
   String contentNew(String kind) {
-    return '$kind جديد';
+    return 'إضافة $kind';
   }
 
   @override
@@ -1805,7 +1894,7 @@ class SAr extends S {
   }
 
   @override
-  String get contentNotFound => 'لم يتم العثور على السجل.';
+  String get contentNotFound => 'السجل غير موجود.';
 
   @override
   String get contentCancelledBadge => 'ملغى';
@@ -1816,7 +1905,7 @@ class SAr extends S {
 
   @override
   String contentRefMissing(String what) {
-    return 'لم يتم العثور على $what';
+    return 'تعذّر العثور على $what';
   }
 
   @override
@@ -1876,11 +1965,19 @@ class SAr extends S {
 
   @override
   String contentMinutesBefore(int n, String slot) {
-    return 'قبل $slot بـ $n دقيقة';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'قبل $slot بـ $n دقيقة',
+      few: 'قبل $slot بـ $n دقائق',
+      two: 'قبل $slot بدقيقتين',
+      one: 'قبل $slot بدقيقة واحدة',
+    );
+    return '$_temp0';
   }
 
   @override
-  String get contentOff => 'متوقف';
+  String get contentOff => 'معطّل';
 
   @override
   String contentOrder(int n) {
@@ -1889,12 +1986,30 @@ class SAr extends S {
 
   @override
   String contentRepeat(int n) {
-    return '$n مرات';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n مرة',
+      few: '$n مرات',
+      two: 'مرتان',
+      one: 'مرة واحدة',
+    );
+    return '$_temp0';
   }
 
   @override
   String contentCharsLeft(int n) {
-    return 'متبقٍ $n حرفًا';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'بقي $n حرف',
+      many: 'بقي $n حرفًا',
+      few: 'بقيت $n أحرف',
+      two: 'بقي حرفان',
+      one: 'بقي حرف واحد',
+      zero: 'لم يبقَ أي حرف',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -2108,8 +2223,7 @@ class SAr extends S {
   String get logoNotImage => 'يجب أن يكون الشعار صورة PNG أو JPEG.';
 
   @override
-  String get logoMissing =>
-      'لم يتم العثور على صورة الشعار في MAXCOM. اخترها من جديد.';
+  String get logoMissing => 'صورة الشعار غير موجودة في MAXCOM. اخترها من جديد.';
 
   @override
   String get settingsPrayerDataHint => 'نزّل من e-Solat أو ارفع ملف CSV';
@@ -2136,7 +2250,29 @@ class SAr extends S {
 
   @override
   String islamicQuranDetail(int ayat, String version) {
-    return '$ayat آية، الإصدار $version';
+    String _temp0 = intl.Intl.pluralLogic(
+      ayat,
+      locale: localeName,
+      other: '$ayat آية، الإصدار $version',
+      few: '$ayat آيات، الإصدار $version',
+      two: 'آيتان، الإصدار $version',
+      one: 'آية واحدة، الإصدار $version',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String islamicQuranCount(int ayat) {
+    String _temp0 = intl.Intl.pluralLogic(
+      ayat,
+      locale: localeName,
+      other: '$ayat آية',
+      many: '$ayat آيةً',
+      few: '$ayat آيات',
+      two: 'آيتان',
+      one: 'آية واحدة',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -2153,7 +2289,15 @@ class SAr extends S {
 
   @override
   String islamicSurahsStored(int n) {
-    return '$n سور محفوظة';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n سورة محفوظة',
+      few: '$n سور محفوظة',
+      two: 'سورتان محفوظتان',
+      one: 'سورة واحدة محفوظة',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -2202,7 +2346,8 @@ class SAr extends S {
   String get islamicReadOnly => 'يستطيع المسؤول وحده تنزيل المحتوى.';
 
   @override
-  String get prayerDataDaysAhead => 'يومًا قادمًا من بيانات مواقيت الصلاة';
+  String get prayerDataDaysAhead =>
+      'عدد الأيام القادمة في بيانات مواقيت الصلاة';
 
   @override
   String get prayerDataDaysUnknown => 'غير معروف بعد';
@@ -2321,22 +2466,22 @@ class SAr extends S {
 
   @override
   String get liveStopConfirmBody =>
-      'ستتوقف شاشة المصلى وYouTube عن استقبال هذا البث.';
+      'سيتوقف تلفاز المصلى وYouTube عن استقبال هذا البث.';
 
   @override
   String get liveStopConfirmAction => 'إيقاف';
 
   @override
-  String get liveStarting => 'جارٍ بدء البث';
+  String get liveStarting => 'جارٍ البدء';
 
   @override
-  String get liveStopping => 'جارٍ إيقاف البث';
+  String get liveStopping => 'جارٍ الإيقاف';
 
   @override
   String get livePreparing => 'جارٍ تجهيز الكاميرا';
 
   @override
-  String get liveKiosk => 'شاشة المصلى';
+  String get liveKiosk => 'تلفاز المصلى';
 
   @override
   String get liveKioskHint => 'عبر شبكة Wi-Fi الخاصة بالمصلى';
@@ -2354,14 +2499,23 @@ class SAr extends S {
   String get liveRecordingOn => 'جارٍ التسجيل';
 
   @override
-  String get liveRecordingOff => 'متوقف';
+  String get liveRecordingOff => 'معطّل';
 
   @override
   String get liveRecordingWithLive => 'يبدأ مع البث';
 
   @override
   String liveRecordingParts(int n, String size) {
-    return '$n أجزاء، $size';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n جزء، $size',
+      many: '$n جزءًا، $size',
+      few: '$n أجزاء، $size',
+      two: 'جزءان، $size',
+      one: 'جزء واحد، $size',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -2371,14 +2525,14 @@ class SAr extends S {
   String get liveNotUsed => 'غير مستخدم';
 
   @override
-  String get liveConnecting => 'جارٍ الاتصال';
+  String get liveConnecting => 'جارٍ البدء';
 
   @override
-  String get liveOn => 'يبث الآن';
+  String get liveOn => 'على الهواء';
 
   @override
   String liveRetry(int n) {
-    return 'أعد المحاولة بعد $n ث';
+    return 'إعادة الاتصال بعد $n ث';
   }
 
   @override
@@ -2458,7 +2612,7 @@ class SAr extends S {
 
   @override
   String liveYoutubeShort(int got, int total) {
-    return 'استقبل YouTube $got دقيقة من أصل $total دقيقة';
+    return 'الدقائق التي استقبلها YouTube: $got من أصل $total';
   }
 
   @override
@@ -2492,17 +2646,17 @@ class SAr extends S {
 
   @override
   String get errcVideoBusy =>
-      'يجري رفع فيديو آخر إلى MAXCOM. حاول مرة أخرى بعد قليل.';
+      'يجري رفع فيديو آخر إلى MAXCOM. أعد المحاولة بعد قليل.';
 
   @override
-  String get errcCameraStale => 'تغيّرت إعدادات الكاميرا. حاول مرة أخرى.';
+  String get errcCameraStale => 'تغيّرت إعدادات الكاميرا. أعد المحاولة.';
 
   @override
   String get errcCameraPasswordAgain => 'اكتب كلمة مرور الكاميرا مرة أخرى.';
 
   @override
   String get liveSignInByAdmin =>
-      'يقوم أحد المسؤولين بتسجيل الدخول إلى YouTube حاليًا.';
+      'يسجّل أحد المسؤولين الدخول إلى YouTube الآن.';
 
   @override
   String liveSignedInAs(String channel) {
@@ -2536,25 +2690,26 @@ class SAr extends S {
   String get liveDestOff => '⁨YouTube⁩: لا';
 
   @override
-  String get liveDestSkip => 'لم يتم اختيار YouTube: يُبث إلى شاشة المصلى فقط.';
+  String get liveDestSkip =>
+      'لم يتم اختيار YouTube: يُبث إلى تلفاز المصلى فقط.';
 
   @override
   String get liveDestNone => 'لم يتم ربط YouTube بعد';
 
   @override
   String liveYoutubeUnknown(String channel) {
-    return '⁨YouTube⁩: تعذر التحقق الآن (آخر قناة: $channel)';
+    return '⁨YouTube⁩: تعذّر التحقق الآن (آخر قناة: $channel)';
   }
 
   @override
-  String get liveYoutubeUnknownNoLast => '⁨YouTube⁩: تعذر التحقق الآن';
+  String get liveYoutubeUnknownNoLast => '⁨YouTube⁩: تعذّر التحقق الآن';
 
   @override
   String get liveYoutubeAskTitle => 'لا يمكن استخدام ⁨YouTube⁩';
 
   @override
   String liveYoutubeAskBody(String reason) {
-    return 'لا يمكن استخدام ⁨YouTube⁩ الآن: $reason. هل تبدأ البث إلى شاشة المصلى فقط؟';
+    return 'لا يمكن استخدام ⁨YouTube⁩ الآن: $reason. هل تبدأ البث إلى تلفاز المصلى فقط؟';
   }
 
   @override
@@ -2571,11 +2726,11 @@ class SAr extends S {
       'لم يُسجَّل الدخول إليه، اطلب من المسؤول تسجيل الدخول';
 
   @override
-  String get liveYoutubeWhyUnknownNoLast => 'تعذر التحقق من الحساب الآن';
+  String get liveYoutubeWhyUnknownNoLast => 'تعذّر التحقق من الحساب الآن';
 
   @override
   String liveYoutubeWhyUnknown(String channel) {
-    return 'تعذر التحقق من الحساب الآن (آخر قناة: $channel)';
+    return 'تعذّر التحقق من الحساب الآن (آخر قناة: $channel)';
   }
 
   @override
@@ -2586,7 +2741,7 @@ class SAr extends S {
 
   @override
   String get tvLangArAskBody =>
-      'قالب Arabic Art هو الأنسب لشاشة تلفاز باللغة العربية. يمكنك إعادتها من لغة شاشة التلفاز.';
+      'قالب Arabic Art هو الأنسب لشاشة تلفاز باللغة العربية. يمكنك تغييره من جديد من «لغة شاشة التلفاز».';
 
   @override
   String get tvLangArAskYes => 'نعم';
@@ -2599,7 +2754,7 @@ class SAr extends S {
 
   @override
   String get liveYoutubeChoiceFailed =>
-      'تعذر حفظ اختيار YouTube. حاول مرة أخرى.';
+      'تعذّر حفظ اختيار YouTube. أعد المحاولة.';
 
   @override
   String get liveYoutubeRevoked => 'يجب ربط YouTube من جديد';
@@ -2611,10 +2766,10 @@ class SAr extends S {
   String get liveDestLink => 'ربط';
 
   @override
-  String get liveDestLive2 => 'إلى شاشة المصلى وYouTube';
+  String get liveDestLive2 => 'إلى تلفاز المصلى وYouTube';
 
   @override
-  String get liveDestLive1 => 'إلى شاشة المصلى فقط';
+  String get liveDestLive1 => 'إلى تلفاز المصلى فقط';
 
   @override
   String get liveDestRec => 'التسجيل: نعم';
@@ -2649,11 +2804,11 @@ class SAr extends S {
   String get liveSignInDenied => 'تم إلغاء تسجيل الدخول';
 
   @override
-  String get liveSignInExpired => 'انتهت صلاحية الرمز. حاول مرة أخرى.';
+  String get liveSignInExpired => 'انتهت صلاحية الرمز. أعد المحاولة.';
 
   @override
   String get liveSignInRevoked =>
-      'تم سحب صلاحية الوصول إلى YouTube أو انتهت. يرجى تسجيل الدخول مرة أخرى.';
+      'سُحبت صلاحية الوصول إلى YouTube أو انتهت. سجّل الدخول مرة أخرى.';
 
   @override
   String get liveSignOutChange => 'تغيير القناة / تسجيل الخروج';
@@ -2678,16 +2833,25 @@ class SAr extends S {
 
   @override
   String liveRecordingsPendingBody(int n) {
-    return '$n أجزاء من بث سابق ما زالت في هذا الجهاز.';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'ما زال $n جزء من البث السابق في هذا الجهاز.',
+      many: 'ما زال $n جزءًا من البث السابق في هذا الجهاز.',
+      few: 'ما زالت $n أجزاء من البث السابق في هذا الجهاز.',
+      two: 'ما زال جزءان من البث السابق في هذا الجهاز.',
+      one: 'ما زال جزء واحد من البث السابق في هذا الجهاز.',
+    );
+    return '$_temp0';
   }
 
   @override
   String get liveBoxUnreachable =>
-      'تعذّر الاتصال بـ MAXCOM. لا يمكن بدء البث إلى شاشة المصلى.';
+      'تعذّر الاتصال بـ MAXCOM. لا يمكن بدء البث إلى تلفاز المصلى.';
 
   @override
   String get liveMediaPortsBlocked =>
-      'منافذ الوسائط محظورة بواسطة جدار حماية حاسوب MAXCOM. لا يصل الفيديو إلى الكشك ولا إلى YouTube. شغّل التثبيت بصفة مسؤول.';
+      'جدار الحماية في حاسوب MAXCOM يحظر منافذ الوسائط. لا يصل الفيديو إلى تلفاز المصلى ولا إلى YouTube. شغّل التثبيت بصفة مسؤول.';
 
   @override
   String get liveNoVideo =>
@@ -2702,7 +2866,7 @@ class SAr extends S {
   String get appLockTitle => 'قفل التطبيق';
 
   @override
-  String get appLockOffLine => 'قفل التطبيق متوقف';
+  String get appLockOffLine => 'قفل التطبيق معطّل';
 
   @override
   String get appLockOffHint =>
@@ -2725,7 +2889,7 @@ class SAr extends S {
   String get appLockStatusOn => 'مفعّل';
 
   @override
-  String get appLockStatusOff => 'متوقف';
+  String get appLockStatusOff => 'معطّل';
 
   @override
   String get enrolDoneHintNoLock =>
@@ -2757,12 +2921,21 @@ class SAr extends S {
 
   @override
   String syncPending(int n) {
-    return '$n تغييرات بالانتظار';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n تغيير قيد الانتظار',
+      many: '$n تغييرًا قيد الانتظار',
+      few: '$n تغييرات قيد الانتظار',
+      two: 'تغييران قيد الانتظار',
+      one: 'تغيير واحد قيد الانتظار',
+    );
+    return '$_temp0';
   }
 
   @override
   String syncPendingShort(int n) {
-    return '$n بالانتظار';
+    return 'قيد الانتظار: $n';
   }
 
   @override
@@ -2834,7 +3007,7 @@ class SAr extends S {
   String get syncNever => 'لم تتم قط';
 
   @override
-  String get syncWaitingLabel => 'تغييرات بالانتظار';
+  String get syncWaitingLabel => 'تغييرات قيد الانتظار';
 
   @override
   String get syncErrorLabel => 'خطأ';
@@ -2849,7 +3022,7 @@ class SAr extends S {
   String get syncErrNeedsUnlock => 'افتح القفل من جديد للمزامنة';
 
   @override
-  String get syncErrFailed => 'لم تنجح المزامنة. ستتم إعادة المحاولة.';
+  String get syncErrFailed => 'لم تنجح المزامنة. ستُعاد المحاولة.';
 
   @override
   String get syncDeviceRevoked => 'تم إلغاء هذا الجهاز';
@@ -3019,7 +3192,7 @@ class SAr extends S {
 
   @override
   String uploadQuotaLine(int n, int limit) {
-    return '$n من $limit عمليات رفع اليوم';
+    return 'عمليات الرفع اليوم: $n من $limit';
   }
 
   @override
@@ -3107,7 +3280,16 @@ class SAr extends S {
 
   @override
   String liveCleanupAfterDays(int days) {
-    return 'سيُحذف التسجيل بعد $days يومًا لأن YouTube استقبل البث كاملًا';
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'سيُحذف التسجيل بعد $days يوم لأن YouTube استقبل البث كاملًا',
+      many: 'سيُحذف التسجيل بعد $days يومًا لأن YouTube استقبل البث كاملًا',
+      few: 'سيُحذف التسجيل بعد $days أيام لأن YouTube استقبل البث كاملًا',
+      two: 'سيُحذف التسجيل بعد يومين لأن YouTube استقبل البث كاملًا',
+      one: 'سيُحذف التسجيل بعد يوم واحد لأن YouTube استقبل البث كاملًا',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -3182,7 +3364,7 @@ class SAr extends S {
       'يجب على المسؤول تجديد تسجيل دخول YouTube الخاص بالمصلى.';
 
   @override
-  String get uploadErrorOther => 'توقف الرفع. اضغط إعادة المحاولة للمتابعة.';
+  String get uploadErrorOther => 'توقف الرفع. اضغط «إعادة المحاولة» للمتابعة.';
 
   @override
   String get uploadKeepBothNote =>
@@ -3193,7 +3375,7 @@ class SAr extends S {
 
   @override
   String settingsCharMeter(int n, int max) {
-    return '$n / $max حرفًا';
+    return 'الأحرف: $n / $max';
   }
 
   @override
@@ -3249,7 +3431,7 @@ class SAr extends S {
 
   @override
   String get settingsReencodeUnsupported =>
-      'إعادة الترميز غير مدعومة على هذا الصندوق. استخدم النسخ المباشر.';
+      'إعادة الترميز غير مدعومة في جهاز MAXCOM هذا. استخدم النسخ المباشر.';
 
   @override
   String get settingsComingSoon => 'متوفر في إصدار قادم';
@@ -3328,12 +3510,26 @@ class SAr extends S {
 
   @override
   String settingsAyatCount(int n) {
-    return '$n آية';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n آية',
+      few: '$n آيات',
+      two: 'آيتان',
+      one: 'آية واحدة',
+    );
+    return '$_temp0';
   }
 
   @override
   String settingsAyatHelp(String name, int n) {
-    return 'في $name $n آية. بحد أقصى 3 آيات في العرض الواحد.';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'في سورة $name $n آية. 3 آيات على الأكثر في العرض الواحد.',
+      few: 'في سورة $name $n آيات. 3 آيات على الأكثر في العرض الواحد.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -3407,17 +3603,35 @@ class SAr extends S {
 
   @override
   String settingsSearchFound(int n) {
-    return '$n إعدادات مطابقة. تُفتح المجموعات المطابقة تلقائيًا.';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n إعداد مطابق. تُفتح المجموعات المطابقة تلقائيًا.',
+      many: '$n إعدادًا مطابقًا. تُفتح المجموعات المطابقة تلقائيًا.',
+      few: '$n إعدادات مطابقة. تُفتح المجموعات المطابقة تلقائيًا.',
+      two: 'إعدادان مطابقان. تُفتح المجموعات المطابقة تلقائيًا.',
+      one: 'إعداد واحد مطابق. تُفتح المجموعات المطابقة تلقائيًا.',
+    );
+    return '$_temp0';
   }
 
   @override
   String settingsGroupCount(int n, int on) {
-    return '$n ميزات، $on مفعّلة';
+    return 'الميزات: $n، المفعّلة: $on';
   }
 
   @override
   String settingsGroupMatches(int n) {
-    return '$n نتائج مطابقة';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n نتيجة مطابقة',
+      many: '$n نتيجةً مطابقةً',
+      few: '$n نتائج مطابقة',
+      two: 'نتيجتان مطابقتان',
+      one: 'نتيجة واحدة مطابقة',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -3443,29 +3657,46 @@ class SAr extends S {
 
   @override
   String settingsOrderRowHint(int n) {
-    return 'اسحب لتغيير دور $n بطاقات.';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'اسحب لتغيير ترتيب $n بطاقة.',
+      many: 'اسحب لتغيير ترتيب $n بطاقةً.',
+      few: 'اسحب لتغيير ترتيب $n بطاقات.',
+      two: 'اسحب لتغيير ترتيب بطاقتين.',
+      one: 'اسحب لتغيير ترتيب بطاقة واحدة.',
+    );
+    return '$_temp0';
   }
 
   @override
   String get settingsOrderIntro =>
-      'اسحب البطاقات لتغيير دورها على شاشة التلفاز. تُتجاوز البطاقات المتوقفة.';
+      'اسحب البطاقات لتغيير ترتيبها على شاشة التلفاز. تُتخطّى البطاقات المعطّلة.';
 
   @override
   String settingsOrderSeconds(int n) {
-    return '$n ثانية';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n ثانية',
+      few: '$n ثوانٍ',
+      two: 'ثانيتان',
+      one: 'ثانية واحدة',
+    );
+    return '$_temp0';
   }
 
   @override
-  String get settingsOrderOff => 'متوقفة';
+  String get settingsOrderOff => 'معطّلة';
 
   @override
   String get settingsOrderVideoLength => 'بطول الفيديو';
 
   @override
-  String get settingsOrderUp => 'أعلى';
+  String get settingsOrderUp => 'تحريك لأعلى';
 
   @override
-  String get settingsOrderDown => 'أسفل';
+  String get settingsOrderDown => 'تحريك لأسفل';
 
   @override
   String get settingsOrderSaved => 'تم حفظ الترتيب';
@@ -3498,7 +3729,15 @@ class SAr extends S {
 
   @override
   String enrolTtlMinutes(int n) {
-    return '$n دقيقة';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n دقيقة',
+      few: '$n دقائق',
+      two: 'دقيقتان',
+      one: 'دقيقة واحدة',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -3567,7 +3806,7 @@ class SAr extends S {
 
   @override
   String get setupOnlyFirst =>
-      'أول هاتف فقط يستطيع إعداد MAXCOM هذا. ينضم الآخرون برمز من المسؤول.';
+      'لا يستطيع إعداد MAXCOM هذا إلا أول هاتف. ينضم الآخرون برمز من المسؤول.';
 
   @override
   String get setupSubmit => 'إعداد MAXCOM';
@@ -3589,7 +3828,15 @@ class SAr extends S {
 
   @override
   String setupRetryAfter(int minutes) {
-    return 'محاولات كثيرة جدًا. أعد المحاولة بعد $minutes دقيقة.';
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: 'محاولات كثيرة جدًا. أعد المحاولة بعد $minutes دقيقة.',
+      few: 'محاولات كثيرة جدًا. أعد المحاولة بعد $minutes دقائق.',
+      two: 'محاولات كثيرة جدًا. أعد المحاولة بعد دقيقتين.',
+      one: 'محاولات كثيرة جدًا. أعد المحاولة بعد دقيقة واحدة.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -3611,7 +3858,7 @@ class SAr extends S {
 
   @override
   String get recoveryCodeNoShotWeb =>
-      'لا تستطيع هذه الشاشة منع التقاط الصور. لا تصوّرها.';
+      'لا تستطيع هذه الشاشة منع لقطات الشاشة. لا تصوّرها.';
 
   @override
   String get recoveryCodeWritten => 'كتبت هذا الرمز على ورقة';
@@ -3775,7 +4022,7 @@ class SAr extends S {
 
   @override
   String get devicesBoxRowHint =>
-      'الشاشة الرئيسية في المصلى. موجودة دائما ولا يمكن حذفها.';
+      'الشاشة الرئيسية في المصلى. موجودة دائمًا ولا يمكن حذفها.';
 
   @override
   String get devicesAwayBanner =>
@@ -3803,7 +4050,16 @@ class SAr extends S {
 
   @override
   String leaveUnsynced(int n) {
-    return '$n تغييرات لم تتم مزامنتها';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n تغيير لم تتم مزامنته بعد',
+      many: '$n تغييرًا لم تتم مزامنته بعد',
+      few: '$n تغييرات لم تتم مزامنتها بعد',
+      two: 'تغييران لم تتم مزامنتهما بعد',
+      one: 'تغيير واحد لم تتم مزامنته بعد',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -3892,7 +4148,16 @@ class SAr extends S {
 
   @override
   String codeReuseAttempts(int n) {
-    return 'حاول استخدامه $n مرات';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'جرت $n محاولة لاستخدامه',
+      many: 'جرت $n محاولةً لاستخدامه',
+      few: 'جرت $n محاولات لاستخدامه',
+      two: 'جرت محاولتان لاستخدامه',
+      one: 'جرت محاولة واحدة لاستخدامه',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -3902,15 +4167,15 @@ class SAr extends S {
 
   @override
   String get setupNotConfirmed =>
-      'لم يصل رد MAXCOM. ربما اكتمل الإعداد. اضغط إعادة المحاولة لإرسال الطلب نفسه.';
+      'لم يصل رد MAXCOM. ربما اكتمل الإعداد. اضغط «إعادة المحاولة» لإرسال الطلب نفسه.';
 
   @override
   String get recoveryNotConfirmed =>
-      'لم يصل رد MAXCOM. ربما اكتمل الاسترداد. اضغط إعادة المحاولة لإرسال الطلب نفسه.';
+      'لم يصل رد MAXCOM. ربما اكتمل الاسترداد. اضغط «إعادة المحاولة» لإرسال الطلب نفسه.';
 
   @override
   String get usersNoRecoveryWarning =>
-      'ليس لدى MAXCOM هذا رمز استرداد بعد. إذا فُقدت جميع هواتف المسؤولين، فلا توجد طريقة للدخول من جديد. اضغط رمز استرداد جديد واحفظ الرمز في مكان آمن.';
+      'ليس لدى MAXCOM هذا رمز استرداد بعد. إذا فُقدت جميع هواتف المسؤولين، فلا توجد طريقة للدخول من جديد. اضغط «رمز استرداد جديد» واحفظ الرمز في مكان آمن.';
 
   @override
   String get fingerprintCompare =>
@@ -3959,7 +4224,7 @@ class SAr extends S {
   String get hadisNetOnlineTitle => 'MAXCOM متصل بالإنترنت.';
 
   @override
-  String get hadisNetOnlineBody => 'يتم البحث في HadeethEnc عبر MAXCOM.';
+  String get hadisNetOnlineBody => 'يجري البحث في HadeethEnc عبر MAXCOM.';
 
   @override
   String get hadisNetOfflineTitle => 'لا يوجد إنترنت في MAXCOM.';
@@ -4013,15 +4278,15 @@ class SAr extends S {
   String get hadisSortDone => 'تم';
 
   @override
-  String get hadisNoneFiltered => 'لا توجد أحاديث في هذا التصفية.';
+  String get hadisNoneFiltered => 'لا توجد أحاديث في هذه التصفية.';
 
   @override
   String get hadisNoneSaved =>
-      'لا توجد أحاديث محفوظة بعد. اضغط البحث عن حديث أو إضافة بنفسك.';
+      'لا توجد أحاديث محفوظة بعد. اضغط «البحث عن حديث» أو «إضافة بنفسك».';
 
   @override
   String get hadisListHelp =>
-      'هذا الترتيب هو ترتيب الدوران على التلفاز عندما يكون المصدر كليهما. إعدادات المصدر والدوران في الإعدادات، الأحاديث. المفتاح يُخفي الحديث عن التلفاز ويبقى محفوظًا؛ الإزالة تحذفه من قائمة MAXCOM.';
+      'هذا هو ترتيب الدوران على التلفاز عند اختيار المصدر «كلاهما». إعدادات المصدر والدوران في «الإعدادات» ثم «الأحاديث». المفتاح يُخفي الحديث عن التلفاز ويبقيه محفوظًا، والإزالة تحذفه من قائمة MAXCOM.';
 
   @override
   String hadisNearFull(int n, int max) {
@@ -4041,7 +4306,7 @@ class SAr extends S {
   String get hadisTagUpdated => 'تم تحديث النص';
 
   @override
-  String get hadisTagHidden => 'متوقف';
+  String get hadisTagHidden => 'معطّل';
 
   @override
   String get hadisTagGradeBlocked => 'مخفي: الدرجة الجديدة غير مسموح بها';
@@ -4116,11 +4381,11 @@ class SAr extends S {
 
   @override
   String get hadisUpdateDone =>
-      'تم استخدام النص الجديد. يتحدث التلفاز خلال ثوانٍ.';
+      'يُستخدم النص الجديد الآن. يُحدَّث التلفاز خلال ثوانٍ.';
 
   @override
   String get hadisUpdateGradeBlocked =>
-      'تم استخدام النص الجديد، لكن درجته الجديدة غير مسموح بها. تم إخفاء هذا الحديث عن التلفاز.';
+      'استُخدم النص الجديد، لكن درجته الجديدة غير مسموح بها، فأُخفي هذا الحديث عن التلفاز.';
 
   @override
   String get hadisUpdateNote =>
@@ -4153,11 +4418,44 @@ class SAr extends S {
 
   @override
   String hadisOfflineSaved(int n) {
-    return '$n أحاديث محفوظة في MAXCOM';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n حديث محفوظ في MAXCOM',
+      many: '$n حديثًا محفوظًا في MAXCOM',
+      few: '$n أحاديث محفوظة في MAXCOM',
+      two: 'حديثان محفوظان في MAXCOM',
+      one: 'حديث واحد محفوظ في MAXCOM',
+    );
+    return '$_temp0';
   }
 
   @override
-  String get hadisOfflineSavedTail => 'وتستمر في العرض على التلفاز.';
+  String get hadisOfflineSavedTail => 'والعرض على التلفاز مستمر.';
+
+  @override
+  String hadisOfflineCatalogNote(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n حديث',
+      many: '$n حديثًا',
+      few: '$n أحاديث',
+      two: 'حديثان',
+      one: 'حديث واحد',
+    );
+    return 'لا يوجد إنترنت في MAXCOM. يعمل التصفح والبحث من قائمة HadeethEnc المحفوظة فيه ($_temp0).';
+  }
+
+  @override
+  String get hadisSourceGone => 'حُذف هذا الحديث من HadeethEnc.';
+
+  @override
+  String get hadisGoneNote =>
+      'حُذف هذا الحديث من HadeethEnc. ما زال التلفاز يعرض النص المحفوظ. يقرر المسؤول هل يُحذف من التلفاز.';
+
+  @override
+  String get hadisTagGone => 'محذوف من HadeethEnc';
 
   @override
   String get hadisManageSaved => 'إدارة الأحاديث المحفوظة';
@@ -4200,12 +4498,30 @@ class SAr extends S {
 
   @override
   String hadisSubcategories(int n) {
-    return '$n تصنيفات فرعية';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n تصنيف فرعي',
+      many: '$n تصنيفًا فرعيًا',
+      few: '$n تصنيفات فرعية',
+      two: 'تصنيفان فرعيان',
+      one: 'تصنيف فرعي واحد',
+    );
+    return '$_temp0';
   }
 
   @override
   String hadisCount(int n) {
-    return '$n أحاديث';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n حديث',
+      many: '$n حديثًا',
+      few: '$n أحاديث',
+      two: 'حديثان',
+      one: 'حديث واحد',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -4223,7 +4539,16 @@ class SAr extends S {
 
   @override
   String hadisResultsCount(int n, String q) {
-    return '$n نتائج لـ \"$q\"';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n نتيجة لـ \"$q\"',
+      many: '$n نتيجةً لـ \"$q\"',
+      few: '$n نتائج لـ \"$q\"',
+      two: 'نتيجتان لـ \"$q\"',
+      one: 'نتيجة واحدة لـ \"$q\"',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -4255,7 +4580,7 @@ class SAr extends S {
 
   @override
   String get hadisArabicHidden =>
-      'النص العربي مخفي في هذه المعاينة. إعدادات التلفاز في الإعدادات، الأحاديث.';
+      'النص العربي مخفي في هذه المعاينة. إعدادات التلفاز في «الإعدادات» ثم «الأحاديث».';
 
   @override
   String get hadisDetails => 'التفاصيل';
@@ -4279,20 +4604,30 @@ class SAr extends S {
 
   @override
   String hadisLongNote(int n) {
-    return '($n حرفًا). يُقسَّم هذا الحديث على التلفاز إلى عدة أجزاء تتبدل تلقائيًا.';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other:
+          '($n حرف). يُقسَّم هذا الحديث على التلفاز إلى عدة أجزاء تتبدل تلقائيًا.',
+      many:
+          '($n حرفًا). يُقسَّم هذا الحديث على التلفاز إلى عدة أجزاء تتبدل تلقائيًا.',
+      few:
+          '($n أحرف). يُقسَّم هذا الحديث على التلفاز إلى عدة أجزاء تتبدل تلقائيًا.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String get hadisAddKiosk => 'إضافة إلى الكشك';
+  String get hadisAddKiosk => 'إضافة إلى التلفاز';
 
   @override
-  String get hadisAlreadyKiosk => 'موجود في الكشك';
+  String get hadisAlreadyKiosk => 'موجود على التلفاز';
 
   @override
   String get hadisAddNeedsInternet => 'الإضافة تتطلب إنترنت عبر MAXCOM.';
 
   @override
-  String get hadisAdded => 'تمت إضافة الحديث إلى الكشك';
+  String get hadisAdded => 'أُضيف الحديث إلى التلفاز';
 
   @override
   String get hadisAddGradeBlocked =>
@@ -4303,7 +4638,14 @@ class SAr extends S {
 
   @override
   String hadisAddLimit(int max) {
-    return 'القائمة ممتلئة ($max حديثًا). أزل حديثًا آخر أولًا.';
+    String _temp0 = intl.Intl.pluralLogic(
+      max,
+      locale: localeName,
+      other: 'القائمة ممتلئة ($max حديث). أزل حديثًا آخر أولًا.',
+      many: 'القائمة ممتلئة ($max حديثًا). أزل حديثًا آخر أولًا.',
+      few: 'القائمة ممتلئة ($max أحاديث). أزل حديثًا آخر أولًا.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -4319,12 +4661,35 @@ class SAr extends S {
 
   @override
   String hadisSourceOwnDesc(int n, int on) {
-    return '$n حديثًا كُتبت أو استُوردت ($on مفعّلة).';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n حديث كُتب أو استُورد (المفعّل منها: $on).',
+      many: '$n حديثًا كُتب أو استُورد (المفعّل منها: $on).',
+      few: '$n أحاديث كُتبت أو استُوردت (المفعّل منها: $on).',
+      two: 'حديثان كُتبا أو استُوردا (المفعّل منها: $on).',
+      one: 'حديث واحد كُتب أو استُورد (المفعّل منها: $on).',
+    );
+    return '$_temp0';
   }
 
   @override
   String hadisSourceProviderDesc(int n, int on) {
-    return '$n حديثًا اختيرت من HadeethEnc.com ومحفوظة في MAXCOM ($on مفعّلة).';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other:
+          '$n حديث اختير من HadeethEnc.com وحُفظ في MAXCOM (المفعّل منها: $on).',
+      many:
+          '$n حديثًا اختير من HadeethEnc.com وحُفظ في MAXCOM (المفعّل منها: $on).',
+      few:
+          '$n أحاديث اختيرت من HadeethEnc.com وحُفظت في MAXCOM (المفعّل منها: $on).',
+      two:
+          'حديثان اختيرا من HadeethEnc.com وحُفظا في MAXCOM (المفعّل منها: $on).',
+      one:
+          'حديث واحد اختير من HadeethEnc.com وحُفظ في MAXCOM (المفعّل منها: $on).',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -4357,7 +4722,7 @@ class SAr extends S {
   String get hadisMixRandomHelp => 'ترتيب عشوائي كل يوم.';
 
   @override
-  String get hadisTurnTitle => 'الدور';
+  String get hadisTurnTitle => 'التناوب';
 
   @override
   String get hadisChangeTitle => 'تغيير الحديث';
@@ -4383,7 +4748,7 @@ class SAr extends S {
   String get hadisPerDayHelp => 'تتناوب ضمن دورة المحتوى';
 
   @override
-  String get hadisPerDayNotUsed => 'لا ينطبق على في كل عرض';
+  String get hadisPerDayNotUsed => 'لا ينطبق على خيار «في كل عرض»';
 
   @override
   String get hadisDuration => 'مدة عرض البطاقة';
@@ -4393,7 +4758,15 @@ class SAr extends S {
 
   @override
   String hadisSeconds(int n) {
-    return '$n ثانية';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n ثانية',
+      few: '$n ثوانٍ',
+      two: 'ثانيتان',
+      one: 'ثانية واحدة',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -4441,7 +4814,7 @@ class SAr extends S {
   String get hadisFieldGradeHelp => 'مثل صحيح أو حسن';
 
   @override
-  String get hadisFieldCredit => 'نسبة المصدر';
+  String get hadisFieldCredit => 'ذكر المصدر';
 
   @override
   String get hadisFieldCreditHelp => 'المصدر: HadeethEnc.com في أسفل البطاقة';
@@ -4496,7 +4869,7 @@ class SAr extends S {
 
   @override
   String get hadisSettingsSaved =>
-      'تم حفظ إعدادات الأحاديث في MAXCOM. يتحدث التلفاز خلال ثوانٍ.';
+      'حُفظت إعدادات الأحاديث في MAXCOM. يُحدَّث التلفاز خلال ثوانٍ.';
 
   @override
   String get hadisTvTag => 'حديث';
@@ -4564,7 +4937,16 @@ class SAr extends S {
 
   @override
   String locZonesCount(int n) {
-    return '$n مناطق زمنية';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n منطقة زمنية',
+      many: '$n منطقةً زمنيةً',
+      few: '$n مناطق زمنية',
+      two: 'منطقتان زمنيتان',
+      one: 'منطقة زمنية واحدة',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -4617,7 +4999,16 @@ class SAr extends S {
 
   @override
   String locResultsTitle(int n, String q) {
-    return '$n نتائج لـ \"$q\"';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n نتيجة لـ \"$q\"',
+      many: '$n نتيجةً لـ \"$q\"',
+      few: '$n نتائج لـ \"$q\"',
+      two: 'نتيجتان لـ \"$q\"',
+      one: 'نتيجة واحدة لـ \"$q\"',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -4699,7 +5090,7 @@ class SAr extends S {
   String get locSave => 'حفظ الموقع';
 
   @override
-  String get locSaved => 'تم حفظ الموقع. تُعاد حسابات المواقيت في MAXCOM.';
+  String get locSaved => 'حُفظ الموقع. يُعاد حساب المواقيت في MAXCOM.';
 
   @override
   String get locNoChange => 'لا توجد تغييرات للحفظ';
@@ -4711,7 +5102,7 @@ class SAr extends S {
   String get zonField => 'منطقة JAKIM';
 
   @override
-  String get zonSearch => 'ابحث بالرمز أو الولاية أو المنطقة';
+  String get zonSearch => 'ابحث بالرمز أو الولاية أو المقاطعة';
 
   @override
   String zonHasData(String years) {
@@ -4762,12 +5153,38 @@ class SAr extends S {
 
   @override
   String zonListCount(int n) {
-    return '$n مناطق من e-Solat. تُستخدم النسخة الموجودة في MAXCOM عند عدم الاتصال.';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other:
+          '$n منطقة من e-Solat. تُستخدم النسخة الموجودة في MAXCOM عند عدم الاتصال.',
+      many:
+          '$n منطقةً من e-Solat. تُستخدم النسخة الموجودة في MAXCOM عند عدم الاتصال.',
+      few:
+          '$n مناطق من e-Solat. تُستخدم النسخة الموجودة في MAXCOM عند عدم الاتصال.',
+      two: 'منطقتان من e-Solat. تُستخدم النسخة الموجودة في MAXCOM عند عدم الاتصال.',
+      one: 'منطقة واحدة من e-Solat. تُستخدم النسخة الموجودة في MAXCOM عند عدم الاتصال.',
+    );
+    return '$_temp0';
   }
 
   @override
   String zonListMeta(int n, String when) {
-    return '$n مناطق من e-Solat، حُدّثت $when. تُستخدم النسخة الموجودة في MAXCOM عند عدم الاتصال.';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other:
+          '$n منطقة من e-Solat، حُدّثت $when. تُستخدم النسخة الموجودة في MAXCOM عند عدم الاتصال.',
+      many:
+          '$n منطقةً من e-Solat، حُدّثت $when. تُستخدم النسخة الموجودة في MAXCOM عند عدم الاتصال.',
+      few:
+          '$n مناطق من e-Solat، حُدّثت $when. تُستخدم النسخة الموجودة في MAXCOM عند عدم الاتصال.',
+      two:
+          'منطقتان من e-Solat، حُدّثت $when. تُستخدم النسخة الموجودة في MAXCOM عند عدم الاتصال.',
+      one:
+          'منطقة واحدة من e-Solat، حُدّثت $when. تُستخدم النسخة الموجودة في MAXCOM عند عدم الاتصال.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -4775,7 +5192,16 @@ class SAr extends S {
 
   @override
   String zonRefreshed(int n) {
-    return 'تم تحديث قائمة المناطق: $n مناطق';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'حُدّثت قائمة المناطق: $n منطقة',
+      many: 'حُدّثت قائمة المناطق: $n منطقةً',
+      few: 'حُدّثت قائمة المناطق: $n مناطق',
+      two: 'حُدّثت قائمة المناطق: منطقتان',
+      one: 'حُدّثت قائمة المناطق: منطقة واحدة',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -4839,7 +5265,16 @@ class SAr extends S {
 
   @override
   String srcFileDays(int n) {
-    return '$n يومًا قادمًا من الملف.';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n يوم قادم من الملف.',
+      many: '$n يومًا قادمًا من الملف.',
+      few: '$n أيام قادمة من الملف.',
+      two: 'يومان قادمان من الملف.',
+      one: 'يوم واحد قادم من الملف.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -4897,7 +5332,15 @@ class SAr extends S {
 
   @override
   String srcMinutes(int n) {
-    return '$n دقيقة';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n دقيقة',
+      few: '$n دقائق',
+      two: 'دقيقتان',
+      one: 'دقيقة واحدة',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -4989,7 +5432,16 @@ class SAr extends S {
 
   @override
   String pdFlagged(int n) {
-    return 'التحقق المتقاطع: $n أيام معلَّمة هذا الشهر.';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'التحقق المتقاطع: $n يوم معلَّم هذا الشهر.',
+      many: 'التحقق المتقاطع: $n يومًا معلَّمًا هذا الشهر.',
+      few: 'التحقق المتقاطع: $n أيام معلَّمة هذا الشهر.',
+      two: 'التحقق المتقاطع: يومان معلَّمان هذا الشهر.',
+      one: 'التحقق المتقاطع: يوم واحد معلَّم هذا الشهر.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -5005,7 +5457,7 @@ class SAr extends S {
   String get pdMonthEmpty => 'لا توجد بيانات لهذا الشهر.';
 
   @override
-  String get pdTapHint => 'اضغط يومًا لرؤية المصدر وإجراء تصحيح.';
+  String get pdTapHint => 'اضغط على يوم لرؤية مصدره وإجراء تصحيح.';
 
   @override
   String get pdLinkImport => 'استيراد ملف مواقيت الصلاة';
@@ -5035,7 +5487,7 @@ class SAr extends S {
   String get pdEmergency => 'حساب مؤقت';
 
   @override
-  String get pdUsed => 'المستخدم';
+  String get pdUsed => 'قيد الاستخدام';
 
   @override
   String get pdImsakDerived => 'حُسب الإمساك من الفجر لعدم وجوده في الملف.';
@@ -5160,7 +5612,16 @@ class SAr extends S {
 
   @override
   String impErrors(int n) {
-    return '$n أخطاء. لم يُحفظ أي شيء.';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n خطأ. لم يُحفظ أي شيء.',
+      many: '$n خطأً. لم يُحفظ أي شيء.',
+      few: '$n أخطاء. لم يُحفظ أي شيء.',
+      two: 'خطآن. لم يُحفظ أي شيء.',
+      one: 'خطأ واحد. لم يُحفظ أي شيء.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -5173,11 +5634,20 @@ class SAr extends S {
 
   @override
   String impClean(int n, String from, String to) {
-    return 'لا توجد أخطاء. $n يومًا، من $from إلى $to. لم يُحفظ بعد.';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'لا توجد أخطاء. $n يوم، من $from إلى $to. لم يُحفظ بعد.',
+      many: 'لا توجد أخطاء. $n يومًا، من $from إلى $to. لم يُحفظ بعد.',
+      few: 'لا توجد أخطاء. $n أيام، من $from إلى $to. لم يُحفظ بعد.',
+      two: 'لا توجد أخطاء. يومان، من $from إلى $to. لم يُحفظ بعد.',
+      one: 'لا توجد أخطاء. يوم واحد، من $from إلى $to. لم يُحفظ بعد.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String get impDetectedColumns => 'الأعمدة المعروفة';
+  String get impDetectedColumns => 'الأعمدة المتعرَّف عليها';
 
   @override
   String get impPerMonth => 'عدد الأيام في كل شهر';
@@ -5193,7 +5663,7 @@ class SAr extends S {
 
   @override
   String impOverlapCounts(int official, int file, int calc) {
-    return 'موجود بالفعل: $official يومًا رسميًا، $file يومًا من ملف، $calc يومًا محسوبًا.';
+    return 'الأيام الموجودة بالفعل: الرسمية $official، ومن ملف $file، والمحسوبة $calc.';
   }
 
   @override
@@ -5219,7 +5689,7 @@ class SAr extends S {
 
   @override
   String impWouldWrite(int total, int inserted, int replaced, int skipped) {
-    return 'سيُحفظ: $total يومًا. أُضيف $inserted، واستُبدل $replaced، وتُجوّز $skipped.';
+    return 'الأيام التي ستُحفظ: $total. يُضاف $inserted، ويُستبدل $replaced، ويُتخطّى $skipped.';
   }
 
   @override
@@ -5227,12 +5697,21 @@ class SAr extends S {
 
   @override
   String impConfirmTitle(int n, String target) {
-    return 'حفظ $n يومًا في $target؟';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'حفظ $n يوم في $target؟',
+      many: 'حفظ $n يومًا في $target؟',
+      few: 'حفظ $n أيام في $target؟',
+      two: 'حفظ يومين في $target؟',
+      one: 'حفظ يوم واحد في $target؟',
+    );
+    return '$_temp0';
   }
 
   @override
   String impConfirmBody(int inserted, int replaced) {
-    return 'أُضيف $inserted يومًا واستُبدل $replaced يومًا. يُنشأ سجل استيراد واحد ويمكن التراجع عنه لاحقًا.';
+    return 'الأيام التي ستُضاف: $inserted، والتي ستُستبدل: $replaced. يُنشأ سجل استيراد واحد ويمكن التراجع عنه لاحقًا.';
   }
 
   @override
@@ -5248,7 +5727,7 @@ class SAr extends S {
 
   @override
   String impDoneDetail(int inserted, int replaced, int skipped) {
-    return 'أُضيف $inserted، واستُبدل $replaced، وتُجوّز $skipped';
+    return 'أُضيف $inserted، واستُبدل $replaced، وتُخُطّي $skipped';
   }
 
   @override
@@ -5308,12 +5787,21 @@ class SAr extends S {
 
   @override
   String rekUndoBody(int inserted, int replaced) {
-    return 'حُذف $inserted يومًا، واستُعيد $replaced يومًا إلى البيانات السابقة لهذا الاستيراد.';
+    return 'الأيام المحذوفة: $inserted، والأيام المستعادة إلى البيانات السابقة لهذا الاستيراد: $replaced.';
   }
 
   @override
   String rekUndone(int n) {
-    return 'تم التراجع عن الاستيراد. استُعيد $n يومًا.';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'تم التراجع عن الاستيراد. استُعيد $n يوم.',
+      many: 'تم التراجع عن الاستيراد. استُعيد $n يومًا.',
+      few: 'تم التراجع عن الاستيراد. استُعيدت $n أيام.',
+      two: 'تم التراجع عن الاستيراد. استُعيد يومان.',
+      one: 'تم التراجع عن الاستيراد. استُعيد يوم واحد.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -5374,7 +5862,19 @@ class SAr extends S {
 
   @override
   String finrPendingNote(int n) {
-    return '$n قيود في هذا الجهاز لم تتم مزامنتها. تعرضها هذه الشاشة، لكن ملف PDF يحتوي فقط على القيود التي وصلت إلى MAXCOM.';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other:
+          '$n قيد في هذا الجهاز لم تتم مزامنتها بعد. تعرضها هذه الشاشة، لكن ملف PDF يحتوي فقط على القيود التي وصلت إلى MAXCOM.',
+      many:
+          '$n قيدًا في هذا الجهاز لم تتم مزامنتها بعد. تعرضها هذه الشاشة، لكن ملف PDF يحتوي فقط على القيود التي وصلت إلى MAXCOM.',
+      few:
+          '$n قيود في هذا الجهاز لم تتم مزامنتها بعد. تعرضها هذه الشاشة، لكن ملف PDF يحتوي فقط على القيود التي وصلت إلى MAXCOM.',
+      two: 'قيدان في هذا الجهاز لم تتم مزامنتهما بعد. تعرضهما هذه الشاشة، لكن ملف PDF يحتوي فقط على القيود التي وصلت إلى MAXCOM.',
+      one: 'قيد واحد في هذا الجهاز لم تتم مزامنته بعد. تعرضه هذه الشاشة، لكن ملف PDF يحتوي فقط على القيود التي وصلت إلى MAXCOM.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -5428,7 +5928,7 @@ class SAr extends S {
 
   @override
   String get finrReopenBody =>
-      'يُحذف التقرير المجمَّد ويمكن إدخال قيود جديدة من جديد. يُسجَّل هذا الإجراء في سجل التدقيق.';
+      'يُحذف التقرير المجمَّد ويمكن إدخال القيود مرة أخرى. يُسجَّل هذا الإجراء في سجل التدقيق.';
 
   @override
   String get finrReopenDone => 'تمت إعادة فتح الشهر.';
@@ -5466,13 +5966,13 @@ class SAr extends S {
   String get finrFilterOut => 'المدفوعات';
 
   @override
-  String get finrFilterCor => 'التصحيح';
+  String get finrFilterCor => 'التصحيحات';
 
   @override
   String get finrFilterSet => 'الإعدادات';
 
   @override
-  String get finrFilterReport => 'التقرير';
+  String get finrFilterReport => 'التقارير';
 
   @override
   String get finrFilterRefused => 'المرفوضة';
@@ -5504,7 +6004,7 @@ class SAr extends S {
 
   @override
   String finrAuditPerihal(String name) {
-    return 'إعداد البيان: $name';
+    return 'إعداد البند: $name';
   }
 
   @override
@@ -5524,7 +6024,7 @@ class SAr extends S {
 
   @override
   String finrAuditReportShared(String month) {
-    return 'شورك تقرير $month';
+    return 'تمت مشاركة تقرير $month';
   }
 
   @override
@@ -5609,9 +6109,6 @@ class SAr extends S {
   String get finrArchive => 'أرشفة';
 
   @override
-  String get finrArchiveNeedsZero => 'يجب أن يكون الرصيد RM 0.00';
-
-  @override
   String finrArchiveTitle(String name) {
     return 'أرشفة $name؟';
   }
@@ -5621,8 +6118,31 @@ class SAr extends S {
       'يُخفى صندوق التبرعات هذا عن الاختيارات الجديدة. يبقى السجل والتقارير القديمة، ويمكن استعادة الصندوق.';
 
   @override
-  String finrArchivedOn(String date) {
-    return 'أُرشف $date، الرصيد RM 0.00';
+  String finrArchiveBalanceStays(String amount) {
+    return 'يبقى الرصيد $amount في هذا الصندوق.';
+  }
+
+  @override
+  String get finArchivedFundsTitle =>
+      'الصناديق المؤرشفة (رصيدها ما زال محسوبًا)';
+
+  @override
+  String get finFundsArchivedGroup => 'الصناديق المؤرشفة';
+
+  @override
+  String get finClosedMonthLateNote =>
+      'هذا الشهر مغلق. يُحفظ القيد ويُعلَّم بأنه أُضيف بعد الإغلاق. التقرير المحفوظ لا يتغير.';
+
+  @override
+  String get finKuliahComingNote =>
+      'لم يُقدَّم هذا الدرس بعد. يُسجَّل الدفع بتاريخ اليوم.';
+
+  @override
+  String get finNoKuliahHelp => 'عند عدم وجود درس، يمكن كتابة اسم المستلم هنا.';
+
+  @override
+  String finrArchivedOn(String date, String balance) {
+    return 'أُرشف $date، الرصيد $balance';
   }
 
   @override
@@ -5676,7 +6196,15 @@ class SAr extends S {
 
   @override
   String finrCardHighlight(int seconds) {
-    return 'إبراز القيد الجديد: $seconds ثانية';
+    String _temp0 = intl.Intl.pluralLogic(
+      seconds,
+      locale: localeName,
+      other: 'إبراز القيد الجديد: $seconds ثانية',
+      few: 'إبراز القيد الجديد: $seconds ثوانٍ',
+      two: 'إبراز القيد الجديد: ثانيتان',
+      one: 'إبراز القيد الجديد: ثانية واحدة',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -5686,29 +6214,29 @@ class SAr extends S {
   String get finrCardQr => 'رمز QR لـ DuitNow';
 
   @override
-  String get finrPerihalSection => 'البيانات';
+  String get finrPerihalSection => 'البنود';
 
   @override
-  String get finrPerihalIn => 'بيان التحصيل';
+  String get finrPerihalIn => 'بنود التحصيل';
 
   @override
-  String get finrPerihalOut => 'بيان المدفوعات';
+  String get finrPerihalOut => 'بنود المدفوعات';
 
   @override
   String get finrPerihalSystemNote =>
-      'البيانات المعلَّمة بالقفل تخص النظام ولا يمكن تغييرها.';
+      'البنود المعلَّمة بالقفل تخص النظام ولا يمكن تغييرها.';
 
   @override
-  String get finrAddPerihal => 'إضافة بيان';
+  String get finrAddPerihal => 'إضافة بند';
 
   @override
-  String get finrRenamePerihal => 'تغيير البيان';
+  String get finrRenamePerihal => 'تعديل البند';
 
   @override
-  String get finrPerihalLabel => 'اسم البيان';
+  String get finrPerihalLabel => 'اسم البند';
 
   @override
-  String get finrPerihalNameTaken => 'اسم البيان هذا مستخدم بالفعل';
+  String get finrPerihalNameTaken => 'اسم البند هذا مستخدم بالفعل';
 
   @override
   String get finrModuleSection => 'الوحدة';
@@ -5734,7 +6262,16 @@ class SAr extends S {
 
   @override
   String finrOpeningDone(String date, int n) {
-    return 'أُدخل $date، $n صناديق تبرعات';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'أُدخل $date، $n صندوق تبرعات',
+      many: 'أُدخل $date، $n صندوق تبرعات',
+      few: 'أُدخل $date، $n صناديق تبرعات',
+      two: 'أُدخل $date، صندوقا تبرعات',
+      one: 'أُدخل $date، صندوق تبرعات واحد',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -5778,7 +6315,16 @@ class SAr extends S {
 
   @override
   String offlinePinWrong(int left) {
-    return 'رمز PIN خاطئ. بقيت $left محاولات.';
+    String _temp0 = intl.Intl.pluralLogic(
+      left,
+      locale: localeName,
+      other: 'رمز PIN خاطئ. بقيت $left محاولة.',
+      many: 'رمز PIN خاطئ. بقيت $left محاولةً.',
+      few: 'رمز PIN خاطئ. بقيت $left محاولات.',
+      two: 'رمز PIN خاطئ. بقيت محاولتان.',
+      one: 'رمز PIN خاطئ. بقيت محاولة واحدة.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -5831,7 +6377,7 @@ class SAr extends S {
   String get themeArFontSample => 'ٱلْحَمْدُ لِلَّهِ';
 
   @override
-  String get themeArSize => 'الحجم العربي';
+  String get themeArSize => 'حجم الخط العربي';
 
   @override
   String get themeArSizeSmall => 'صغير';
@@ -5887,14 +6433,23 @@ class SAr extends S {
 
   @override
   String themeChangedScreens(int n) {
-    return 'تم تخصيص $n شاشات.';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'خُصّصت $n شاشة.',
+      many: 'خُصّصت $n شاشةً.',
+      few: 'خُصّصت $n شاشات.',
+      two: 'خُصّصت شاشتان.',
+      one: 'خُصّصت شاشة واحدة.',
+    );
+    return '$_temp0';
   }
 
   @override
   String get themeNeedsUpdate => 'حدّث MAXCOM في المصلى لتخصيص القوالب.';
 
   @override
-  String get themeGalleryHint => 'اضغط قالبًا لمعاينته واختياره.';
+  String get themeGalleryHint => 'اضغط على قالب لمعاينته واختياره.';
 
   @override
   String get themeChosen => 'تم تغيير القالب';
@@ -6032,7 +6587,7 @@ class SAr extends S {
       'حسب القالب: تُستخدم صورة الخلفية في الإعدادات (أو صورة القالب المرفوعة).';
 
   @override
-  String get themeAlign => 'ترتيب المحتوى';
+  String get themeAlign => 'محاذاة المحتوى';
 
   @override
   String get themeGoldOutline => 'حدّ ذهبي على العنوان';
@@ -6041,7 +6596,7 @@ class SAr extends S {
   String get themeGoldOn => 'مفعّل';
 
   @override
-  String get themeGoldOff => 'متوقف';
+  String get themeGoldOff => 'معطّل';
 
   @override
   String get themeChangedBadge => 'معدَّل';
@@ -6072,7 +6627,21 @@ class SAr extends S {
 
   @override
   String themeApplyAllReplaces(String title, int n) {
-    return 'تطبيق شكل هذه الشاشة على جميع شاشات القالب $title؟ ستُحذف اختيارات $n شاشات أخرى وتُستبدل بقيم هذه الشاشة.';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other:
+          'تطبيق شكل هذه الشاشة على جميع شاشات القالب $title؟ ستُحذف اختيارات $n شاشة أخرى وتُستبدل بقيم هذه الشاشة.',
+      many:
+          'تطبيق شكل هذه الشاشة على جميع شاشات القالب $title؟ ستُحذف اختيارات $n شاشةً أخرى وتُستبدل بقيم هذه الشاشة.',
+      few:
+          'تطبيق شكل هذه الشاشة على جميع شاشات القالب $title؟ ستُحذف اختيارات $n شاشات أخرى وتُستبدل بقيم هذه الشاشة.',
+      two:
+          'تطبيق شكل هذه الشاشة على جميع شاشات القالب $title؟ ستُحذف اختيارات شاشتين أخريين وتُستبدل بقيم هذه الشاشة.',
+      one:
+          'تطبيق شكل هذه الشاشة على جميع شاشات القالب $title؟ ستُحذف اختيارات شاشة أخرى واحدة وتُستبدل بقيم هذه الشاشة.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -6181,7 +6750,16 @@ class SAr extends S {
 
   @override
   String themeUploadContentValue(int n, String size) {
-    return '$n ملفات، $size';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n ملف، $size',
+      many: '$n ملفًا، $size',
+      few: '$n ملفات، $size',
+      two: 'ملفان، $size',
+      one: 'ملف واحد، $size',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -6195,7 +6773,16 @@ class SAr extends S {
 
   @override
   String themeUploadWarnTitle(int n) {
-    return 'يمكن تثبيته، مع $n تحذيرات';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'يمكن تثبيته، مع $n تحذير',
+      many: 'يمكن تثبيته، مع $n تحذيرًا',
+      few: 'يمكن تثبيته، مع $n تحذيرات',
+      two: 'يمكن تثبيته، مع تحذيرين',
+      one: 'يمكن تثبيته، مع تحذير واحد',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -6213,7 +6800,7 @@ class SAr extends S {
 
   @override
   String get themeUploadSavedNote =>
-      'محفوظ في MAXCOM المصلى ومزامَن مع السحابة.';
+      'محفوظ في MAXCOM بالمصلى ومزامَن مع السحابة.';
 
   @override
   String get themeUploadBack => 'العودة إلى المعرض';
@@ -6271,7 +6858,7 @@ class SAr extends S {
 
   @override
   String themeBakeNote(int n, int m) {
-    return 'سينتج الملف الشكل نفسه الظاهر الآن على تلفاز المصلى ($n شاشات معدّلة، $m صور خلفية).';
+    return 'سينتج الملف الشكل نفسه الظاهر الآن على تلفاز المصلى (الشاشات المعدّلة: $n، وصور الخلفية: $m).';
   }
 
   @override
@@ -6313,7 +6900,7 @@ class SAr extends S {
 
   @override
   String valTooLong(int max) {
-    return 'طويل جدًا (الحد الأقصى $max حرفًا)';
+    return 'طويل جدًا (الحد الأقصى للأحرف: $max)';
   }
 
   @override
@@ -6422,7 +7009,7 @@ class SAr extends S {
 
   @override
   String valItemMax(int max) {
-    return 'يجب ألا يزيد العنصر عن $max حرفًا';
+    return 'يجب ألا يزيد عدد أحرف العنصر على $max';
   }
 
   @override
@@ -6430,7 +7017,7 @@ class SAr extends S {
 
   @override
   String valMaxImages(int max) {
-    return 'الحد الأقصى $max صور';
+    return 'الحد الأقصى للصور: $max';
   }
 
   @override
@@ -6448,7 +7035,7 @@ class SAr extends S {
 
   @override
   String valSurahAyat(String name, int ayat) {
-    return '$name فيها $ayat آية';
+    return 'عدد آيات $name: $ayat';
   }
 
   @override
@@ -6585,7 +7172,7 @@ class SAr extends S {
 
   @override
   String get liveWarnYoutubeNotSignedIn =>
-      'لم يتم تسجيل الدخول إلى YouTube في الصندوق. البث إلى شاشة المصلى يعمل.';
+      'لم يُسجَّل الدخول إلى YouTube في MAXCOM. البث إلى تلفاز المصلى يعمل.';
 
   @override
   String get liveWarnYoutubeOff => 'أوقف المسؤول YouTube';
@@ -6614,7 +7201,7 @@ class SAr extends S {
 
   @override
   String liveExtBoxPullNote(String camera) {
-    return 'على iPad، يسحب صندوق MAXCOM الصورة والصوت من $camera ويرسل معاينة إلى هذا الجهاز. يصل البث المدمج في الصندوق إلى شاشة المصلى وYouTube متأخرًا ثانية إلى ثانيتين.';
+    return 'على iPad، يسحب MAXCOM الصورة والصوت من $camera ويرسل معاينة إلى هذا الجهاز. يصل البث المدمج في MAXCOM إلى تلفاز المصلى وYouTube متأخرًا ثانية إلى ثانيتين.';
   }
 
   @override
@@ -6688,7 +7275,7 @@ class SAr extends S {
 
   @override
   String liveExtCameraNoAudioMic(String source) {
-    return 'هذه الكاميرا بلا صوت. يُستخدم $source وحده. اضبط «إزاحة توقيت الصوت» باختبار التصفيق.';
+    return 'هذه الكاميرا بلا صوت. يُستخدم $source وحده، فلا صوت يحتاج إلى مطابقة الصورة.';
   }
 
   @override
@@ -6696,7 +7283,7 @@ class SAr extends S {
       'هذه الكاميرا بلا صوت. اضغط «إضافة صوت» لاختيار ميكروفون، وإلا فلن يكون للبث صوت.';
 
   @override
-  String get liveExtAllMuted => 'كتم جميع مصادر الصوت. لا يوجد صوت في البث.';
+  String get liveExtAllMuted => 'جميع مصادر الصوت مكتومة. لا يوجد صوت في البث.';
 
   @override
   String get liveExtPreviewRetry => 'انقطعت المعاينة. جارٍ إعادة الاتصال...';
@@ -6714,7 +7301,7 @@ class SAr extends S {
   String get liveOnlyAddUser => 'إضافة مستخدم';
 
   @override
-  String get liveOnlyResetPin => 'إعادة تعيين PIN';
+  String get liveOnlyResetPin => 'إعادة تعيين رمز PIN';
 
   @override
   String get liveOnlyAppLock => 'قفل التطبيق';
@@ -6723,7 +7310,7 @@ class SAr extends S {
   String get liveOnlyPairDisplay => 'الموافقة على اقتران شاشة';
 
   @override
-  String get liveOnlyYoutubeSign => 'تسجيل الدخول والخروج من YouTube';
+  String get liveOnlyYoutubeSign => 'تسجيل الدخول إلى YouTube والخروج منه';
 
   @override
   String get liveOnlyLive => 'البث المباشر';
@@ -6747,7 +7334,7 @@ class SAr extends S {
   String get liveOnlySyncNow => 'المزامنة الآن';
 
   @override
-  String get liveOnlyChangePin => 'تغيير PIN';
+  String get liveOnlyChangePin => 'تغيير رمز PIN';
 
   @override
   String get liveOnlyReportPdf => 'تنزيل ملف PDF للتقرير';
@@ -6759,7 +7346,7 @@ class SAr extends S {
   String get liveOnlyReportShared => 'تسجيل مشاركة التقرير';
 
   @override
-  String get liveOnlyFinanceAudit => 'سجل تدقيق المالية';
+  String get liveOnlyFinanceAudit => 'سجل التدقيق المالي';
 
   @override
   String get hadisGradeNoteSahih => 'أعلى درجة';
@@ -6856,7 +7443,7 @@ class SAr extends S {
   String get trustBadQr => 'رمز QR للتسجيل غير صالح';
 
   @override
-  String get trustRootFetch => 'تعذّر جلب شهادة الجذر من الصندوق';
+  String get trustRootFetch => 'تعذّر جلب شهادة الجذر من MAXCOM';
 
   @override
   String get trustNoHttps => 'لا توجد شهادة HTTPS لهذا MAXCOM بعد';
@@ -6870,7 +7457,15 @@ class SAr extends S {
 
   @override
   String errcLocked(int minutes) {
-    return 'تم قفل PIN. أعد المحاولة بعد $minutes دقيقة.';
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: 'قُفل رمز PIN. أعد المحاولة بعد $minutes دقيقة.',
+      few: 'قُفل رمز PIN. أعد المحاولة بعد $minutes دقائق.',
+      two: 'قُفل رمز PIN. أعد المحاولة بعد دقيقتين.',
+      one: 'قُفل رمز PIN. أعد المحاولة بعد دقيقة واحدة.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -6878,16 +7473,16 @@ class SAr extends S {
 
   @override
   String get errcPinPolicy =>
-      'يجب أن يتكون PIN من 6 أرقام وألا يكون سهل التخمين';
+      'يجب أن يتكون رمز PIN من 6 أرقام وألا يكون سهل التخمين';
 
   @override
-  String get errcPinExists => 'تم تعيين PIN لهذا المستخدم مسبقًا';
+  String get errcPinExists => 'عُيّن رمز PIN لهذا المستخدم مسبقًا';
 
   @override
   String get errcPinRequired => 'رمز PIN مطلوب';
 
   @override
-  String get errcPinMissing => 'لم يتم تعيين PIN بعد';
+  String get errcPinMissing => 'لم يُعيَّن رمز PIN بعد';
 
   @override
   String get errcAppLockOff => 'قفل التطبيق غير مفعّل';
@@ -6967,7 +7562,7 @@ class SAr extends S {
       'معرّف المستخدم غير مطابق. افتح صفحة المستخدم مرة أخرى وأعد المحاولة';
 
   @override
-  String get errcOwnAccount => 'لا يمكنك حذف حسابك الخاص';
+  String get errcOwnAccount => 'لا يمكنك حذف حسابك';
 
   @override
   String get errcPhoneRequired => 'رقم الهاتف مطلوب';
@@ -6976,7 +7571,7 @@ class SAr extends S {
   String get errcBadPhone => 'رقم الهاتف غير صالح';
 
   @override
-  String get errcPhoneTaken => 'رقم الهاتف هذا مستخدم بالفعل من قبل مستخدم آخر';
+  String get errcPhoneTaken => 'يستخدم مستخدم آخر رقم الهاتف هذا بالفعل';
 
   @override
   String get errcSuperadminCliOnly =>
@@ -7003,6 +7598,16 @@ class SAr extends S {
       'هناك بث مباشر قيد التشغيل. أعد المحاولة بعد انتهائه.';
 
   @override
+  String get errcControlUnsupported =>
+      'لا يمكن التحكم بهذه الكاميرا من MAXCOM، لذا لا يمكن تفعيل التحكم.';
+
+  @override
+  String get errcCameraActionNotSupported => 'هذه الكاميرا لا تدعم هذا الأمر.';
+
+  @override
+  String get errcNoCamera => 'لم تُحفظ أي كاميرا بعد.';
+
+  @override
   String get errcBadAddress => 'عنوان الكاميرا غير صالح';
 
   @override
@@ -7012,10 +7617,10 @@ class SAr extends S {
   String get ra4StopNotYet => 'لم يتوقف البث بعد. أعد المحاولة.';
 
   @override
-  String get ra4StopRetry => 'أعد المحاولة';
+  String get ra4StopRetry => 'إعادة المحاولة';
 
   @override
-  String get ra4EndedByBox => 'أنهى الصندوق البث.';
+  String get ra4EndedByBox => 'أنهى MAXCOM البث.';
 
   @override
   String get ra4StillLive => 'البث ما زال مستمرًا. افتح البث المباشر لإيقافه.';
@@ -7039,7 +7644,7 @@ class SAr extends S {
       'يجب أن يكون العنوان ضمن شبكة خاصة (10.x.x.x أو 172.16 إلى 172.31 أو 10.168.x.x).';
 
   @override
-  String get ra4CamIsBox => 'هذا عنوان صندوق MAXCOM نفسه. أدخل عنوان الكاميرا.';
+  String get ra4CamIsBox => 'هذا عنوان MAXCOM نفسه. أدخل عنوان الكاميرا.';
 
   @override
   String get ra4CamBadPort => 'يجب أن يكون المنفذ رقمًا من 1 إلى 65535.';
@@ -7094,7 +7699,7 @@ class SAr extends S {
   String get errcYoutubeForbidden => 'رفض YouTube هذا الإجراء';
 
   @override
-  String get errcYoutubeNotFound => 'لم يتم العثور على فيديو YouTube';
+  String get errcYoutubeNotFound => 'فيديو YouTube غير موجود';
 
   @override
   String get errcYoutubeNetwork => 'تعذّر الاتصال بـ YouTube. أعد المحاولة.';
@@ -7122,30 +7727,31 @@ class SAr extends S {
   String get errcThemeGone => 'انتهت صلاحية الفحص. افحص الملف مرة أخرى.';
 
   @override
-  String get errcThemeInUse => 'هذه السمة قيد الاستخدام. اختر سمة أخرى أولًا.';
+  String get errcThemeInUse =>
+      'هذا القالب قيد الاستخدام. اختر قالبًا آخر أولًا.';
 
   @override
-  String get errcThemeBuiltIn => 'لا يمكن حذف سمة MAXCOM المضمّنة';
+  String get errcThemeBuiltIn => 'لا يمكن حذف قوالب MAXCOM المدمجة';
 
   @override
   String get errcImportLimitDay =>
-      'تم بلوغ حد الملفات اليومي لاستيراد الجدول. حاول مجددًا غدًا.';
+      'تم بلوغ حد الملفات اليومي لاستيراد الجدول. أعد المحاولة غدًا.';
 
   @override
   String get errcImportLimitMonth =>
-      'تم بلوغ حد الملفات الشهري لاستيراد الجدول. حاول مجددًا الشهر القادم.';
+      'تم بلوغ حد الملفات الشهري لاستيراد الجدول. أعد المحاولة الشهر القادم.';
 
   @override
   String get errcImportNotComplete =>
-      'لم تكتمل قراءة الجدول. اضغط «حاول مجددًا» أو اختر صورة أوضح تظهر الجدول كاملًا.';
+      'لم تكتمل قراءة الجدول. اضغط «إعادة المحاولة» أو اختر صورة أوضح تُظهر الجدول كاملًا.';
 
   @override
   String get errcImportReaderFailed =>
-      'فشلت قراءة الجدول. حاول مجددًا بعد قليل. إذا استمر الفشل فاختر صورة أخرى.';
+      'فشلت قراءة الجدول. أعد المحاولة بعد قليل. إذا استمر الفشل فاختر صورة أخرى.';
 
   @override
   String get errcImportReaderStopped =>
-      'توقفت قراءة الجدول قبل اكتمالها. حاول مجددًا.';
+      'توقفت قراءة الجدول قبل اكتمالها. أعد المحاولة.';
 
   @override
   String get errcImportReaderUnavailable =>
@@ -7153,14 +7759,23 @@ class SAr extends S {
 
   @override
   String get errcImportReaderWaiting =>
-      'توقفت قراءة الجدول لأن هذا الملف لم يُقرأ بوضوح. اختر صورة أوضح وحاول مجددًا.';
+      'توقفت قراءة الجدول لأن هذا الملف لم يُقرأ بوضوح. اختر صورة أوضح وأعد المحاولة.';
 
   @override
-  String get errcServerBusy => 'الخادم مشغول. حاول مجددًا بعد قليل.';
+  String get errcServerBusy => 'الخادم مشغول. أعد المحاولة بعد قليل.';
 
   @override
   String errcContentInUse(int count) {
-    return 'لا يزال مستخدمًا في $count من الدروس القادمة';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'لا يزال مستخدمًا في $count درس قادم',
+      many: 'لا يزال مستخدمًا في $count درسًا قادمًا',
+      few: 'لا يزال مستخدمًا في $count دروس قادمة',
+      two: 'لا يزال مستخدمًا في درسين قادمين',
+      one: 'لا يزال مستخدمًا في درس قادم واحد',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -7176,13 +7791,13 @@ class SAr extends S {
   String get errcUncertain => 'تحقق مما إذا كان ذلك الإجراء قد تم بالفعل';
 
   @override
-  String get liveOnlyThemeCheck => 'فحص ملف سمة';
+  String get liveOnlyThemeCheck => 'فحص ملف قالب';
 
   @override
-  String get liveOnlyThemeInstall => 'تثبيت سمة';
+  String get liveOnlyThemeInstall => 'تثبيت قالب';
 
   @override
-  String get liveOnlyThemeDelete => 'حذف سمة';
+  String get liveOnlyThemeDelete => 'حذف قالب';
 
   @override
   String get liveOnlyRecoveryCode => 'إنشاء رمز استرداد';
@@ -7227,7 +7842,7 @@ class SAr extends S {
 
   @override
   String get errcAlreadyLinked =>
-      'تم ربط MAXCOM هذا أو الموافقة عليه بالفعل. استخدم الإلغاء وليس الرفض.';
+      'MAXCOM هذا مربوط أو موافَق عليه بالفعل. استخدم «إلغاء» لا «رفض».';
 
   @override
   String errcEsolatNoRecord(int year, String zone) {
@@ -7241,11 +7856,11 @@ class SAr extends S {
 
   @override
   String get errcNoOfficialSource =>
-      'لا يوجد مصدر رسمي لهذا البلد. استخدم ملفًا أو الحساب.';
+      'لا يوجد مصدر رسمي لهذه الدولة. استخدم ملفًا أو الحساب.';
 
   @override
   String errcUndoBlocked(String date, String by) {
-    return 'لا يمكن التراجع عن هذا الاستيراد لأن اليوم $date تم استبداله أو تصحيحه في $by';
+    return 'لا يمكن التراجع عن هذا الاستيراد لأن يوم $date استُبدل أو صُحِّح في $by';
   }
 
   @override
@@ -7342,19 +7957,19 @@ class SAr extends S {
   String get ra2Weekday7 => 'الأحد';
 
   @override
-  String get ra2WeekdayShort1 => 'اثن';
+  String get ra2WeekdayShort1 => 'اثنين';
 
   @override
-  String get ra2WeekdayShort2 => 'ثلا';
+  String get ra2WeekdayShort2 => 'ثلاثاء';
 
   @override
-  String get ra2WeekdayShort3 => 'أرب';
+  String get ra2WeekdayShort3 => 'أربعاء';
 
   @override
-  String get ra2WeekdayShort4 => 'خمي';
+  String get ra2WeekdayShort4 => 'خميس';
 
   @override
-  String get ra2WeekdayShort5 => 'جمع';
+  String get ra2WeekdayShort5 => 'جمعة';
 
   @override
   String get ra2WeekdayShort6 => 'سبت';
@@ -7448,11 +8063,11 @@ class SAr extends S {
       'لم يتم تحديد موقع المصلى؛ لا يمكن حساب مواقيت الصلاة';
 
   @override
-  String get ra2WarnEmergencyToday => 'يستخدم اليوم حسابًا مؤقتًا';
+  String get ra2WarnEmergencyToday => 'يُستخدم حساب مؤقت لهذا اليوم';
 
   @override
   String get ra2WarnZoneNoDataFetch =>
-      'لا توجد بيانات لهذه المنطقة؛ سينزلها MAXCOM';
+      'لا توجد بيانات لهذه المنطقة؛ سينزّلها MAXCOM';
 
   @override
   String get ra2WarnZoneNoDataManual =>
@@ -7506,15 +8121,15 @@ class SAr extends S {
 
   @override
   String get ra2CsvRecorded =>
-      'تم تسجيله في سجل الاستيراد؛ يمكن التراجع عنه من هناك.';
+      'سُجّل في «سجلات الاستيراد»؛ يمكن التراجع عنه من هناك.';
 
   @override
   String get ra2NoOfficialCard =>
-      'لا يوجد مصدر رسمي لهذا البلد. ارفع ملفًا أو استخدم الحساب.';
+      'لا يوجد مصدر رسمي لهذه الدولة. ارفع ملفًا أو استخدم الحساب.';
 
   @override
   String valRange(int min, int max) {
-    return '$min إلى $max';
+    return 'من $min إلى $max';
   }
 
   @override
@@ -7543,18 +8158,20 @@ class SAr extends S {
 
   @override
   String ra3LateEntries(int n) {
-    return 'وصلت $n قيود بعد إغلاق هذا الشهر';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'وصل $n قيد بعد إغلاق هذا الشهر',
+      many: 'وصل $n قيدًا بعد إغلاق هذا الشهر',
+      few: 'وصلت $n قيود بعد إغلاق هذا الشهر',
+      two: 'وصل قيدان بعد إغلاق هذا الشهر',
+      one: 'وصل قيد واحد بعد إغلاق هذا الشهر',
+    );
+    return '$_temp0';
   }
 
   @override
   String get ra3AskAdminClose => 'اطلب من المسؤول إغلاق هذا الشهر';
-
-  @override
-  String get ra3ClosedMonthToday =>
-      'شهر هذه المحاضرة مغلق. سيُسجَّل الدفع بتاريخ اليوم.';
-
-  @override
-  String get ra3DateClosedNote => 'لا يمكن اختيار شهر مغلق.';
 
   @override
   String get ra3LateEntriesShow => 'عرض القيود';
@@ -7572,12 +8189,20 @@ class SAr extends S {
 
   @override
   String ra5UnlockTooMany(int minutes) {
-    return 'محاولات كثيرة جدًا. حاول مرة أخرى بعد $minutes دقيقة';
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: 'محاولات كثيرة جدًا. أعد المحاولة بعد $minutes دقيقة',
+      few: 'محاولات كثيرة جدًا. أعد المحاولة بعد $minutes دقائق',
+      two: 'محاولات كثيرة جدًا. أعد المحاولة بعد دقيقتين',
+      one: 'محاولات كثيرة جدًا. أعد المحاولة بعد دقيقة واحدة',
+    );
+    return '$_temp0';
   }
 
   @override
   String get ra5OfflineClosed =>
-      'تم إغلاق الفتح دون اتصال. اتصل بـ MAXCOM للفتح.';
+      'لم يعد فتح القفل دون اتصال متاحًا. اتصل بـ MAXCOM لفتح القفل.';
 
   @override
   String get ra5RoleSupport => 'دعم MAXCOM';
@@ -7587,7 +8212,7 @@ class SAr extends S {
 
   @override
   String get ra5SealCheckFailed =>
-      'لا يمكن التحقق من الرمز الآن. اتصل بـ MAXCOM وحاول مرة أخرى.';
+      'لا يمكن التحقق من الرمز الآن. اتصل بـ MAXCOM وأعد المحاولة.';
 
   @override
   String get ra5LeaveHint =>
@@ -7651,7 +8276,7 @@ class SAr extends S {
 
   @override
   String ra6FeatureNeeds(String name) {
-    return 'فعّل $name أولاً';
+    return 'فعّل $name أولًا';
   }
 
   @override
@@ -7715,11 +8340,11 @@ class SAr extends S {
   String get liveNoticeShareGo => 'مشاركة';
 
   @override
-  String get liveNoticeCardBadge => 'بث مباشر';
+  String get liveNoticeCardBadge => 'LIVE';
 
   @override
   String get liveNoticePictureFailed =>
-      'تعذر إعداد الصورة. تمت مشاركة النص فقط.';
+      'تعذّر إعداد الصورة. تمت مشاركة النص فقط.';
 
   @override
   String get liveNoticeCopiedCaption =>
@@ -7751,13 +8376,13 @@ class SAr extends S {
   String get liveNoticeFromPhone => 'إرسال من الهاتف';
 
   @override
-  String get liveNoticeWhatsApp => 'مشاركة إلى واتساب';
+  String get liveNoticeWhatsApp => 'مشاركة عبر واتساب';
 
   @override
   String get liveNoticeCopied => 'تم نسخ النص. الصقه في واتساب.';
 
   @override
-  String get liveNoticeShareFailed => 'تعذرت مشاركة النص.';
+  String get liveNoticeShareFailed => 'تعذّرت مشاركة النص.';
 
   @override
   String liveNoticeEditedBy(String name, String time) {
@@ -7777,7 +8402,7 @@ class SAr extends S {
   String get liveNoticeOpenGo => 'فتح واتساب';
 
   @override
-  String get liveNoticeWhatsAppFailed => 'تعذر فتح واتساب.';
+  String get liveNoticeWhatsAppFailed => 'تعذّر فتح واتساب.';
 
   @override
   String get peopleNeedsUpdate => 'حدّث MAX Kiosk Server لاستخدام هذه الوظيفة';
@@ -7801,12 +8426,30 @@ class SAr extends S {
 
   @override
   String peopleActiveDaysAgo(int n) {
-    return 'نشط منذ $n يوم';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'نشط منذ $n يوم',
+      many: 'نشط منذ $n يومًا',
+      few: 'نشط منذ $n أيام',
+      two: 'نشط منذ يومين',
+      one: 'نشط منذ يوم',
+    );
+    return '$_temp0';
   }
 
   @override
   String peopleUnusedDays(int n) {
-    return 'غير مستخدم منذ $n يوم';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'غير مستخدم منذ $n يوم',
+      many: 'غير مستخدم منذ $n يومًا',
+      few: 'غير مستخدم منذ $n أيام',
+      two: 'غير مستخدم منذ يومين',
+      one: 'غير مستخدم منذ يوم',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -7823,6 +8466,8 @@ class SAr extends S {
       n,
       locale: localeName,
       other: '$n جهاز',
+      many: '$n جهازًا',
+      few: '$n أجهزة',
       two: 'جهازان',
       one: 'جهاز واحد',
       zero: 'لا توجد أجهزة بعد',
@@ -7832,7 +8477,16 @@ class SAr extends S {
 
   @override
   String usersNoDeviceYet(int n) {
-    return 'أُضيف منذ $n يوم ولم يُسجَّل هاتف بعد';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'أُضيف منذ $n يوم ولم يُسجَّل هاتف بعد',
+      many: 'أُضيف منذ $n يومًا ولم يُسجَّل هاتف بعد',
+      few: 'أُضيف منذ $n أيام ولم يُسجَّل هاتف بعد',
+      two: 'أُضيف منذ يومين ولم يُسجَّل هاتف بعد',
+      one: 'أُضيف منذ يوم ولم يُسجَّل هاتف بعد',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -7843,17 +8497,17 @@ class SAr extends S {
 
   @override
   String usersUnlocked(String name) {
-    return 'تم فتح قفل PIN الخاص بـ $name. لم يتغير PIN.';
+    return 'فُتح قفل رمز PIN لـ $name. لم يتغير الرمز.';
   }
 
   @override
   String usersLockedUntil(String time) {
-    return 'PIN مقفل حتى $time. ينتهي القفل تلقائيا، أو افتحه الآن.';
+    return 'رمز PIN مقفل حتى $time. ينتهي القفل تلقائيًا، أو افتحه الآن.';
   }
 
   @override
   String usersSuggestDeactivate(String name) {
-    return 'لم يستخدم $name التطبيق منذ أكثر من 90 يوما. هل تريد إيقاف تفعيله؟';
+    return 'لم يستخدم $name التطبيق منذ أكثر من 90 يومًا. هل تريد إيقاف تفعيله؟';
   }
 
   @override
@@ -7875,10 +8529,12 @@ class SAr extends S {
     String _temp0 = intl.Intl.pluralLogic(
       n,
       locale: localeName,
-      other: 'يُحذف تلقائيا خلال $n يوم',
-      two: 'يُحذف تلقائيا خلال يومين',
-      one: 'يُحذف تلقائيا خلال يوم واحد',
-      zero: 'يُحذف تلقائيا اليوم',
+      other: 'يُحذف تلقائيًا خلال $n يوم',
+      many: 'يُحذف تلقائيًا خلال $n يومًا',
+      few: 'يُحذف تلقائيًا خلال $n أيام',
+      two: 'يُحذف تلقائيًا خلال يومين',
+      one: 'يُحذف تلقائيًا خلال يوم واحد',
+      zero: 'يُحذف تلقائيًا اليوم',
     );
     return '$_temp0';
   }
@@ -7888,7 +8544,7 @@ class SAr extends S {
 
   @override
   String usersActivated(String name) {
-    return 'تمت إعادة تفعيل $name. سجّل هاتفا برمز QR جديد.';
+    return 'تمت إعادة تفعيل $name. سجّل هاتفًا برمز QR جديد.';
   }
 
   @override
@@ -7932,7 +8588,7 @@ class SAr extends S {
   }
 
   @override
-  String get nameInvalid => 'يجب أن يتكون الاسم من 1 إلى 80 حرفا';
+  String get nameInvalid => 'يجب أن يتكون الاسم من 1 إلى 80 حرفًا';
 
   @override
   String userDevicesOf(String name, int n) {
@@ -7975,7 +8631,16 @@ class SAr extends S {
 
   @override
   String devicesUnusedCard(int n) {
-    return '$n جهاز غير مستخدم منذ أكثر من 60 يوما';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n جهاز غير مستخدم منذ أكثر من 60 يومًا',
+      many: '$n جهازًا غير مستخدم منذ أكثر من 60 يومًا',
+      few: '$n أجهزة غير مستخدمة منذ أكثر من 60 يومًا',
+      two: 'جهازان غير مستخدمين منذ أكثر من 60 يومًا',
+      one: 'جهاز واحد غير مستخدم منذ أكثر من 60 يومًا',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -7987,7 +8652,16 @@ class SAr extends S {
 
   @override
   String devicesRemoveAllConfirm(int n) {
-    return 'هل تريد حذف $n جهازا غير مستخدم؟';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'هل تريد حذف $n جهاز غير مستخدم؟',
+      many: 'هل تريد حذف $n جهازًا غير مستخدم؟',
+      few: 'هل تريد حذف $n أجهزة غير مستخدمة؟',
+      two: 'هل تريد حذف جهازين غير مستخدمين؟',
+      one: 'هل تريد حذف جهاز واحد غير مستخدم؟',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -7999,13 +8673,13 @@ class SAr extends S {
   String get devicesSkipOwn => 'هذا الجهاز نفسه';
 
   @override
-  String get devicesSkipInUse => 'استُخدم مؤخرا';
+  String get devicesSkipInUse => 'استُخدم مؤخرًا';
 
   @override
   String get devicesSkipLastAdmin => 'هاتف المسؤول الأخير';
 
   @override
-  String get devicesLastAdmin => 'سجّل جهاز مسؤول آخر أولا';
+  String get devicesLastAdmin => 'سجّل جهاز مسؤول آخر أولًا';
 
   @override
   String devicesOpenCodes(int n) {
@@ -8014,7 +8688,15 @@ class SAr extends S {
 
   @override
   String devicesCodeExpiresIn(String device, int n) {
-    return '$device، تنتهي خلال $n دقيقة';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$device، ينتهي الرمز خلال $n دقيقة',
+      few: '$device، ينتهي الرمز خلال $n دقائق',
+      two: '$device، ينتهي الرمز خلال دقيقتين',
+      one: '$device، ينتهي الرمز خلال دقيقة واحدة',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -8025,7 +8707,7 @@ class SAr extends S {
 
   @override
   String get devicesRemovedNote =>
-      'يختفي الجهاز المحذوف من القائمة فورا. تبقى سجلاته في سجل التغييرات.';
+      'يختفي الجهاز المحذوف من القائمة فورًا. تبقى سجلاته في سجل التغييرات.';
 
   @override
   String get tvBoxTitle => 'MAXCOM في المصلى';
@@ -8037,12 +8719,21 @@ class SAr extends S {
 
   @override
   String tvPairedSeen(String date, String ago) {
-    return 'تم الإقران $date، شوهدت $ago';
+    return 'أُقرنت في $date، وشوهدت $ago';
   }
 
   @override
   String tvNotSeenDays(int n) {
-    return 'لم تُشاهد منذ $n يوم';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'لم تُشاهد منذ $n يوم',
+      many: 'لم تُشاهد منذ $n يومًا',
+      few: 'لم تُشاهد منذ $n أيام',
+      two: 'لم تُشاهد منذ يومين',
+      one: 'لم تُشاهد منذ يوم',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -8058,11 +8749,11 @@ class SAr extends S {
   String get devicesSkipTv => 'شاشة تلفاز';
 
   @override
-  String get devicesSkipGone => 'لم يعد موجودا';
+  String get devicesSkipGone => 'لم يعد موجودًا';
 
   @override
   String tvPaired(String date) {
-    return 'تم الإقران $date';
+    return 'أُقرنت في $date';
   }
 
   @override
@@ -8070,17 +8761,42 @@ class SAr extends S {
 
   @override
   String tvSeenMinutes(int n) {
-    return 'منذ $n دقيقة';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'منذ $n دقيقة',
+      few: 'منذ $n دقائق',
+      two: 'منذ دقيقتين',
+      one: 'منذ دقيقة',
+    );
+    return '$_temp0';
   }
 
   @override
   String tvSeenHours(int n) {
-    return 'منذ $n ساعة';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'منذ $n ساعة',
+      few: 'منذ $n ساعات',
+      two: 'منذ ساعتين',
+      one: 'منذ ساعة',
+    );
+    return '$_temp0';
   }
 
   @override
   String tvSeenDays(int n) {
-    return 'منذ $n يوم';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'منذ $n يوم',
+      many: 'منذ $n يومًا',
+      few: 'منذ $n أيام',
+      two: 'منذ يومين',
+      one: 'منذ يوم',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -8092,7 +8808,7 @@ class SAr extends S {
   String get addWhatRole => 'ماذا سيفعل؟';
 
   @override
-  String get addNameHint => 'اسم يعرفه باقي أعضاء اللجنة. يمكن تغييره لاحقا.';
+  String get addNameHint => 'اسم يعرفه باقي أعضاء اللجنة. يمكن تغييره لاحقًا.';
 
   @override
   String get addRoleAjk => 'للاطلاع فقط: أوقات الصلاة والمحتوى والمالية';
@@ -8111,7 +8827,15 @@ class SAr extends S {
 
   @override
   String addDeviceSummary(String device, int n) {
-    return '$device، الرمز صالح لمدة $n دقيقة';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$device، الرمز صالح لمدة $n دقيقة',
+      few: '$device، الرمز صالح لمدة $n دقائق',
+      two: '$device، الرمز صالح لمدة دقيقتين',
+      one: '$device، الرمز صالح لمدة دقيقة واحدة',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -8132,7 +8856,7 @@ class SAr extends S {
 
   @override
   String addScanTitle(String name) {
-    return 'يمسح $name هذا الرمز بتطبيق MAXCOM';
+    return 'يمسح $name هذا الرمز بتطبيق MAX Admin Client';
   }
 
   @override
@@ -8150,7 +8874,19 @@ class SAr extends S {
 
   @override
   String addShareText(String name, String surau, int n) {
-    return 'دعوة MAXCOM إلى $name في $surau. صالحة لمدة $n دقيقة ولمرة واحدة. على شبكة Wi-Fi الخاصة بالمصلى، افتح تطبيق MAXCOM واختر \"إدخال الرمز يدويًا\" والصق النص أدناه. لا تشاركه مع أي شخص آخر.';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other:
+          'دعوة MAXCOM إلى $name في $surau. صالحة لمدة $n دقيقة ولمرة واحدة. على شبكة Wi-Fi الخاصة بالمصلى، افتح تطبيق MAX Admin Client واختر \"إدخال الرمز يدويًا\" والصق النص أدناه. لا تشاركه مع أي شخص آخر.',
+      few:
+          'دعوة MAXCOM إلى $name في $surau. صالحة لمدة $n دقائق ولمرة واحدة. على شبكة Wi-Fi الخاصة بالمصلى، افتح تطبيق MAX Admin Client واختر \"إدخال الرمز يدويًا\" والصق النص أدناه. لا تشاركه مع أي شخص آخر.',
+      two:
+          'دعوة MAXCOM إلى $name في $surau. صالحة لمدة دقيقتين ولمرة واحدة. على شبكة Wi-Fi الخاصة بالمصلى، افتح تطبيق MAX Admin Client واختر \"إدخال الرمز يدويًا\" والصق النص أدناه. لا تشاركه مع أي شخص آخر.',
+      one:
+          'دعوة MAXCOM إلى $name في $surau. صالحة لمدة دقيقة واحدة ولمرة واحدة. على شبكة Wi-Fi الخاصة بالمصلى، افتح تطبيق MAX Admin Client واختر \"إدخال الرمز يدويًا\" والصق النص أدناه. لا تشاركه مع أي شخص آخر.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -8163,7 +8899,7 @@ class SAr extends S {
 
   @override
   String get addLockOffHint =>
-      'قفل التطبيق متوقف. شغّله من الإعدادات لمزيد من الأمان.';
+      'قفل التطبيق معطّل. فعّله من الإعدادات لمزيد من الأمان.';
 
   @override
   String addWaiting(String name) {
@@ -8195,7 +8931,16 @@ class SAr extends S {
 
   @override
   String addReuseWarning(int n) {
-    return 'حاول شخص استخدام هذا الرمز مرة أخرى $n مرات بعد ذلك.';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'جرت $n محاولة لاستخدام هذا الرمز مرة أخرى بعد ذلك.',
+      many: 'جرت $n محاولةً لاستخدام هذا الرمز مرة أخرى بعد ذلك.',
+      few: 'جرت $n محاولات لاستخدام هذا الرمز مرة أخرى بعد ذلك.',
+      two: 'جرت محاولتان لاستخدام هذا الرمز مرة أخرى بعد ذلك.',
+      one: 'جرت محاولة واحدة لاستخدام هذا الرمز مرة أخرى بعد ذلك.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -8211,7 +8956,7 @@ class SAr extends S {
   String get liveOnlyRename => 'تغيير اسم جهاز';
 
   @override
-  String get liveOnlyUnlock => 'فتح قفل PIN';
+  String get liveOnlyUnlock => 'فتح قفل رمز PIN';
 
   @override
   String get liveOnlyCodes => 'إدارة رموز التسجيل';
@@ -8247,7 +8992,7 @@ class SAr extends S {
 
   @override
   String userDeleteBody(String name, String ref) {
-    return 'لن يتمكن $name ($ref) من الدخول بعد الآن ويختفي من جميع القوائم. تُلغى جميع أجهزته ويُحذف رقم هاتفه. يحتفظ سجل التغييرات والسجلات المالية بهذا الاسم وبـ ID.';
+    return 'لن يتمكن $name ($ref) من الدخول بعد الآن ويختفي من جميع القوائم. تُلغى جميع أجهزته ويُحذف رقم هاتفه. يحتفظ سجل التغييرات والسجلات المالية بهذا الاسم وبهذا الـ ID.';
   }
 
   @override
@@ -8266,7 +9011,7 @@ class SAr extends S {
 
   @override
   String userRestored(String name) {
-    return 'تمت استعادة $name موقوفا. أعد التفعيل وسجّل هاتفا برمز QR جديد.';
+    return 'تمت استعادة $name موقوفًا. أعد التفعيل وسجّل هاتفًا برمز QR جديد.';
   }
 
   @override
@@ -8280,11 +9025,20 @@ class SAr extends S {
 
   @override
   String get autoCleanNote =>
-      'تُحذف تلقائيا الأجهزة غير المستخدمة منذ 180 يوما والمستخدمون الموقوفون منذ 365 يوما. يبقى السجل التاريخي.';
+      'تُحذف تلقائيًا الأجهزة غير المستخدمة منذ 180 يومًا والمستخدمون الموقوفون منذ 365 يومًا. يبقى السجل التاريخي.';
 
   @override
   String autoCleanSoon(int n) {
-    return 'يُحذف تلقائيا خلال $n يوم';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'يُحذف تلقائيًا خلال $n يوم',
+      many: 'يُحذف تلقائيًا خلال $n يومًا',
+      few: 'يُحذف تلقائيًا خلال $n أيام',
+      two: 'يُحذف تلقائيًا خلال يومين',
+      one: 'يُحذف تلقائيًا خلال يوم واحد',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -8308,14 +9062,14 @@ class SAr extends S {
 
   @override
   String phoneTaken(String ref) {
-    return 'هذا الرقم مستخدم بالفعل من قبل مستخدم آخر ($ref).';
+    return 'يستخدم مستخدم آخر هذا الرقم بالفعل ($ref).';
   }
 
   @override
   String get phoneFill => 'أدخل الرقم';
 
   @override
-  String get phoneDuplicate => 'رقم الهاتف نفسه لمستخدم آخر';
+  String get phoneDuplicate => 'رقم الهاتف مطابق لرقم مستخدم آخر';
 
   @override
   String get phoneSaved => 'تم حفظ رقم الهاتف.';
@@ -8324,7 +9078,7 @@ class SAr extends S {
   String get phoneEdit => 'تغيير الرقم';
 
   @override
-  String get phonePrivate => 'يمكن للمسؤول وللشخص نفسه فقط رؤية هذا الرقم.';
+  String get phonePrivate => 'لا يرى هذا الرقم إلا المسؤول وصاحبه.';
 
   @override
   String waTo(String name) {
@@ -8332,7 +9086,7 @@ class SAr extends S {
   }
 
   @override
-  String get waUnavailable => 'تعذر فتح WhatsApp. استخدم المشاركة.';
+  String get waUnavailable => 'تعذّر فتح WhatsApp. استخدم المشاركة.';
 
   @override
   String get waUnavailablePage => 'WhatsApp غير متوفر على هذا الهاتف.';
@@ -8347,7 +9101,7 @@ class SAr extends S {
 
   @override
   String userRestoreBody(String name, String ref) {
-    return 'يعود $name ($ref) إلى القائمة موقوفا وبدون أجهزة. أعد التفعيل وسجّل هاتفا برمز QR جديد.';
+    return 'يعود $name ($ref) إلى القائمة موقوفًا وبدون أجهزة. أعد التفعيل وسجّل هاتفًا برمز QR جديد.';
   }
 
   @override
@@ -8379,15 +9133,15 @@ class SAr extends S {
 
   @override
   String get errVideoNoSpace =>
-      'مساحة التخزين في الصندوق غير كافية. احذف فيديو قديمًا أولًا.';
+      'مساحة التخزين في MAXCOM غير كافية. احذف فيديو قديمًا أولًا.';
 
   @override
   String get errVideoUploadFailed =>
-      'فشل رفع الفيديو. تأكد أن الهاتف ما زال على واي فاي المصلى، ثم حاول مجددًا.';
+      'فشل رفع الفيديو. تأكد أن الهاتف ما زال على شبكة Wi-Fi في المصلى، ثم أعد المحاولة.';
 
   @override
   String get kindDescVideo =>
-      'مقاطع فيديو ترفعها أو تأخذها من يوتيوب وتُعرض بملء الشاشة على التلفاز.';
+      'مقاطع فيديو ترفعها أو تأخذها من YouTube وتُعرض بملء الشاشة على التلفاز.';
 
   @override
   String get videoSourceLabel => 'مصدر الفيديو';
@@ -8396,13 +9150,13 @@ class SAr extends S {
   String get videoSourceUpload => 'رفع';
 
   @override
-  String get videoSourceYoutube => 'يوتيوب';
+  String get videoSourceYoutube => 'YouTube';
 
   @override
   String get videoSourceRakaman => 'تسجيل';
 
   @override
-  String get videoAfterPrayerLabel => 'التشغيل بعد ذكر الصلاة';
+  String get videoAfterPrayerLabel => 'التشغيل بعد أذكار الصلاة';
 
   @override
   String get videoAfterPrayerNone => 'لا';
@@ -8412,7 +9166,7 @@ class SAr extends S {
 
   @override
   String get videoAfterPrayerHint =>
-      'عند الاختيار يخرج هذا الفيديو من التناوب المعتاد. يعرضه التلفاز مرة واحدة يوميا بعد شاشة أذكار تلك الصلاة، في الأيام والتواريخ المختارة.';
+      'عند الاختيار يخرج هذا الفيديو من التناوب المعتاد. يعرضه التلفاز مرة واحدة يوميًا بعد شاشة أذكار تلك الصلاة، في الأيام والتواريخ المختارة.';
 
   @override
   String get videoPick => 'اختر فيديو من الهاتف';
@@ -8430,11 +9184,11 @@ class SAr extends S {
 
   @override
   String videoUploading(int percent) {
-    return 'جارٍ الرفع إلى الصندوق... $percent%';
+    return 'جارٍ الرفع إلى MAXCOM... $percent%';
   }
 
   @override
-  String get videoUploadedOk => 'تم الرفع إلى الصندوق';
+  String get videoUploadedOk => 'تم الرفع إلى MAXCOM';
 
   @override
   String videoPickedLine(String name, String size) {
@@ -8443,11 +9197,11 @@ class SAr extends S {
 
   @override
   String get videoCloudNote =>
-      'لا يمكن رفع الفيديو إلا عبر واي فاي المصلى. صِل الهاتف بواي فاي المصلى، أو أضف فيديو يوتيوب (ممكن من أي مكان).';
+      'لا يمكن رفع الفيديو إلا عبر شبكة Wi-Fi في المصلى. صِل الهاتف بشبكة Wi-Fi في المصلى، أو أضف فيديو YouTube (ممكن من أي مكان).';
 
   @override
   String videoStorageLeft(String size) {
-    return 'مساحة تخزين الصندوق: متبقٍ $size';
+    return 'مساحة التخزين المتبقية في MAXCOM: $size';
   }
 
   @override
@@ -8459,25 +9213,25 @@ class SAr extends S {
       'لا يستطيع هذا الهاتف تصغير الفيديو. اختر فيديو MP4 (H.264) ضمن الحدود.';
 
   @override
-  String get videoYoutubeLink => 'رابط يوتيوب';
+  String get videoYoutubeLink => 'رابط YouTube';
 
   @override
   String get videoYoutubeHint => 'الصق الرابط أو معرّف الفيديو';
 
   @override
-  String get videoYoutubeBad => 'هذا ليس رابط فيديو يوتيوب.';
+  String get videoYoutubeBad => 'هذا ليس رابط فيديو YouTube.';
 
   @override
   String get videoYoutubeLive =>
-      'هذا بث مباشر. لعرض البث المباشر على التلفاز استخدم البث المباشر. وبعد انتهائه يمكن اختيار تسجيله هنا.';
+      'هذا بث مباشر. لعرضه على التلفاز استخدم قائمة «البث المباشر». وبعد انتهائه يمكن اختيار تسجيله هنا.';
 
   @override
   String get videoYoutubeNote =>
-      'قد تعرض فيديوهات القنوات الأخرى إعلانات أو يحذفها صاحبها. تحتاج إنترنت في المصلى؛ وبدونه يُتخطى الفيديو.';
+      'قد تعرض فيديوهات القنوات الأخرى إعلانات أو يحذفها صاحبها. يلزم اتصال بالإنترنت في المصلى؛ وبدونه يُتخطّى الفيديو.';
 
   @override
   String get videoRakamanNote =>
-      'مقطع من تسجيل درس المصلى على يوتيوب. حدّد متى يبدأ ويتوقف.';
+      'مقطع من تسجيل درس المصلى على YouTube. حدّد متى يبدأ ويتوقف.';
 
   @override
   String get videoClipStart => 'البداية (mm:ss)';
@@ -8502,14 +9256,14 @@ class SAr extends S {
 
   @override
   String get videoEstimateHint =>
-      'لا يخبرنا يوتيوب بمدة الفيديو. أدخل مدة تقريبية (من 1 إلى 10 دقائق)؛ تنتقل الشاشة فور انتهاء الفيديو.';
+      'لا يخبرنا YouTube بمدة الفيديو. أدخل مدة تقريبية (من 1 إلى 10 دقائق)؛ تنتقل الشاشة فور انتهاء الفيديو.';
 
   @override
   String get videoEstimateBad => 'أدخل رقمًا من 1 إلى 10.';
 
   @override
   String get videoCloudReadOnly =>
-      'لا يمكن تعديل تفاصيل الفيديو المرفوع إلا عبر واي فاي المصلى.';
+      'لا يمكن تعديل تفاصيل الفيديو المرفوع إلا عبر شبكة Wi-Fi في المصلى.';
 
   @override
   String get videoPreview => 'معاينة';
@@ -8524,7 +9278,7 @@ class SAr extends S {
   }
 
   @override
-  String get videoRowYoutube => 'يوتيوب';
+  String get videoRowYoutube => 'YouTube';
 
   @override
   String videoRowRakaman(String start, String end) {
@@ -8540,10 +9294,10 @@ class SAr extends S {
 
   @override
   String get videoFileLost =>
-      'الملف غير موجود على هذا الصندوق؛ يُتخطى على التلفاز.';
+      'الملف غير موجود في جهاز MAXCOM هذا؛ يُتخطّى على التلفاز.';
 
   @override
-  String get videoFetching => 'جارٍ جلب العنوان من يوتيوب...';
+  String get videoFetching => 'جارٍ جلب العنوان من YouTube...';
 
   @override
   String get errcNoMicDevice => 'لم يُعثر على مدخل ميكروفون في جهاز MAXCOM.';
@@ -8554,14 +9308,14 @@ class SAr extends S {
 
   @override
   String get errcMicListFailed =>
-      'تعذّرت قراءة قائمة مداخل الميكروفون. حاول مرة أخرى بعد قليل.';
+      'تعذّرت قراءة قائمة مداخل الميكروفون. أعد المحاولة بعد قليل.';
 
   @override
   String get errcMicNoTool =>
       'أداة الصوت في MAXCOM غير موجودة على هذا الجهاز، لذلك لا يمكن استخدام مدخل الميكروفون.';
 
   @override
-  String get errcPlayLiveRunning => 'بث مباشر يعمل الآن على شاشة التلفاز.';
+  String get errcPlayLiveRunning => 'يجري بث مباشر الآن على شاشة التلفاز.';
 
   @override
   String get errcPlayPrayerPhase => 'لا يمكن تشغيله أثناء وقت الصلاة.';
@@ -8591,10 +9345,10 @@ class SAr extends S {
 
   @override
   String get recKeepBody =>
-      'لدى يوتيوب نسخة كاملة من هذا البث. يمكنك الاحتفاظ بالتسجيل على هذا الجهاز أو حذفه لتوفير المساحة.';
+      'لدى YouTube نسخة كاملة من هذا البث. يمكنك الاحتفاظ بالتسجيل على هذا الجهاز أو حذفه لتوفير المساحة.';
 
   @override
-  String get recKeepKeep => 'احتفاظ';
+  String get recKeepKeep => 'الاحتفاظ به';
 
   @override
   String get recKeepDelete => 'حذف';
@@ -8608,11 +9362,11 @@ class SAr extends S {
 
   @override
   String get liveRecAskLaterNote =>
-      'عندما يؤكد يوتيوب البث كاملًا، سيُطرح عليك سؤال عن الاحتفاظ بالتسجيل على هذا الجهاز.';
+      'عندما يؤكد YouTube البث كاملًا، سيُطرح عليك سؤال عن الاحتفاظ بالتسجيل على هذا الجهاز.';
 
   @override
   String get liveRecKeptUnconfirmedNote =>
-      'لم تتأكد نسخة يوتيوب بعد، لذلك يُحتفظ بالتسجيل على هذا الجهاز.';
+      'لم تتأكد نسخة YouTube بعد، لذلك يُحتفظ بالتسجيل على هذا الجهاز.';
 
   @override
   String get liveRecSavedAsk => 'هل تم حفظ التسجيل في الملفات/التنزيلات؟';
@@ -8625,7 +9379,7 @@ class SAr extends S {
 
   @override
   String get liveRecSavedNotYetNote =>
-      'لم يُحذف شيء. يبقى التسجيل على هذا الجهاز وفي الصندوق؛ وتنتهي صلاحية النسخة في الصندوق تلقائيًا بعد 7 أيام. اضغط حفظ التسجيل مرة أخرى في أي وقت.';
+      'لم يُحذف شيء. يبقى التسجيل على هذا الجهاز وفي MAXCOM؛ وتنتهي صلاحية النسخة الموجودة في MAXCOM تلقائيًا بعد 7 أيام. اضغط «حفظ التسجيل» مرة أخرى في أي وقت.';
 
   @override
   String get liveRecSaveTooBigNote =>
@@ -8633,7 +9387,7 @@ class SAr extends S {
 
   @override
   String get liveRecJoinNeedsWifiNote =>
-      'تعذّر الوصول إلى الصندوق. اتصل بشبكة Wi-Fi الخاصة بالمصلى ثم حاول مرة أخرى. يُحتفظ بكل جزء كما هو.';
+      'تعذّر الوصول إلى MAXCOM. اتصل بشبكة Wi-Fi الخاصة بالمصلى ثم أعد المحاولة. يُحتفظ بكل جزء كما هو.';
 
   @override
   String get liveRecJoinedUntrackedNote =>
@@ -8649,25 +9403,25 @@ class SAr extends S {
 
   @override
   String get liveRecBadPieceNote =>
-      'ملف التسجيل غير صالح ولم يقبله الصندوق. يُحتفظ بكل جزء كما هو.';
+      'ملف التسجيل غير صالح ولم يقبله MAXCOM. يُحتفظ بكل جزء كما هو.';
 
   @override
   String get linkTitle => 'ربط MAXCOM Kiosk Box';
 
   @override
   String get linkEntryIntro =>
-      'اربط وحدتي MAXCOM Kiosk Box جرى إعدادهما بالفعل. تصبح إحداهما Box الرئيسي وتتبعها الأخرى.';
+      'اربط جهازَي MAXCOM Kiosk Box جرى إعدادهما بالفعل. يصبح أحدهما Box الرئيسي ويتبعه الآخر.';
 
   @override
   String get linkCheckLan =>
-      'لا يمكن ربط MAXCOM Kiosk Box إلا على شبكة الواي فاي في المصلى.';
+      'لا يمكن ربط MAXCOM Kiosk Box إلا على شبكة Wi-Fi في المصلى.';
 
   @override
-  String get linkCheckLive => 'أوقف البث المباشر أولًا، ثم حاول مرة أخرى.';
+  String get linkCheckLive => 'أوقف البث المباشر أولًا، ثم أعد المحاولة.';
 
   @override
   String get linkCheckFollower =>
-      'هذا MAXCOM Kiosk Box التابع. أجرِ الربط من Box الرئيسي.';
+      'MAXCOM Kiosk Box هذا هو Box التابع. أجرِ الربط من Box الرئيسي.';
 
   @override
   String get linkChoiceShow => 'عرض رمز على هذا التلفاز';
@@ -8683,10 +9437,10 @@ class SAr extends S {
       'امسح الرمز المعروض على تلفاز Box آخر أو Box جديد.';
 
   @override
-  String get linkPinTitle => 'أكّد برقمك السري';
+  String get linkPinTitle => 'أكّد برمز PIN';
 
   @override
-  String get linkPinLabel => 'رقمك السري';
+  String get linkPinLabel => 'رمز PIN';
 
   @override
   String linkPinBodyShow(String name) {
@@ -8695,12 +9449,12 @@ class SAr extends S {
 
   @override
   String linkPinBodyScan(String name) {
-    return 'الرقم السري مطلوب لربط MAXCOM Kiosk Box الخاص بك مع $name.';
+    return 'يلزم رمز PIN لربط MAXCOM Kiosk Box لديك بـ $name.';
   }
 
   @override
   String get linkPinBodyAgree =>
-      'الرقم السري مطلوب مرة أخرى لأنه أُدخل منذ وقت.';
+      'يلزم رمز PIN مرة أخرى لأنه أُدخل منذ مدة طويلة.';
 
   @override
   String get linkShowCode => 'إظهار الرمز';
@@ -8712,7 +9466,7 @@ class SAr extends S {
 
   @override
   String get linkWaitBody =>
-      'اطلب من مسؤول Box الآخر مسح الرمز بتطبيق MAXCOM المتصل بـ Box الخاص به.';
+      'اطلب من مسؤول Box الآخر مسح الرمز بتطبيق MAX Admin Client المتصل بـ Box الخاص به.';
 
   @override
   String linkWaitExpires(String time) {
@@ -8733,14 +9487,14 @@ class SAr extends S {
   String get linkWaitClose => 'إغلاق الرمز الآن';
 
   @override
-  String get linkCalling => 'جارٍ فحص كلا Box';
+  String get linkCalling => 'جارٍ فحص جهازَي MAXCOM Kiosk Box';
 
   @override
   String get linkCallingBody => 'لم تُرسل أي بيانات بعد.';
 
   @override
   String get linkScanHint =>
-      'وجّه الكاميرا إلى رمز الربط على تلفاز Box الآخر. يجب أن يكون هذا الهاتف وكلا Box على شبكة الواي فاي نفسها في المصلى.';
+      'وجّه الكاميرا إلى رمز الربط على تلفاز MAXCOM Kiosk Box الآخر. يجب أن يكون هذا الهاتف وكلا جهازَي Box على شبكة Wi-Fi نفسها في المصلى.';
 
   @override
   String get linkScanPasteLabel => 'الصق رمز الربط';
@@ -8765,20 +9519,21 @@ class SAr extends S {
 
   @override
   String linkStopVersion(String name, String release) {
-    return 'يعمل MAXCOM Kiosk Box $name بالإصدار $release. حدّث ذلك Box ثم حاول مرة أخرى.';
+    return 'يعمل MAXCOM Kiosk Box $name بالإصدار $release. حدّث ذلك Box ثم أعد المحاولة.';
   }
 
   @override
   String linkStopOlder(String name) {
-    return 'يعمل MAXCOM Kiosk Box $name بإصدار أقدم. حدّث ذلك Box ثم حاول مرة أخرى.';
+    return 'يعمل MAXCOM Kiosk Box $name بإصدار أقدم. حدّث ذلك Box ثم أعد المحاولة.';
   }
 
   @override
   String get linkStopOlderUnnamed =>
-      'أحد Box يعمل بإصدار أقدم. حدّث ذلك Box ثم حاول مرة أخرى.';
+      'أحد جهازَي MAXCOM Kiosk Box يعمل بإصدار أقدم. حدّث ذلك Box ثم أعد المحاولة.';
 
   @override
-  String get linkStopNothingChanged => 'لم يتغير شيء في كلا Box.';
+  String get linkStopNothingChanged =>
+      'لم يتغير شيء في كلا جهازَي MAXCOM Kiosk Box.';
 
   @override
   String linkCodeApproveTitle(String name) {
@@ -8787,7 +9542,7 @@ class SAr extends S {
 
   @override
   String linkCodeApproveFacts(int users, int content) {
-    return '$users مستخدمين، $content عناصر محتوى';
+    return 'المستخدمون: $users، عناصر المحتوى: $content';
   }
 
   @override
@@ -8835,11 +9590,11 @@ class SAr extends S {
   }
 
   @override
-  String get linkQIntroTitle => 'تم الاتصال، لم يتغير أي شيء';
+  String get linkQIntroTitle => 'تم الاتصال، ولم تتغير أي بيانات بعد';
 
   @override
   String linkQIntro(String a, String b) {
-    return '$a و$b يعرف كل منهما الآخر الآن. أجب عن الأسئلة أدناه. يرى المسؤول الآخر الإجابات نفسها ويضغط موافق، وهذا يبدأ الربط.';
+    return '$a و$b يعرف كل منهما الآخر الآن. أجب عن الأسئلة أدناه. يرى المسؤول الآخر الإجابات نفسها ويضغط «موافق» فيبدأ الربط.';
   }
 
   @override
@@ -8853,14 +9608,14 @@ class SAr extends S {
 
   @override
   String get linkQ2Hint =>
-      'يحتفظ Box الرئيسي بالبيانات ويتصل بالسحابة ويوتيوب ويرسل نسخة إلى Box التابع خلال ثوانٍ. تُدار الهواتف والآيباد عبر Box الرئيسي فقط.';
+      'يحتفظ Box الرئيسي بالبيانات ويتصل بالسحابة وYouTube ويرسل نسخة إلى Box التابع خلال ثوانٍ. تُدار الهواتف والآيباد عبر Box الرئيسي فقط.';
 
   @override
   String get linkQ3Title => 'هواتف مستخدمي Box الآخر';
 
   @override
   String linkQ3Hint(String name) {
-    return 'أشخاص $name الذين لديهم هاتف، سواء استُبدلت بياناتهم أو نُقلت إلى Box الرئيسي.';
+    return 'مستخدمو $name الذين لديهم هاتف، سواء استُبدلت بياناتهم أم نُقلت إلى Box الرئيسي.';
   }
 
   @override
@@ -8882,7 +9637,7 @@ class SAr extends S {
 
   @override
   String linkFactContentValue(int content, int posters, int videos) {
-    return '$content عناصر، $posters ملصقات، $videos فيديو';
+    return 'العناصر: $content، الملصقات: $posters، الفيديو: $videos';
   }
 
   @override
@@ -8904,7 +9659,7 @@ class SAr extends S {
   String get linkFactStorage => 'المساحة الفارغة';
 
   @override
-  String get linkFactYoutube => 'يوتيوب';
+  String get linkFactYoutube => 'YouTube';
 
   @override
   String get linkFactCloud => 'سحابة MAXCOM';
@@ -8943,7 +9698,7 @@ class SAr extends S {
 
   @override
   String linkFixedFollowers(String name) {
-    return 'لدى $name Box تابع بالفعل، لذلك يبقى MAXCOM Kiosk Box الرئيسي وتبقى بياناته.';
+    return 'لدى $name جهاز MAXCOM Kiosk Box تابع بالفعل، لذلك يبقى هو Box الرئيسي وتبقى بياناته.';
   }
 
   @override
@@ -8970,7 +9725,7 @@ class SAr extends S {
     int finance,
     String kept,
   ) {
-    return 'ستُستبدل بيانات $name: $content عناصر، $posters ملصقات، $videos فيديو، $finance سجلات مالية. وتبقى بيانات $kept.';
+    return 'ستُستبدل بيانات $name: العناصر $content، والملصقات $posters، والفيديو $videos، والسجلات المالية $finance. وتبقى بيانات $kept.';
   }
 
   @override
@@ -8980,7 +9735,7 @@ class SAr extends S {
 
   @override
   String linkBackupLine(String time) {
-    return 'يُؤخذ نسخ احتياطي لكلا MAXCOM Kiosk Box أولًا: $time. يمكن فك الربط في أي وقت، ويمكن لكل Box العودة إلى هذه النسخة.';
+    return 'تُؤخذ نسخة احتياطية من كلا جهازَي MAXCOM Kiosk Box أولًا: $time. يمكن فك الربط في أي وقت، ويمكن لكل Box العودة إلى هذه النسخة.';
   }
 
   @override
@@ -8990,7 +9745,16 @@ class SAr extends S {
 
   @override
   String linkFinanceCount(int n, String name) {
-    return 'تبقى $n سجلات مالية لـ $name في النسخة الاحتياطية.';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'يبقى $n سجل مالي لـ $name في النسخة الاحتياطية.',
+      many: 'يبقى $n سجلًا ماليًا لـ $name في النسخة الاحتياطية.',
+      few: 'تبقى $n سجلات مالية لـ $name في النسخة الاحتياطية.',
+      two: 'يبقى سجلان ماليان لـ $name في النسخة الاحتياطية.',
+      one: 'يبقى سجل مالي واحد لـ $name في النسخة الاحتياطية.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -9001,17 +9765,17 @@ class SAr extends S {
 
   @override
   String linkMorePeople(int a, String nameA, int b, String nameB) {
-    return 'يُدمج مستخدمو كلا Box: $a في $nameA و$b في $nameB.';
+    return 'يُدمج مستخدمو كلا جهازَي MAXCOM Kiosk Box: $a في $nameA و$b في $nameB.';
   }
 
   @override
   String linkMoreYoutubeKept(String name) {
-    return 'يوتيوب: يبقى تسجيل الدخول في $name.';
+    return 'YouTube: يبقى تسجيل الدخول في $name.';
   }
 
   @override
   String get linkMoreYoutubeAgain =>
-      'يوتيوب: تحتاج إلى تسجيل الدخول مرة أخرى بعد الربط.';
+      'YouTube: تحتاج إلى تسجيل الدخول مرة أخرى بعد الربط.';
 
   @override
   String get linkMoreCloud => 'السحابة: يحدّث Box الرئيسي النسخة السحابية.';
@@ -9026,7 +9790,7 @@ class SAr extends S {
 
   @override
   String linkAgreeButton(String kept, String master) {
-    return 'موافق: إبقاء بيانات $kept ويصبح $master Box الرئيسي';
+    return 'موافق: تبقى بيانات $kept ويصبح $master Box الرئيسي';
   }
 
   @override
@@ -9070,7 +9834,7 @@ class SAr extends S {
 
   @override
   String get linkProgressNote =>
-      'لا تُطفئ أيًّا من Box. تُرفض التعديلات حتى يكتمل الربط.';
+      'لا تُطفئ أيًّا من جهازَي MAXCOM Kiosk Box. تُرفض التعديلات حتى يكتمل الربط.';
 
   @override
   String get linkStepBackup => 'نسخ البيانات احتياطيًا';
@@ -9092,7 +9856,7 @@ class SAr extends S {
 
   @override
   String get linkDoneBody =>
-      'كلا MAXCOM Kiosk Box مرتبطان الآن. تُدار الإعدادات والمحتوى من Box الرئيسي.';
+      'جهازا MAXCOM Kiosk Box مرتبطان الآن. تُدار الإعدادات والمحتوى من Box الرئيسي.';
 
   @override
   String linkDoneMaster(String master, String other) {
@@ -9101,11 +9865,11 @@ class SAr extends S {
 
   @override
   String get linkDoneBackup =>
-      'حُفظت النسختان الاحتياطيتان لكلا Box. يمكن فك الربط في أي وقت.';
+      'حُفظت النسختان الاحتياطيتان لكلا جهازَي MAXCOM Kiosk Box. يمكن فك الربط في أي وقت.';
 
   @override
   String get linkDoneNext =>
-      'مستخدمو Box التابع: انضموا إلى Box الرئيسي برمز الانضمام ثم عيّنوا رقمًا سريًا جديدًا.';
+      'مستخدمو MAXCOM Kiosk Box التابع: انضموا إلى Box الرئيسي برمز الانضمام ثم عيّنوا رمز PIN جديدًا.';
 
   @override
   String get linkDoneList => 'عرض شاشات التلفاز وMAXCOM Kiosk Box';
@@ -9126,13 +9890,13 @@ class SAr extends S {
       'يُدار مصلاك الآن من MAXCOM Kiosk Box الرئيسي.';
 
   @override
-  String get linkCodePinRequired => 'أدخل رقمك السري للمتابعة.';
+  String get linkCodePinRequired => 'أدخل رمز PIN للمتابعة.';
 
   @override
-  String get linkCodeWrongPin => 'الرقم السري غير صحيح. حاول مرة أخرى.';
+  String get linkCodeWrongPin => 'رمز PIN غير صحيح. أعد المحاولة.';
 
   @override
-  String get linkCodeLocked => 'الرقم السري مقفل مؤقتًا. حاول لاحقًا.';
+  String get linkCodeLocked => 'رمز PIN مقفل مؤقتًا. أعد المحاولة بعد قليل.';
 
   @override
   String get linkCodeWrongStep => 'تغيرت هذه الخطوة. تم تحديث الشاشة.';
@@ -9150,7 +9914,7 @@ class SAr extends S {
 
   @override
   String get linkCodeLinkLocked =>
-      'محاولات ربط فاشلة كثيرة. حاول مرة أخرى بعد ساعة.';
+      'محاولات ربط فاشلة كثيرة جدًا. أعد المحاولة بعد ساعة.';
 
   @override
   String get linkCodeBadQr => 'هذا ليس رمز ربط صالحًا لـ MAXCOM Kiosk Box.';
@@ -9167,11 +9931,11 @@ class SAr extends S {
 
   @override
   String get linkCodePeerUnreachable =>
-      'تعذّر الوصول إلى MAXCOM Kiosk Box الآخر. تأكد أن كلا Box على شبكة الواي فاي نفسها في المصلى.';
+      'تعذّر الوصول إلى MAXCOM Kiosk Box الآخر. تأكد أن كلا جهازَي Box على شبكة Wi-Fi نفسها في المصلى.';
 
   @override
   String get linkCodePeerRefused =>
-      'لم يقبل Box الآخر الطلب. راجع وحاول مرة أخرى.';
+      'لم يقبل Box الآخر الطلب. راجع وأعد المحاولة.';
 
   @override
   String get linkCodeBadHello =>
@@ -9179,18 +9943,19 @@ class SAr extends S {
 
   @override
   String get linkCodeVersion =>
-      'يجب أن يعمل كلا MAXCOM Kiosk Box بالإصدار نفسه. حدّث Box الأقدم ثم حاول مرة أخرى.';
+      'يجب أن يعمل كلا جهازَي MAXCOM Kiosk Box بالإصدار نفسه. حدّث Box الأقدم ثم أعد المحاولة.';
 
   @override
   String get linkCodeBothHaveFollowers =>
-      'لدى كلا MAXCOM Kiosk Box أجهزة تابعة بالفعل. لا يمكن ربط Box الرئيسي إلا بـ Box ليس لديه أجهزة تابعة.';
+      'لدى كلا جهازَي MAXCOM Kiosk Box جهاز Box تابع بالفعل. لا يمكن ربط Box الرئيسي إلا بجهاز Box ليس له تابع.';
 
   @override
   String get linkCodeBothNew =>
-      'لم يُعدّ أي من MAXCOM Kiosk Box. جهّز Box واحدًا أولًا.';
+      'لم يُعَدّ أيٌّ من جهازَي MAXCOM Kiosk Box بعد. جهّز أحدهما أولًا.';
 
   @override
-  String get linkCodeFixedAnswer => 'لا يمكن تغيير هذه الإجابة لهذين Box.';
+  String get linkCodeFixedAnswer =>
+      'لا يمكن تغيير هذه الإجابة لجهازَي MAXCOM Kiosk Box هذين.';
 
   @override
   String get linkCodeKeepNewBox =>
@@ -9210,14 +9975,14 @@ class SAr extends S {
   String get linkCodeNotFound => 'لم يُعثر على ذلك MAXCOM Kiosk Box.';
 
   @override
-  String get linkCodeBadMessage => 'الإجابة غير صالحة. حاول مرة أخرى.';
+  String get linkCodeBadMessage => 'الإجابة غير صالحة. أعد المحاولة.';
 
   @override
-  String get linkCodeUnknown => 'تعذّر متابعة الربط. حاول مرة أخرى.';
+  String get linkCodeUnknown => 'تعذّر متابعة الربط. أعد المحاولة.';
 
   @override
   String get linkOutcomeFailed =>
-      'تعذّر إتمام الربط. افحص كلا Box ثم حاول مرة أخرى.';
+      'تعذّر إتمام الربط. افحص حالة كلا جهازَي MAXCOM Kiosk Box ثم أعد المحاولة.';
 
   @override
   String get linkOutcomeCancelled => 'ألغيت الربط. لم يتغير شيء.';
@@ -9251,7 +10016,7 @@ class SAr extends S {
 
   @override
   String tvsCount(int a, int b) {
-    return '$a من $b شاشات متصلة';
+    return 'الشاشات المتصلة: $a من $b';
   }
 
   @override
@@ -9292,7 +10057,7 @@ class SAr extends S {
 
   @override
   String get tvsRemoveStaleBody =>
-      'الإزالة: يُفرَّغ هذا MAXCOM Kiosk Box بما في ذلك نسخته الاحتياطية. إذا أُعيد تشغيل هذا Box وكان لا يزال يتبع، فإنه يُفرِّغ نفسه.';
+      'الإزالة: يُفرَّغ هذا MAXCOM Kiosk Box بما في ذلك نسخته الاحتياطية. إذا أُعيد تشغيل هذا Box وهو لا يزال تابعًا، فإنه يُفرِّغ نفسه.';
 
   @override
   String tvsLinkedOn(String date) {
@@ -9468,7 +10233,7 @@ class SAr extends S {
   String get tvEdSaved => 'حُفظت إعدادات الشاشة.';
 
   @override
-  String get tvKindKuliah => 'المحاضرات';
+  String get tvKindKuliah => 'الدروس';
 
   @override
   String get tvKindPengumuman => 'الإعلانات';
@@ -9633,7 +10398,7 @@ class SAr extends S {
 
   @override
   String get linkPeopleSameHint =>
-      'هم في كلا Box ويُذكرون مرة واحدة فقط. تبقى أدوارهم في Box المحتفظ به.';
+      'هم موجودون في كلا جهازَي Box ويُذكرون مرة واحدة فقط. تبقى أدوارهم في Box المحتفظ به سارية.';
 
   @override
   String get linkPeopleRolesTitle => 'أدوار مختلفة';
@@ -9670,7 +10435,7 @@ class SAr extends S {
 
   @override
   String linkPeopleNameAsk(String name, String box, String keptName) {
-    return 'لـ $name في $box الاسم نفسه الذي لـ $keptName، لكن رقم الهاتف لا يطابق.';
+    return '$name في $box يحمل الاسم نفسه الذي يحمله $keptName، لكن رقم هاتفه غير مطابق.';
   }
 
   @override
@@ -9690,7 +10455,9 @@ class SAr extends S {
     String _temp0 = intl.Intl.pluralLogic(
       n,
       locale: localeName,
-      other: 'سيُطلب من $n هاتفًا الاتصال بـ Box الرئيسي',
+      other: 'سيُطلب من $n هاتف الاتصال بـ Box الرئيسي',
+      many: 'سيُطلب من $n هاتفًا الاتصال بـ Box الرئيسي',
+      few: 'سيُطلب من $n هواتف الاتصال بـ Box الرئيسي',
       two: 'سيُطلب من هاتفين الاتصال بـ Box الرئيسي',
       one: 'سيُطلب من هاتف واحد الاتصال بـ Box الرئيسي',
       zero: 'لن يُطلب من أي هاتف الاتصال بـ Box الرئيسي',
@@ -9754,7 +10521,7 @@ class SAr extends S {
       'افتح التطبيق على شبكة Wi-Fi المصلى مرة واحدة للاتصال بـ Box الرئيسي';
 
   @override
-  String get moveTooMany => 'محاولات كثيرة. حاول مرة أخرى بعد قليل.';
+  String get moveTooMany => 'محاولات كثيرة جدًا. أعد المحاولة بعد قليل.';
 
   @override
   String get moveWrongBox =>
@@ -9762,10 +10529,10 @@ class SAr extends S {
 
   @override
   String get moveBadPointer =>
-      'تعذّرت قراءة ردّ Box القديم. حاول مرة أخرى أو اطلب رمز انضمام من المسؤول.';
+      'تعذّرت قراءة ردّ Box القديم. أعد المحاولة أو اطلب رمز انضمام من المسؤول.';
 
   @override
-  String get moveRetry => 'حاول مرة أخرى';
+  String get moveRetry => 'إعادة المحاولة';
 
   @override
   String get moveJoinScan => 'مسح رمز الانضمام';
@@ -9775,17 +10542,17 @@ class SAr extends S {
 
   @override
   String get moveJoinHint =>
-      'ينشئ مسؤول الصندوق الرئيسي رمز الانضمام في المستخدمون والأجهزة. امسح رمز QR هذا أو الصق نصه.';
+      'ينشئ مسؤول Box الرئيسي رمز الانضمام في «المستخدمون والأجهزة». امسح رمز QR هذا أو الصق نصه.';
 
   @override
   String get moveJoinCodeLabel => 'رمز الانضمام';
 
   @override
-  String get moveBannerTitle => 'الاتصال بالصندوق الرئيسي';
+  String get moveBannerTitle => 'الاتصال بـ Box الرئيسي';
 
   @override
   String get moveBannerBody =>
-      'يُدار مصلّاك الآن من الصندوق الرئيسي. اتصل لمواصلة استخدام التطبيق.';
+      'يُدار مصلّاك الآن من Box الرئيسي. اتصل لمواصلة استخدام التطبيق.';
 
   @override
   String get openByNameTitle => 'افتح عبر اسم MAXCOM';
@@ -9809,7 +10576,7 @@ class SAr extends S {
   }
 
   @override
-  String get liveDestUnconfirmed => 'لم يتم التأكد من MAXCOM بعد';
+  String get liveDestUnconfirmed => 'لم يُؤكَّد مع MAXCOM بعد';
 
   @override
   String get liveDestSaving => 'جارٍ حفظ الاختيار';
@@ -9835,10 +10602,10 @@ class SAr extends S {
       'أُوقف البث بسبب انقطاع الكاميرا الخارجية';
 
   @override
-  String get liveStoppedByBox => 'أُوقف البث من قِبل MAXCOM';
+  String get liveStoppedByBox => 'أوقف MAXCOM البث';
 
   @override
-  String get liveStoppedByAdmin => 'أُوقف البث من قِبل المسؤول';
+  String get liveStoppedByAdmin => 'أوقف أحد المسؤولين البث';
 
   @override
   String get liveVideoPathLabel => 'يُؤخذ الفيديو بواسطة';
@@ -9918,6 +10685,96 @@ class SAr extends S {
   String get liveCamCtlProfileTitle => 'إعدادات الكاميرا';
 
   @override
+  String get liveCamCtlAllowNa => 'غير متاح لهذه الكاميرا.';
+
+  @override
+  String get liveCamCtlScanning => 'جارٍ فحص الكاميرا...';
+
+  @override
+  String get liveCamCtlScanningNote =>
+      'يسأل MAXCOM الكاميرا عمّا يمكن التحكم به، ولا يستغرق ذلك عادةً سوى ثوانٍ.';
+
+  @override
+  String get liveCamCtlSupported => 'يمكن التحكم بهذه الكاميرا من MAXCOM';
+
+  @override
+  String liveCamCtlModel(String model) {
+    return 'الطراز $model';
+  }
+
+  @override
+  String get liveCamCtlVia => 'عبر';
+
+  @override
+  String get liveCamCtlCheckAgain => 'إعادة الفحص';
+
+  @override
+  String get liveCamCtlCheckNotDuringLive =>
+      'لا يمكن فحص الكاميرا أثناء البث المباشر.';
+
+  @override
+  String get liveCamCtlStdNote =>
+      'يجري التحكم بهذه الكاميرا عبر معيار عام، لذا لا يتاح سوى الموضع والعودة إلى الوضع الأصلي.';
+
+  @override
+  String get liveCamCtlNoneTitle => 'لا يمكن التحكم بهذه الكاميرا من MAXCOM.';
+
+  @override
+  String get liveCamCtlNoneNote =>
+      'تبقى الصورة والصوت كالمعتاد. إن غُيّرت إعدادات الكاميرا للتو، فأعد الفحص.';
+
+  @override
+  String get liveCamCtlBackHome => 'العودة إلى الوضع الأصلي';
+
+  @override
+  String get liveCamCtlPowerTitle => 'تشغيل الكاميرا';
+
+  @override
+  String get liveCamCtlPowerOn => 'تعمل';
+
+  @override
+  String get liveCamCtlPowerStandby => 'في وضع الاستعداد';
+
+  @override
+  String get liveCamCtlToStandby => 'وضع الاستعداد';
+
+  @override
+  String get liveCamCtlTurnOn => 'تشغيل';
+
+  @override
+  String get liveCamCtlPowerNote =>
+      'وضع الاستعداد ليس إطفاءً كاملًا، فالكاميرا تبقى متصلة بالشبكة لتتمكن من تشغيلها من هنا.';
+
+  @override
+  String get liveCamCtlStandbyNotDuringLive =>
+      'لا يمكن إدخال الكاميرا في وضع الاستعداد أثناء البث المباشر.';
+
+  @override
+  String get liveCamCtlWakeOnLive => 'تشغيل الكاميرا قبل بدء البث';
+
+  @override
+  String get liveCamCtlWakeOnLiveNote =>
+      'إن كانت الكاميرا في وضع الاستعداد، يشغّلها MAXCOM أولًا.';
+
+  @override
+  String get liveCamCtlStandbyTitle => 'الكاميرا في وضع الاستعداد';
+
+  @override
+  String get liveCamCtlStandbyNote =>
+      'شغّل الكاميرا أولًا، وبعدها تعمل عناصر التحكم الأخرى.';
+
+  @override
+  String get liveCamCtlTurnOnCamera => 'تشغيل الكاميرا';
+
+  @override
+  String get liveCamCtlWaking =>
+      'الكاميرا قيد التشغيل. ستُفحص حالتها بعد قليل.';
+
+  @override
+  String get liveCamCtlResting =>
+      'الكاميرا تدخل وضع الاستعداد. ستُفحص حالتها بعد قليل.';
+
+  @override
   String get liveCameraHeavyWarn =>
       'بث الكاميرا أكبر مما يناسب YouTube. اخفضه في الكاميرا إلى 720p، من 3 إلى 4 Mbps.';
 
@@ -9931,12 +10788,12 @@ class SAr extends S {
 
   @override
   String liveCameraInUseBy(String device, String since) {
-    return 'الكاميرا مستخدمة حاليًا من قِبل $device منذ $since.';
+    return 'يستخدم $device الكاميرا منذ $since.';
   }
 
   @override
   String liveCameraInUseByBox(String since) {
-    return 'الكاميرا مستخدمة حاليًا من قِبل MAXCOM Kiosk Box منذ $since.';
+    return 'يستخدم MAXCOM Kiosk Box الكاميرا منذ $since.';
   }
 
   @override
@@ -9945,7 +10802,22 @@ class SAr extends S {
 
   @override
   String get errcCameraInUse =>
-      'الكاميرا مستخدمة من قِبل جهاز آخر. تُشارَك الصورة عبر MAXCOM.';
+      'يستخدم جهاز آخر الكاميرا. تُشارَك الصورة عبر MAXCOM.';
+
+  @override
+  String get errcSourceInUse =>
+      'مصدر الفيديو هذا مستخدم الآن في البث المباشر. غيّره بعد انتهاء البث.';
+
+  @override
+  String get errcSourceNotFound =>
+      'مصدر الفيديو هذا لم يعد موجودًا. اختر مصدرًا آخر.';
+
+  @override
+  String get errcSourceError => 'تعذّرت معالجة مصدر الفيديو. أعد المحاولة.';
+
+  @override
+  String get errcBoxOld =>
+      'يجب تحديث MAXCOM في المصلى قبل ضبط مصادر الفيديو من خارج المصلى.';
 
   @override
   String get liveWarnWeakPhoneWifi =>
@@ -9961,11 +10833,11 @@ class SAr extends S {
 
   @override
   String get errcBoxClockWrong =>
-      'ساعة MAXCOM غير صحيحة. صحّح الساعة وحاول مرة أخرى.';
+      'ساعة MAXCOM غير صحيحة. صحّح الساعة وأعد المحاولة.';
 
   @override
   String get errcYoutubeBusyOtherBox =>
-      'YouTube مستخدم حاليًا من قِبل MAXCOM Kiosk Box آخر.';
+      'يستخدم MAXCOM Kiosk Box آخر YouTube حاليًا.';
 
   @override
   String get errcTooManyViewers =>
@@ -9973,13 +10845,22 @@ class SAr extends S {
 
   @override
   String get errcYoutubeBroadcastOpen =>
-      'لم يُغلق بث YouTube بعد. حاول مرة أخرى بعد بضع دقائق.';
+      'لم يُغلق بث YouTube بعد. أعد المحاولة بعد بضع دقائق.';
 
   @override
   String get errcAlreadyUploading => 'تسجيل هذا البث يُرفع حاليًا من جهاز آخر.';
 
   @override
   String get liveNotifStop => 'إيقاف البث';
+
+  @override
+  String get liveNotifTitle => 'MAXCOM يبث الآن';
+
+  @override
+  String get uploadNotifTitle => 'MAXCOM يرفع التسجيل';
+
+  @override
+  String get uploadNotifChannel => 'رفع التسجيلات';
 
   @override
   String get syncBoxFailed => 'تعذّرت المزامنة مع MAXCOM';
@@ -10020,6 +10901,8 @@ class SAr extends S {
       locale: localeName,
       other:
           'انقطع البث الأخير لمدة $minutes دقيقة. هل تريد استبداله بالتسجيل الكامل؟',
+      few:
+          'انقطع البث الأخير لمدة $minutes دقائق. هل تريد استبداله بالتسجيل الكامل؟',
       two: 'انقطع البث الأخير لمدة دقيقتين. هل تريد استبداله بالتسجيل الكامل؟',
       one: 'انقطع البث الأخير لمدة دقيقة واحدة. هل تريد استبداله بالتسجيل الكامل؟',
     );
@@ -10034,7 +10917,7 @@ class SAr extends S {
 
   @override
   String get liveYoutubeSignOutOtherBoxes =>
-      'يجب إعادة ربط وحدات MAXCOM Kiosk Box الأخرى التي تستخدم حساب YouTube هذا.';
+      'يجب إعادة ربط أجهزة MAXCOM Kiosk Box الأخرى التي تستخدم حساب YouTube هذا.';
 
   @override
   String get errcYoutubeClientRefused =>
@@ -10075,7 +10958,7 @@ class SAr extends S {
 
   @override
   String unlinkPhoneNote(String name) {
-    return 'بعد ذلك يغادر هذا الهاتف Box الرئيسي وينضم إلى $name. ستعيّن هناك رقمًا سريًا جديدًا.';
+    return 'بعد ذلك يغادر هذا الهاتف Box الرئيسي وينضم إلى $name. ستعيّن هناك رمز PIN جديدًا.';
   }
 
   @override
@@ -10115,7 +10998,16 @@ class SAr extends S {
 
   @override
   String unlinkNumChanges(int n, String date) {
-    return '$n تغييرًا منذ $date لن تكون على هذا Box بعد ذلك.';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n تغيير منذ $date لن تكون على هذا Box بعد ذلك.',
+      many: '$n تغييرًا منذ $date لن تكون على هذا Box بعد ذلك.',
+      few: '$n تغييرات منذ $date لن تكون على هذا Box بعد ذلك.',
+      two: 'تغييران منذ $date لن يكونا على هذا Box بعد ذلك.',
+      one: 'تغيير واحد منذ $date لن يكون على هذا Box بعد ذلك.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -10131,17 +11023,44 @@ class SAr extends S {
 
   @override
   String unlinkNumPeopleBack(int n, String names) {
-    return '$n أشخاص حُذفوا بعد ذلك سيعودون: $names.';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n شخص حُذفوا بعد ذلك سيعودون: $names.',
+      many: '$n شخصًا حُذفوا بعد ذلك سيعودون: $names.',
+      few: '$n أشخاص حُذفوا بعد ذلك سيعودون: $names.',
+      two: 'شخصان حُذفا بعد ذلك سيعودان: $names.',
+      one: 'شخص واحد حُذف بعد ذلك سيعود: $names.',
+    );
+    return '$_temp0';
   }
 
   @override
   String unlinkNumPeopleAbsent(int n, String names) {
-    return '$n أشخاص أُضيفوا بعد ذلك لن يكونوا موجودين: $names.';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n شخص أُضيفوا بعد ذلك لن يكونوا موجودين: $names.',
+      many: '$n شخصًا أُضيفوا بعد ذلك لن يكونوا موجودين: $names.',
+      few: '$n أشخاص أُضيفوا بعد ذلك لن يكونوا موجودين: $names.',
+      two: 'شخصان أُضيفا بعد ذلك لن يكونا موجودين: $names.',
+      one: 'شخص واحد أُضيف بعد ذلك لن يكون موجودًا: $names.',
+    );
+    return '$_temp0';
   }
 
   @override
   String unlinkNumFinance(int n) {
-    return 'تبقى $n قيود مالية في Box الرئيسي. يبدأ هذا Box بدفتر فارغ.';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'يبقى $n قيد مالي في Box الرئيسي. يبدأ هذا Box بدفتر فارغ.',
+      many: 'يبقى $n قيدًا ماليًا في Box الرئيسي. يبدأ هذا Box بدفتر فارغ.',
+      few: 'تبقى $n قيود مالية في Box الرئيسي. يبدأ هذا Box بدفتر فارغ.',
+      two: 'يبقى قيدان ماليان في Box الرئيسي. يبدأ هذا Box بدفتر فارغ.',
+      one: 'يبقى قيد مالي واحد في Box الرئيسي. يبدأ هذا Box بدفتر فارغ.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -10149,7 +11068,16 @@ class SAr extends S {
 
   @override
   String unlinkNumVideos(int n) {
-    return '$n مقاطع فيديو لا تتسع ولن تُنسخ:';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n مقطع فيديو لا تتسع ولن تُنسخ:',
+      many: '$n مقطع فيديو لا تتسع ولن تُنسخ:',
+      few: '$n مقاطع فيديو لا تتسع ولن تُنسخ:',
+      two: 'مقطعا فيديو لا يتسعان ولن يُنسخا:',
+      one: 'مقطع فيديو واحد لا يتسع ولن يُنسخ:',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -10159,7 +11087,16 @@ class SAr extends S {
 
   @override
   String unlinkRemovePeople(String name, int n) {
-    return 'حذف المستخدمين الذين جاؤوا من $name ($n أشخاص)';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'حذف المستخدمين الذين جاؤوا من $name ($n شخص)',
+      many: 'حذف المستخدمين الذين جاؤوا من $name ($n شخصًا)',
+      few: 'حذف المستخدمين الذين جاؤوا من $name ($n أشخاص)',
+      two: 'حذف المستخدمين الذين جاؤوا من $name (شخصان)',
+      one: 'حذف المستخدمين الذين جاؤوا من $name (شخص واحد)',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -10192,7 +11129,7 @@ class SAr extends S {
       'يترك هذا الاختيار تغييرات خلفه. تُحفظ البيانات المتروكة 7 أيام ثم تُحذف.';
 
   @override
-  String get unlinkAgreePinBody => 'أدخل رقمك السري للموافقة.';
+  String get unlinkAgreePinBody => 'أدخل رمز PIN للموافقة.';
 
   @override
   String get unlinkWord => 'فصل';
@@ -10220,7 +11157,7 @@ class SAr extends S {
   String get unlinkStartButton => 'ابدأ';
 
   @override
-  String get unlinkStartPinBody => 'أدخل رقمك السري للبدء.';
+  String get unlinkStartPinBody => 'أدخل رمز PIN للبدء.';
 
   @override
   String get unlinkWaitingTitle => 'بانتظار المسؤول الآخر';
@@ -10237,11 +11174,11 @@ class SAr extends S {
   String get unlinkProgressTitle => 'جارٍ فصل الربط';
 
   @override
-  String get unlinkProgressStarting => 'العمل يبدأ';
+  String get unlinkProgressStarting => 'جارٍ بدء العمل';
 
   @override
   String get unlinkProgressNote =>
-      'لا تُطفئ أيًّا من MAXCOM Kiosk Box حتى ينتهي العمل.';
+      'لا تُطفئ أيًّا من جهازَي MAXCOM Kiosk Box حتى ينتهي العمل.';
 
   @override
   String get unlinkStepCopy => 'نسخ البيانات إلى Box التابع';
@@ -10265,7 +11202,7 @@ class SAr extends S {
 
   @override
   String unlinkJoinBody(String name) {
-    return 'هذا الهاتف يتبع الآن $name. عيّن رقمًا سريًا جديدًا للانضمام إليه. يكتمل فصل الربط بعد ذلك.';
+    return 'هذا الهاتف يتبع الآن $name. عيّن رمز PIN جديدًا للانضمام إليه. يكتمل فصل الربط بعد ذلك.';
   }
 
   @override
@@ -10275,7 +11212,7 @@ class SAr extends S {
 
   @override
   String get unlinkJoinWaitBody =>
-      'يكتمل فصل الربط بعد أن ينضم المسؤول إلى ذلك Box بهاتفه ويعيّن رقمًا سريًا. يواصل ذلك Box العمل بمفرده في هذه الأثناء.';
+      'يكتمل فصل الربط بعد أن ينضم المسؤول إلى ذلك Box بهاتفه ويعيّن رمز PIN. يواصل ذلك Box العمل بمفرده في هذه الأثناء.';
 
   @override
   String get unlinkDoneTitle => 'فُصل الربط';
@@ -10343,7 +11280,8 @@ class SAr extends S {
       'لا يمكنك الإجابة عن هذا Box. يجيب مسؤول آخر.';
 
   @override
-  String get unlinkCodeSamePhone => 'لا يمكن لهاتف واحد أن يجيب عن كلا Box.';
+  String get unlinkCodeSamePhone =>
+      'لا يمكن لهاتف واحد أن يجيب عن كلا جهازَي Box.';
 
   @override
   String get unlinkCodeOptionUnavailable => 'هذا الاختيار غير متاح لهذا Box.';
@@ -10367,7 +11305,7 @@ class SAr extends S {
 
   @override
   String get unlinkCodeHasBackup =>
-      'لدى هذا Box نسخة احتياطية. استخدم العودة إلى البيانات قبل الربط.';
+      'لدى هذا Box نسخة احتياطية. استخدم «العودة إلى البيانات قبل الربط».';
 
   @override
   String unlinkKeptMasterNamed(String master, String follower) {
@@ -10388,7 +11326,7 @@ class SAr extends S {
 
   @override
   String unlinkJoinStayNote(String master, String follower) {
-    return 'إذا بقيت هنا، يُسجَّل خروج هذا الهاتف من $master بعد انضمام $follower. اختر اتصل الآن لمواصلة إدارة $follower بهذا الهاتف.';
+    return 'إذا بقيت هنا، يُسجَّل خروج هذا الهاتف من $master بعد انضمام $follower. اختر «اتصل الآن» لمواصلة إدارة $follower بهذا الهاتف.';
   }
 
   @override
@@ -10396,14 +11334,14 @@ class SAr extends S {
 
   @override
   String get errcSurauAsleep =>
-      'يجري تحديث نسخة هذا المصلى في السحابة من MAXCOM Kiosk Box. حاول مرة أخرى بعد قليل.';
+      'يجري تحديث نسخة هذا المصلى في السحابة من MAXCOM Kiosk Box. أعد المحاولة بعد قليل.';
 
   @override
   String get liveYoutubeLaterButton => 'البث على YouTube';
 
   @override
   String get liveYoutubeLaterHint =>
-      'هذا البث يذهب إلى شاشة المصلى فقط. يمكنك إضافة YouTube الآن.';
+      'هذا البث يذهب إلى تلفاز المصلى فقط. يمكنك إضافة YouTube الآن.';
 
   @override
   String get liveYoutubeLaterStarting => 'جارٍ تشغيل YouTube';
@@ -10414,11 +11352,11 @@ class SAr extends S {
 
   @override
   String get liveYoutubeLaterNotOwner =>
-      'فقط الجهاز الذي بدأ هذا البث أو المسؤول يمكنه إضافة YouTube إليه.';
+      'لا يستطيع إضافة YouTube إلى هذا البث إلا الجهاز الذي بدأه أو المسؤول.';
 
   @override
   String get liveYoutubeLaterBusy =>
-      'جارٍ تشغيل YouTube بالفعل. حاول مرة أخرى بعد قليل.';
+      'جارٍ تشغيل YouTube بالفعل. أعد المحاولة بعد قليل.';
 
   @override
   String get liveRecNoSpaceNote =>
@@ -10462,11 +11400,11 @@ class SAr extends S {
 
   @override
   String get liveYoutubeLaterBadRequest =>
-      'العنوان أو الظهور غير صالح. تحقق وحاول مرة أخرى.';
+      'العنوان أو الظهور غير صالح. تحقق وأعد المحاولة.';
 
   @override
   String get liveYoutubeLaterYoutubeOff =>
-      'تم إيقاف YouTube في إعدادات هذا الـ MAXCOM.';
+      'YouTube معطّل في إعدادات MAXCOM هذا.';
 
   @override
   String get liveYoutubeLaterToolsMissing =>
@@ -10474,7 +11412,7 @@ class SAr extends S {
 
   @override
   String get liveYoutubeLaterNoInternet =>
-      'لا يوجد اتصال بالإنترنت على MAXCOM. حاول مرة أخرى بعد قليل.';
+      'لا يوجد اتصال بالإنترنت على MAXCOM. أعد المحاولة بعد قليل.';
 
   @override
   String get liveYoutubeLaterPrivacyNotAllowed =>
@@ -10482,7 +11420,7 @@ class SAr extends S {
 
   @override
   String unlinkJoinWebBody(String name) {
-    return 'أنت تستخدم متصفح الويب. افتح تطبيق الويب الخاص بـ $name للانضمام إليه. هناك تختار اسم الجهاز ورقمًا سريًا جديدًا.';
+    return 'أنت تستخدم متصفح الويب. افتح تطبيق الويب لـ $name للانضمام إليه. هناك تختار اسم الجهاز ورمز PIN جديدًا.';
   }
 
   @override
@@ -10496,11 +11434,11 @@ class SAr extends S {
 
   @override
   String get unlinkJoinWebFailed =>
-      'تعذر على المتصفح فتح ذلك التطبيق. حاول مرة أخرى.';
+      'تعذّر على المتصفح فتح ذلك التطبيق. أعد المحاولة.';
 
   @override
   String unlinkJoinUnreachable(String name) {
-    return 'لا يستطيع هذا الهاتف الوصول إلى $name. تحقق من اتصال الشبكة وحاول مرة أخرى.';
+    return 'لا يستطيع هذا الهاتف الوصول إلى $name. تحقق من اتصال الشبكة وأعد المحاولة.';
   }
 
   @override
@@ -10527,7 +11465,7 @@ class SAr extends S {
 
   @override
   String get liveCtlCloseAppWhy =>
-      'قارئان للكاميرا يخفضان الصورة إلى 4 إلى 6 إطارات في الثانية.';
+      'إذا قرأ تطبيقان الكاميرا معًا، تنخفض الصورة إلى 4 إلى 6 إطارات في الثانية.';
 
   @override
   String get liveCtlLevels => 'مستويات الصوت';
@@ -10543,13 +11481,13 @@ class SAr extends S {
   }
 
   @override
-  String get liveCtlTvsSub => 'شاشات المصلى عبر واي فاي المصلى';
+  String get liveCtlTvsSub => 'تلفاز المصلى عبر شبكة Wi-Fi في المصلى';
 
   @override
-  String get liveCtlTvsWaiting => 'تُعرض بطاقة الانتظار';
+  String get liveCtlTvsWaiting => 'سيُستأنف البث بعد قليل';
 
   @override
-  String get liveCtlTvsOff => 'شاشات المصلى متوقفة لهذا البث';
+  String get liveCtlTvsOff => 'تلفاز المصلى معطّل لهذا البث';
 
   @override
   String get liveCtlYtWaiting => 'بانتظار الصورة';
@@ -10559,7 +11497,7 @@ class SAr extends S {
 
   @override
   String liveCtlCamOk(String mbps) {
-    return 'متصلة، $mbps Mbps';
+    return 'متصلة';
   }
 
   @override
@@ -10567,11 +11505,11 @@ class SAr extends S {
 
   @override
   String liveCtlCamSlow(String mbps) {
-    return 'متصلة، الصورة بطيئة ($mbps Mbps)';
+    return 'متصلة، الصورة بطيئة';
   }
 
   @override
-  String get liveCtlCamGone => 'مقطوعة';
+  String get liveCtlCamGone => 'انقطع الاتصال';
 
   @override
   String liveCtlSubOnAir(int vol) {
@@ -10603,7 +11541,17 @@ class SAr extends S {
 
   @override
   String liveQuietBody(int minutes) {
-    return 'لم يظهر الجهاز الذي بدأ البث منذ $minutes دقيقة. يستمر البث إلى التلفاز وYouTube.';
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other:
+          'لم يظهر الجهاز الذي بدأ البث منذ $minutes دقيقة. يستمر البث إلى تلفاز المصلى وYouTube.',
+      few:
+          'لم يظهر الجهاز الذي بدأ البث منذ $minutes دقائق. يستمر البث إلى تلفاز المصلى وYouTube.',
+      two: 'لم يظهر الجهاز الذي بدأ البث منذ دقيقتين. يستمر البث إلى تلفاز المصلى وYouTube.',
+      one: 'لم يظهر الجهاز الذي بدأ البث منذ دقيقة. يستمر البث إلى تلفاز المصلى وYouTube.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -10611,25 +11559,25 @@ class SAr extends S {
 
   @override
   String get liveKioskRestored =>
-      'تعذّر البث على YouTube. أُعيد تشغيل شاشة المصلى حتى يبقى البث على الهواء.';
+      'تعذّر البث على YouTube. أُعيد تشغيل تلفاز المصلى حتى يبقى البث على الهواء.';
 
   @override
   String get liveCamSlowTitle => 'صورة الكاميرا بطيئة';
 
   @override
   String get liveMicBenchedTitle =>
-      'تم إيقاف ميكروفون الصندوق مؤقتًا ويُستخدم صوت الكاميرا';
+      'أُوقف ميكروفون MAXCOM مؤقتًا ويُستخدم صوت الكاميرا';
 
   @override
   String get liveMicBenchedBody =>
-      'البث ليس صامتًا. تُعاد محاولة ميكروفون الصندوق تلقائيًا خلال دقيقة.';
+      'البث ليس صامتًا. تُعاد تجربة ميكروفون MAXCOM تلقائيًا خلال دقيقة.';
 
   @override
   String get liveCamGoneTitle => 'الكاميرا مقطوعة والبث مستمر';
 
   @override
   String get liveCamGoneBody =>
-      'تعرض الشاشات بطاقة الانتظار. تعود الصورة والصوت تلقائيًا عند اتصال الكاميرا. لا يتوقف البث تلقائيًا؛ اضغط إيقاف عند انتهاء الدرس.';
+      'يعرض تلفاز المصلى عبارة «سيُستأنف البث بعد قليل». تعود الصورة والصوت تلقائيًا عند اتصال الكاميرا. لا يتوقف البث تلقائيًا؛ اضغط إيقاف عند انتهاء الدرس.';
 
   @override
   String get liveStopOtherTitle => 'إيقاف البث';
@@ -10654,7 +11602,7 @@ class SAr extends S {
       'يستمر MAXCOM في البث. افتح التطبيق مرة أخرى للتحكم به أو إيقافه.';
 
   @override
-  String get liveAudioBoxMicMain => 'ميكروفون الصندوق (الأساسي)';
+  String get liveAudioBoxMicMain => 'ميكروفون MAXCOM (الأساسي)';
 
   @override
   String get liveAudioBoxMicMainHint =>
@@ -10677,14 +11625,14 @@ class SAr extends S {
 
   @override
   String get liveSyncAutoBody =>
-      'يُؤخَّر صوت ميكروفون الصندوق ليتوافق مع صورة الكاميرا. يُقاس تلقائيًا من صوت الكاميرا.';
+      'يُؤخَّر صوت ميكروفون MAXCOM ليتوافق مع صورة الكاميرا. يُقاس التأخير تلقائيًا من صوت الكاميرا.';
 
   @override
   String get liveSyncBusy => 'جارٍ المزامنة (الصوت يبقى على الهواء)';
 
   @override
   String liveSyncBusyBody(int ms) {
-    return 'يبقى ميكروفون الصندوق على الهواء بتأخير البث السابق (+$ms ms) أثناء قياس MAXCOM.';
+    return 'يبقى ميكروفون MAXCOM على الهواء بتأخير البث السابق (+$ms ms) أثناء قياس MAXCOM.';
   }
 
   @override
@@ -10716,10 +11664,10 @@ class SAr extends S {
   String get liveDestKioskOldBox => 'حدّث MAXCOM Kiosk Box لهذا الخيار';
 
   @override
-  String get liveDestKioskOffSub => 'متوقفة لهذا البث';
+  String get liveDestKioskOffSub => 'معطّل لهذا البث';
 
   @override
-  String get liveDestKioskLabelOff => 'شاشات المصلى: لا';
+  String get liveDestKioskLabelOff => 'تلفاز المصلى: لا';
 
   @override
   String get liveDestRecSwitchNotNow =>
@@ -10746,10 +11694,10 @@ class SAr extends S {
       'قد يكون البث صامتًا. تحقق من الميكروفون في الجهاز الذي يرسل البث.';
 
   @override
-  String get liveRecordingStopped => 'توقف، ويُحفظ الملف حتى الآن';
+  String get liveRecordingStopped => 'متوقف، وحُفظ ما سُجّل حتى الآن';
 
   @override
-  String get liveRetrying => 'تتم إعادة المحاولة';
+  String get liveRetrying => 'جارٍ إعادة الاتصال';
 
   @override
   String get liveDestYoutubeLive => 'يمكن تشغيله أثناء البث ولا يمكن إيقافه';
@@ -10762,7 +11710,7 @@ class SAr extends S {
   String get liveDestLiveYt => 'إلى YouTube فقط';
 
   @override
-  String get liveDestLiveRec => 'تسجيل فقط، لا بث إلى شاشة المصلى أو YouTube';
+  String get liveDestLiveRec => 'تسجيل فقط، لا بث إلى تلفاز المصلى أو YouTube';
 
   @override
   String get liveCtlSubMicLost => 'غير مكتشف';
@@ -10772,7 +11720,7 @@ class SAr extends S {
 
   @override
   String get liveTvShowHint =>
-      'أوقفه للصندوق البطيء أثناء البث. يبقى تلفاز ذلك الصندوق على عرضه المعتاد.';
+      'أوقفه لجهاز Box البطيء أثناء البث. يبقى تلفاز ذلك Box على عرضه المعتاد.';
 
   @override
   String get liveTvShowServer => 'خادم البث';
@@ -10819,15 +11767,15 @@ class SAr extends S {
 
   @override
   String liveBusyTitle(String name, int n) {
-    return '$name مشغول جدًا (المعالج $n%)';
+    return '$name مشغول جدًا';
   }
 
   @override
   String get liveBusyBody =>
-      'قد تتقطع الصورة على التلفازات وYouTube. يعرض تلفاز آخر البث، لذا يمكن لتلفاز هذا الصندوق العودة إلى عرضه المعتاد. يمكن تشغيله من جديد في إعدادات البث.';
+      'قد تتقطع الصورة على التلفازات وYouTube. يعرض تلفاز آخر البث، لذا يمكن لتلفاز جهاز Box هذا العودة إلى عرضه المعتاد. يمكن تشغيله من جديد في إعدادات البث.';
 
   @override
-  String get liveBusyAction => 'إيقاف عرض البث على هذا الصندوق';
+  String get liveBusyAction => 'إيقاف عرض البث على جهاز Box هذا';
 
   @override
   String get liveBusyLater => 'ليس الآن';
@@ -10837,7 +11785,15 @@ class SAr extends S {
 
   @override
   String liveMicSilentBody(int n) {
-    return 'البث على الهواء بلا صوت المحاضر منذ $n دقيقة.';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'البث على الهواء بلا صوت المحاضر منذ $n دقيقة.',
+      few: 'البث على الهواء بلا صوت المحاضر منذ $n دقائق.',
+      two: 'البث على الهواء بلا صوت المحاضر منذ دقيقتين.',
+      one: 'البث على الهواء بلا صوت المحاضر منذ دقيقة.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -10863,7 +11819,7 @@ class SAr extends S {
 
   @override
   String get liveMicSilentCamBody =>
-      'يحتوي البث الآن على صوت من الكاميرا الخارجية. إذا عاد ميكروفون MAXCOM للصوت فسيُسمع من جديد.';
+      'يحتوي البث الآن على صوت الكاميرا الخارجية. إذا عاد الصوت إلى ميكروفون MAXCOM فسيُسمع من جديد.';
 
   @override
   String get liveMicTestHint =>
@@ -10879,7 +11835,7 @@ class SAr extends S {
   String get liveMicTestSilent => 'تم الاختبار: صامت';
 
   @override
-  String get liveMicTestFailed => 'تعذر الاختبار';
+  String get liveMicTestFailed => 'تعذّر الاختبار';
 
   @override
   String get liveMicTestNone => 'لم يُختبر بعد';
@@ -10904,14 +11860,14 @@ class SAr extends S {
       'لم يتم ربط YouTube بجهاز MAXCOM بعد.';
 
   @override
-  String get liveYoutubeLaterWhyUnreachable => 'تعذر الوصول إلى MAXCOM.';
+  String get liveYoutubeLaterWhyUnreachable => 'تعذّر الوصول إلى MAXCOM.';
 
   @override
   String get liveYoutubeLaterWhyStarter =>
       'الجهاز الذي بدأ البث وحده يستطيع إضافة YouTube.';
 
   @override
-  String get liveTvShowFailed => 'تعذر حفظ الاختيار. أعد المحاولة.';
+  String get liveTvShowFailed => 'تعذّر حفظ الاختيار. أعد المحاولة.';
 
   @override
   String get liveCtlSubNoSound => 'لا صوت';
@@ -10938,7 +11894,15 @@ class SAr extends S {
 
   @override
   String liveWarnBehindBody(int seconds) {
-    return 'البث متأخر $seconds ثانية. يستمر البث.';
+    String _temp0 = intl.Intl.pluralLogic(
+      seconds,
+      locale: localeName,
+      other: 'البث متأخر بـ $seconds ثانية. يستمر البث.',
+      few: 'البث متأخر بـ $seconds ثوانٍ. يستمر البث.',
+      two: 'البث متأخر بثانيتين. يستمر البث.',
+      one: 'البث متأخر بثانية واحدة. يستمر البث.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -10949,8 +11913,23 @@ class SAr extends S {
       'الإنترنت بطيء. تعود الجودة تلقائيًا عند تحسن الاتصال.';
 
   @override
+  String get liveWarnTvSoundTitle => 'تعذّر إعادة صوت التلفاز';
+
+  @override
+  String get liveWarnTvSoundBody =>
+      'الصورة تعمل بشكل سليم. يحاول MAXCOM إعادة صوت التلفاز تلقائيًا.';
+
+  @override
   String liveRelayReconnects(int count) {
-    return 'أُعيد الاتصال بـ YouTube $count مرات';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'أُعيد الاتصال بـ YouTube $count مرة',
+      few: 'أُعيد الاتصال بـ YouTube $count مرات',
+      two: 'أُعيد الاتصال بـ YouTube مرتين',
+      one: 'أُعيد الاتصال بـ YouTube مرة واحدة',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -10976,7 +11955,16 @@ class SAr extends S {
 
   @override
   String kimpStripReadyBody(String file, int count, String time) {
-    return '$file: $count صفوف بانتظار المراجعة. محفوظة حتى $time.';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$file: $count صف بانتظار المراجعة. يبقى محفوظًا حتى $time.',
+      many: '$file: $count صفًا بانتظار المراجعة. يبقى محفوظًا حتى $time.',
+      few: '$file: $count صفوف بانتظار المراجعة. يبقى محفوظًا حتى $time.',
+      two: '$file: صفان بانتظار المراجعة. يبقى محفوظًا حتى $time.',
+      one: '$file: صف واحد بانتظار المراجعة. يبقى محفوظًا حتى $time.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -11046,12 +12034,12 @@ class SAr extends S {
 
   @override
   String kimpQuotaMonth(int left, int max) {
-    return '$left من $max ملفات هذا الشهر';
+    return 'الملفات المتبقية هذا الشهر: $left من $max';
   }
 
   @override
   String kimpQuotaDay(int left, int max) {
-    return '$left من $max ملفات اليوم';
+    return 'الملفات المتبقية اليوم: $left من $max';
   }
 
   @override
@@ -11066,7 +12054,17 @@ class SAr extends S {
 
   @override
   String kimpRefusedPages(int pages) {
-    return 'يحتوي هذا الملف على $pages صفحات. الحد هو 6 صفحات. احفظ صفحة الجدول فقط كملف PDF جديد، أو التقط صورة للجدول.';
+    String _temp0 = intl.Intl.pluralLogic(
+      pages,
+      locale: localeName,
+      other:
+          'يحتوي ملف PDF هذا على $pages صفحة. الحد هو 6 صفحات. احفظ صفحة الجدول فقط كملف PDF جديد، أو التقط صورة للجدول.',
+      many:
+          'يحتوي ملف PDF هذا على $pages صفحةً. الحد هو 6 صفحات. احفظ صفحة الجدول فقط كملف PDF جديد، أو التقط صورة للجدول.',
+      few:
+          'يحتوي ملف PDF هذا على $pages صفحات. الحد هو 6 صفحات. احفظ صفحة الجدول فقط كملف PDF جديد، أو التقط صورة للجدول.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -11079,7 +12077,7 @@ class SAr extends S {
   String get kimpRefusedType => 'هذا الملف ليس صورة أو ملف PDF يمكن قراءته.';
 
   @override
-  String get kimpRefusedNotCounted => 'لا يُحتسب هذا الملف من رصيد هذا الشهر.';
+  String get kimpRefusedNotCounted => 'لا يُحتسب هذا الملف من حصة هذا الشهر.';
 
   @override
   String get kimpNoCloudTitle => 'هذا المصلى غير مرتبط بسحابة MAXCOM بعد';
@@ -11105,20 +12103,20 @@ class SAr extends S {
 
   @override
   String get kimpNoCloudMedia =>
-      'مدير المصلى وحده يستطيع ربط المصلى بالسحابة. اطلب من المدير فتح الإعدادات ثم السحابة.';
+      'لا يستطيع ربط المصلى بالسحابة إلا مسؤول المصلى. اطلب من المسؤول فتح الإعدادات ثم السحابة.';
 
   @override
-  String get kimpOfflineTitle => 'تعذر الوصول إلى سحابة MAXCOM';
+  String get kimpOfflineTitle => 'تعذّر الوصول إلى سحابة MAXCOM';
 
   @override
   String get kimpOfflineBody =>
-      'يُقرأ الجدول في سحابة MAXCOM، لذا يحتاج هذا الجهاز إلى الإنترنت. تحقق من اتصال الإنترنت وحاول مرة أخرى.';
+      'يُقرأ الجدول في سحابة MAXCOM، لذا يحتاج هذا الجهاز إلى الإنترنت. تحقق من اتصال الإنترنت وأعد المحاولة.';
 
   @override
   String get kimpAddOneByOne => 'إضافة الدروس واحدًا واحدًا';
 
   @override
-  String get kimpTryAgain => 'حاول مرة أخرى';
+  String get kimpTryAgain => 'إعادة المحاولة';
 
   @override
   String get kimpBackToKuliah => 'العودة إلى الدروس';
@@ -11136,7 +12134,7 @@ class SAr extends S {
 
   @override
   String get kimpWaitCloudBody =>
-      'السحابة قيد التشغيل. في أول مرة اليوم قد يستغرق الأمر حتى دقيقة.';
+      'جارٍ تشغيل السحابة. في أول مرة اليوم قد يستغرق ذلك دقيقة.';
 
   @override
   String get kimpWaitReadTitle => 'جارٍ قراءة الجدول';
@@ -11158,7 +12156,7 @@ class SAr extends S {
 
   @override
   String get kimpWaitMayClose =>
-      'يمكنك إغلاق التطبيق أو هذه الشاشة. تستمر القراءة في السحابة، وتنتظر قائمة المراجعة في المحتوى، الدروس.';
+      'يمكنك إغلاق التطبيق أو هذه الشاشة. تستمر القراءة في السحابة، وستجد قائمة المراجعة في «المحتوى» ثم «الدروس».';
 
   @override
   String get kimpWaitClose => 'إغلاق، سأراجع لاحقًا';
@@ -11194,7 +12192,7 @@ class SAr extends S {
 
   @override
   String kimpFailRetryBody(String time) {
-    return 'تعذر على سحابة MAXCOM إكمال قراءة هذا الجدول الآن. ملفك محفوظ حتى $time.';
+    return 'تعذّر على سحابة MAXCOM إكمال قراءة هذا الجدول الآن. ملفك محفوظ حتى $time.';
   }
 
   @override
@@ -11205,15 +12203,38 @@ class SAr extends S {
 
   @override
   String kimpFailMonthBody(int max, String when) {
-    return 'أرسل هذا المصلى $max ملفات هذا الشهر. يمكن استخدام استيراد الجدول مجددًا في $when.';
+    String _temp0 = intl.Intl.pluralLogic(
+      max,
+      locale: localeName,
+      other:
+          'أرسل هذا المصلى $max ملف هذا الشهر. يمكن استخدام استيراد الجدول مجددًا في $when.',
+      many:
+          'أرسل هذا المصلى $max ملفًا هذا الشهر. يمكن استخدام استيراد الجدول مجددًا في $when.',
+      few:
+          'أرسل هذا المصلى $max ملفات هذا الشهر. يمكن استخدام استيراد الجدول مجددًا في $when.',
+      two:
+          'أرسل هذا المصلى ملفين هذا الشهر. يمكن استخدام استيراد الجدول مجددًا في $when.',
+      one:
+          'أرسل هذا المصلى ملفًا واحدًا هذا الشهر. يمكن استخدام استيراد الجدول مجددًا في $when.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String get kimpFailDayTitle => 'تم بلوغ الحد اليومي';
+  String get kimpFailDayTitle => 'بلغ هذا المصلى حده اليومي';
 
   @override
   String kimpFailDayBody(int max, String when) {
-    return 'أرسل هذا المصلى $max ملفات اليوم. حاول مجددًا $when.';
+    String _temp0 = intl.Intl.pluralLogic(
+      max,
+      locale: localeName,
+      other: 'أرسل هذا المصلى $max ملف اليوم. أعد المحاولة $when.',
+      many: 'أرسل هذا المصلى $max ملفًا اليوم. أعد المحاولة $when.',
+      few: 'أرسل هذا المصلى $max ملفات اليوم. أعد المحاولة $when.',
+      two: 'أرسل هذا المصلى ملفين اليوم. أعد المحاولة $when.',
+      one: 'أرسل هذا المصلى ملفًا واحدًا اليوم. أعد المحاولة $when.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -11232,7 +12253,7 @@ class SAr extends S {
 
   @override
   String get kimpFailOffBody =>
-      'تجري MAXCOM صيانة لقراءة الجداول. لا يزال بإمكانك إضافة الدروس واحدًا واحدًا.';
+      'يجري MAXCOM صيانة لقراءة الجداول. لا يزال بإمكانك إضافة الدروس واحدًا تلو الآخر.';
 
   @override
   String kimpSummaryFound(int found, int lectures, int other) {
@@ -11288,7 +12309,7 @@ class SAr extends S {
 
   @override
   String get kimpDupOtherTime =>
-      'موجود مسبقًا في وقت آخر؟ غيّر الوقت لحفظه كمحاضرة جديدة.';
+      'موجود مسبقًا في وقت آخر؟ غيّر الوقت لحفظه درسًا جديدًا.';
 
   @override
   String get kimpWhyNear => 'اختر المحاضر المقصود.';
@@ -11341,7 +12362,7 @@ class SAr extends S {
 
   @override
   String kimpEditTimeComputed(String prayer, String time, int gap, int round) {
-    return 'محسوب: وقت $prayer $time زائد $gap دقيقة، مقرّبًا إلى $round دقيقة. غيّره لتحدد وقتك بنفسك.';
+    return 'محسوب: وقت $prayer $time زائد $gap د، مقرّبًا إلى $round د. غيّره لتحدد وقتك بنفسك.';
   }
 
   @override
@@ -11386,7 +12407,7 @@ class SAr extends S {
 
   @override
   String get kimpHowBody =>
-      'لا يطبع هذا الجدول وقتًا. يؤخذ الوقت من أوقات صلاة هذا المصلى في ذلك التاريخ، مع التصحيحات، ثم تُضاف المدة الفاصلة.';
+      'لا يذكر هذا الجدول وقتًا. يؤخذ الوقت من أوقات صلاة هذا المصلى في ذلك التاريخ، مع التصحيحات، ثم تُضاف المدة الفاصلة.';
 
   @override
   String kimpHowPrayer(String prayer, String date) {
@@ -11401,7 +12422,15 @@ class SAr extends S {
 
   @override
   String kimpHowRounded(int round) {
-    return 'مقرّب إلى الأعلى إلى $round دقيقة';
+    String _temp0 = intl.Intl.pluralLogic(
+      round,
+      locale: localeName,
+      other: 'مقرّب إلى الأعلى إلى $round دقيقة',
+      few: 'مقرّب إلى الأعلى إلى $round دقائق',
+      two: 'مقرّب إلى الأعلى إلى دقيقتين',
+      one: 'مقرّب إلى الأعلى إلى دقيقة واحدة',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -11463,7 +12492,16 @@ class SAr extends S {
 
   @override
   String kimpDoneTitle(int count) {
-    return 'تم حفظ $count درسًا';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'حُفظ $count درس',
+      many: 'حُفظ $count درسًا',
+      few: 'حُفظت $count دروس',
+      two: 'حُفظ درسان',
+      one: 'حُفظ درس واحد',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -11510,7 +12548,16 @@ class SAr extends S {
 
   @override
   String kimpUndoBody(int count, String file) {
-    return 'تُحذف $count دروس من $file من الجدول ومن التلفاز.';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'يُحذف $count درس من $file من الجدول ومن التلفاز.',
+      many: 'يُحذف $count درسًا من $file من الجدول ومن التلفاز.',
+      few: 'تُحذف $count دروس من $file من الجدول ومن التلفاز.',
+      two: 'يُحذف درسان من $file من الجدول ومن التلفاز.',
+      one: 'يُحذف درس واحد من $file من الجدول ومن التلفاز.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -11539,7 +12586,7 @@ class SAr extends S {
 
   @override
   String kimpUndoDone(int lectures, int lecturers) {
-    return 'أُلغي الاستيراد. حُذف $lectures درسًا و$lecturers محاضرًا.';
+    return 'أُلغي الاستيراد. الدروس المحذوفة: $lectures، والمحاضرون المحذوفون: $lecturers.';
   }
 
   @override
@@ -11558,7 +12605,7 @@ class SAr extends S {
 
   @override
   String get kimpFailRetryBodyPlain =>
-      'تعذر على سحابة MAXCOM إكمال قراءة هذا الجدول الآن. يرجى المحاولة مرة أخرى.';
+      'تعذّر على سحابة MAXCOM إكمال قراءة هذا الجدول الآن. أعد المحاولة.';
 
   @override
   String get kimpKindImage => 'صورة';
@@ -11568,7 +12615,16 @@ class SAr extends S {
 
   @override
   String kimpPageCount(int count) {
-    return '$count صفحات';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count صفحة',
+      many: '$count صفحةً',
+      few: '$count صفحات',
+      two: 'صفحتان',
+      one: 'صفحة واحدة',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -11585,11 +12641,20 @@ class SAr extends S {
   String get kimpReviewTitle => 'مراجعة جدول الدروس';
 
   @override
-  String get kimpHowChangeGap => 'تغيير الفاصل';
+  String get kimpHowChangeGap => 'تغيير المدة الفاصلة';
 
   @override
   String kimpUseTimeForMissing(int count, String month) {
-    return 'استخدام هذا الوقت لـ $count صفوف في $month';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'استخدام هذا الوقت لـ $count صف في $month',
+      many: 'استخدام هذا الوقت لـ $count صفًا في $month',
+      few: 'استخدام هذا الوقت لـ $count صفوف في $month',
+      two: 'استخدام هذا الوقت لصفين في $month',
+      one: 'استخدام هذا الوقت لصف واحد في $month',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -11611,14 +12676,14 @@ class SAr extends S {
 
   @override
   String get kimpConfirmFailed =>
-      'تعذر الحفظ الآن. تحقق من اتصال الإنترنت وحاول مرة أخرى. لن يؤدي الضغط على حاول مرة أخرى إلى الحفظ مرتين.';
+      'تعذّر الحفظ الآن. تحقق من اتصال الإنترنت وأعد المحاولة. لن يؤدي الضغط على «إعادة المحاولة» إلى الحفظ مرتين.';
 
   @override
   String get kimpUndoFailedTitle => 'لم يُلغَ الاستيراد';
 
   @override
   String get kimpUndoFailed =>
-      'تعذر إلغاء الاستيراد الآن. تحقق من اتصال الإنترنت وحاول مرة أخرى.';
+      'تعذّر إلغاء الاستيراد الآن. تحقق من اتصال الإنترنت وأعد المحاولة.';
 
   @override
   String kimpConfirmLecturerFace(String name) {
@@ -11629,4 +12694,1261 @@ class SAr extends S {
   String kimpConfirmLecturerNoFace(String name) {
     return '$name بدون صورة';
   }
+
+  @override
+  String get capTitle => 'قدرة جهاز Box';
+
+  @override
+  String get capLevelLabel => 'المستوى';
+
+  @override
+  String get capLevelBasic => 'أساسي';
+
+  @override
+  String get capLevelReencode => 'إعادة ترميز';
+
+  @override
+  String get capLevelPip => 'صورتان';
+
+  @override
+  String get capMeasuredLabel => 'وقت القياس';
+
+  @override
+  String get capNotMeasured => 'لم يُقَس بعد';
+
+  @override
+  String get capMeasuring => 'جارٍ القياس';
+
+  @override
+  String get capMeasureQueued => 'سيُقاس عندما لا يكون جهاز Box مشغولًا';
+
+  @override
+  String get capReportedNote => 'كما أبلغ عنه جهاز Box آخر مرة';
+
+  @override
+  String get capUnavailableHeading => 'غير متاح';
+
+  @override
+  String get capLimitTitle => 'حدّ جهاز Box هذا';
+
+  @override
+  String get capLimitFollow => 'حسب القياس';
+
+  @override
+  String get capLimitHelp =>
+      'يمكن خفض الحدّ فقط، ولا يمكن رفعه فوق المستوى المَقيس.';
+
+  @override
+  String get capLimitAtSurau =>
+      'لا يمكن تغيير هذا الحدّ إلا على شبكة Wi-Fi الخاصة بالمصلى.';
+
+  @override
+  String get capMeasureAgain => 'أعد القياس';
+
+  @override
+  String capNumRow(String trial, String what) {
+    return '$trial: $what';
+  }
+
+  @override
+  String get capNumTrialReencode => 'اختبار إعادة الترميز';
+
+  @override
+  String get capNumTrialPip => 'اختبار الصورتين';
+
+  @override
+  String get capNumProcessors => 'المعالجات';
+
+  @override
+  String get capNumMemory => 'الذاكرة';
+
+  @override
+  String get capNumEncoder => 'المرمّز العتادي';
+
+  @override
+  String get capNumNone => 'لا يوجد';
+
+  @override
+  String get capNumOutcome => 'النتيجة';
+
+  @override
+  String get capOutcomeDone => 'اكتمل';
+
+  @override
+  String get capOutcomeTimeout => 'انتهت المهلة';
+
+  @override
+  String get capOutcomeError => 'خطأ';
+
+  @override
+  String get capNumFrames => 'الإطارات';
+
+  @override
+  String get capNumGap => 'أطول انقطاع بين الإطارات';
+
+  @override
+  String get capNumLoop => 'تأخر جهاز Box';
+
+  @override
+  String get capNumHealth => 'أبطأ استجابة لفحص الحالة';
+
+  @override
+  String get capNumFree => 'أقل ذاكرة حرة';
+
+  @override
+  String get capReasonAndroidNoEncoder =>
+      'لا يستطيع جهاز Box الذي يعمل بنظام Android ترميز الفيديو.';
+
+  @override
+  String get capReasonNoFfmpeg => 'برنامج الفيديو غير موجود على جهاز Box هذا.';
+
+  @override
+  String get capReasonNoEncoder => 'مرمّز الفيديو غير موجود على جهاز Box هذا.';
+
+  @override
+  String get capReasonNoHardwareEncoder =>
+      'لا يحتوي جهاز Box هذا على مرمّز فيديو عتادي.';
+
+  @override
+  String get capReasonFewProcessors =>
+      'عدد المعالجات في جهاز Box هذا قليل جدًا.';
+
+  @override
+  String get capReasonLittleMemory => 'ذاكرة جهاز Box هذا غير كافية.';
+
+  @override
+  String get capReasonEncoderBehind =>
+      'أثناء الاختبار، لم يستطع جهاز Box هذا ترميز الفيديو بسرعة كافية.';
+
+  @override
+  String get capReasonBoxSlow =>
+      'أثناء الاختبار، أصبح جهاز Box هذا أبطأ من أن يستجيب للأوامر.';
+
+  @override
+  String get capReasonMemoryLow =>
+      'أثناء الاختبار، انخفضت الذاكرة الحرة في جهاز Box هذا كثيرًا.';
+
+  @override
+  String get capReasonNotMeasured => 'لم يُقَس جهاز Box هذا بعد.';
+
+  @override
+  String get capReasonUnreliable =>
+      'تكرر خفض هذا المستوى في عمليات البث المباشر الأخيرة. ويعود حين يُقاس جهاز Box من جديد.';
+
+  @override
+  String get capReasonLimitedByAdmin =>
+      'حدّد المسؤول مستوى أدنى لجهاز Box هذا.';
+
+  @override
+  String get errcCapabilityUnavailable => 'لا يقيس جهاز Box هذا قدراته.';
+
+  @override
+  String get errcCapabilityNotReady =>
+      'لم ينتهِ جهاز Box هذا من قراءة تفاصيله. أعد المحاولة بعد قليل.';
+
+  @override
+  String settingsReencodeUnavailable(String reason) {
+    return 'إعادة الترميز غير متاحة. $reason استخدم النسخ المباشر.';
+  }
+
+  @override
+  String get liveWarnStepDownTitle => 'توقفت إعادة الترميز';
+
+  @override
+  String get liveWarnStepDownBody =>
+      'لم يستطع جهاز Box مواكبة إعادة الترميز. تُنسخ الصورة إلى YouTube الآن مباشرة حتى ينتهي هذا البث.';
+
+  @override
+  String get errcScanRunning =>
+      'فحص الكاميرا قيد التنفيذ بالفعل. حاول بعد قليل.';
+
+  @override
+  String get errcCameraChanged =>
+      'تغيّر عنوان الكاميرا أثناء الفحص. افحص مرة أخرى.';
+
+  @override
+  String get liveCamCtlUnreachable => 'لم تردّ الكاميرا أثناء الفحص';
+
+  @override
+  String get liveCamCtlLoginHint =>
+      'صحّح عنوان الكاميرا أو بيانات الدخول ثم افحص مرة أخرى.';
+
+  @override
+  String get liveAutoFrameTitle => 'تكبير الخطيب تلقائيًا';
+
+  @override
+  String get liveAutoFrameHint =>
+      'تُقصّ صورة البث ليملأ الخطيب الشاشة. للتلفاز وYouTube والتسجيل.';
+
+  @override
+  String get liveAutoFrameNoAndroid =>
+      'غير متاح على هذا MAXCOM. لا يستطيع جهاز Box بنظام Android تقديم الصورة المقصوصة.';
+
+  @override
+  String get liveAutoFrameNoLevel =>
+      'غير متاح على هذا MAXCOM. يحتاج إلى مستوى «صورتان»، ولم يبلغه هذا Box.';
+
+  @override
+  String get liveAutoFrameChecking =>
+      'جارٍ الفحص. يتغيّر هذا الخيار تلقائيًا عند اكتمال الفحص.';
+
+  @override
+  String get liveAutoFrameNoDetector => 'كاشف الخطيب غير جاهز على هذا Box.';
+
+  @override
+  String get liveAutoFrameNo => 'غير متاح على هذا MAXCOM.';
+
+  @override
+  String get liveMeasureButton => 'دع MAXCOM يقيس';
+
+  @override
+  String get liveMeasureRunning =>
+      'MAXCOM يفحص. تحدّث قرب الميكروفون نحو 10 ثوانٍ.';
+
+  @override
+  String get liveMeasureDone => 'تمت مطابقة الصوت مع الصورة.';
+
+  @override
+  String get errcMeasureUnsupported =>
+      'القياس غير متاح لهذا الميكروفون. استخدم الزرّين.';
+
+  @override
+  String get errcMeasureNoMic => 'لا يوجد ميكروفون صالح للاستخدام في MAXCOM.';
+
+  @override
+  String get errcMeasureBusy => 'الكاميرا مشغولة بفحص آخر. حاول بعد قليل.';
+
+  @override
+  String get errcMeasureNoCameraSound =>
+      'هذه الكاميرا بلا صوت خاص بها. استخدم الزرّين.';
+
+  @override
+  String get errcMeasureCameraUnreachable =>
+      'تعذّر الوصول إلى الكاميرا. تحقق من عنوانها وبيانات الدخول.';
+
+  @override
+  String get errcMeasureNoSound =>
+      'لم يُسمع صوت واضح في القاعة. تحدّث قرب الميكروفون ثم أعد المحاولة.';
+
+  @override
+  String get errcMeasureOutOfRange =>
+      'صوت الميكروفون متأخر عن الكاميرا ولا يصلحه التأخير. استخدم الزرّين.';
+
+  @override
+  String get errcMeasureRate => 'انتظر 15 ثانية ثم أعد المحاولة.';
+
+  @override
+  String get errcMeasureFailed => 'فشل القياس. أعد المحاولة.';
+
+  @override
+  String get cameraUseTitle => 'عرض الكاميرا الخارجية كخيار';
+
+  @override
+  String get cameraUseOn => 'تظهر كخيار قبل البث';
+
+  @override
+  String get cameraUseOff => 'لا تظهر كخيار للبث';
+
+  @override
+  String get cameraUrlLabel => 'عنوان RTSP';
+
+  @override
+  String get cameraUrlHelp =>
+      'من دليل الكاميرا أو تطبيقها. إذا كان العنوان يحتوي على اسم المستخدم وكلمة المرور فيُحفظ كما أُدخل ويمكن ترك الحقلين أدناه فارغين.';
+
+  @override
+  String get cameraDiscover => 'البحث عن كاميرات في الشبكة';
+
+  @override
+  String get cameraDiscoverTitle => 'كاميرات في شبكة المصلى';
+
+  @override
+  String get cameraDiscoverSearching => 'جارٍ البحث عن كاميرات في شبكة المصلى';
+
+  @override
+  String get cameraDiscoverHelp => 'اضغط على كاميرا لملء عنوانها.';
+
+  @override
+  String get cameraDiscoverNone => 'لم يُعثر على كاميرا';
+
+  @override
+  String get cameraDiscoverNoneHelp =>
+      'لم يُعثر على كاميرا في شبكة المصلى. تأكد من تشغيل الكاميرا وتفعيل ONVIF، أو الصق عنوان RTSP.';
+
+  @override
+  String get cameraDiscoverAgain => 'بحث من جديد';
+
+  @override
+  String get cameraDiscoverClose => 'إغلاق';
+
+  @override
+  String get cameraDiscoverNoName => 'كاميرا';
+
+  @override
+  String get cameraLoginTitle => 'تسجيل الدخول إلى الكاميرا';
+
+  @override
+  String get cameraLoginHelp =>
+      'أدخل اسم المستخدم وكلمة مرور هذه الكاميرا إن وُجدا. يستخدمهما MAXCOM للحصول على عنوان RTSP.';
+
+  @override
+  String get cameraLoginFill => 'ملء العنوان';
+
+  @override
+  String get cameraLoginBack => 'رجوع';
+
+  @override
+  String get cameraLoginFilling => 'MAXCOM يسأل الكاميرا';
+
+  @override
+  String get cameraUserLabel => 'اسم المستخدم';
+
+  @override
+  String get cameraOptional => 'اختياري';
+
+  @override
+  String get cameraPassLabel => 'كلمة المرور';
+
+  @override
+  String get cameraPassAgain => 'أدخل كلمة المرور من جديد للعنوان الجديد';
+
+  @override
+  String get cameraUserMissing => 'أدخل اسم المستخدم مع كلمة المرور.';
+
+  @override
+  String get externalMixFailedMessage =>
+      'تعذّر تشغيل مازج الصوت في MAXCOM. قد يكون البث بلا صورة أو صوت؛ جرّب الإيقاف ثم البدء من جديد.';
+
+  @override
+  String get cameraPassShow => 'إظهار كلمة المرور';
+
+  @override
+  String get cameraPassHide => 'إخفاء كلمة المرور';
+
+  @override
+  String get cameraPassHelpKept =>
+      'تُحفظ مشفّرة في MAXCOM فقط، ولا تُحفظ في السحابة. ولا تُعرض مرة أخرى.';
+
+  @override
+  String get cameraPassHelpNew =>
+      'تُحفظ مشفّرة في MAXCOM فقط، ولا تُحفظ في السحابة.';
+
+  @override
+  String get cameraTest => 'اختبار الاتصال';
+
+  @override
+  String get cameraTestRunning => 'MAXCOM يتصل بالكاميرا';
+
+  @override
+  String cameraTestRunningDetail(String host) {
+    return 'جارٍ الاتصال بـ $host. يستغرق هذا حتى 15 ثانية.';
+  }
+
+  @override
+  String get cameraTestOk => 'نجح الاختبار. يستقبل MAXCOM الصورة من الكاميرا.';
+
+  @override
+  String get cameraTestUnreachable => 'فشل الاختبار: تعذّر الوصول إلى الكاميرا';
+
+  @override
+  String cameraTestUnreachableDetail(String host) {
+    return 'لم يتلقَّ MAXCOM ردًّا من $host. تحقق من العنوان وتأكد من تشغيل الكاميرا واتصالها بشبكة Wi-Fi أو شبكة المصلى نفسها.';
+  }
+
+  @override
+  String get cameraTestLogin =>
+      'فشل الاختبار: اسم المستخدم أو كلمة المرور غير صحيحين';
+
+  @override
+  String get cameraTestLoginDetail =>
+      'رفضت الكاميرا تسجيل الدخول. تحقق من اسم المستخدم وكلمة المرور هنا أو داخل عنوان RTSP. بعض الكاميرات تقفل الحساب بعد عدة محاولات خاطئة.';
+
+  @override
+  String get cameraTestPath => 'فشل الاختبار: لم يُعثر على عنوان البث';
+
+  @override
+  String get cameraTestPathDetail =>
+      'ردّت الكاميرا لكن لا يوجد بث على هذا العنوان. تحقق من المسار في دليل الكاميرا، مثل /stream1 أو /live/ch0.';
+
+  @override
+  String get cameraTestCodec =>
+      'فشل الاختبار: صيغة الفيديو غير مدعومة، استخدم H.264';
+
+  @override
+  String get cameraTestCodecDetail =>
+      'ترسل الكاميرا صيغة فيديو لا يمكن قراءتها. غيّر ترميز البث الرئيسي إلى H.264 في إعدادات الكاميرا، ثم اختبر من جديد.';
+
+  @override
+  String get cameraTestNeedUrl => 'أدخل عنوان الكاميرا أولًا.';
+
+  @override
+  String get cameraTestOther => 'تعذّر إجراء الاختبار';
+
+  @override
+  String get cameraTestBoxAway =>
+      'تعذّر الوصول إلى MAXCOM. حاول مرة أخرى في المصلى.';
+
+  @override
+  String get cameraTransportHelp =>
+      'يجرّب الوضع التلقائي TCP أولًا ثم UDP إذا لم تصل الصورة. اختر TCP أو UDP فقط إذا لم ينجح الوضع التلقائي.';
+
+  @override
+  String get cameraBrightnessHelp =>
+      'لا يُضيء الوضع التلقائي الصورة إلا عند الظلام، مثل وقت الغروب. اختر «ساطع» أو «أكثر سطوعًا» إذا كانت الصورة داكنة دائمًا.';
+
+  @override
+  String get cameraTestSurauOnly =>
+      'اختبار الكاميرا متاح فقط على شبكة Wi-Fi الخاصة بالمصلى.';
+
+  @override
+  String get cameraCloudNoBox =>
+      'MAXCOM غير متصل بالسحابة، لذا يمكن ضبط الكاميرا على شبكة Wi-Fi الخاصة بالمصلى فقط.';
+
+  @override
+  String get cameraCloudUnsigned =>
+      'لا يُسمح لهذا الهاتف بإجراء هذا التغيير عن بُعد. سجّل الدخول مرة أخرى أو حدِّث MAX Admin Client، أو اطلب المساعدة من المسؤول.';
+
+  @override
+  String get cameraLoadFailed => 'تعذّر تحميل إعدادات الكاميرا.';
+
+  @override
+  String get liveSourceVideoTitle => 'مصدر الفيديو';
+
+  @override
+  String get liveSourcePhoneCamera => 'كاميرا الهاتف';
+
+  @override
+  String get liveSourceIpadCamera => 'كاميرا iPad';
+
+  @override
+  String get liveSourceExternalCamera => 'الكاميرا الخارجية';
+
+  @override
+  String get liveAudioTitle => 'الصوت';
+
+  @override
+  String get liveAudioCameraRow => 'صوت الكاميرا الخارجية';
+
+  @override
+  String get liveAudioPhoneMicRow => 'ميكروفون هذا الهاتف';
+
+  @override
+  String get liveAudioIpadMicRow => 'ميكروفون هذا الـ iPad';
+
+  @override
+  String get liveAudioPhoneMicShort => 'ميكروفون الهاتف';
+
+  @override
+  String get liveAudioIpadMicShort => 'ميكروفون iPad';
+
+  @override
+  String get liveAudioBoxInputRow => 'ميكروفون MAXCOM';
+
+  @override
+  String get liveAudioVolume => 'مستوى الصوت';
+
+  @override
+  String get liveAudioBoxInputMissing => 'لا يوجد مدخل صوت في جهاز MAXCOM هذا';
+
+  @override
+  String get liveAudioCameraNone => 'هذه الكاميرا بلا صوت';
+
+  @override
+  String get liveAudioPhoneNearSpeaker =>
+      'ضع الهاتف قرب المحاضر وأبقِ الشاشة مفتوحة.';
+
+  @override
+  String get liveAudioCameraVolumeHint =>
+      'ميكروفون الكاميرا يكون عادةً بعيدًا ومزعجًا. اخفض مستوى صوته إذا لم تكن الأصوات واضحة.';
+
+  @override
+  String get liveAudioAllMuted =>
+      'كُتمت جميع مصادر الصوت. لا يوجد صوت في البث.';
+
+  @override
+  String get liveAudioBoxInputInPhoneLive =>
+      'لا يحتوي التسجيل على الهاتف على صوت مدخل الميكروفون في MAXCOM.';
+
+  @override
+  String get liveAudioNoCameraNoneAdded =>
+      'هذه الكاميرا بلا صوت. اضغط «إضافة صوت» لاختيار ميكروفون، وإلا فلن يكون للبث صوت.';
+
+  @override
+  String liveAudioSourceLostAudible(String source) {
+    return 'انقطع $source. يستمر البث بصوت الكاميرا.';
+  }
+
+  @override
+  String liveAudioSourceLostMuted(String source) {
+    return 'انقطع $source. يستمر البث بدون صوت.';
+  }
+
+  @override
+  String get liveSourceSwitchFailed =>
+      'تعذّر تغيير مصدر الفيديو. ما زال المصدر السابق قيد الاستخدام.';
+
+  @override
+  String get liveSoundChangeFailed =>
+      'تعذّر تغيير الصوت. ما زال الصوت السابق قيد الاستخدام.';
+
+  @override
+  String get liveCameraSourceFailed =>
+      'تعذّر جلب عنوان الكاميرا الخارجية من MAXCOM. تُستخدم كاميرا الهاتف.';
+
+  @override
+  String get liveAudioStatusReceived => 'مستلَم';
+
+  @override
+  String liveMicNewToast(String name) {
+    return 'ميكروفون جديد: $name. يُستخدم في البث.';
+  }
+
+  @override
+  String liveMicUnplugged(String name) {
+    return 'تم فصل الميكروفون $name. العودة إلى ميكروفون الجهاز.';
+  }
+
+  @override
+  String get liveMicBuiltinName => 'ميكروفون الجهاز';
+
+  @override
+  String get liveMicExternalName => 'ميكروفون خارجي';
+
+  @override
+  String liveMicUnavailable(String name) {
+    return 'تعذّر استخدام الميكروفون $name؛ يستخدم البث ميكروفون الجهاز.';
+  }
+
+  @override
+  String get liveMicTrrsHint =>
+      'تم اكتشاف سماعات بدون ميكروفون. استخدم ميكروفونًا رباعي الأقطاب (TRRS) أو محوّل TRRS.';
+
+  @override
+  String get liveMicUndo => 'تراجع';
+
+  @override
+  String get liveAudioLift => 'رفع الصوت الخافت';
+
+  @override
+  String get liveAudioInputUse => 'استخدام هذا المصدر';
+
+  @override
+  String get liveAudioStatusOff => 'غير مستخدم';
+
+  @override
+  String get liveAudioInputGone => 'غير متصل';
+
+  @override
+  String get liveAudioOnePhoneInput =>
+      'ميكروفون واحد فقط في كل مرة على هذا الجهاز. تشغيل هذا الميكروفون يوقف الميكروفون الآخر على الجهاز.';
+
+  @override
+  String get liveAudioBluetoothQuality =>
+      'جودة صوت البلوتوث مثل جودة المكالمات الهاتفية.';
+
+  @override
+  String get liveAudioBluetoothDenied =>
+      'يلزم إذن البلوتوث لهذا الميكروفون. اسمح به من إعدادات الهاتف. يستمر البث بالميكروفون الحالي.';
+
+  @override
+  String get liveMicBluetoothName => 'ميكروفون بلوتوث';
+
+  @override
+  String get liveAudioMuteSource => 'كتم هذا المصدر';
+
+  @override
+  String get liveAudioUnmuteSource => 'تشغيل صوت هذا المصدر';
+
+  @override
+  String get liveAudioStatusReady => 'جاهز';
+
+  @override
+  String get liveCameraUnreachableShort => 'تعذّر الوصول إلى الكاميرا';
+
+  @override
+  String get liveAudioStatusCameraLost => 'انقطع مع الصورة';
+
+  @override
+  String get liveAudioStatusCameraBack => 'عاد';
+
+  @override
+  String get liveAudioStatusMuted => 'مكتوم';
+
+  @override
+  String get liveAudioStatusBoxSignal => 'رُصدت إشارة في MAXCOM';
+
+  @override
+  String liveAudioOffsetChip(int ms) {
+    return 'إزاحة +$ms ms';
+  }
+
+  @override
+  String get liveAudioStatusAlone => 'يُستخدم وحده';
+
+  @override
+  String get liveAudioStatusMicLost => 'انقطع. جارٍ إعادة الاتصال';
+
+  @override
+  String get liveAudioAllMutedBody =>
+      'ارفع مستوى صوت مصدر واحد على الأقل إذا كان البث يحتاج إلى صوت.';
+
+  @override
+  String get liveBoxLateNote =>
+      'يمر صوت هذا الميكروفون عبر MAXCOM أولًا، لذلك يصل البث إلى تلفاز المصلى وYouTube متأخرًا من ثانية إلى ثانيتين.';
+
+  @override
+  String liveBoxPullNote(String cameraName) {
+    return 'على iPad، يسحب MAXCOM الصورة والصوت من $cameraName ويرسل معاينة إلى هذا الجهاز. يصل البث عبر MAXCOM إلى تلفاز المصلى وYouTube متأخرًا من ثانية إلى ثانيتين.';
+  }
+
+  @override
+  String get liveAudioSummaryMuted => 'كُتمت جميع المصادر';
+
+  @override
+  String get liveAudioSummaryCamera => 'صوت الكاميرا';
+
+  @override
+  String get liveAudioSummaryNoCameraAudio => '، الكاميرا بلا صوت';
+
+  @override
+  String get liveAudioSummaryNone => 'بلا صوت';
+
+  @override
+  String get liveAudioMute => 'كتم الميكروفون';
+
+  @override
+  String get liveAudioUnmute => 'تشغيل الميكروفون';
+
+  @override
+  String get liveSectionOutputsNoRecording =>
+      'التسجيل: غير متاح، يأخذ MAXCOM Kiosk Box الفيديو';
+
+  @override
+  String get liveSectionSettings => 'إعدادات البث';
+
+  @override
+  String get liveSettingsMovedRow =>
+      'إعدادات البث أصبحت الآن في قائمة البث المباشر';
+
+  @override
+  String get liveSettingsMovedHint =>
+      'مصادر الفيديو والصوت، البث على تلفاز المصلى، YouTube، التسجيل';
+
+  @override
+  String get liveSettingsCameraRow => 'الكاميرا الخارجية';
+
+  @override
+  String get liveSettingsKioskRow => 'البث المباشر على تلفاز المصلى';
+
+  @override
+  String get liveSettingsAudioRow => 'مصادر الصوت';
+
+  @override
+  String get liveSettingsAudioHint => 'ميكروفون MAXCOM والصوت الخافت';
+
+  @override
+  String get liveAudioSetupMicTitle => 'ميكروفون MAXCOM';
+
+  @override
+  String get liveAudioSetupNoMic =>
+      'لا يوجد في هذا MAXCOM ميكروفون يمكن اختباره.';
+
+  @override
+  String get liveAudioSetupLiftHelp =>
+      'يرفع صوت المتحدث الخافت إلى مستوى مريح. يُحفظ هذا الاختيار على هذا الهاتف.';
+
+  @override
+  String get liveSetupAllAdmins =>
+      'تسري التغييرات هنا على جميع المشرفين ابتداءً من البث التالي.';
+
+  @override
+  String get liveSettingsKioskHint => 'الصوت، مستوى الصوت، ملء الشاشة';
+
+  @override
+  String get liveSettingsYoutubeRow => 'بث YouTube المباشر';
+
+  @override
+  String get liveSettingsYoutubeHint => 'الظهور والعنوان والوصف';
+
+  @override
+  String get liveSettingsRecordingRow => 'التسجيل';
+
+  @override
+  String get liveSettingsRecordingHint => 'طول الملف والتخزين';
+
+  @override
+  String get liveSettingsCameraOn => 'معروضة كخيار';
+
+  @override
+  String get liveSettingsCameraOff => 'غير معروضة';
+
+  @override
+  String get liveSourcesRemembered =>
+      'يُحتفظ بآخر مصدر فيديو وصوت البث للبث التالي.';
+
+  @override
+  String get liveSourcePhoneCameraHint =>
+      'الكاميرا الخلفية لهذا الهاتف مع ميكروفونه';
+
+  @override
+  String get liveSourceIpadCameraHint =>
+      'الكاميرا الخلفية لهذا الـ iPad مع ميكروفونه';
+
+  @override
+  String get liveSourceExternalHint => 'صورة الكاميرا وصوتها معًا';
+
+  @override
+  String get liveSourceExternalOffTitle => 'الكاميرا الخارجية متوقفة';
+
+  @override
+  String liveSourceExternalOffBody(String name) {
+    return 'لا يظهر $name لأن مفتاحه متوقف في إعدادات البث. وإعداداته ما زالت محفوظة.';
+  }
+
+  @override
+  String get liveSourceOpenCamera => 'فتح الكاميرا الخارجية';
+
+  @override
+  String liveSourceCameraUnreachableNote(String name) {
+    return 'تعذّر الوصول إلى $name الآن. سيبدأ البث بلا صورة الكاميرا حتى يتم توصيلها؛ ويعرض تلفاز المصلى وYouTube عبارة «سيُستأنف البث بعد قليل».';
+  }
+
+  @override
+  String get liveSourceCameraReady => 'جاهزة';
+
+  @override
+  String get liveSourceCameraUnreachable => 'تعذّر الوصول';
+
+  @override
+  String get liveSourceCameraUntested => 'لم تُختبر بعد';
+
+  @override
+  String get liveNoSound => 'بلا صوت';
+
+  @override
+  String get liveCameraLostTitle => 'انقطعت صورة الكاميرا لحظة';
+
+  @override
+  String get liveSwitchToPhone => 'التبديل إلى كاميرا الهاتف';
+
+  @override
+  String get liveSwitchToPhoneHint =>
+      'يتحول الصوت إلى ميكروفون هذا الهاتف فقط. ولا يتوقف بث YouTube.';
+
+  @override
+  String get liveSwitchToIpad => 'التبديل إلى كاميرا iPad';
+
+  @override
+  String get liveSwitchToExternal => 'التبديل إلى الكاميرا الخارجية';
+
+  @override
+  String get liveEmergencyStop => 'إيقاف طارئ';
+
+  @override
+  String liveEmergencyTitle(String starter) {
+    return 'إيقاف بث $starter؟';
+  }
+
+  @override
+  String liveEmergencyBody(String starter) {
+    return 'بدأ هذا البث $starter. سيتوقف تلفاز المصلى وYouTube عن استقبال البث. يُسجَّل هذا الإيقاف في سجل التغييرات.';
+  }
+
+  @override
+  String liveOtherDeviceTitle(String starter) {
+    return 'يجري بث من $starter';
+  }
+
+  @override
+  String get liveOtherDeviceBody =>
+      'لا يستطيع تغيير مستوى الصوت أو إيقاف البث إلا ذلك الجهاز.';
+
+  @override
+  String liveOnlyStarterStops(String starter) {
+    return 'لا يستطيع إيقاف هذا البث إلا $starter.';
+  }
+
+  @override
+  String get liveAudioUseOnlyNote =>
+      'مستوى صوت الكاميرا مضبوط على 0%. يستمر ضبط التوقيت في الخلفية.';
+
+  @override
+  String liveCameraBackTitle(String name) {
+    return 'عادت الصورة من $name';
+  }
+
+  @override
+  String liveCameraBackBody(String source) {
+    return 'يبقى صوت البث $source.';
+  }
+
+  @override
+  String get liveCamLinkLost => 'منقطعة';
+
+  @override
+  String get liveCamLinkReconnecting => 'جارٍ إعادة الاتصال';
+
+  @override
+  String get liveCamLinkBack => 'عادت';
+
+  @override
+  String get liveCamLinkReceived => 'مستلمة';
+
+  @override
+  String get liveCamPulledByBox => 'يسحبها MAXCOM';
+
+  @override
+  String get liveCamLastPicture => 'آخر صورة';
+
+  @override
+  String get liveLipSyncTitle => 'مطابقة الصوت مع الصورة';
+
+  @override
+  String get liveLipSyncHelp =>
+      'إذا لم يتطابق صوت المتحدث مع حركة الشفاه فاضغط أحد الزرين حتى يتطابق. يتذكر MAXCOM ذلك لهذا الميكروفون وهذه الكاميرا.';
+
+  @override
+  String get liveLipSyncEarly => 'الصوت مبكر جدًا';
+
+  @override
+  String get liveLipSyncLate => 'الصوت متأخر جدًا';
+
+  @override
+  String get srcPageTitle => 'مصادر الفيديو';
+
+  @override
+  String get srcAdd => 'إضافة مصدر';
+
+  @override
+  String srcCount(int n, int max) {
+    return 'المصادر المستخدمة: $n من $max.';
+  }
+
+  @override
+  String get srcFull => 'تم حفظ ثمانية مصادر. احذف مصدرًا لإضافة مصدر جديد.';
+
+  @override
+  String get srcEmptyTitle => 'لا يوجد مصدر فيديو بعد';
+
+  @override
+  String get srcEmptyBody =>
+      'أضف كاميرا المصلى أو حاسوب الشرائح ليمكن اختياره قبل البث. كاميرا الهاتف تعمل دائمًا دون إضافتها هنا.';
+
+  @override
+  String get srcNetworkNote =>
+      'يجب أن تكون الكاميرا والحاسوب على شبكة المصلى نفسها مع MAXCOM. لا حاجة إلى الإنترنت للعرض على تلفاز المصلى.';
+
+  @override
+  String get srcStateReady => 'جاهز';
+
+  @override
+  String get srcStateUnreachable => 'تعذر الاتصال';
+
+  @override
+  String get srcStateWaitingLaptop => 'في انتظار إرسال الحاسوب';
+
+  @override
+  String get srcStateWaitingCamera => 'في انتظار إرسال الكاميرا';
+
+  @override
+  String get srcPickTitle => 'ماذا لديك؟';
+
+  @override
+  String get srcPickBody => 'اختر الأقرب. يمكنك تغييره لاحقًا.';
+
+  @override
+  String get srcPickHint =>
+      'غير متأكد؟ ابحث عن RTSP أو RTMP أو SRT في دليل الكاميرا أو قائمتها.';
+
+  @override
+  String get srcKindIpCamera => 'كاميرا IP أو كاميرا مراقبة';
+
+  @override
+  String get srcKindIpCameraSub =>
+      'يأخذ MAXCOM الصورة من كاميرا على شبكة المصلى.';
+
+  @override
+  String get srcKindLaptop => 'حاسوب محمول أو مكتبي';
+
+  @override
+  String get srcKindLaptopSub =>
+      'للشرائح. تطبيق البث على الحاسوب يرسل الصورة إلى MAXCOM.';
+
+  @override
+  String get srcKindPushCamera => 'كاميرا تستطيع إرسال البث';
+
+  @override
+  String get srcKindPushCameraSub => 'انسخ عنوان MAXCOM إلى قائمة الكاميرا.';
+
+  @override
+  String get srcKindSrtCamera => 'كاميرا تعطي عنوان SRT';
+
+  @override
+  String get srcKindSrtCameraSub => 'انسخ العنوان من الكاميرا إلى MAXCOM.';
+
+  @override
+  String get srcKindNdi => 'كاميرا شبكة NDI';
+
+  @override
+  String get srcSoon => 'قريبًا';
+
+  @override
+  String get srcChange => 'تغيير';
+
+  @override
+  String get srcName => 'اسم المصدر';
+
+  @override
+  String get srcNameHint => 'يظهر هذا الاسم كخيار قبل البث.';
+
+  @override
+  String get srcNameTaken => 'هذا الاسم مستخدم بالفعل.';
+
+  @override
+  String get srcOffer => 'عرض هذا المصدر كخيار';
+
+  @override
+  String get srcSrtAddress => 'عنوان SRT';
+
+  @override
+  String get srcStepCopyAddress => 'انسخ هذا العنوان إلى تطبيق البث';
+
+  @override
+  String get srcStepCopyKey => 'انسخ مفتاح البث هذا';
+
+  @override
+  String srcKeyNote(String name) {
+    return 'هذا المفتاح خاص بـ $name فقط. كل من يملكه على شبكة المصلى يستطيع إرسال صورة.';
+  }
+
+  @override
+  String get srcStepStartLaptop => 'ابدأ الإرسال من الحاسوب';
+
+  @override
+  String get srcStepStartCamera => 'ابدأ الإرسال من الكاميرا';
+
+  @override
+  String get srcWaitingLaptopPicture => 'في انتظار الصورة من الحاسوب';
+
+  @override
+  String get srcWaitingCameraPicture => 'في انتظار الصورة من الكاميرا';
+
+  @override
+  String get srcCopy => 'نسخ';
+
+  @override
+  String get srcCopied => 'تم النسخ';
+
+  @override
+  String get srcNewKey => 'إنشاء مفتاح جديد';
+
+  @override
+  String get srcNewKeyAsk => 'سيتوقف المفتاح القديم عن العمل فورًا. هل تتابع؟';
+
+  @override
+  String get srcKeyRemade =>
+      'تم إنشاء مفتاح جديد. انسخه مرة أخرى إلى الحاسوب أو الكاميرا.';
+
+  @override
+  String get srcCameraMenuSays => 'قائمة الكاميرا تذكر';
+
+  @override
+  String get srcPreferSrt => 'إن وجد الاثنان فاختر SRT.';
+
+  @override
+  String get srcStepCopyIntoCamera => 'انسخ إلى قائمة الكاميرا';
+
+  @override
+  String get srcAddress => 'العنوان';
+
+  @override
+  String get srcStreamId => 'معرف البث';
+
+  @override
+  String get srcPassphrase => 'كلمة المرور';
+
+  @override
+  String srcTestOk(String name) {
+    return 'نجح الاختبار. يستقبل MAXCOM الصورة من $name.';
+  }
+
+  @override
+  String get srcHasPicture => 'توجد صورة';
+
+  @override
+  String get srcHasSound => 'يوجد صوت';
+
+  @override
+  String get srcNoSound => 'لا يوجد صوت';
+
+  @override
+  String get srcNoSoundNote =>
+      'لا بأس بعدم وجود صوت من الحاسوب. يُختار صوت البث قبل البث، مثل ميكروفون MAXCOM.';
+
+  @override
+  String srcTestFailPush(String name) {
+    return 'فشل: لا توجد صورة من $name بعد';
+  }
+
+  @override
+  String get srcCheckLaptop => 'تحقق على الحاسوب:';
+
+  @override
+  String get srcCheck1 => 'تطبيق البث بدأ الإرسال.';
+
+  @override
+  String get srcCheck2 => 'العنوان والمفتاح منسوخان بدقة.';
+
+  @override
+  String get srcCheck3 => 'الحاسوب على شبكة المصلى نفسها.';
+
+  @override
+  String get srcShowAddressKey => 'عرض العنوان والمفتاح';
+
+  @override
+  String get srcSaveFirstNote => 'يمكن حفظ المصدر الآن واختباره لاحقًا.';
+
+  @override
+  String get srcDelete => 'حذف هذا المصدر';
+
+  @override
+  String get srcInUse => 'هذا المصدر مستخدم في بث الآن. أوقف البث أولًا.';
+
+  @override
+  String get srcWrongKey => 'هناك محاولة إرسال بمفتاح خاطئ.';
+
+  @override
+  String get srcRtmpAfterLive =>
+      'يمكن لمصدر الحاسوب هذا الإرسال بعد انتهاء البث.';
+
+  @override
+  String get srcRtmpPortBlocked =>
+      'لا يستطيع الحاسوب الاتصال بـ MAXCOM بعد. شغّل Semak MAXCOM على حاسوب MAXCOM.';
+
+  @override
+  String get srcIdentityTitle => 'الاسم والعنوان وكلمة المرور';
+
+  @override
+  String get srcIdentitySrtTitle => 'الاسم والعنوان';
+
+  @override
+  String get srcIdentityMore => 'ويشمل بروتوكول الشبكة';
+
+  @override
+  String get srcFirewallNote =>
+      'إذا تعذّر اتصال الحاسوب، فشغّل Semak MAXCOM على حاسوب MAXCOM.';
+
+  @override
+  String get srcSrtBad =>
+      'عنوان SRT غير صالح. ابدأ بـ srt:// واستخدم عنوانًا خاصًا وأدخل المنفذ، مثل srt://10.168.1.60:9000.';
+
+  @override
+  String get srcDeleteAskTitle => 'حذف هذا المصدر؟';
+
+  @override
+  String srcDeleteAskBody(String name) {
+    return 'يُحذف $name من MAXCOM. عليك إضافته من جديد لاستخدامه.';
+  }
+
+  @override
+  String get srcSecretAgain => 'يجب إدخال كلمة مرور الكاميرا من جديد.';
+
+  @override
+  String get srcLoadFailed => 'تعذر تحميل قائمة المصادر.';
+
+  @override
+  String get srcViaCloudSent =>
+      'تم إرسال التغيير. سيطبقه MAXCOM في المصلى عند الفحص التالي.';
+
+  @override
+  String get srcKeyOnlyAtSurau =>
+      'لا يمكن عرض العنوان والمفتاح إلا عندما تكون على شبكة المصلى.';
+
+  @override
+  String get srcSavedFirst => 'احفظ المصدر أولًا للحصول على العنوان والمفتاح.';
+
+  @override
+  String get picMain => 'الصورة الرئيسية';
+
+  @override
+  String get picPhone => 'كاميرا الهاتف';
+
+  @override
+  String get picPhoneSub => 'الكاميرا الخلفية لهذا الهاتف';
+
+  @override
+  String get picChoose => 'اختيار';
+
+  @override
+  String get picReceived => 'مستقبلة';
+
+  @override
+  String get picLost => 'منقطعة';
+
+  @override
+  String get picChooseMainTitle => 'اختر الصورة الرئيسية';
+
+  @override
+  String get picChooseMainBody =>
+      'يتغير التلفاز وYouTube معًا. الصوت لا يتغير.';
+
+  @override
+  String get picChooseMainBodyTogether => 'يتغير التلفاز وYouTube معًا.';
+
+  @override
+  String picMainSoundNote(String name) {
+    return 'سيتغير صوت الكاميرا أيضًا إلى $name.';
+  }
+
+  @override
+  String get picInUse => 'قيد الاستخدام';
+
+  @override
+  String get picChangeBtn => 'تغيير الصورة';
+
+  @override
+  String get picUnavailable => 'غير متاح على هذا MAXCOM';
+
+  @override
+  String get picRefuseGone => 'هذا المصدر لم يعد موجودًا. اختر مصدرًا آخر.';
+
+  @override
+  String get picRefuseOff => 'لم يعد هذا المصدر معروضًا. اختر مصدرًا آخر.';
+
+  @override
+  String get picRefuseNotSet => 'لم يتم إعداد هذا المصدر بعد. اختر مصدرًا آخر.';
+
+  @override
+  String get picRefuseTestBusy =>
+      'اختبار اتصال الكاميرا قيد التشغيل. حاول مرة أخرى بعد قليل.';
+
+  @override
+  String get picRefuseH265 =>
+      'ترسل هذه الكاميرا H.265 ولا يستطيع MAXCOM سحبها. غيّر الكاميرا إلى H.264.';
+
+  @override
+  String get picRefuseNotPulled => 'لا يمكن تغيير صورة هذا البث أثناء تشغيله.';
+
+  @override
+  String get picRefuseServerDown =>
+      'خادم البث في MAXCOM لا يعمل. حاول مرة أخرى بعد قليل.';
+
+  @override
+  String get picRefuseFailed => 'تعذر تغيير الصورة. تستمر الصورة السابقة.';
+
+  @override
+  String get picRefuseAway => 'تعذر الاتصال بـ MAXCOM. تستمر الصورة السابقة.';
+
+  @override
+  String get picSmall => 'الصورة الصغيرة';
+
+  @override
+  String get picNone => 'بدون';
+
+  @override
+  String get picNoneSub => 'الصورة الرئيسية فقط';
+
+  @override
+  String get picAlreadyMain => 'مختارة بالفعل كصورة رئيسية';
+
+  @override
+  String get picCorner => 'موضع الصورة الصغيرة';
+
+  @override
+  String get picCornerTl => 'أعلى اليسار';
+
+  @override
+  String get picCornerTr => 'أعلى اليمين';
+
+  @override
+  String get picCornerBl => 'أسفل اليسار';
+
+  @override
+  String get picCornerBr => 'أسفل اليمين';
+
+  @override
+  String get picSwap => 'تبديل الموضعين';
+
+  @override
+  String get picShowSmall => 'إظهار الصورة الصغيرة';
+
+  @override
+  String get picHidden => 'مخفية';
+
+  @override
+  String get picSmallLostTitle => 'انقطعت الصورة الصغيرة والبث مستمر';
+
+  @override
+  String picSmallLostBody(String name) {
+    return 'يعرض التلفاز وYouTube الصورة الرئيسية فقط. الصوت لم يتأثر. يعود $name تلقائيًا عند عودة الاتصال.';
+  }
+
+  @override
+  String get picInUseAsSmall => 'مستخدمة كصورة صغيرة';
+
+  @override
+  String get picOneOnlyTitle => 'هذا MAXCOM يعرض صورة واحدة فقط';
+
+  @override
+  String get picOneOnlyBody =>
+      'جهاز MAXCOM الرئيسي في هذا المصلى صندوق Android. لعرض الشرائح والمحاضر معًا يحتاج MAXCOM الرئيسي إلى حاسوب Windows مناسب.';
+
+  @override
+  String get picOneOnlyBodyPc => 'حاسوب MAXCOM هذا لا يستطيع دمج صورتين.';
+
+  @override
+  String get picChooseSmallTitle => 'اختر الصورة الصغيرة';
+
+  @override
+  String get picSmallAddWarning =>
+      'تتوقف الصورة والصوت لحظة عند إضافة الصورة الصغيرة.';
+
+  @override
+  String liveMsgMore(int n) {
+    return 'و$n أخرى';
+  }
+
+  @override
+  String get liveMsgAllTitle => 'يحتاج إلى انتباه';
+
+  @override
+  String get liveMsgGenericTitle => 'هناك أمر يحتاج إلى انتباه';
+
+  @override
+  String get liveMsgGenericBody =>
+      'لا يزال MAXCOM يبث. افتح وجهات البث لمعرفة التفاصيل.';
+
+  @override
+  String get liveMsgPicLostTitle => 'انقطعت الصورة';
+
+  @override
+  String get liveMsgPicLostBody =>
+      'يعيد MAXCOM الاتصال. يستمر البث وتبقى آخر صورة معروضة.';
+
+  @override
+  String get liveMsgPipTitle => 'توقف عرض الصورتين والبث مستمر';
+
+  @override
+  String get liveMsgPipBody =>
+      'تعذر على MAXCOM دمج الصورتين. يعرض التلفاز وYouTube الصورة الرئيسية فقط.';
+
+  @override
+  String get srcFindManual => 'لم تجد كاميرتك؟';
+
+  @override
+  String get srcFindManualSub => 'اختر نوع المصدر وأدخل عنوانه بنفسك.';
+
+  @override
+  String get srcLegacyUpdate => 'حدّث MAXCOM';
+
+  @override
+  String get srcLegacyOldBody =>
+      'لا يستطيع MAXCOM هذا حفظ عدة مصادر فيديو بعد. تبقى الكاميرا المحفوظة مستخدمة في البث. حدّث MAXCOM لإضافة كاميرا أو تغييرها.';
+
+  @override
+  String get srcLegacyCloudBody =>
+      'تُغيَّر هذه الكاميرا عندما يكون الهاتف على شبكة المصلى. يعرضها الاتصال عن بُعد فقط.';
+
+  @override
+  String get srcLegacyNone => 'لا توجد كاميرا محفوظة بعد';
 }

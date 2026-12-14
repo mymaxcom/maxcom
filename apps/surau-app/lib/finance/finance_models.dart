@@ -842,9 +842,13 @@ class FinanceSummary {
     required this.entryCount,
     required this.pendingCount,
     required this.unseenCorrections,
+    this.archived = const [],
   });
 
   final List<FundBalance> funds;
+
+  /// Archived tabung that still hold money (or owe it), so the total adds up.
+  final List<FundBalance> archived;
   final String ym;
   final String monthStatus;
   final int monthInSen;
@@ -855,7 +859,8 @@ class FinanceSummary {
   final int pendingCount;
   final int unseenCorrections;
 
-  int get totalSen => funds.fold(0, (a, f) => a + f.balanceSen);
+  int get totalSen =>
+      [...funds, ...archived].fold(0, (a, f) => a + f.balanceSen);
 }
 
 /// One entry with its corrections and current value.

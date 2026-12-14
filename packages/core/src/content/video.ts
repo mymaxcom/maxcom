@@ -88,3 +88,20 @@ export function videoSlotSeconds(v: { durationSec?: number; startSec?: number; e
  */
 export const SERVER_FEATURES = ['video', 'posterStretch', 'tvLangAr', 'videoAfterPrayer', 'videoPlayNow'] as const;
 export type ServerFeature = (typeof SERVER_FEATURES)[number];
+
+/**
+ * Features that describe the MAIN box of a surau only (2026.12.1). They are not in `SERVER_FEATURES`, which a box sends
+ * to the cloud and which the cloud then lists for the surau: these stay out of that list on purpose, so the cloud never
+ * claims them and a follower box never switches them off for the surau. A box adds one to its own `features` only when
+ * it serves the routes behind it.
+ * - `videoSources`: the saved video sources (`/api/live/sources`).
+ * `videoPip` (two pictures) is not listed here yet: no box offers it until its encode test has passed.
+ */
+export const MAIN_BOX_FEATURES = ['videoSources'] as const;
+/**
+ * 2026.12.1 (N2): a box that backs up and relays the saved camera `external` on the saved sources' path says so with this
+ * word beside `videoSources`. The cloud then queues a change to the camera on that path for the box; for any other box the
+ * phone keeps the old camera route. Not in `MAIN_BOX_FEATURES`: the health lists stay as they were.
+ */
+export const MERGED_SOURCES_FEATURE = 'videoSourcesMerged';
+export type MainBoxFeature = (typeof MAIN_BOX_FEATURES)[number];

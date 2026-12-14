@@ -21,6 +21,7 @@ import '../features/unlock/session.dart';
 import '../features/unlock/session_keeper.dart';
 import '../ops/fleet/fleet_providers.dart';
 import '../ops/ops_build.dart';
+import '../sync/camera_relay_seal.dart' show RelaySigner;
 import '../sync/sync_providers.dart';
 import '../sync/transport.dart' show boxAt;
 import 'deps.dart';
@@ -348,6 +349,7 @@ final gatewayProvider = Provider<BoxGateway?>((ref) {
   if (client == null || session == null) return null;
   // Ops build: a Pentadbir MAXCOM on the cloud works in one surau at a time (the acting-surau header).
   final acting = kOpsBuild && cloudBase != null ? ref.watch(actingSurauIdProvider) : null;
+  final enrolled = ref.watch(enrolledBoxProvider);
   return BoxGateway(
     client: client,
     actingSurau: acting,
@@ -361,6 +363,8 @@ final gatewayProvider = Provider<BoxGateway?>((ref) {
         unawaited(ref.read(sessionKeeperProvider).expired()),
     store: ref.watch(localStoreProvider).value,
     engine: ref.watch(syncEngineProvider),
+    // a change relayed through the cloud is signed by this phone (the box checks it against its own device list)
+    relaySigner: enrolled == null ? null : RelaySigner(deviceId: enrolled.deviceId, key: deps.key),
   );
 });
 
@@ -474,8 +478,9 @@ final settingsProvider =
 /// Feature switches for the menu: the box's settings when known (fresh or
 /// cached), else the registry defaults.
 final featureFlagsProvider = Provider<FeatureFlags>((ref) {
-  final settings = ref.watch(settingsProvider).value;
-  if (settings == null) return FeatureFlags.defaults;
+  final read = ref.watch(settingsProvider);
+  final settings = read.value;
+  if (settings == null) return read.isLoading ? FeatureFlags.unknown : FeatureFlags.defaults;
   return FeatureFlags.fromSettings(settings.value);
 });
 

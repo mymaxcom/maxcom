@@ -113,6 +113,10 @@ class _AppShellState extends ConsumerState<AppShell>
       _poll = null;
       // The reconnector runs only while the app is in front.
       ref.read(sessionKeeperProvider).pause();
+      // Drawn pictures are not needed in the background (the live stream may keep
+      // running); they are decoded again on resume.
+      PaintingBinding.instance.imageCache.clear();
+      PaintingBinding.instance.imageCache.clearLiveImages();
     } else {
       _poll?.cancel();
       _poll = null;
@@ -495,10 +499,14 @@ class _NavButton extends StatelessWidget {
         color: colour,
       ),
     );
+    // One node that carries the destination's name (the rail's text was not read out on a tablet), with its tap.
     return Semantics(
+      container: true,
+      excludeSemantics: true,
       button: true,
       selected: selected,
       label: label,
+      onTap: onTap,
       child: Material(
         color: Colors.transparent,
         child: InkWell(
@@ -889,7 +897,26 @@ class ShellPage extends StatelessWidget {
         leading: back == null
             ? null
             : BackButton(key: const ValueKey('page-back'), onPressed: () => GoRouter.of(context).go(back)),
-        title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+        // a title that fits stays as it is; one that does not fit the width wraps at a space on two lines, a little
+        // smaller, instead of ending in dots (measured on the real width, so it holds for Arabic and large text)
+        title: LayoutBuilder(
+          builder: (context, c) {
+            final tp = TextPainter(
+              text: TextSpan(text: title, style: DefaultTextStyle.of(context).style),
+              maxLines: 1,
+              textDirection: Directionality.of(context),
+              textScaler: MediaQuery.textScalerOf(context),
+            )..layout(maxWidth: c.maxWidth);
+            final fits = !tp.didExceedMaxLines;
+            tp.dispose();
+            return Text(
+              title,
+              maxLines: fits ? 1 : 2,
+              overflow: TextOverflow.ellipsis,
+              style: fits ? null : const TextStyle(fontSize: 17, height: 1.15),
+            );
+          },
+        ),
         actions: [
           ...actions,
           if (kOpsBuild) const SurauSwitcherButton(),

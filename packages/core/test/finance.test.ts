@@ -14,6 +14,7 @@ interface Vectors {
   scenarios: {
     name: string; ym?: string; entries: Partial<FinanceEntry>[]; balances: Record<string, number>; month?: { inSen: number; outSen: number };
     report?: { now: string; syncedUntil: string | null; status: 'open' | 'closed'; expected: unknown };
+    reportCorrections?: Record<string, [string, string, number][]>;
   }[];
   money: { format: [number, string][]; formatParens: [number, string][]; parse: [string, number | null][] };
 }
@@ -187,6 +188,15 @@ describe('ledger vectors', () => {
       expect(balances(sc.entries.map(full), funds)).toEqual(sc.balances);
     });
   }
+  it('the corrections of a month are listed in the month they apply, whatever date they carry', () => {
+    for (const sc of vectors.scenarios.filter((x) => x.reportCorrections !== undefined)) {
+      for (const [ym, want] of Object.entries(sc.reportCorrections!)) {
+        const rep = monthReport({ ym, entries: sc.entries.map(full), funds, perihal, kuliahTitles: {}, now: '2026-11-10T00:00:00.000Z', syncedUntil: null, status: 'open' });
+        expect(rep.corrections.map((c) => [c.id, c.date, c.deltaSen]), `${sc.name} ${ym}`).toEqual(want);
+        for (const f of rep.funds) expect(f.openingSen + f.inSen - f.outSen + f.correctionsSen).toBe(f.closingSen);
+      }
+    }
+  });
   it('effective keeps the corrections in (editedAt, id) order', () => {
     const sc = vectors.scenarios.find((s) => s.name.startsWith('8'))!;
     const eff = effective(sc.entries.map(full));

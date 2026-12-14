@@ -52,6 +52,12 @@ class AndroidUploadRunner implements UploadRunner {
   /// open). A session with no stored names has no segments: it is never
   /// uploaded automatically.
   SessionFiles? sessionFiles;
+
+  /// The words of the progress notification in the language the app shows now
+  /// (`notificationTextsOf`), sent with each enqueue and kept by Android for a
+  /// worker that outlives the app. Set by the queue's provider; null: Bahasa
+  /// Malaysia.
+  Map<String, String> Function()? notificationTexts;
   StreamSubscription<dynamic>? _sub;
   final StreamController<UploadEvent> _events = StreamController.broadcast();
 
@@ -147,7 +153,10 @@ class AndroidUploadRunner implements UploadRunner {
   @override
   Future<void> start(UploadJob job, UploadAuth auth) async {
     try {
-      await _method.invokeMethod<void>('enqueue', {'job': job.toJson()});
+      await _method.invokeMethod<void>('enqueue', {
+        'job': job.toJson(),
+        if (notificationTexts != null) 'notificationTexts': notificationTexts!(),
+      });
     } on PlatformException catch (e) {
       throw StateError(e.code);
     } on MissingPluginException {

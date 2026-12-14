@@ -50,23 +50,45 @@ Future<FinHarness> seeded() async {
 }
 
 void main() {
-  testWidgets('a fund with a balance cannot be archived and says why', (tester) async {
+  testWidgets('a fund with a balance can be archived and the screen says the balance stays', (tester) async {
     final h = await seeded();
     addTearDown(h.dispose);
     await tester.pumpWidget(h.app(const FundsScreen()));
     await settle(tester);
 
     expect(find.text('Tabung Jumaat'), findsOneWidget);
-    expect(find.textContaining('RM 1,356.80'), findsOneWidget);
+    expect(find.text('Baki RM 1,356.80'), findsOneWidget);
     final withBalance = tester.widget<TextButton>(find.byKey(const Key('finr-archive-f1')));
-    expect(withBalance.onPressed, isNull);
+    expect(withBalance.onPressed, isNotNull);
     expect(find.byKey(const Key('finr-archive-hint-f1')), findsOneWidget);
-    expect(find.text('Baki mesti RM 0.00'), findsOneWidget);
+    expect(find.text('Baki RM 1,356.80 kekal pada tabung ini.'), findsOneWidget);
     // The empty fund can be archived, and the old one shows as archived.
     final empty = tester.widget<TextButton>(find.byKey(const Key('finr-archive-f2')));
     expect(empty.onPressed, isNotNull);
     expect(find.byKey(const Key('finr-archived-f3')), findsOneWidget);
     expect(find.byKey(const Key('finr-archive-hint-f2')), findsNothing);
+  });
+
+  testWidgets('archiving a fund with a balance asks, names the balance, and queues the change', (tester) async {
+    final h = await seeded();
+    addTearDown(h.dispose);
+    await tester.pumpWidget(h.app(const FundsScreen()));
+    await settle(tester);
+
+    await tester.tap(find.byKey(const Key('finr-archive-f1')));
+    await settle(tester);
+    expect(find.byKey(const Key('finr-archive-confirm')), findsOneWidget);
+    expect(find.textContaining('Baki RM 1,356.80 kekal pada tabung ini.'), findsWidgets);
+    await tester.tap(find.byKey(const Key('finr-archive-yes')));
+    await settle(tester);
+
+    final ops = await tester.runAsync(() => h.engine.outbox.pending());
+    expect(ops!.single.entityId, 'f1');
+    final doc = await tester.runAsync(() => h.store.getDoc(Collections.financeFunds, 'f1'));
+    expect(doc!['archivedAt'], isNotNull);
+    // it is listed as archived, with the balance it still holds
+    expect(find.byKey(const Key('finr-archived-f1')), findsOneWidget);
+    expect(find.textContaining('baki RM 1,356.80'), findsOneWidget);
   });
 
   testWidgets('archiving an empty fund asks, then queues the change', (tester) async {

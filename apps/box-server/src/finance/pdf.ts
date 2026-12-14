@@ -136,6 +136,11 @@ export function renderReportPdf(report: MonthReport, surau: PdfSurau, closed?: P
         : `MUKTAMAD${closed ? `, ditutup ${dmy(closed.at.slice(0, 10))} oleh ${closed.by}` : ''}`;
       page.text(LEFT, y - 9, status, 9, 'F2', 'left', isDraft ? 0.35 : 0);
       y -= 14;
+      const late = isDraft ? 0 : (report.lateEntries?.length ?? 0);
+      if (late > 0) {
+        page.text(LEFT, y - 9, `Perhatian: ${late} catatan ditambah selepas bulan ini dimuktamadkan. Angka di bawah ialah angka ketika bulan ini ditutup.`, 8.5, 'F1', 'left', 0.2);
+        y -= 13;
+      }
     } else {
       page.text(LEFT, y - 9, `${surau.name}, Penyata Kewangan Bulanan, ${month}`, 9, 'F2');
       y -= 14;

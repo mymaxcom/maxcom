@@ -43,6 +43,7 @@ enum HadisTagKind {
   attribution,
   longText,
   textUpdated,
+  sourceGone,
   hidden,
   gradeBlocked,
   unstatedSource,
@@ -82,6 +83,7 @@ class HadisListState {
     this.filter = HadisFilter.all,
     this.sortMode = false,
     this.updates = const {},
+    this.gone = const {},
     this.loading = false,
     this.loaded = false,
     this.error,
@@ -94,6 +96,9 @@ class HadisListState {
 
   /// Ids of saved hadis whose text HadeethEnc has changed.
   final Set<String> updates;
+
+  /// Ids of saved hadis HadeethEnc no longer serves.
+  final Set<String> gone;
   final bool loading;
   final bool loaded;
   final Object? error;
@@ -126,6 +131,7 @@ class HadisListState {
     HadisFilter? filter,
     bool? sortMode,
     Set<String>? updates,
+    Set<String>? gone,
     bool? loading,
     bool? loaded,
     Object? error,
@@ -135,6 +141,7 @@ class HadisListState {
     filter: filter ?? this.filter,
     sortMode: sortMode ?? this.sortMode,
     updates: updates ?? this.updates,
+    gone: gone ?? this.gone,
     loading: loading ?? this.loading,
     loaded: loaded ?? this.loaded,
     error: clearError ? null : (error ?? this.error),
@@ -171,8 +178,11 @@ class HadisListController extends Notifier<HadisListState> {
     try {
       final items = sortedHadis(await repo.items());
       var updates = <String>{};
+      var gone = <String>{};
       try {
-        updates = {for (final u in await repo.updates()) u.itemId};
+        final found = await repo.updates();
+        updates = {for (final u in found) if (!u.gone) u.itemId};
+        gone = {for (final u in found) if (u.gone) u.itemId};
       } on Object {
         // the check of changed texts is a convenience; the list is what matters
       }
@@ -180,6 +190,7 @@ class HadisListController extends Notifier<HadisListState> {
       state = state.copyWith(
         items: items,
         updates: updates,
+        gone: gone,
         loading: false,
         loaded: true,
       );
@@ -363,6 +374,9 @@ class HadisListController extends Notifier<HadisListState> {
     }
     if (state.updates.contains(item.id)) {
       tags.add(const HadisTag(HadisTagKind.textUpdated));
+    }
+    if (state.gone.contains(item.id)) {
+      tags.add(const HadisTag(HadisTagKind.sourceGone));
     }
     if (item.gradeBlocked) {
       tags.add(const HadisTag(HadisTagKind.gradeBlocked));

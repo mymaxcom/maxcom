@@ -207,13 +207,16 @@ function git(cwd: string, ...args: string[]): void {
   if (r.status !== 0) throw new Error(`git ${args.join(' ')} failed: ${r.stderr}`);
 }
 
-function makeFixture(version = '2026.11.1', opts: { badSums?: boolean; testFile?: boolean } = {}): string {
+function makeFixture(version = '2026.11.1', opts: { badSums?: boolean; testFile?: boolean; noModel?: boolean } = {}): string {
   const root = tempDir('maxcom-brel-fx-');
   put(root, 'package.json', JSON.stringify({ name: 'fx', private: true, workspaces: ['packages/*', 'apps/*'] }));
   put(root, 'apps/box-server/package.json', JSON.stringify({ name: '@surau/box-server', version, private: true, type: 'module', dependencies: { '@surau/core': '*' } }));
   // the two server products carry their own versions: the android one differs on purpose
   put(root, 'versions.json', `${JSON.stringify({ 'kiosk-server-windows': version, 'kiosk-server-android': '2026.11.3', 'admin-client-android': '2026.11.2' }, null, 2)}\n`);
   put(root, 'apps/box-server/THIRD-PARTY.md', 'fx\n');
+  // stand-ins of the preacher framing model and its licence text (the script only copies them; the real sha256 pin is checked by the Box)
+  if (!opts.noModel) put(root, 'apps/box-server/models/yolox_nano.onnx', 'fixture stand-in for the person model\n');
+  put(root, 'apps/box-server/models/LICENSE-yolox_nano.txt', 'fixture stand-in for the model licence\n');
   put(root, 'apps/box-server/src/main.ts', FIXTURE_MAIN);
   if (opts.testFile) put(root, 'apps/box-server/src/old.test.ts', '// a test file that must not ship\n');
   const webIndex = '<html><body>web app</body></html>\n';
@@ -381,6 +384,15 @@ describe.runIf(win)('build-release.ps1 end to end on a fixture checkout', () => 
     const r2 = runBuild(['-Version', '2026.11.1', '-RepoRoot', fx, '-OutDir', out, '-SkipAppBuild', '-DevPorts', String(await freePort())]);
     expect(r2.status).toBe(1);
     expect(r2.out).toMatch(/GAGAL: apps\/box-server\/public\/app\/index\.html tiada/);
+  }, 120_000);
+
+  it('refuses a windows build whose checkout lacks the framing model, and builds nothing', async () => {
+    const fx = makeFixture('2026.11.1', { noModel: true });
+    const out = join(tempDir(), 'out');
+    const r = runBuild(['-Version', '2026.11.1', '-RepoRoot', fx, '-OutDir', out, '-SkipAppBuild', '-DevPorts', String(await freePort())]);
+    expect(r.status).toBe(1);
+    expect(r.out).toMatch(/GAGAL: mesti ada: .*yolox_nano\.onnx/);
+    expect(existsSync(out)).toBe(false);
   }, 120_000);
 
   it('refuses to pack a stage that still holds a *.test.ts', async () => {

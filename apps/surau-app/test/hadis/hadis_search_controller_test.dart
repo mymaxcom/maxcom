@@ -66,6 +66,26 @@ void main() {
       expect(rig.requests('POST', '/api/hadis/add'), isEmpty);
     });
 
+    test('offline with the box catalog filled: browse and add stay open', () async {
+      rig.online = false;
+      rig.catalog = {'entries': 232, 'categories': 133, 'fetchedAt': 'x', 'job': null};
+      rig.addStatus = 201;
+      rig.addBody = {'item': providerItem('66512')};
+      await ctl().loadStatus();
+      expect(st().status.online, isFalse);
+      expect(st().status.canBrowse, isTrue);
+      expect(st().canAdd, isTrue);
+      final r = await ctl().add('66512');
+      expect(r.ok, isTrue);
+      expect(rig.requests('POST', '/api/hadis/add'), hasLength(1));
+    });
+
+    test('offline with an empty catalog cannot browse', () async {
+      rig.online = false;
+      await ctl().loadStatus();
+      expect(st().status.canBrowse, isFalse);
+    });
+
     test('a box that does not answer is offline too', () async {
       rig.unreachable = true;
       await ctl().loadStatus();
@@ -300,6 +320,7 @@ void main() {
       (400, 'field_too_long', AddFailure.tooLong),
       (409, 'limit_reached', AddFailure.limitReached),
       (503, 'source_unavailable', AddFailure.sourceUnavailable),
+      (404, 'source_gone', AddFailure.sourceGone),
       (502, 'source_bad_response', AddFailure.sourceUnavailable),
       (403, 'x', AddFailure.forbidden),
       (400, 'invalid', AddFailure.other),

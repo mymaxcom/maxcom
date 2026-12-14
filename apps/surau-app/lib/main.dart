@@ -14,6 +14,8 @@ import 'ops/ops_build.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Play counts decoded pictures as app memory; 48 MB (default 100 MB) is plenty for the screens the app draws.
+  PaintingBinding.instance.imageCache.maximumSizeBytes = 48 << 20;
   // Plan 14 section 3.4 B belt: the compiled build switch and the installed
   // package name must agree (public id vs `.ops`), else the app does not run.
   if (!await buildIdentityOk()) {

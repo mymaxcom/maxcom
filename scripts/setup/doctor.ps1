@@ -17,8 +17,12 @@
   Semak MAXCOM.cmd uses to skip its pause. A captured or redirected run, -Plain or -Json never opens a window: with
   -Lang ar it prints the English lines.
 
-  Check ids: health_http, theme, health_https, release, cert_days, fw_webrtc, fw_srt, fw_https, tools, task_box,
-  task_renew, task_firewall, task_kiosk, box_account, acl_data, acl_root, disk, log_warnings, box_id.
+  Check ids: health_http, theme, health_https, release, cert_days, fw_webrtc, fw_srt, fw_rtmp, fw_https, tools, task_box,
+  task_renew, task_firewall, task_kiosk, box_account, acl_data, acl_root, disk, log_warnings, box_id, capability.
+
+  The check capability prints the Box level (Asas, Kod semula or Dua gambar), then the reasons, when it was measured and the trial
+  numbers, as the command clicapability.ts --show gives them. It only reads the stored result (never starts a trial, 15 s at
+  most) and is never a failure: a missing or failing command is one LANGKAU line.
 
 .PARAMETER InstallRoot        Install root (default: the folder above this script when it lives in bin, else C:\Program Files\MAXCOM).
 .PARAMETER Wait               Seconds to keep retrying the two health checks (the box may still be starting).
@@ -57,7 +61,7 @@ $script:SidService = 'S-1-5-19'
 
 $script:Msg = @{
   'run_error'      = @('semakan tidak dapat dijalankan: {0}', 'The check could not run: {0}')
-  'waiting'        = @('Menunggu kotak menjawab (paling lama {0} saat)...', 'Waiting for MAXCOM to answer (up to {0} seconds)...')
+  'waiting'        = @('Menunggu MAXCOM menjawab (paling lama {0} saat)...', 'Waiting for MAXCOM to answer (up to {0} seconds)...')
   'sys_skip'       = @('dilangkau (-SkipSystemChecks)', 'skipped (-SkipSystemChecks)')
   'admin_skip'     = @('perlukan Run as administrator', 'needs Run as administrator')
   'fw_none'        = @('peraturan {0} tiada', 'The firewall rule {0} is missing.')
@@ -72,73 +76,78 @@ $script:Msg = @{
   'fw_subnet'      = @('peraturan {0} tidak terhad kepada LocalSubnet', 'The firewall rule {0} is not limited to the local network (LocalSubnet).')
   'fw_prog'        = @('peraturan {0} tidak terikat kepada {1}', 'The firewall rule {0} is not tied to {1}.')
   'fw_open'        = @('tembok api: {0} {1} dibuka untuk subnet setempat', 'Firewall: {0} {1} is open for the local network.')
+  'fw_rtmp_note'   = @('nota: peraturan tembok api MAXCOM Live RTMP (TCP 1935) tiada. Ia hanya perlu untuk sumber video RTMP. Jalankan Pasang MAXCOM sekali lagi.', 'Note: the firewall rule MAXCOM Live RTMP (TCP 1935) is missing. It is only needed for an RTMP video source. Run the MAXCOM installer again.')
   'task_none'      = @('tugas {0} tiada', 'The scheduled task {0} is missing.')
   'task_off'       = @('tugas {0} dimatikan', 'The scheduled task {0} is turned off.')
   'task_user'      = @('tugas {0} berjalan sebagai {1}, bukan akaun yang dijangka', 'The scheduled task {0} runs as {1}, not as the expected account.')
   'task_result'    = @('tugas {0}: keputusan terakhir 0x{1:X}', 'The scheduled task {0} ended with the code 0x{1:X} last time.')
   'task_ok_as'     = @('tugas {0} ada, sebagai {1}', 'The scheduled task {0} exists and runs as {1}.')
   'copy_none'      = @('salinan {0} tiada', 'The copy {0} is missing.')
-  'hh_ok'          = @('kotak menjawab di {0} (versi {1})', 'MAXCOM answers at {0} (version {1}).')
-  'port_notok'     = @('kotak menjawab di port {0} tetapi tidak melaporkan ok', 'MAXCOM answers on port {0} but does not say that it is well.')
-  'hh_down'        = @('kotak tidak menjawab di {0} : {1}', 'MAXCOM does not answer at {0} : {1}')
-  'no_answer'      = @('kotak tidak menjawab (lihat health_http)', 'MAXCOM does not answer (see health_http).')
+  'hh_ok'          = @('MAXCOM menjawab di {0} (versi {1})', 'MAXCOM answers at {0} (version {1}).')
+  'port_notok'     = @('MAXCOM menjawab di port {0} tetapi tidak melaporkan ok', 'MAXCOM answers on port {0} but does not report that it is healthy.')
+  'hh_down'        = @('MAXCOM tidak menjawab di {0} : {1}', 'MAXCOM does not answer at {0} : {1}')
+  'no_answer'      = @('MAXCOM tidak menjawab (lihat health_http)', 'MAXCOM does not answer (see health_http).')
   'theme_none'     = @('tema paparan: tiada laporan', 'Display theme: no report.')
-  'theme_bad'      = @('Tema tidak sah: TV memakai tema asas. Buka apl MAXCOM, Tetapan, Templat paparan.', 'The theme is not valid, so the TV uses the basic theme. Open the MAX Admin Client app, then Settings, then Display templates.')
+  'theme_bad'      = @('Tema tidak sah: TV memakai tema asas. Buka aplikasi MAX Admin Client, Tetapan, Templat paparan.', 'The theme is not valid, so the TV uses the basic theme. Open the MAX Admin Client app, then Settings, then Display templates.')
   'theme_ok'       = @('tema paparan sah', 'The display theme is valid.')
-  'mic_fix'        = @('Windows tidak membenarkan MAXCOM menggunakan Mic-in. Jalankan Pasang MAXCOM sekali lagi (ia membenarkan akses mikrofon untuk akaun kotak), atau buka Windows Settings, Privacy, Microphone dan benarkan akses.', 'Windows does not let MAXCOM use the microphone input (Mic-in). Run the MAXCOM installer again, which allows microphone access for the MAXCOM account, or open Windows Settings, Privacy, Microphone and allow access.')
+  'mic_fix'        = @('Windows tidak membenarkan MAXCOM menggunakan Mic-in. Jalankan Pasang MAXCOM sekali lagi (ia membenarkan akses mikrofon untuk akaun MAXCOM), atau buka Windows Settings, Privacy, Microphone dan benarkan akses.', 'Windows does not let MAXCOM use the microphone input (Mic-in). Run the MAXCOM installer again, which allows microphone access for the MAXCOM account, or open Windows Settings, Privacy, Microphone and allow access.')
   'mic_denyall'    = @('Windows menyekat mikrofon untuk seluruh PC ini. Buka Windows Settings, Privacy, Microphone dan hidupkan "Microphone access" dan "Let desktop apps access your microphone".', 'Windows blocks the microphone for this whole computer. Open Windows Settings, Privacy, Microphone and turn on "Microphone access" and "Let desktop apps access your microphone".')
-  'mic_nodata'     = @('kotak ini tidak melaporkan Mic-in', 'This MAXCOM does not report on the microphone input.')
-  'mic_ok'         = @('Mic-in: kotak melihat {0} peranti rakaman dan bunyi sampai (ujian 1 saat)', 'Mic-in: MAXCOM sees {0} recording devices and sound arrives (1 second test).')
-  'mic_untested'   = @('Mic-in: kotak melihat {0} peranti rakaman; ujian bunyi dilangkau (siaran sedang berjalan atau peranti belum dipilih)', 'Mic-in: MAXCOM sees {0} recording devices. The sound test was skipped (a broadcast is running or no device is chosen yet).')
-  'mic_denied'     = @('kotak melihat {0} peranti rakaman tetapi Windows tidak membenarkan akses. {1}', 'MAXCOM sees {0} recording devices but Windows does not allow access. {1}')
-  'mic_busy'       = @('kotak melihat {0} peranti rakaman tetapi tidak dapat membukanya. Semak mikrofon disambung dan tidak sedang digunakan oleh aplikasi lain, kemudian cuba lagi.', 'MAXCOM sees {0} recording devices but cannot open one. Check that the microphone is plugged in and that no other app is using it, then try again.')
-  'mic_silent'     = @('kotak melihat {0} peranti rakaman tetapi tiada bunyi sampai. Semak mikrofon disambung dan tidak dibisukan. {1}', 'MAXCOM sees {0} recording devices but no sound arrives. Check that the microphone is plugged in and not muted. {1}')
-  'mic_notool'     = @('alat siaran (ffmpeg) tiada pada kotak, jadi Mic-in tidak dapat diuji. Jalankan Pasang MAXCOM sekali lagi.', 'The broadcast tool (ffmpeg) is missing, so the microphone input cannot be tested. Run the MAXCOM installer again.')
-  'mic_listfail'   = @('senarai peranti rakaman kotak tidak dapat dibaca. Cuba Semak MAXCOM sekali lagi; jika kekal, mulakan semula kotak.', 'The list of recording devices cannot be read. Run the MAXCOM health check again. If it stays the same, restart this computer.')
-  'mic_hidden'     = @('Windows menyenaraikan {0} peranti rakaman tetapi kotak tidak melihat satu pun. {1}', 'Windows lists {0} recording devices but MAXCOM sees none. {1}')
+  'mic_nodata'     = @('MAXCOM pada komputer ini tidak melaporkan Mic-in', 'MAXCOM on this computer does not report the microphone input.')
+  'mic_ok'         = @('Mic-in: MAXCOM melihat {0} peranti rakaman dan bunyi sampai (ujian 1 saat)', 'Mic-in: MAXCOM sees {0} recording devices and sound arrives (1 second test).')
+  'mic_untested'   = @('Mic-in: MAXCOM melihat {0} peranti rakaman; ujian bunyi dilangkau (siaran sedang berjalan atau peranti belum dipilih)', 'Mic-in: MAXCOM sees {0} recording devices. The sound test was skipped (a broadcast is running or no device is chosen yet).')
+  'mic_denied'     = @('MAXCOM melihat {0} peranti rakaman tetapi Windows tidak membenarkan akses. {1}', 'MAXCOM sees {0} recording devices but Windows does not allow access. {1}')
+  'mic_busy'       = @('MAXCOM melihat {0} peranti rakaman tetapi tidak dapat membukanya. Semak mikrofon disambung dan tidak sedang digunakan oleh aplikasi lain, kemudian cuba lagi.', 'MAXCOM sees {0} recording devices but cannot open one. Check that the microphone is plugged in and that no other app is using it, then try again.')
+  'mic_silent'     = @('MAXCOM melihat {0} peranti rakaman tetapi tiada bunyi sampai. Semak mikrofon disambung dan tidak dibisukan. {1}', 'MAXCOM sees {0} recording devices but no sound arrives. Check that the microphone is plugged in and not muted. {1}')
+  'mic_notool'     = @('alat siaran (ffmpeg) tiada pada komputer ini, jadi Mic-in tidak dapat diuji. Jalankan Pasang MAXCOM sekali lagi.', 'The broadcast tool (ffmpeg) is missing, so the microphone input cannot be tested. Run the MAXCOM installer again.')
+  'mic_listfail'   = @('senarai peranti rakaman MAXCOM tidak dapat dibaca. Cuba Semak MAXCOM sekali lagi; jika kekal, mulakan semula MAXCOM.', 'The list of recording devices cannot be read. Run the MAXCOM health check again. If it stays the same, restart this computer.')
+  'mic_hidden'     = @('Windows menyenaraikan {0} peranti rakaman tetapi MAXCOM tidak melihat satu pun. {1}', 'Windows lists {0} recording devices but MAXCOM sees none. {1}')
   'mic_nodev'      = @('Mic-in: tiada peranti rakaman pada PC ini', 'Mic-in: there is no recording device on this computer.')
-  'no_ip'          = @('alamat kotak tiada dalam state\install.json', 'The address of this computer is not in state\install.json.')
-  'https_ok'       = @('kotak menjawab di {0} dengan sijil yang dipercayai Windows', 'MAXCOM answers at {0} with a certificate that Windows trusts.')
-  'https_fail'     = @('{0} gagal (sijil akar belum dipercayai atau kotak tidak menjawab): {1}', '{0} failed. Windows does not trust the root certificate yet, or MAXCOM does not answer: {1}')
+  'no_ip'          = @('alamat komputer ini tiada dalam state\install.json', 'The address of this computer is not in state\install.json.')
+  'https_ok'       = @('MAXCOM menjawab di {0} dengan sijil yang dipercayai Windows', 'MAXCOM answers at {0} with a certificate that Windows trusts.')
+  'https_fail'     = @('{0} gagal (sijil akar belum dipercayai atau MAXCOM tidak menjawab): {1}', '{0} failed. Windows does not trust the root certificate yet, or MAXCOM does not answer: {1}')
   'rel_nolink'     = @('folder current bukan pautan atau tiada: {0}', 'The folder "current" is not a link or is missing: {0}')
   'rel_nojson'     = @('current\release.json tiada', 'current\release.json is missing.')
   'rel_badver'     = @('versi dalam release.json tidak sah', 'The version in release.json is not valid.')
   'rel_incomplete' = @('keluaran {0} tidak lengkap (fail .ok tiada)', 'The release {0} is not complete (the .ok file is missing).')
   'rel_ok'         = @('keluaran {0} terpasang dan lengkap', 'The release {0} is installed and complete.')
   'cert_none'      = @('pki\box-leaf.cer tiada', 'pki\box-leaf.cer is missing.')
-  'cert_expired'   = @('sijil kotak sudah tamat tempoh', 'The MAXCOM certificate has expired.')
-  'cert_warn'      = @('AMARAN: sijil kotak tinggal {0} hari; tugas MaxcomCertRenew akan memperbaharuinya', 'WARNING: the MAXCOM certificate has {0} days left. The task MaxcomCertRenew will renew it.')
-  'cert_ok'        = @('sijil kotak tinggal {0} hari', 'The MAXCOM certificate has {0} days left.')
+  'cert_expired'   = @('sijil MAXCOM sudah tamat tempoh', 'The MAXCOM certificate has expired.')
+  'cert_warn'      = @('AMARAN: sijil MAXCOM tinggal {0} hari; tugas MaxcomCertRenew akan memperbaharuinya', 'WARNING: the MAXCOM certificate has {0} days left. The task MaxcomCertRenew will renew it.')
+  'cert_ok'        = @('sijil MAXCOM tinggal {0} hari', 'The MAXCOM certificate has {0} days left.')
+  'task_renew_elsewhere' = @('AMARAN: kunci sijil akar ada di PC lain; sijil MAXCOM tidak boleh diperbaharui di PC ini. Sijil sah hingga {0}: buat sijil akar baharu sebelum tarikh itu.', 'WARNING: the root certificate key is on another PC, so this PC cannot renew the MAXCOM certificate. It is valid until {0}: make a new root before then.')
   't_missing'      = @('{0} tiada', '{0} is missing')
   't_pin'          = @('{0} tidak sama dengan versi pin', '{0} does not match the pinned version')
   't_pin_skip'     = @('versi pin tidak disemak (release-pins.json tiada)', 'the pinned versions were not checked (release-pins.json is missing)')
   't_pin_ok'       = @('versi sama dengan pin', 'the versions match the pins')
   'tools_ok'       = @('node, mediamtx dan ffmpeg ada; {0}', 'node, mediamtx and ffmpeg are present; {0}.')
-  'kiosk_skip'     = @('skrin bukan mod khas', 'This computer is not dedicated to MAXCOM, so no display task is needed.')
-  'kiosk_nouser'   = @('akaun skrin dalam state tidak dapat dikenal pasti', 'The display account in the saved settings cannot be identified.')
+  'kiosk_skip'     = @('komputer ini tidak khas untuk MAXCOM, jadi tugas skrin tidak diperlukan', 'This computer is not dedicated to MAXCOM, so no display task is needed.')
+  'kiosk_nouser'   = @('akaun skrin dalam tetapan yang disimpan tidak dapat dikenal pasti', 'The display account in the saved settings cannot be identified.')
+  'kiosk_noaccount' = @('AMARAN: tiada akaun skrin direkodkan, jadi skrin tidak bermula sendiri. Log masuk Windows dengan akaun skrin dan jalankan pemasang sekali lagi, atau beri -KioskUser (pemasang: /KIOSKUSER=).', 'WARNING: no display account is recorded, so the display does not start by itself. Sign in to Windows as the display account and run setup again, or give -KioskUser (installer: /KIOSKUSER=).')
+  'kiosk_noaccount_task' = @('AMARAN: tiada akaun skrin direkodkan, tetapi tugas MAXCOM Kiosk ada untuk {0}. Untuk merekodkan akaun skrin, jalankan pemasang sekali lagi dengan -KioskUser (pemasang: /KIOSKUSER=).', 'WARNING: no display account is recorded, but the scheduled task MAXCOM Kiosk exists for {0}. To record the display account, run setup again with -KioskUser (installer: /KIOSKUSER=).')
   'kiosk_ok'       = @('tugas MAXCOM Kiosk ada untuk {0}', 'The scheduled task MAXCOM Kiosk exists for {0}.')
   'acct_nolisten'  = @('tiada proses mendengar di port {0}', 'Nothing is listening on port {0}.')
   'acct_owner'     = @('PID {0} ({1}) dimiliki oleh ''{2}''', 'The process {0} ({1}) is owned by ''{2}''.')
   'acct_notnode'   = @('PID {0} bukan node.exe pemasangan ini', 'The process {0} is not the node.exe of this installation.')
-  'acct_ok'        = @('proses kotak berjalan sebagai LOCAL SERVICE', 'MAXCOM runs as LOCAL SERVICE.')
+  'acct_ok'        = @('proses MAXCOM berjalan sebagai LOCAL SERVICE', 'MAXCOM runs as LOCAL SERVICE.')
   'data_none'      = @('folder data tiada: {0}', 'The data folder is missing: {0}')
   'is_link'        = @('{0} ialah pautan (reparse point)', '{0} is a link (reparse point).')
   'parent_write'   = @('folder induk {0} boleh ditulis oleh: {1}', 'The parent folder {0} can be written by: {1}')
   'more'           = @('; dan {0} lagi', '; and {0} more')
-  'acl_data_ok'    = @('folder data hanya untuk SYSTEM, Administrators dan akaun kotak', 'The data folder is open only to SYSTEM, Administrators and the MAXCOM account.')
+  'acl_data_ok'    = @('folder data hanya untuk SYSTEM, Administrators dan akaun MAXCOM', 'The data folder is open only to SYSTEM, Administrators and the MAXCOM account.')
   'root_none'      = @('folder pemasangan tiada: {0}', 'The installation folder is missing: {0}')
   'acl_root_ok'    = @('folder pemasangan hanya boleh ditulis oleh SYSTEM dan Administrators', 'The installation folder can be written only by SYSTEM and Administrators.')
   'acl_root_bad'   = @('boleh menulis ke folder pemasangan: {0}', 'These can write to the installation folder: {0}')
   'disk_low'       = @('{0} tinggal {1:N1} GB', '{0} has {1:N1} GB left')
   'disk_ok'        = @('ruang kosong lebih daripada 2 GB', 'There is more than 2 GB of free space.')
   'log_none'       = @('logs\box.log belum ada', 'logs\box.log does not exist yet.')
-  'log_clean'      = @('tiada baris WARNING atau failed dalam log kotak', 'The MAXCOM log has no WARNING or failed lines.')
-  'log_warn'       = @('AMARAN: {0} baris terakhir dalam log kotak: {1}', 'WARNING: the last {0} warning lines in the MAXCOM log: {1}')
+  'log_clean'      = @('tiada baris WARNING atau failed dalam log MAXCOM', 'The MAXCOM log has no WARNING or failed lines.')
+  'log_warn'       = @('AMARAN: {0} baris terakhir dalam log MAXCOM: {1}', 'WARNING: the last {0} warning lines in the MAXCOM log: {1}')
   'id_skip'        = @('tiada -ExpectBoxId', 'no -ExpectBoxId was given')
   'id_nokey'       = @('secret\box.key tiada', 'secret\box.key is missing.')
   'id_badlen'      = @('secret\box.key bukan 32 bait', 'secret\box.key is not 32 bytes.')
-  'id_ok'          = @('id kotak {0} sama dengan yang dijangka', 'The MAXCOM id {0} is the expected one.')
-  'id_bad'         = @('id kotak {0} tidak sama dengan {1}', 'The MAXCOM id {0} is not the expected {1}.')
+  'id_ok'          = @('id MAXCOM {0} sama dengan yang dijangka', 'The MAXCOM id {0} is the expected one.')
+  'cap_skip'       = @('tahap keupayaan MAXCOM tidak dapat dibaca ({0})', 'The capability level of MAXCOM cannot be read ({0}).')
+  'id_bad'         = @('id MAXCOM {0} tidak sama dengan {1}', 'The MAXCOM id {0} is not the expected {1}.')
   'sum_ok'         = @('Semak MAXCOM: semua semakan yang dijalankan lulus.', 'MAXCOM health check: every check that ran passed.')
   'sum_fail'       = @('Semak MAXCOM: {0} semakan gagal. Baca baris GAGAL di atas.', 'MAXCOM health check: failed checks: {0}. Read the lines that start with GAGAL (failed) above.')
   'd_title'       = @($null, 'MAXCOM health check')
@@ -238,9 +247,39 @@ function Test-FirewallRule {
   return ''
 }
 
+# True when pki\root-ca.cer exists but its key is not in LocalMachine\My (the data came from another PC, and the root key
+# is created non-exportable, so it cannot be copied). $StoreCerts is the list of certificates to look in (objects with
+# Thumbprint and HasPrivateKey); without it the real LocalMachine\My is read.
+function Test-RootKeyElsewhere([string]$Pki, [object[]]$StoreCerts = $null) {
+  $rootCer = Join-Path $Pki 'root-ca.cer'
+  if (-not (Test-Path -LiteralPath $rootCer -PathType Leaf)) { return $false }
+  $r = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($rootCer)
+  if ($null -eq $StoreCerts) { $StoreCerts = @(Get-ChildItem Cert:\LocalMachine\My) }
+  $m = @($StoreCerts | Where-Object { $_.Thumbprint -eq $r.Thumbprint -and $_.HasPrivateKey })
+  return ($m.Count -eq 0)
+}
+
+# Pure decision for the renewal task check. A task that is turned off is only a warning (not a failure) when ALL hold: it is
+# the setup's own doing (turned off, still run as SYSTEM), the root key is on another PC, and the saved box certificate is
+# still valid. Any other problem keeps failing exactly as before.
+function Get-RenewTaskVerdict([string]$Problem, [bool]$TaskDisabled, [bool]$PrincipalOk, [bool]$RootElsewhere, [bool]$LeafValid = $true) {
+  if ($Problem -ne '' -and $TaskDisabled -and $PrincipalOk -and $RootElsewhere -and $LeafValid) { return 'elsewhere' }
+  if ($Problem -eq '') { return 'ok' }
+  return 'fail'
+}
+
+# No display account is recorded: a MAXCOM Kiosk task from an earlier setup may still be there, so name its account.
+function Get-KioskNoAccountText($Task) {
+  $u = ''
+  if ($null -ne $Task) { $u = [string]$Task.Principal.UserId }
+  if ($u -ne '') { return (Get-Msg 'kiosk_noaccount_task' $u) }
+  return (Get-Msg 'kiosk_noaccount')
+}
+
 function Get-TaskProblem {
-  param([string]$Name, [string[]]$AllowedSids, [switch]$IgnoreLastResult)
-  $t = Get-ScheduledTask -TaskName $Name -ErrorAction SilentlyContinue
+  param([string]$Name, [string[]]$AllowedSids, [switch]$IgnoreLastResult, [object]$Task = $null)
+  $t = $Task
+  if ($null -eq $t) { $t = Get-ScheduledTask -TaskName $Name -ErrorAction SilentlyContinue }
   if ($null -eq $t) { return (Get-Msg 'task_none' $Name) }
   if ($t.State -eq 'Disabled') { return (Get-Msg 'task_off' $Name) }
   $sid = ConvertTo-SidText ([string]$t.Principal.UserId)
@@ -453,7 +492,7 @@ else {
 }
 
 if ($skipSys) {
-  foreach ($id in @('fw_webrtc', 'fw_srt', 'fw_https', 'tools')) { Add-Check $id 'skip' $sysSkipText }
+  foreach ($id in @('fw_webrtc', 'fw_srt', 'fw_rtmp', 'fw_https', 'tools')) { Add-Check $id 'skip' $sysSkipText }
 } else {
   Test-Run 'fw_webrtc' {
     $m = Test-FirewallRule 'MAXCOM Live WebRTC' 'UDP' 8189
@@ -462,6 +501,13 @@ if ($skipSys) {
   Test-Run 'fw_srt' {
     $m = Test-FirewallRule 'MAXCOM Live SRT' 'UDP' 8890
     if ($m -eq '') { Add-Check 'fw_srt' 'ok' (Get-Msg 'fw_open' 'UDP' 8890) } else { Add-Check 'fw_srt' 'fail' $m }
+  }
+  Test-Run 'fw_rtmp' {
+    # a box without the rule works for everything but an RTMP source: a missing rule is a note, a wrong one is a failure
+    $m = Test-FirewallRule 'MAXCOM Live RTMP' 'TCP' 1935
+    if ($m -eq '') { Add-Check 'fw_rtmp' 'ok' (Get-Msg 'fw_open' 'TCP' 1935) }
+    elseif ($m -eq (Get-Msg 'fw_none' 'MAXCOM Live RTMP')) { Add-Check 'fw_rtmp' 'skip' (Get-Msg 'fw_rtmp_note') }
+    else { Add-Check 'fw_rtmp' 'fail' $m }
   }
   Test-Run 'fw_https' {
     $m = Test-FirewallRule 'MAXCOM Box HTTPS' 'TCP' $httpsPort $P.NodeExe
@@ -508,8 +554,31 @@ if ($skipSys) {
     if ($m -eq '') { Add-Check 'task_box' 'ok' (Get-Msg 'task_ok_as' 'MAXCOM Box' 'LOCAL SERVICE') } else { Add-Check 'task_box' 'fail' $m }
   }
   Test-Run 'task_renew' {
-    $m = Get-TaskProblem 'MaxcomCertRenew' @($script:SidSystem)
-    if ($m -eq '') { Add-Check 'task_renew' 'ok' (Get-Msg 'task_ok_as' 'MaxcomCertRenew' 'SYSTEM') } else { Add-Check 'task_renew' 'fail' $m }
+    $rt = Get-ScheduledTask -TaskName 'MaxcomCertRenew' -ErrorAction SilentlyContinue
+    $m = Get-TaskProblem 'MaxcomCertRenew' @($script:SidSystem) -Task $rt
+    $off = ($null -ne $rt -and $rt.State -eq 'Disabled')
+    $principalOk = ($null -ne $rt -and (@($script:SidSystem) -contains (ConvertTo-SidText ([string]$rt.Principal.UserId))))
+    $elsewhere = $false
+    $until = '?'
+    $leafValid = $false
+    if ($m -ne '' -and $off -and $principalOk) {
+      $elsewhere = Test-RootKeyElsewhere $P.Pki
+      # the warning is only for a certificate that is still valid: a missing or expired leaf is a failure
+      $leaf = Join-Path $P.Pki 'box-leaf.cer'
+      if (Test-Path -LiteralPath $leaf -PathType Leaf) {
+        try {
+          $lc = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($leaf)
+          if ($lc.NotAfter -gt (Get-Date)) { $leafValid = $true; $until = $lc.NotAfter.ToString('yyyy-MM-dd') }
+        } catch { $leafValid = $false }
+      }
+    }
+    $verdict = Get-RenewTaskVerdict $m $off $principalOk $elsewhere $leafValid
+    if ($verdict -eq 'elsewhere') {
+      # a warning, shown like the cert_days warning (state ok, text starts with AMARAN): it never fails the run
+      Add-Check 'task_renew' 'ok' (Get-Msg 'task_renew_elsewhere' $until)
+    }
+    elseif ($verdict -eq 'ok') { Add-Check 'task_renew' 'ok' (Get-Msg 'task_ok_as' 'MaxcomCertRenew' 'SYSTEM') }
+    else { Add-Check 'task_renew' 'fail' $m }
   }
   Test-Run 'task_firewall' {
     $m = Get-TaskProblem 'MAXCOM Live Firewall' @($script:SidSystem)
@@ -518,6 +587,8 @@ if ($skipSys) {
   }
   Test-Run 'task_kiosk' {
     if ($kiosk -ne 'khas') { Add-Check 'task_kiosk' 'skip' (Get-Msg 'kiosk_skip'); return }
+    # an unattended setup with nobody signed in and no autologon records no account: a warning, never a failed install
+    if ([string]$state.kioskUser -eq '') { Add-Check 'task_kiosk' 'ok' (Get-KioskNoAccountText (Get-ScheduledTask -TaskName 'MAXCOM Kiosk' -ErrorAction SilentlyContinue)); return }
     $want = ConvertTo-SidText ([string]$state.kioskUser)
     if ($want -eq '') { Add-Check 'task_kiosk' 'fail' (Get-Msg 'kiosk_nouser'); return }
     $m = Get-TaskProblem 'MAXCOM Kiosk' @($want) -IgnoreLastResult
@@ -610,6 +681,17 @@ else {
     if ($id -eq $ExpectBoxId) { Add-Check 'box_id' 'ok' (Get-Msg 'id_ok' $id) }
     else { Add-Check 'box_id' 'fail' (Get-Msg 'id_bad' $id $ExpectBoxId) }
   }
+}
+
+# The Box capability level: the stored result only (the command with --show reads a file; it never starts a trial and ends in 15 s).
+# No command, no node or a failing command is a LANGKAU line: the level is information, never a reason to fail the check.
+Test-Run 'capability' {
+  $r = Invoke-MaxcomCapability -Mode show -Paths $P -Port $port
+  if (-not $r.Ran -or $r.Why -ne '') { Add-Check 'capability' 'skip' (Get-Msg 'cap_skip' $r.Why); return }
+  $text = Get-MaxcomCapabilityText -Lang $script:RenderLang -Level $r.Level -Ar $script:ArData
+  $detail = @($r.Lines | Where-Object { $_ -notmatch '^level: ' })
+  if ($detail.Count -gt 0) { $text = $text + ' | ' + ($detail -join ' | ') }
+  Add-Check 'capability' 'ok' $text
 }
 
 # ---------------------------------------------------------------------------------------------

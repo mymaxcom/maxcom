@@ -91,7 +91,7 @@ void main() {
 
   testWidgets('English and Arabic words', (tester) async {
     await open(tester, lang: AppLang.en, viewers: _viewers);
-    expect(find.text('TVs showing the live'), findsOneWidget);
+    expect(find.text('TVs showing the live broadcast'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(milliseconds: 10));
     await open(tester, lang: AppLang.ar, viewers: _viewers);

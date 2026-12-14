@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { STRINGS } from '../src/i18n.ts';
+import { STRINGS, daysLeftLabel, timesLabel } from '../src/i18n.ts';
 
 // Kiosk language plumbing (operator decision 2026-11-03: plumbing now, more languages later).
 // Every language table must carry exactly the same keys, with real text, in plain characters.
@@ -72,10 +72,48 @@ describe('kiosk i18n tables: every language has every key', () => {
   });
 
   it('Arabic text is Arabic: every string has Arabic letters except product names and codes', () => {
-    const LATIN_OK = new Set(['tabungQrName', 'netEthernet', 'netWifi']);
+    // liveNow: the live badge reads LIVE in every language, on the phone and the TV.
+    const LATIN_OK = new Set(['tabungQrName', 'netEthernet', 'netWifi', 'liveNow']);
     const notArabic = Object.entries(STRINGS.ar)
       .filter(([k, v]) => !LATIN_OK.has(k) && !/[\u0600-\u06FF]/.test(v))
       .map(([k]) => k);
     expect(notArabic).toEqual([]);
+  });
+});
+
+describe('daysLeftLabel: the word after the day count fits the number', () => {
+  it('English has a singular', () => {
+    expect(daysLeftLabel(1, 'en')).toBe('day to go');
+    expect(daysLeftLabel(2, 'en')).toBe('days to go');
+    expect(daysLeftLabel(30, 'en')).toBe('days to go');
+  });
+  it('Malay has one form', () => {
+    for (const n of [1, 2, 7, 40]) expect(daysLeftLabel(n, 'ms')).toBe('hari lagi');
+  });
+  it('Arabic picks singular, dual, plural (3 to 10) and accusative singular (11 and up)', () => {
+    expect(daysLeftLabel(1, 'ar')).toBe('يوم متبقٍّ');
+    expect(daysLeftLabel(2, 'ar')).toBe('يومان متبقيان');
+    for (const n of [3, 7, 10, 103]) expect(daysLeftLabel(n, 'ar'), String(n)).toBe('أيام متبقية');
+    for (const n of [11, 12, 25, 99, 111]) expect(daysLeftLabel(n, 'ar'), String(n)).toBe('يومًا متبقيًا');
+  });
+  it('Arabic 100, 101 and 102 follow the last part of the number: singular, singular, dual', () => {
+    for (const n of [100, 101, 201]) expect(daysLeftLabel(n, 'ar'), String(n)).toBe('يوم متبقٍّ');
+    for (const n of [102, 202]) expect(daysLeftLabel(n, 'ar'), String(n)).toBe('يومان متبقيان');
+    expect(daysLeftLabel(0, 'ar')).toBe('أيام متبقية');
+  });
+});
+
+describe('timesLabel: the word after a repeat count fits the number', () => {
+  it('Malay and English have one form', () => {
+    for (const n of [2, 3, 33]) {
+      expect(timesLabel(n, 'ms')).toBe('kali');
+      expect(timesLabel(n, 'en')).toBe('times');
+    }
+  });
+  it('Arabic picks dual (2), plural (3 to 10) and singular (11 and up)', () => {
+    expect(timesLabel(2, 'ar')).toBe('مرتان');
+    for (const n of [3, 7, 10, 103]) expect(timesLabel(n, 'ar'), String(n)).toBe('مرات');
+    for (const n of [11, 33, 99, 100, 101]) expect(timesLabel(n, 'ar'), String(n)).toBe('مرة');
+    expect(timesLabel(102, 'ar')).toBe('مرتان');
   });
 });

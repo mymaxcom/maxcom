@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../app/decode_size.dart';
 import '../app/providers.dart';
 import '../app/theme.dart';
 import '../box/wire.dart' show ImageAnalysis, ImageBox;
@@ -21,6 +22,7 @@ import '../screens/widgets/pieces.dart';
 import '../sync/sync_providers.dart' show queuedAssetIdsProvider;
 import 'adjusted_picture.dart';
 import 'image_adjust.dart';
+import 'image_bg.dart' show pictureSize;
 import 'image_prep.dart';
 import 'image_ref.dart';
 
@@ -738,19 +740,23 @@ class _BackgroundTile extends ConsumerWidget {
                             size: 30,
                           ),
                         )
-                      : Image.memory(
-                          bytes,
-                          fit: BoxFit.cover,
-                          gaplessPlayback: true,
-                          frameBuilder: (_, child, frame, _) => frame == null
-                              ? const ColoredBox(color: SurauColors.paperDeep)
-                              : child,
-                          errorBuilder: (_, _, _) => const ColoredBox(
-                            color: SurauColors.paperDeep,
-                            child: Icon(
-                              Icons.broken_image_outlined,
-                              color: SurauColors.outline,
-                              size: 30,
+                      : LayoutBuilder(
+                          // Decoded at the tile's size, not the photo's.
+                          builder: (context, box) => Image.memory(
+                            bytes,
+                            fit: BoxFit.cover,
+                            gaplessPlayback: true,
+                            cacheWidth: coverDecodePx(context, box.biggest, pictureSize(bytes)),
+                            frameBuilder: (_, child, frame, _) => frame == null
+                                ? const ColoredBox(color: SurauColors.paperDeep)
+                                : child,
+                            errorBuilder: (_, _, _) => const ColoredBox(
+                              color: SurauColors.paperDeep,
+                              child: Icon(
+                                Icons.broken_image_outlined,
+                                color: SurauColors.outline,
+                                size: 30,
+                              ),
                             ),
                           ),
                         ),

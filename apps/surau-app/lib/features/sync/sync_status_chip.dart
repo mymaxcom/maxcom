@@ -23,7 +23,7 @@ import '../../l10n/generated/s.dart';
 import '../../sync/sync_engine.dart';
 import '../../sync/sync_providers.dart';
 import '../common/error_text.dart' show kErrorCodeTexts;
-import '../shell/connection_icons.dart' show isNetworkSyncError;
+import '../shell/connection_icons.dart' show isNetworkSyncError, syncBlocked;
 import '../labels.dart' show monthWord, appLangOfS;
 import '../labels_content.dart' show monthWordsMs;
 import 'live_only_dialog.dart';
@@ -37,6 +37,7 @@ enum SyncChipKind { synced, viaCloud, pending, offline, error, waking, running }
 /// The one state the chip shows for [v], most urgent first.
 SyncChipKind chipKindOf(SyncView v) {
   if (v.state == SyncState.waking) return SyncChipKind.waking;
+  if (syncBlocked(v)) return SyncChipKind.error;
   if (v.state == SyncState.offline && !isNetworkSyncError(v.lastError)) {
     return SyncChipKind.error;
   }

@@ -475,7 +475,7 @@ void main() {
   });
 
   group('the card draws the switches', () {
-    Future<void> pump(WidgetTester tester, List<AudioRowModel> rows, {void Function(String, bool)? onToggle, void Function(String, bool)? onLift, void Function(String)? onRowMute}) async {
+    Future<void> pump(WidgetTester tester, List<AudioRowModel> rows, {void Function(String, bool)? onToggle, void Function(String)? onRowMute}) async {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
@@ -483,14 +483,10 @@ void main() {
               child: AudioCardBody(
                 rows: rows,
                 notices: const [],
-                canAdd: false,
-                onAdd: () {},
                 onVolume: (_, _) {},
-                onRemove: (_) {},
                 onMute: () {},
                 onUseOnly: (_) {},
                 onToggle: onToggle,
-                onLift: onLift,
                 onRowMute: onRowMute,
               ),
             ),
@@ -505,21 +501,17 @@ void main() {
       const PhoneInput(key: '11:USB Audio', name: 'USB Audio', kind: 'external', present: false),
     ];
 
-    testWidgets('an off row has a switch that turns it on, a lift switch and a volume', (tester) async {
+    testWidgets('an off row has a switch that turns it on and a volume; the lift is not on the card (it is on "Sumber audio")', (tester) async {
       final rows = buildAudioRows(source: _src(), ctx: _ctx(inputs: inputs));
       final toggled = <String>[];
-      final lifted = <String>[];
-      await pump(tester, rows, onToggle: (id, on) => toggled.add('$id:$on'), onLift: (id, on) => lifted.add('$id:$on'));
+      await pump(tester, rows, onToggle: (id, on) => toggled.add('$id:$on'));
       expect(find.byKey(const ValueKey('audio-switch-mic:3:Headset Mic')), findsOneWidget);
       expect(find.byKey(const ValueKey('audio-volume-mic:3:Headset Mic')), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('audio-switch-mic:3:Headset Mic')));
       await tester.pump();
       expect(toggled, ['mic:3:Headset Mic:true']);
-      await tester.ensureVisible(find.byKey(const ValueKey('audio-lift-mic:3:Headset Mic')));
-      await tester.tap(find.byKey(const ValueKey('audio-lift-mic:3:Headset Mic')));
-      await tester.pump();
-      expect(lifted, ['mic:3:Headset Mic:false']);
-      expect(find.text(liveAudioLift(AppLang.en)), findsWidgets);
+      expect(find.byKey(const ValueKey('audio-lift-mic:3:Headset Mic')), findsNothing);
+      expect(find.text(liveAudioLift(AppLang.en)), findsNothing);
     });
 
     testWidgets('a row that is gone is greyed and its switches do nothing', (tester) async {
@@ -527,18 +519,16 @@ void main() {
       final toggled = <String>[];
       await pump(tester, rows, onToggle: (id, on) => toggled.add(id));
       expect(find.text(liveAudioInputGone(AppLang.ms)), findsOneWidget);
-      final sw = tester.widget<Switch>(find.byKey(const ValueKey('audio-switch-mic:11:USB Audio')));
-      expect(sw.onChanged, isNull);
-      final lift = tester.widget<Switch>(find.byKey(const ValueKey('audio-lift-mic:11:USB Audio')));
-      expect(lift.onChanged, isNull);
+      final sw = tester.widget<AudioChoice>(find.byKey(const ValueKey('audio-switch-mic:11:USB Audio')));
+      expect(sw.onSelected, isNull);
     });
 
     testWidgets('the input in use of the phone camera cannot be switched off', (tester) async {
       final rows = buildAudioRows(source: _src(), ctx: _ctx(inputs: inputs));
       await pump(tester, rows, onToggle: (_, _) {});
-      final sw = tester.widget<Switch>(find.byKey(const ValueKey('audio-switch-deviceMic')));
-      expect(sw.value, isTrue);
-      expect(sw.onChanged, isNull);
+      final sw = tester.widget<AudioChoice>(find.byKey(const ValueKey('audio-switch-deviceMic')));
+      expect(sw.selected, isTrue);
+      expect(tester.widget<IconButton>(find.descendant(of: find.byKey(const ValueKey('audio-switch-deviceMic')), matching: find.byType(IconButton))).onPressed, isNull, reason: 'the chosen one stays chosen');
     });
 
     testWidgets('the camera row has its own mute that follows its volume', (tester) async {

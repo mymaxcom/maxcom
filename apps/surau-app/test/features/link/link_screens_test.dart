@@ -425,7 +425,7 @@ void main() {
     testWidgets('the third question: "Sambung terus" is the default and fills the choice; the other asks for a join code', (tester) async {
       await openLink(tester, questionsStatus());
       await reveal(tester, find.byKey(const ValueKey('link-q3-direct')));
-      expect(find.text('Telefon pengguna Box ini'), findsOneWidget);
+      expect(find.text('Telefon pengguna Box yang satu lagi'), findsOneWidget);
       expect(find.text('Sambung terus ke Box utama'), findsOneWidget);
       expect(find.text('Minta kod sertai untuk pentadbir'), findsOneWidget);
       expect(tester.widget<LinkBoxCard>(find.byKey(const ValueKey('link-q3-direct'))).selected, isTrue);
@@ -750,7 +750,7 @@ void main() {
     testWidgets('the entry in English', (tester) async {
       await openLink(tester, statusJson(lan: false), lang: AppLang.en);
       expect(find.text('Link MAXCOM Kiosk Boxes'), findsOneWidget);
-      expect(find.text('MAXCOM Kiosk Boxes can only be linked on the surau Wi-Fi.'), findsOneWidget);
+      expect(find.text('MAXCOM Kiosk Boxes can only be linked on the musalla Wi-Fi.'), findsOneWidget);
       await close(tester);
     });
 

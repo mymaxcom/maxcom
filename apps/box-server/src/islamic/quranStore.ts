@@ -1,10 +1,21 @@
 import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { AYAT_MAX_AT_ONCE, SURAHS } from '@surau/core';
 import type { AyatCard } from '@surau/core';
 
-export const QURAN_KEY = 'malay_basumayyah';
+/**
+ * The QuranEnc text the Box keeps current: the Arabic text and the English translation (Noor International Center).
+ * The Malay translation is Tanzil's ms.basmeih, bundled and never fetched: QuranEnc no longer lists its Malay one,
+ * so its terms (version shown, kept current) cannot be met for it.
+ */
+export const QURAN_KEY = 'english_saheeh';
 export const QURAN_TOTAL_AYAT = 6236;
+
+/** Texts shipped with the box program (inside src, so every install and update carries them); read in place, never copied. */
+export const BUNDLED_DIR = fileURLToPath(new URL('./bundled/', import.meta.url));
+/** Tanzil.net ms.basmeih, kept byte for byte with its header (terms). */
+export const TANZIL_MALAY = { file: 'ms.basmeih', id: 'ms.basmeih', updated: '2012-09-07' } as const;
 
 /** Ayat count per surah (index 0 = surah 1), from the one core surah table. */
 export const AYAT_COUNTS: readonly number[] = SURAHS.map((s) => s.ayat);
@@ -15,7 +26,10 @@ export const SURAH_NAMES: readonly (readonly [string, string])[] = SURAHS.map((s
 export interface QuranAyah {
   aya: number;
   arabic: string;
+  /** In a stored QuranEnc file: that file's translation. In the text `loadQuran` gives: the Malay (Tanzil) one, '' when absent. */
   translation: string;
+  /** `loadQuran` only: the English translation, as stored. */
+  en?: string;
 }
 
 export interface QuranSurah {
@@ -27,9 +41,14 @@ export interface QuranSurah {
 export interface QuranText {
   key: string;
   title: string;
-  version: string;
+  /** Null when QuranEnc's list does not carry the translation. */
+  version: string | null;
   fetchedAt: string;
   surahs: Record<number, QuranSurah>;
+  /** `loadQuran` only: 'ms.basmeih' when the Malay translation is there. */
+  malaySource?: string;
+  /** `loadQuran` only: the English and Arabic came from the bundled file, not a newer one in the data folder. */
+  bundled?: boolean;
 }
 
 export interface AyatSettings {
@@ -109,20 +128,145 @@ function isQuranText(v: unknown): v is QuranText {
   return (
     typeof v.key === 'string' &&
     typeof v.title === 'string' &&
-    typeof v.version === 'string' &&
+    (typeof v.version === 'string' || v.version === null) &&
     typeof v.fetchedAt === 'string' &&
     isObj(v.surahs)
   );
 }
 
-/** Reads the cached Quran text; null when absent or unreadable. */
-export function loadQuran(dataDir: string, key: string = QURAN_KEY): QuranText | null {
+/** Reads one stored QuranEnc file; null when absent, unreadable or not whole (a partial file would give empty cards). */
+export function loadQuranFile(file: string): QuranText | null {
   try {
-    const parsed: unknown = JSON.parse(readFileSync(quranFilePath(dataDir, key), 'utf8'));
-    return isQuranText(parsed) ? parsed : null;
+    const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'));
+    if (!isQuranText(parsed) || !isComplete(parsed)) return null;
+    // older files stored the word "unlisted"; it means the version is not known
+    return parsed.version === 'unlisted' ? { ...parsed, version: null } : parsed;
   } catch {
     return null;
   }
+}
+
+/** True when dotted version `a` is above `b` (1.1.10 > 1.1.9); an unknown version is never above a known one. */
+export function isNewerVersion(a: string | null, b: string | null): boolean {
+  if (a === null) return false;
+  if (b === null) return true;
+  const pa = a.split('.').map(Number);
+  const pb = b.split('.').map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const x = pa[i] ?? 0;
+    const y = pb[i] ?? 0;
+    if (Number.isNaN(x) || Number.isNaN(y)) return false;
+    if (x !== y) return x > y;
+  }
+  return false;
+}
+
+/**
+ * The bundled Tanzil Malay text as lines per surah (index 0 = surah 1); null unless every ayah of all 114 surahs is
+ * there. `#` lines (the terms header) and blank lines are skipped; CRLF reads the same as LF.
+ */
+export function loadTanzilMalay(bundleDir: string = BUNDLED_DIR): string[][] | null {
+  let text: string;
+  try {
+    text = readFileSync(join(bundleDir, TANZIL_MALAY.file), 'utf8');
+  } catch {
+    return null;
+  }
+  const out: string[][] = AYAT_COUNTS.map((n) => new Array<string>(n).fill(''));
+  let rows = 0;
+  for (const raw of text.split('\n')) {
+    const line = raw.replace(/\r$/, '');
+    if (line === '' || line.startsWith('#')) continue;
+    const m = /^(\d{1,3})\|(\d{1,3})\|(.+)$/.exec(line);
+    if (!m) return null;
+    const s = Number(m[1]);
+    const a = Number(m[2]);
+    const surah = out[s - 1];
+    if (!surah || a < 1 || a > surah.length || surah[a - 1] !== '') return null;
+    surah[a - 1] = m[3]!;
+    rows += 1;
+  }
+  return rows === QURAN_TOTAL_AYAT ? out : null;
+}
+
+/**
+ * The Quran the Box shows: the Arabic and the English from the newer of the data folder's QuranEnc file and the bundled
+ * one, with the Tanzil Malay translation laid in. Null only when neither QuranEnc file is whole.
+ */
+export function loadQuran(dataDir: string, bundleDir: string = BUNDLED_DIR): QuranText | null {
+  const saved = loadQuranFile(quranFilePath(dataDir));
+  const shipped = loadQuranFile(join(bundleDir, `${QURAN_KEY}.json`));
+  const base = saved && (!shipped || isNewerVersion(saved.version, shipped.version)) ? saved : shipped;
+  if (!base) return null;
+  const malay = loadTanzilMalay(bundleDir);
+  const surahs: QuranText['surahs'] = {};
+  for (const [n, s] of Object.entries(base.surahs)) {
+    const ms = malay?.[Number(n) - 1];
+    surahs[Number(n)] = { ...s, ayat: s.ayat.map((a) => ({ aya: a.aya, arabic: a.arabic, translation: ms?.[a.aya - 1] ?? '', en: a.translation })) };
+  }
+  return {
+    key: base.key, title: base.title, version: base.version, fetchedAt: base.fetchedAt, surahs,
+    ...(malay ? { malaySource: TANZIL_MALAY.id } : {}),
+    bundled: base === shipped,
+  };
+}
+
+let viewCache: { key: string; quran: QuranText | null } | null = null;
+
+const statKey = (file: string): string => {
+  try {
+    const st = statSync(file);
+    return `${st.mtimeMs}:${st.size}`;
+  } catch {
+    return '-';
+  }
+};
+
+/** `loadQuran` kept while neither the data file nor the bundled files change (the kiosk asks it on every content read). */
+export function quranCached(dataDir: string, bundleDir: string = BUNDLED_DIR): QuranText | null {
+  const key = [dataDir, bundleDir, statKey(quranFilePath(dataDir)), statKey(join(bundleDir, `${QURAN_KEY}.json`)),
+    statKey(join(bundleDir, TANZIL_MALAY.file))].join('|');
+  if (viewCache?.key === key) return viewCache.quran;
+  const quran = loadQuran(dataDir, bundleDir);
+  viewCache = { key, quran };
+  return quran;
+}
+
+const MS_MONTHS = ['Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun', 'Jul', 'Ogo', 'Sep', 'Okt', 'Nov', 'Dis'];
+const EN_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const dayOf = (iso: string, months: string[]): string => {
+  const [y, m, d] = iso.split('-').map(Number) as [number, number, number];
+  return `${d} ${months[m - 1]} ${y}`;
+};
+
+/** The publisher named in a QuranEnc title ("English Translation - Noor International Center"), else the title. */
+const publisherOf = (title: string): string => title.replace(/^[^-]*Translation\s+-\s+/, '').trim() || title;
+
+/** Credit lines of each translation, in BM and English: the Malay one, and the English one with its version. */
+export function quranCredits(q: QuranText | null): { ms: { ms: string; en: string } | null; en: { ms: string; en: string } | null } {
+  const ms = q?.malaySource
+    ? {
+      ms: `Terjemahan: Abdullah Muhammad Basmeih (Tanzil.net, kemas kini ${dayOf(TANZIL_MALAY.updated, MS_MONTHS)})`,
+      en: `Translation: Abdullah Muhammad Basmeih (Tanzil.net, updated ${dayOf(TANZIL_MALAY.updated, EN_MONTHS)})`,
+    }
+    : null;
+  const who = q ? publisherOf(q.title) : '';
+  const en = q
+    ? {
+      ms: `Terjemahan bahasa Inggeris: ${who} (QuranEnc.com${q.version ? `, versi ${q.version}` : ''})`,
+      en: `Translation: ${who} (QuranEnc.com${q.version ? `, version ${q.version}` : ''})`,
+    }
+    : null;
+  return { ms, en };
+}
+
+/** The status the app shows: each translation, its source, version or date, and its credit. */
+export function quranTranslations(q: QuranText): Record<string, unknown>[] {
+  const c = quranCredits(q);
+  return [
+    ...(c.ms ? [{ lang: 'ms', source: 'Tanzil.net', id: TANZIL_MALAY.id, updated: TANZIL_MALAY.updated, credit: c.ms }] : []),
+    ...(c.en ? [{ lang: 'en', source: 'QuranEnc.com', id: q.key, version: q.version, bundled: q.bundled === true, credit: c.en }] : []),
+  ];
 }
 
 export function quranFileStat(dataDir: string, key: string = QURAN_KEY): { mtimeMs: number; size: number } | null {
@@ -140,6 +284,15 @@ export function countAyat(q: QuranText): number {
   return total;
 }
 
+/** All 114 surahs with their exact ayat counts (6236 in all). */
+function isComplete(q: QuranText): boolean {
+  if (countAyat(q) !== QURAN_TOTAL_AYAT) return false;
+  return AYAT_COUNTS.every((count, i) => {
+    const ayat = q.surahs[i + 1]?.ayat;
+    return Array.isArray(ayat) && ayat.length === count;
+  });
+}
+
 /**
  * Returns the ayat from..to of a surah. The range is clamped to the surah and cut to
  * MAX_CARD_AYAT; throws when the surah or the starting ayah is not in the cache.
@@ -153,6 +306,9 @@ export function getAyat(q: QuranText, surah: number, from: number, to: number): 
   const head = rows[0];
   const tail = rows[rows.length - 1];
   if (!head || !tail) throw new Error(`ayat ${surah}:${first}-${last} are not in the Quran cache`);
+  const malay = rows.map((a) => a.translation);
+  // The footnote marks ("Allāh,[2]") point to notes the TV does not show; the stored text keeps them.
+  const english = rows.map((a) => (a.en ?? '').replace(/\[\d+\]/g, ''));
   return {
     surah,
     surahNameAr: s.nameAr,
@@ -160,8 +316,10 @@ export function getAyat(q: QuranText, surah: number, from: number, to: number): 
     ayatFrom: head.aya,
     ayatTo: tail.aya,
     arabic: rows.map((a) => a.arabic),
-    malay: rows.map((a) => a.translation),
-    translationVersion: q.version,
+    // a translation line is sent only whole: a missing one shows no translation, never a gap
+    malay: malay.every((t) => t !== '') ? malay : [],
+    ...(rows.every((a) => a.en !== undefined && a.en !== '') ? { english } : {}),
+    translationVersion: q.malaySource ? TANZIL_MALAY.updated : q.version ?? '',
   };
 }
 

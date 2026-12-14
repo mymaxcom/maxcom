@@ -1,11 +1,14 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { FastifyInstance } from 'fastify';
 import { CameraStore, cameraBackupOf } from '../live/camera.ts';
+import type { SourceStore } from '../live/sourceStore.ts';
 import { getSettings } from '../settingsStore.ts';
 import { LOCAL_SURAU_ID } from '../tenant.ts';
 import { CameraError } from '../live/camera.ts';
 import { BOX_REPORT_HEADERS, cloudFetch } from './agent.ts';
 import { openFromCloud, relayAad } from './cameraRelayCrypto.ts';
+import { openSignedRelay, RelayUnproven } from './relaySignature.ts';
+import { SourceSecretSync } from './sourceSecretBox.ts';
 import { loadSyncKey, normaliseCloudUrl } from './syncKey.ts';
 
 /**
@@ -23,6 +26,8 @@ import { loadSyncKey, normaliseCloudUrl } from './syncKey.ts';
  *    rules), and when the camera had a password it is marked "password needed" for the surau to type it again. A box
  *    that has a camera pushes it once after it starts instead.
  *  - Nothing here logs the address, the login or what the cloud answered. A failure is a short fixed reason.
+ *  - The other saved video sources (2026.12.1) are handled by `sourceSecretBox.ts`. This class only hands them the same
+ *    link, the same timer round and the same relay moment, so they add no request of their own to the schedule.
  */
 
 const TIMEOUT_MS = 8_000;
@@ -49,6 +54,12 @@ export interface CameraSecretSyncOptions {
   auto?: boolean | undefined;
   /** This box's id: a change sent through the cloud is applied only when it was sealed for this id. */
   boxId?: string | undefined;
+  /** The saved video sources (2026.12.1). Absent: only the saved camera is backed up, as before. */
+  sourceStore?: SourceStore | undefined;
+  /** True while a live holds the source as a picture or for its sound. */
+  sourceInUse?: ((id: string) => boolean) | undefined;
+  /** The saved sources changed through the cloud (a relayed change, a restore): the box makes MediaMTX match them. */
+  onSourcesChanged?: ((removedSlot?: number) => void) | undefined;
 }
 
 export type CameraRelayOutcome = 'none' | 'applied' | 'refused' | 'rejected' | 'skipped' | 'failed';
@@ -65,11 +76,28 @@ export class CameraSecretSync {
   private busy: Promise<CameraSecretOutcome> | null = null;
   private timer: NodeJS.Timeout | null = null;
   private first: NodeJS.Timeout | null = null;
+  /** The backup and relay of the other saved video sources; null when the box has no source store. */
+  readonly sources: SourceSecretSync | null;
 
   constructor(o: CameraSecretSyncOptions) {
     this.o = o;
     this.store = new CameraStore(o.dataDir, { boxIps: o.boxIps ?? [], now: o.now });
     this.fetchImpl = o.fetchImpl ?? cloudFetch(o.dataDir);
+    this.sources =
+      o.sourceStore === undefined
+        ? null
+        : new SourceSecretSync({
+            db: o.db,
+            dataDir: o.dataDir,
+            now: o.now,
+            store: o.sourceStore,
+            inUse: o.sourceInUse,
+            boxId: o.boxId,
+            linked: () => this.link() !== null,
+            call: (method, body, path) => this.call(method, body, path),
+            wake: o.wake,
+            onChanged: o.onSourcesChanged,
+          });
   }
 
   /** Linked to a cloud and `cloudSync` on (the same test as the YouTube leg). */
@@ -155,6 +183,18 @@ export class CameraSecretSync {
       try {
         if (this.link() === null) return 'skipped';
         const record = this.store.backup();
+        // N2: once the cloud takes the camera on the sources' path, that one message carries it (the cloud keeps the old row in step)
+        if (this.sources?.merged() === true) {
+          const out = await this.sources.changed();
+          if (this.sources.merged()) {
+            if (out === 'stored') {
+              this.setPending(false);
+              return record === null ? 'removed' : 'stored';
+            }
+            return out === 'skipped' ? 'skipped' : 'failed';
+          }
+          // the cloud was put back and refused the merged list: the camera goes to its own backup below
+        }
         const first = await this.call(record === null ? 'DELETE' : 'PUT', record ?? undefined);
         let res = first;
         if ((res === null || res.status === 503) && this.o.wake !== undefined) {
@@ -224,7 +264,8 @@ export class CameraSecretSync {
   private relayBusy = false;
 
   /**
-   * Asks the cloud whether a camera change sealed for this box is waiting; opens it with the box's own key, applies
+   * Asks the cloud whether a camera change sealed for this box is waiting; opens it with the box's own key, refuses it
+   * (`unsigned`) unless a phone of this surau that may change live settings signed it (a clear included), applies
    * it through the same `CameraStore` rules as the Wi-Fi form, and answers the cloud with the masked result. A number
    * at or below the last applied one is never applied again (a replayed value). It never wakes the cloud and never
    * logs the address or the login. Never throws.
@@ -238,6 +279,8 @@ export class CameraSecretSync {
       return 'failed';
     } finally {
       this.relayBusy = false;
+      // the same moment looks for a waiting video source change (one request, none while an older cloud is waited out)
+      await this.sources?.relayAll().catch(() => undefined);
     }
   }
 
@@ -271,30 +314,43 @@ export class CameraSecretSync {
     let ok = false;
     let code: string | undefined;
     try {
+      const unsigned = (): CameraError => new RelayUnproven('unsigned');
+      const key = loadSyncKey(this.o.dataDir);
+      if (key === null) throw new RelayUnproven('unreadable');
+      // a clear queued with no seal (what the cloud does today) carries no phone's signature either
+      if (typeof sealed !== 'string') throw unsigned();
+      let text: string;
+      try {
+        text = openFromCloud(key.privateJwk, sealed, relayAad(this.o.boxId, seq));
+      } catch {
+        throw new RelayUnproven('unreadable');
+      }
+      // only a change signed by a phone of this surau that may change live settings (`relaySignature.ts`)
+      const signed = openSignedRelay(this.o.db, 'camera', text, key.publicJwk);
+      if (signed === null) throw unsigned();
+      const plain = signed.body;
+      if (plain.seq !== seq || plain.boxId !== this.o.boxId || plain.op !== op) throw unsigned();
       if (op === 'delete') {
         this.store.clear();
+        this.audit('clear', {}, signed.deviceId);
       } else {
-        const key = loadSyncKey(this.o.dataDir);
-        if (key === null || typeof sealed !== 'string') throw new CameraError(400, 'unreadable', 'unreadable');
-        let plain: Record<string, unknown>;
-        try {
-          plain = JSON.parse(openFromCloud(key.privateJwk, sealed, relayAad(this.o.boxId, seq))) as Record<string, unknown>;
-        } catch {
-          throw new CameraError(400, 'unreadable', 'unreadable');
-        }
-        if (plain.seq !== seq || plain.boxId !== this.o.boxId || typeof plain.url !== 'string') throw new CameraError(400, 'unreadable', 'unreadable');
+        if (typeof plain.url !== 'string') throw new CameraError(400, 'unreadable', 'unreadable');
         const masked = this.store.save({
           url: plain.url,
           ...(typeof plain.username === 'string' ? { username: plain.username } : {}),
           ...(typeof plain.password === 'string' ? { password: plain.password } : {}),
         });
-        this.audit('save', { url: masked.url, hasPassword: masked.hasPassword });
+        this.audit('save', { url: masked.url, hasPassword: masked.hasPassword }, signed.deviceId);
       }
-      if (op === 'delete') this.audit('clear', {});
       ok = true;
     } catch (error) {
+      // no phone proved this message: refused, and its number is not kept (the cloud chose it)
+      if (error instanceof RelayUnproven) {
+        await this.relayAck(seq, false, error.code);
+        return 'refused';
+      }
       // a fixed code, never the text of what failed
-      code = error instanceof CameraError ? (['bad_address', 'bad_login', 'password_again', 'unreadable'].includes(error.code) ? error.code : 'error') : 'error';
+      code = error instanceof CameraError ? (['bad_address', 'bad_login', 'password_again', 'unreadable', 'unsigned'].includes(error.code) ? error.code : 'error') : 'error';
     }
     // the number is kept before the answer goes, so a lost answer cannot make the same value apply twice
     this.stateSet(RELAY_SEQ_KEY, String(seq));
@@ -304,11 +360,11 @@ export class CameraSecretSync {
     return ok ? 'applied' : 'refused';
   }
 
-  private audit(entityId: string, after: Record<string, unknown>): void {
+  private audit(entityId: string, after: Record<string, unknown>, deviceId: string): void {
     try {
       this.o.db
         .prepare('INSERT INTO change_log (surau_id, at, actor, entity, entity_id, before_json, after_json, device_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-        .run(LOCAL_SURAU_ID, this.o.now().toISOString(), 'cloud-relay', 'live-camera', entityId, null, JSON.stringify(after), null);
+        .run(LOCAL_SURAU_ID, this.o.now().toISOString(), 'cloud-relay', 'live-camera', entityId, null, JSON.stringify(after), deviceId);
     } catch {
       /* the history never stops a change */
     }
@@ -325,16 +381,25 @@ export class CameraSecretSync {
   async tick(): Promise<void> {
     try {
       if (this.link() === null) return;
-      if (this.pending()) {
-        await this.push();
-        return;
+      // the sources first: a restore must find room for all of them before the saved camera counts against the cap
+      try {
+        await this.sources?.tick();
+      } finally {
+        await this.tickCamera();
       }
-      if (this.bootDone) return;
-      const out = this.store.get() !== null ? await this.push() : await this.restore();
-      if (out !== 'failed') this.bootDone = true;
     } catch {
       /* the next round tries again */
     }
+  }
+
+  private async tickCamera(): Promise<void> {
+    if (this.pending()) {
+      await this.push();
+      return;
+    }
+    if (this.bootDone) return;
+    const out = this.store.get() !== null ? await this.push() : await this.restore();
+    if (out !== 'failed') this.bootDone = true;
   }
 
   start(): void {
@@ -360,10 +425,16 @@ export class CameraSecretSync {
 export function attachCameraSecretSync(app: FastifyInstance, o: CameraSecretSyncOptions): CameraSecretSync {
   const sync = new CameraSecretSync(o);
   app.addHook('onResponse', async (request, reply) => {
-    if (request.method !== 'PUT' && request.method !== 'DELETE') return;
     if (reply.statusCode < 200 || reply.statusCode >= 300) return;
-    if ((request.url.split('?')[0] ?? '') !== '/api/live/camera') return;
-    void sync.changed();
+    const path = request.url.split('?')[0] ?? '';
+    if (request.method === 'PUT' || request.method === 'DELETE') {
+      // the saved camera, set by the old route or as source `external`
+      if (path === '/api/live/camera' || path === '/api/live/sources/external') void sync.changed();
+    }
+    // another saved source: made, changed or removed (the key, test and control routes change nothing that is backed up)
+    if (sync.sources !== null && (request.method === 'POST' || request.method === 'PUT' || request.method === 'DELETE') && /^\/api\/live\/sources(\/s[a-z0-9]{8})?$/.test(path)) {
+      void sync.sources.changed();
+    }
   });
   sync.start();
   app.addHook('onClose', async () => sync.stop());

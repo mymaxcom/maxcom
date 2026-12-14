@@ -102,7 +102,7 @@ abstract class S {
   /// No description provided for @appTitle.
   ///
   /// In ms, this message translates to:
-  /// **'Surau'**
+  /// **'MAX Admin Client'**
   String get appTitle;
 
   /// No description provided for @actionSave.
@@ -240,7 +240,7 @@ abstract class S {
   /// No description provided for @navPairing.
   ///
   /// In ms, this message translates to:
-  /// **'Pasangan kiosk'**
+  /// **'Padanan skrin TV'**
   String get navPairing;
 
   /// No description provided for @navAudit.
@@ -360,7 +360,7 @@ abstract class S {
   /// No description provided for @biometricUse.
   ///
   /// In ms, this message translates to:
-  /// **'Guna cap jari'**
+  /// **'Gunakan cap jari'**
   String get biometricUse;
 
   /// No description provided for @unlockButton.
@@ -462,7 +462,7 @@ abstract class S {
   /// No description provided for @deviceLockAlwaysOn.
   ///
   /// In ms, this message translates to:
-  /// **'Kunci peranti ini'**
+  /// **'Kunci di peranti ini'**
   String get deviceLockAlwaysOn;
 
   /// No description provided for @roleSuperadmin.
@@ -474,7 +474,7 @@ abstract class S {
   /// No description provided for @roleSuperadminHint.
   ///
   /// In ms, this message translates to:
-  /// **'Semua yang Pentadbir boleh, ditambah tetapan sistem MAXCOM (Lanjutan). Urus melalui awan MAXCOM sahaja'**
+  /// **'Semua kuasa Pentadbir, serta tetapan sistem MAXCOM (Lanjutan). Diurus melalui awan MAXCOM sahaja'**
   String get roleSuperadminHint;
 
   /// No description provided for @superadminBadgeTooltip.
@@ -576,7 +576,7 @@ abstract class S {
   /// No description provided for @enrolCaCompare.
   ///
   /// In ms, this message translates to:
-  /// **'Bandingkan dengan cetakan pentadbir sebelum teruskan.'**
+  /// **'Bandingkan dengan cetakan pentadbir sebelum meneruskan.'**
   String get enrolCaCompare;
 
   /// No description provided for @enrolCaNone.
@@ -666,7 +666,7 @@ abstract class S {
   /// No description provided for @enrolPinKnownSet.
   ///
   /// In ms, this message translates to:
-  /// **'Guna PIN yang sama seperti di peranti anda yang lain'**
+  /// **'Gunakan PIN yang sama seperti di peranti anda yang lain'**
   String get enrolPinKnownSet;
 
   /// No description provided for @enrolPinKnownNew.
@@ -684,7 +684,7 @@ abstract class S {
   /// No description provided for @enrolPinPending.
   ///
   /// In ms, this message translates to:
-  /// **'PIN belum ditetapkan. Anda akan diminta tetapkan PIN baharu semasa buka kunci.'**
+  /// **'PIN belum ditetapkan. Anda akan diminta menetapkan PIN baharu semasa membuka kunci.'**
   String get enrolPinPending;
 
   /// No description provided for @enrolAnother.
@@ -696,7 +696,7 @@ abstract class S {
   /// No description provided for @pinTooWeak.
   ///
   /// In ms, this message translates to:
-  /// **'PIN terlalu mudah. Pilih 6 digit yang bukan sama dan bukan turutan.'**
+  /// **'PIN terlalu mudah. Elakkan digit yang sama atau berturutan.'**
   String get pinTooWeak;
 
   /// No description provided for @pinNewTitle.
@@ -726,7 +726,7 @@ abstract class S {
   /// No description provided for @unlockHint.
   ///
   /// In ms, this message translates to:
-  /// **'Masukkan PIN untuk teruskan'**
+  /// **'Masukkan PIN untuk meneruskan'**
   String get unlockHint;
 
   /// No description provided for @unlockChecking.
@@ -756,7 +756,7 @@ abstract class S {
   /// No description provided for @biometricLocked.
   ///
   /// In ms, this message translates to:
-  /// **'Cap jari dikunci sementara. Guna PIN.'**
+  /// **'Cap jari dikunci sementara. Gunakan PIN.'**
   String get biometricLocked;
 
   /// No description provided for @unlockNotVerified.
@@ -822,7 +822,7 @@ abstract class S {
   /// No description provided for @enrolReviewHint.
   ///
   /// In ms, this message translates to:
-  /// **'Semak nama anda dan surau ini sebelum teruskan.'**
+  /// **'Semak nama anda dan surau ini sebelum meneruskan.'**
   String get enrolReviewHint;
 
   /// No description provided for @enrolDoneHint.
@@ -834,7 +834,7 @@ abstract class S {
   /// No description provided for @helpTitle.
   ///
   /// In ms, this message translates to:
-  /// **'Perlukan bantuan?'**
+  /// **'Perlu bantuan?'**
   String get helpTitle;
 
   /// No description provided for @helpContact.
@@ -888,7 +888,7 @@ abstract class S {
   /// No description provided for @unlockForgotPinBody.
   ///
   /// In ms, this message translates to:
-  /// **'Pentadbir boleh tetapkan semula PIN anda. Selepas itu, buka aplikasi ini dan tetapkan PIN baharu.'**
+  /// **'Pentadbir boleh menetapkan semula PIN anda. Selepas itu, buka aplikasi ini dan tetapkan PIN baharu.'**
   String get unlockForgotPinBody;
 
   /// No description provided for @unlockNotYou.
@@ -906,7 +906,7 @@ abstract class S {
   /// No description provided for @unlockNotYouBody.
   ///
   /// In ms, this message translates to:
-  /// **'Anda perlukan kod QR baharu daripada pentadbir. Pendaftaran semasa di peranti ini akan diganti.'**
+  /// **'Anda memerlukan kod QR baharu daripada pentadbir. Pendaftaran semasa di peranti ini akan diganti.'**
   String get unlockNotYouBody;
 
   /// No description provided for @unlockLockedTitle.
@@ -930,7 +930,7 @@ abstract class S {
   /// No description provided for @errorUnreachableHint.
   ///
   /// In ms, this message translates to:
-  /// **'Pastikan anda di rangkaian WiFi surau.'**
+  /// **'Pastikan anda berada di rangkaian Wi-Fi surau.'**
   String get errorUnreachableHint;
 
   /// No description provided for @navPeople.
@@ -1014,7 +1014,7 @@ abstract class S {
   /// No description provided for @techCheckLine.
   ///
   /// In ms, this message translates to:
-  /// **'MAXCOM perlukan semakan teknikal. Hubungi {contact}.'**
+  /// **'MAXCOM memerlukan semakan teknikal. Hubungi {contact}.'**
   String techCheckLine(String contact);
 
   /// No description provided for @techCheckContactAnyone.
@@ -1170,7 +1170,7 @@ abstract class S {
   /// No description provided for @comingUsers.
   ///
   /// In ms, this message translates to:
-  /// **'Tambah AJK, tetapkan peranan mereka, set semula PIN dan urus peranti serta pasangan kiosk.'**
+  /// **'Tambah AJK, tetapkan peranan mereka, set semula PIN dan urus peranti serta padanan skrin TV.'**
   String get comingUsers;
 
   /// No description provided for @comingDevices.
@@ -1182,7 +1182,7 @@ abstract class S {
   /// No description provided for @comingPairing.
   ///
   /// In ms, this message translates to:
-  /// **'Luluskan TV baharu yang meminta dipasangkan dengan MAXCOM.'**
+  /// **'Luluskan TV baharu yang meminta dipadankan dengan MAXCOM.'**
   String get comingPairing;
 
   /// No description provided for @comingAudit.
@@ -1476,7 +1476,7 @@ abstract class S {
   /// No description provided for @finDenomClose.
   ///
   /// In ms, this message translates to:
-  /// **'Sembunyi pecahan wang'**
+  /// **'Sembunyikan pecahan wang'**
   String get finDenomClose;
 
   /// No description provided for @finDenomCoins.
@@ -1548,7 +1548,7 @@ abstract class S {
   /// No description provided for @finReferenceShort.
   ///
   /// In ms, this message translates to:
-  /// **'Nombor rujukan sekurang-kurangnya 3 aksara.'**
+  /// **'Nombor rujukan mesti sekurang-kurangnya 3 aksara.'**
   String get finReferenceShort;
 
   /// No description provided for @finPhotoCount.
@@ -1698,7 +1698,7 @@ abstract class S {
   /// No description provided for @finSavedWaiting.
   ///
   /// In ms, this message translates to:
-  /// **'Menunggu penyelarasan. Akan dihantar sendiri bila MAXCOM di surau atau awan dapat dihubungi.'**
+  /// **'Menunggu penyelarasan. Akan dihantar sendiri apabila MAXCOM di surau atau awan dapat dihubungi.'**
   String get finSavedWaiting;
 
   /// No description provided for @finNotOnTv.
@@ -1752,7 +1752,7 @@ abstract class S {
   /// No description provided for @finKuliahLabel.
   ///
   /// In ms, this message translates to:
-  /// **'Kuliah dari kalendar'**
+  /// **'Kuliah dari takwim'**
   String get finKuliahLabel;
 
   /// No description provided for @finKuliahPick.
@@ -1812,7 +1812,7 @@ abstract class S {
   /// No description provided for @finKuliahAlreadyPaid.
   ///
   /// In ms, this message translates to:
-  /// **'Kuliah ini sudah dibayar. Bayaran kedua perlu sebab yang jelas dalam catatan.'**
+  /// **'Kuliah ini sudah dibayar. Bayaran kedua memerlukan sebab yang jelas dalam catatan.'**
   String get finKuliahAlreadyPaid;
 
   /// No description provided for @finPenceramahName.
@@ -2118,7 +2118,7 @@ abstract class S {
   /// No description provided for @finHistLocked.
   ///
   /// In ms, this message translates to:
-  /// **'Tiada padam dan tiada ubah di tempat. Sejarah ini sama di telefon, MAXCOM di surau dan awan.'**
+  /// **'Tidak boleh dipadam atau diubah. Sejarah ini sama di telefon, MAXCOM di surau dan awan.'**
   String get finHistLocked;
 
   /// No description provided for @finUnknownUser.
@@ -2316,7 +2316,7 @@ abstract class S {
   /// No description provided for @roleLiveHint.
   ///
   /// In ms, this message translates to:
-  /// **'Membuka menu Siaran langsung dan tetapannya: kamera luaran, sumber audio, skrin, YouTube dan rakaman'**
+  /// **'Membuka menu Siaran langsung dan tetapannya: kamera luaran, sumber bunyi, TV surau, YouTube dan rakaman'**
   String get roleLiveHint;
 
   /// No description provided for @usersMediaNoLiveHint.
@@ -2328,7 +2328,7 @@ abstract class S {
   /// No description provided for @roleAjkHint.
   ///
   /// In ms, this message translates to:
-  /// **'Melihat tetapan dan kandungan sahaja, dan Kewangan (lihat sahaja)'**
+  /// **'Lihat sahaja: tetapan, kandungan dan Kewangan'**
   String get roleAjkHint;
 
   /// No description provided for @userCreated.
@@ -2370,7 +2370,7 @@ abstract class S {
   /// No description provided for @userResetPinHint.
   ///
   /// In ms, this message translates to:
-  /// **'{name} akan tetapkan PIN baharu semasa buka kunci seterusnya.'**
+  /// **'{name} akan menetapkan PIN baharu semasa membuka kunci seterusnya.'**
   String userResetPinHint(String name);
 
   /// No description provided for @userResetPinTitle.
@@ -2388,7 +2388,7 @@ abstract class S {
   /// No description provided for @userResetPinLostHint.
   ///
   /// In ms, this message translates to:
-  /// **'Tandakan peranti yang hilang. Peranti itu dibatalkan serentak dan tidak boleh tetapkan PIN baharu.'**
+  /// **'Tandakan peranti yang hilang. Peranti itu dibatalkan serentak dan tidak boleh menetapkan PIN baharu.'**
   String get userResetPinLostHint;
 
   /// No description provided for @userResetPinNoDevices.
@@ -2472,7 +2472,7 @@ abstract class S {
   /// No description provided for @enrolQrScanHint.
   ///
   /// In ms, this message translates to:
-  /// **'Minta {name} buka aplikasi MAXCOM di peranti mereka dan imbas kod ini.'**
+  /// **'Minta {name} membuka MAX Admin Client di peranti mereka dan mengimbas kod ini.'**
   String enrolQrScanHint(String name);
 
   /// No description provided for @enrolQrCodeLabel.
@@ -2544,7 +2544,7 @@ abstract class S {
   /// No description provided for @devicesRevokeBody.
   ///
   /// In ms, this message translates to:
-  /// **'Peranti ini tidak lagi boleh buka kunci. Untuk guna semula, daftar dengan kod QR baharu.'**
+  /// **'Peranti ini tidak lagi boleh membuka kunci. Untuk menggunakannya semula, daftar dengan kod QR baharu.'**
   String get devicesRevokeBody;
 
   /// No description provided for @devicesRevoked.
@@ -2910,7 +2910,7 @@ abstract class S {
   /// No description provided for @thisDeviceBiometricHint.
   ///
   /// In ms, this message translates to:
-  /// **'Buka kunci dengan cap jari, tanpa taip PIN.'**
+  /// **'Buka kunci dengan cap jari, tanpa menaip PIN.'**
   String get thisDeviceBiometricHint;
 
   /// No description provided for @thisDeviceBiometricOnTitle.
@@ -2952,7 +2952,7 @@ abstract class S {
   /// No description provided for @thisDeviceForgetHint.
   ///
   /// In ms, this message translates to:
-  /// **'Padam kunci dan pendaftaran di peranti ini. Anda perlukan kod QR baharu untuk guna semula.'**
+  /// **'Padam kunci dan pendaftaran di peranti ini. Anda memerlukan kod QR baharu untuk menggunakannya semula.'**
   String get thisDeviceForgetHint;
 
   /// No description provided for @thisDeviceForgetTitle.
@@ -3012,13 +3012,13 @@ abstract class S {
   /// No description provided for @settingsChangedElsewhere.
   ///
   /// In ms, this message translates to:
-  /// **'Tetapan ini telah diubah di peranti lain. Simpan akan menggantikannya.'**
+  /// **'Tetapan ini telah diubah di peranti lain. Menyimpan sekarang akan menggantikannya.'**
   String get settingsChangedElsewhere;
 
   /// No description provided for @settingsReset.
   ///
   /// In ms, this message translates to:
-  /// **'Set semula kepada lalai'**
+  /// **'Set semula kepada tetapan asal'**
   String get settingsReset;
 
   /// No description provided for @settingsResetTitle.
@@ -3066,7 +3066,7 @@ abstract class S {
   /// No description provided for @settingsShortNameHelper.
   ///
   /// In ms, this message translates to:
-  /// **'Kosongkan untuk guna nama surau.'**
+  /// **'Kosongkan untuk menggunakan nama surau.'**
   String get settingsShortNameHelper;
 
   /// No description provided for @settingsDecrease.
@@ -3204,7 +3204,7 @@ abstract class S {
   /// No description provided for @contentZikirSettingsHint.
   ///
   /// In ms, this message translates to:
-  /// **'Bila zikir bermula, tempoh setiap zikir, jam dan rupa skrin'**
+  /// **'Masa zikir bermula, tempoh setiap zikir, jam dan rupa skrin'**
   String get contentZikirSettingsHint;
 
   /// No description provided for @contentNoMatch.
@@ -3246,7 +3246,7 @@ abstract class S {
   /// No description provided for @contentDeleteBody.
   ///
   /// In ms, this message translates to:
-  /// **'Ia dikeluarkan daripada TV serta-merta dan tidak boleh dikembalikan.'**
+  /// **'Ia akan dibuang dari TV serta-merta dan tidak boleh dipulihkan.'**
   String get contentDeleteBody;
 
   /// No description provided for @contentDeleted.
@@ -3696,13 +3696,13 @@ abstract class S {
   /// No description provided for @previewIntro.
   ///
   /// In ms, this message translates to:
-  /// **'Paparan sebenar skrin TV surau. Pilih keadaan untuk melihat rupanya; paparan ini dibaca sahaja dan tidak mengubah apa-apa di MAXCOM.'**
+  /// **'Paparan sebenar skrin TV surau. Pilih keadaan untuk melihat rupanya; pratonton ini tidak mengubah apa-apa di MAXCOM.'**
   String get previewIntro;
 
   /// No description provided for @previewPhaseNeedsData.
   ///
   /// In ms, this message translates to:
-  /// **'Butang keadaan perlukan data waktu solat dari MAXCOM.'**
+  /// **'Butang keadaan memerlukan data waktu solat dari MAXCOM.'**
   String get previewPhaseNeedsData;
 
   /// No description provided for @previewLive.
@@ -3750,7 +3750,7 @@ abstract class S {
   /// No description provided for @previewTlsPresented.
   ///
   /// In ms, this message translates to:
-  /// **'Sijil dipaparkan (SHA-256)'**
+  /// **'Sijil yang diberikan (SHA-256)'**
   String get previewTlsPresented;
 
   /// No description provided for @posterPreviewButton.
@@ -3842,6 +3842,12 @@ abstract class S {
   /// In ms, this message translates to:
   /// **'{ayat} ayat, versi {version}'**
   String islamicQuranDetail(int ayat, String version);
+
+  /// No description provided for @islamicQuranCount.
+  ///
+  /// In ms, this message translates to:
+  /// **'{ayat} ayat'**
+  String islamicQuranCount(int ayat);
 
   /// No description provided for @islamicQuranHint.
   ///
@@ -3942,7 +3948,7 @@ abstract class S {
   /// No description provided for @islamicReadOnly.
   ///
   /// In ms, this message translates to:
-  /// **'Hanya pentadbir boleh memuat turun kandungan.'**
+  /// **'Hanya pentadbir yang boleh memuat turun kandungan.'**
   String get islamicReadOnly;
 
   /// No description provided for @prayerDataDaysAhead.
@@ -4056,7 +4062,7 @@ abstract class S {
   /// No description provided for @prayerDataFetchHint.
   ///
   /// In ms, this message translates to:
-  /// **'MAXCOM memuat turun terus dari e-Solat JAKIM. Perlukan internet di surau.'**
+  /// **'MAXCOM memuat turun terus dari e-Solat JAKIM. Perlu internet di surau.'**
   String get prayerDataFetchHint;
 
   /// No description provided for @prayerDataUploadCsv.
@@ -4146,7 +4152,7 @@ abstract class S {
   /// No description provided for @liveStopConfirmBody.
   ///
   /// In ms, this message translates to:
-  /// **'Skrin surau dan YouTube akan berhenti menerima siaran ini.'**
+  /// **'TV surau dan YouTube akan berhenti menerima siaran ini.'**
   String get liveStopConfirmBody;
 
   /// No description provided for @liveStopConfirmAction.
@@ -4158,13 +4164,13 @@ abstract class S {
   /// No description provided for @liveStarting.
   ///
   /// In ms, this message translates to:
-  /// **'Memulakan siaran'**
+  /// **'Sedang bermula'**
   String get liveStarting;
 
   /// No description provided for @liveStopping.
   ///
   /// In ms, this message translates to:
-  /// **'Menghentikan siaran'**
+  /// **'Sedang berhenti'**
   String get liveStopping;
 
   /// No description provided for @livePreparing.
@@ -4176,7 +4182,7 @@ abstract class S {
   /// No description provided for @liveKiosk.
   ///
   /// In ms, this message translates to:
-  /// **'Skrin surau'**
+  /// **'TV surau'**
   String get liveKiosk;
 
   /// No description provided for @liveKioskHint.
@@ -4242,7 +4248,7 @@ abstract class S {
   /// No description provided for @liveConnecting.
   ///
   /// In ms, this message translates to:
-  /// **'Menyambung'**
+  /// **'Sedang bermula'**
   String get liveConnecting;
 
   /// No description provided for @liveOn.
@@ -4254,7 +4260,7 @@ abstract class S {
   /// No description provided for @liveRetry.
   ///
   /// In ms, this message translates to:
-  /// **'Cuba lagi dalam {n} s'**
+  /// **'Menyambung semula dalam {n} s'**
   String liveRetry(int n);
 
   /// No description provided for @liveDown.
@@ -4542,7 +4548,7 @@ abstract class S {
   /// No description provided for @liveDestSkip.
   ///
   /// In ms, this message translates to:
-  /// **'YouTube tidak dipilih: siaran hanya ke skrin surau.'**
+  /// **'YouTube tidak dipilih: siaran hanya ke TV surau.'**
   String get liveDestSkip;
 
   /// No description provided for @liveDestNone.
@@ -4572,7 +4578,7 @@ abstract class S {
   /// No description provided for @liveYoutubeAskBody.
   ///
   /// In ms, this message translates to:
-  /// **'YouTube tidak dapat digunakan sekarang: {reason}. Mulakan siaran ke skrin surau sahaja?'**
+  /// **'YouTube tidak dapat digunakan sekarang: {reason}. Mulakan siaran ke TV surau sahaja?'**
   String liveYoutubeAskBody(String reason);
 
   /// No description provided for @liveYoutubeWhyNoInternet.
@@ -4614,13 +4620,13 @@ abstract class S {
   /// No description provided for @tvLangArNeedsUpdate.
   ///
   /// In ms, this message translates to:
-  /// **'Kemas kini MAXCOM untuk Bahasa Arab'**
+  /// **'Kemas kini MAXCOM untuk bahasa Arab'**
   String get tvLangArNeedsUpdate;
 
   /// No description provided for @tvLangArAskTitle.
   ///
   /// In ms, this message translates to:
-  /// **'Tukar bahasa skrin TV ke Bahasa Arab?'**
+  /// **'Tukar bahasa skrin TV kepada bahasa Arab?'**
   String get tvLangArAskTitle;
 
   /// No description provided for @tvLangArAskBody.
@@ -4674,13 +4680,13 @@ abstract class S {
   /// No description provided for @liveDestLive2.
   ///
   /// In ms, this message translates to:
-  /// **'Ke skrin surau dan YouTube'**
+  /// **'Ke TV surau dan YouTube'**
   String get liveDestLive2;
 
   /// No description provided for @liveDestLive1.
   ///
   /// In ms, this message translates to:
-  /// **'Ke skrin surau sahaja'**
+  /// **'Ke TV surau sahaja'**
   String get liveDestLive1;
 
   /// No description provided for @liveDestRec.
@@ -4800,19 +4806,19 @@ abstract class S {
   /// No description provided for @liveBoxUnreachable.
   ///
   /// In ms, this message translates to:
-  /// **'MAXCOM tidak dapat dihubungi. Siaran ke skrin surau tidak boleh dimulakan.'**
+  /// **'MAXCOM tidak dapat dihubungi. Siaran ke TV surau tidak boleh dimulakan.'**
   String get liveBoxUnreachable;
 
   /// No description provided for @liveMediaPortsBlocked.
   ///
   /// In ms, this message translates to:
-  /// **'Port media disekat oleh firewall komputer MAXCOM. Video tidak sampai ke kiosk atau YouTube. Jalankan pemasangan sebagai pentadbir.'**
+  /// **'Port media disekat oleh tembok api komputer MAXCOM. Video tidak sampai ke TV surau atau YouTube. Jalankan pemasangan sebagai pentadbir.'**
   String get liveMediaPortsBlocked;
 
   /// No description provided for @liveNoVideo.
   ///
   /// In ms, this message translates to:
-  /// **'Video belum sampai ke MAXCOM. Semak Wi-Fi telefon dan komputer MAXCOM berada pada rangkaian yang sama.'**
+  /// **'Video belum sampai ke MAXCOM. Pastikan telefon dan komputer MAXCOM berada pada rangkaian Wi-Fi yang sama.'**
   String get liveNoVideo;
 
   /// No description provided for @liveBusy.
@@ -4854,7 +4860,7 @@ abstract class S {
   /// No description provided for @appLockOnBody.
   ///
   /// In ms, this message translates to:
-  /// **'Setiap pengguna akan diminta tetapkan PIN.'**
+  /// **'Setiap pengguna akan diminta menetapkan PIN.'**
   String get appLockOnBody;
 
   /// No description provided for @appLockOnConfirm.
@@ -4878,7 +4884,7 @@ abstract class S {
   /// No description provided for @enrolDoneHintNoLock.
   ///
   /// In ms, this message translates to:
-  /// **'Lain kali, buka aplikasi ini dan ia terbuka terus tanpa PIN.'**
+  /// **'Lain kali, aplikasi ini terus terbuka tanpa PIN.'**
   String get enrolDoneHintNoLock;
 
   /// No description provided for @unlockAuto.
@@ -5136,7 +5142,7 @@ abstract class S {
   /// No description provided for @conflictsIntro.
   ///
   /// In ms, this message translates to:
-  /// **'Perubahan di bawah tidak digunakan. Guna versi anda semula, atau buang.'**
+  /// **'Perubahan di bawah tidak digunakan. Gunakan versi anda semula, atau buang.'**
   String get conflictsIntro;
 
   /// No description provided for @conflictMine.
@@ -5166,7 +5172,7 @@ abstract class S {
   /// No description provided for @conflictRefusedLiveOnly.
   ///
   /// In ms, this message translates to:
-  /// **'Ditolak: perlukan sambungan'**
+  /// **'Ditolak: perlu sambungan'**
   String get conflictRefusedLiveOnly;
 
   /// No description provided for @conflictRefusedTooLarge.
@@ -5190,7 +5196,7 @@ abstract class S {
   /// No description provided for @conflictReapply.
   ///
   /// In ms, this message translates to:
-  /// **'Guna versi saya semula'**
+  /// **'Gunakan versi saya semula'**
   String get conflictReapply;
 
   /// No description provided for @conflictDiscard.
@@ -5250,19 +5256,19 @@ abstract class S {
   /// No description provided for @liveOnlyTitle.
   ///
   /// In ms, this message translates to:
-  /// **'Perlukan sambungan'**
+  /// **'Perlu sambungan'**
   String get liveOnlyTitle;
 
   /// No description provided for @liveOnlyBody.
   ///
   /// In ms, this message translates to:
-  /// **'Tindakan ini perlu sambungan ke MAXCOM di surau atau awan: {action}. Cuba lagi apabila ada rangkaian.'**
+  /// **'Tindakan ini memerlukan sambungan ke MAXCOM di surau atau awan: {action}. Cuba lagi apabila ada rangkaian.'**
   String liveOnlyBody(String action);
 
   /// No description provided for @liveOnlyNeedsConnection.
   ///
   /// In ms, this message translates to:
-  /// **'Perlukan sambungan ke MAXCOM atau awan'**
+  /// **'Perlu sambungan ke MAXCOM atau awan'**
   String get liveOnlyNeedsConnection;
 
   /// No description provided for @liveOnlyOk.
@@ -5526,7 +5532,7 @@ abstract class S {
   /// No description provided for @uploadAllowMobile.
   ///
   /// In ms, this message translates to:
-  /// **'Guna data mudah alih'**
+  /// **'Gunakan data mudah alih'**
   String get uploadAllowMobile;
 
   /// No description provided for @uploadFileSize.
@@ -5718,7 +5724,7 @@ abstract class S {
   /// No description provided for @settingsTapToAdd.
   ///
   /// In ms, this message translates to:
-  /// **'Ketik untuk tambah:'**
+  /// **'Ketik untuk menambah:'**
   String get settingsTapToAdd;
 
   /// No description provided for @settingsTemplatePreview.
@@ -5796,7 +5802,7 @@ abstract class S {
   /// No description provided for @settingsLanjutanDimmed.
   ///
   /// In ms, this message translates to:
-  /// **'Tidak digunakan bila Telefon terus dipilih'**
+  /// **'Tidak digunakan apabila Telefon terus dipilih'**
   String get settingsLanjutanDimmed;
 
   /// No description provided for @settingsReencodeUnsupported.
@@ -5826,7 +5832,7 @@ abstract class S {
   /// No description provided for @settingsColourAutoHelp.
   ///
   /// In ms, this message translates to:
-  /// **'Auto: MAXCOM pilih putih atau gelap ikut kecerahan setiap gambar latar.'**
+  /// **'Auto: MAXCOM memilih putih atau gelap mengikut kecerahan setiap gambar latar.'**
   String get settingsColourAutoHelp;
 
   /// No description provided for @settingsColourFixedHelp.
@@ -6108,13 +6114,13 @@ abstract class S {
   /// No description provided for @settingsOrderRowHint.
   ///
   /// In ms, this message translates to:
-  /// **'Seret untuk tukar giliran {n} kad.'**
+  /// **'Seret untuk menukar giliran {n} kad.'**
   String settingsOrderRowHint(int n);
 
   /// No description provided for @settingsOrderIntro.
   ///
   /// In ms, this message translates to:
-  /// **'Seret kad untuk tukar giliran di skrin TV. Kad yang dimatikan dilangkau.'**
+  /// **'Seret kad untuk menukar giliran di skrin TV. Kad yang dimatikan dilangkau.'**
   String get settingsOrderIntro;
 
   /// No description provided for @settingsOrderSeconds.
@@ -6174,13 +6180,13 @@ abstract class S {
   /// No description provided for @settingsDeviceLockTitle.
   ///
   /// In ms, this message translates to:
-  /// **'Kunci peranti ini'**
+  /// **'Kunci di peranti ini'**
   String get settingsDeviceLockTitle;
 
   /// No description provided for @settingsDeviceLockBody.
   ///
   /// In ms, this message translates to:
-  /// **'Tidak boleh dimatikan. Akaun Pentadbir MAXCOM boleh mengubah tetapan sistem, jadi PIN atau cap jari sentiasa diperlukan bila MAXCOM dibuka di peranti ini. Pengguna lain tidak terjejas.'**
+  /// **'Tidak boleh dimatikan. Akaun Pentadbir MAXCOM boleh mengubah tetapan sistem, jadi PIN atau cap jari sentiasa diperlukan apabila MAXCOM dibuka di peranti ini. Pengguna lain tidak terjejas.'**
   String get settingsDeviceLockBody;
 
   /// No description provided for @syncSettingsUrlFixed.
@@ -6198,7 +6204,7 @@ abstract class S {
   /// No description provided for @enrolTtlHelp.
   ///
   /// In ms, this message translates to:
-  /// **'10 minit ialah lalai. Pilih lebih lama jika peranti belum ada di tangan, contohnya dihantar kepada AJK yang belum sampai.'**
+  /// **'10 minit ialah tetapan asal. Pilih lebih lama jika peranti belum ada di tangan, contohnya dihantar kepada AJK yang belum sampai.'**
   String get enrolTtlHelp;
 
   /// No description provided for @enrolTtlMinutes.
@@ -6294,7 +6300,7 @@ abstract class S {
   /// No description provided for @setupFieldRequired.
   ///
   /// In ms, this message translates to:
-  /// **'Ruangan ini diperlukan'**
+  /// **'Ruangan ini wajib diisi'**
   String get setupFieldRequired;
 
   /// No description provided for @setupConfirmTitle.
@@ -6330,7 +6336,7 @@ abstract class S {
   /// No description provided for @setupOnlyFirst.
   ///
   /// In ms, this message translates to:
-  /// **'Hanya telefon pertama boleh menyediakan MAXCOM ini. Yang lain menyertai dengan kod daripada Pentadbir.'**
+  /// **'Hanya telefon pertama yang boleh menyediakan MAXCOM ini. Yang lain menyertai dengan kod daripada Pentadbir.'**
   String get setupOnlyFirst;
 
   /// No description provided for @setupSubmit.
@@ -6618,7 +6624,7 @@ abstract class S {
   /// No description provided for @errUnreachableBody.
   ///
   /// In ms, this message translates to:
-  /// **'Telefon tidak sampai ke MAXCOM ini. Cuba langkah berikut.'**
+  /// **'Telefon tidak dapat menghubungi MAXCOM ini. Cuba langkah berikut.'**
   String get errUnreachableBody;
 
   /// No description provided for @errTryFirst1.
@@ -6684,19 +6690,19 @@ abstract class S {
   /// No description provided for @devicesNeedLan.
   ///
   /// In ms, this message translates to:
-  /// **'Perlukan rangkaian surau'**
+  /// **'Perlu rangkaian surau'**
   String get devicesNeedLan;
 
   /// No description provided for @devicesNeedLanBody.
   ///
   /// In ms, this message translates to:
-  /// **'Memadankan skrin TV perlu dibuat di Wi-Fi surau. Sambung ke Wi-Fi surau dahulu.'**
+  /// **'Skrin TV hanya boleh dipadankan melalui Wi-Fi surau. Sambung ke Wi-Fi surau dahulu.'**
   String get devicesNeedLanBody;
 
   /// No description provided for @devicesPairedMirrors.
   ///
   /// In ms, this message translates to:
-  /// **'Skrin {screen} dipasangkan. Ia kini mencerminkan {box}.'**
+  /// **'Skrin {screen} dipadankan. Ia kini mencerminkan {box}.'**
   String devicesPairedMirrors(String screen, String box);
 
   /// No description provided for @leaveTitle.
@@ -6708,7 +6714,7 @@ abstract class S {
   /// No description provided for @leaveBody.
   ///
   /// In ms, this message translates to:
-  /// **'Telefon ini akan dikeluarkan daripada {surau}. Kunci dan data di telefon ini dipadam. Anda perlukan kod QR baharu untuk menyertai semula.'**
+  /// **'Telefon ini akan dikeluarkan daripada {surau}. Kunci dan data di telefon ini dipadam. Anda memerlukan kod QR baharu untuk menyertai semula.'**
   String leaveBody(String surau);
 
   /// No description provided for @leaveUnsynced.
@@ -6954,7 +6960,7 @@ abstract class S {
   /// No description provided for @hadisReorderNeedsConnection.
   ///
   /// In ms, this message translates to:
-  /// **'Susun semula perlukan sambungan ke MAXCOM'**
+  /// **'Susun semula memerlukan sambungan ke MAXCOM'**
   String get hadisReorderNeedsConnection;
 
   /// No description provided for @hadisTitle.
@@ -7026,7 +7032,7 @@ abstract class S {
   /// No description provided for @hadisFindNeedsInternet.
   ///
   /// In ms, this message translates to:
-  /// **'Cari hadis perlukan internet melalui MAXCOM. Tambah sendiri tetap boleh.'**
+  /// **'Cari hadis memerlukan internet melalui MAXCOM. Tambah sendiri tetap boleh.'**
   String get hadisFindNeedsInternet;
 
   /// No description provided for @hadisOrderTitle.
@@ -7092,7 +7098,7 @@ abstract class S {
   /// No description provided for @hadisListHelp.
   ///
   /// In ms, this message translates to:
-  /// **'Susunan ini ialah susunan giliran di TV bila sumber Kedua-dua. Tetapan sumber dan giliran di Konfigurasi, Hadis. Suis menyembunyikan hadis dari TV tetapi kekal tersimpan; Buang memadamnya dari senarai MAXCOM.'**
+  /// **'Susunan ini ialah susunan giliran di TV apabila sumber Kedua-dua. Tetapan sumber dan giliran di Konfigurasi, Hadis. Suis menyembunyikan hadis dari TV tetapi kekal tersimpan; Buang memadamnya dari senarai MAXCOM.'**
   String get hadisListHelp;
 
   /// No description provided for @hadisNearFull.
@@ -7200,13 +7206,13 @@ abstract class S {
   /// No description provided for @hadisRemoveOwnBody.
   ///
   /// In ms, this message translates to:
-  /// **'Hadis senarai sendiri ini dipadam dari MAXCOM dan tiada salinan lain. Untuk menyembunyikan sahaja dari TV, guna suis.'**
+  /// **'Hadis senarai sendiri ini dipadam dari MAXCOM dan tiada salinan lain. Untuk menyembunyikan sahaja dari TV, gunakan suis.'**
   String get hadisRemoveOwnBody;
 
   /// No description provided for @hadisRemoveProviderBody.
   ///
   /// In ms, this message translates to:
-  /// **'Hadis ini dipadam dari senarai MAXCOM dan tidak lagi dipaparkan di TV. Ia boleh ditambah semula dari Cari hadis bila MAXCOM ada internet. Untuk menyembunyikan sahaja, guna suis.'**
+  /// **'Hadis ini dipadam dari senarai MAXCOM dan tidak lagi dipaparkan di TV. Ia boleh ditambah semula dari Cari hadis apabila MAXCOM ada internet. Untuk menyembunyikan sahaja, gunakan suis.'**
   String get hadisRemoveProviderBody;
 
   /// No description provided for @hadisRemoveOwnConfirm.
@@ -7254,13 +7260,13 @@ abstract class S {
   /// No description provided for @hadisUpdateKeep.
   ///
   /// In ms, this message translates to:
-  /// **'Kekal teks lama'**
+  /// **'Kekalkan teks lama'**
   String get hadisUpdateKeep;
 
   /// No description provided for @hadisUpdateUse.
   ///
   /// In ms, this message translates to:
-  /// **'Guna teks baharu'**
+  /// **'Gunakan teks baharu'**
   String get hadisUpdateUse;
 
   /// No description provided for @hadisUpdateDone.
@@ -7272,7 +7278,7 @@ abstract class S {
   /// No description provided for @hadisUpdateGradeBlocked.
   ///
   /// In ms, this message translates to:
-  /// **'Teks baharu digunakan, tetapi darjat barunya tidak dibenarkan. Hadis ini disembunyikan dari TV.'**
+  /// **'Teks baharu digunakan, tetapi darjat baharunya tidak dibenarkan. Hadis ini disembunyikan dari TV.'**
   String get hadisUpdateGradeBlocked;
 
   /// No description provided for @hadisUpdateNote.
@@ -7320,7 +7326,7 @@ abstract class S {
   /// No description provided for @hadisOfflineTitle.
   ///
   /// In ms, this message translates to:
-  /// **'Carian perlukan internet'**
+  /// **'Carian memerlukan internet'**
   String get hadisOfflineTitle;
 
   /// No description provided for @hadisOfflineBody.
@@ -7340,6 +7346,30 @@ abstract class S {
   /// In ms, this message translates to:
   /// **'dan terus dipaparkan di TV.'**
   String get hadisOfflineSavedTail;
+
+  /// No description provided for @hadisOfflineCatalogNote.
+  ///
+  /// In ms, this message translates to:
+  /// **'MAXCOM tiada internet. Senarai dan carian menggunakan salinan senarai HadeethEnc di MAXCOM ({n} hadis).'**
+  String hadisOfflineCatalogNote(int n);
+
+  /// No description provided for @hadisSourceGone.
+  ///
+  /// In ms, this message translates to:
+  /// **'Hadis ini sudah dibuang daripada HadeethEnc.'**
+  String get hadisSourceGone;
+
+  /// No description provided for @hadisGoneNote.
+  ///
+  /// In ms, this message translates to:
+  /// **'Hadis ini sudah dibuang daripada HadeethEnc. TV masih memaparkan teks yang disimpan. Pentadbir menentukan sama ada hadis ini dibuang daripada TV.'**
+  String get hadisGoneNote;
+
+  /// No description provided for @hadisTagGone.
+  ///
+  /// In ms, this message translates to:
+  /// **'Dibuang di HadeethEnc'**
+  String get hadisTagGone;
 
   /// No description provided for @hadisManageSaved.
   ///
@@ -7488,7 +7518,7 @@ abstract class S {
   /// No description provided for @hadisTranslation.
   ///
   /// In ms, this message translates to:
-  /// **'Terjemahan Bahasa Melayu'**
+  /// **'Terjemahan bahasa Melayu'**
   String get hadisTranslation;
 
   /// No description provided for @hadisArabicText.
@@ -7548,25 +7578,25 @@ abstract class S {
   /// No description provided for @hadisAddKiosk.
   ///
   /// In ms, this message translates to:
-  /// **'Tambah ke kiosk'**
+  /// **'Tambah ke skrin TV'**
   String get hadisAddKiosk;
 
   /// No description provided for @hadisAlreadyKiosk.
   ///
   /// In ms, this message translates to:
-  /// **'Sudah di kiosk'**
+  /// **'Sudah di skrin TV'**
   String get hadisAlreadyKiosk;
 
   /// No description provided for @hadisAddNeedsInternet.
   ///
   /// In ms, this message translates to:
-  /// **'Tambah perlukan internet melalui MAXCOM.'**
+  /// **'Tambah memerlukan internet melalui MAXCOM.'**
   String get hadisAddNeedsInternet;
 
   /// No description provided for @hadisAdded.
   ///
   /// In ms, this message translates to:
-  /// **'Hadis ditambah ke kiosk'**
+  /// **'Hadis ditambah ke skrin TV'**
   String get hadisAdded;
 
   /// No description provided for @hadisAddGradeBlocked.
@@ -7788,7 +7818,7 @@ abstract class S {
   /// No description provided for @hadisFieldMalay.
   ///
   /// In ms, this message translates to:
-  /// **'Terjemahan Bahasa Melayu'**
+  /// **'Terjemahan bahasa Melayu'**
   String get hadisFieldMalay;
 
   /// No description provided for @hadisFieldMalayHelp.
@@ -7890,7 +7920,7 @@ abstract class S {
   /// No description provided for @hadisPreviewHelp.
   ///
   /// In ms, this message translates to:
-  /// **'Pratonton guna hadis pertama hari ini dan tetapan di atas.'**
+  /// **'Pratonton menggunakan hadis pertama hari ini dan tetapan di atas.'**
   String get hadisPreviewHelp;
 
   /// No description provided for @hadisPreviewSample.
@@ -8142,7 +8172,7 @@ abstract class S {
   /// No description provided for @locSearchHelp.
   ///
   /// In ms, this message translates to:
-  /// **'Carian dihantar sekali bila Cari ditekan. Perlukan internet.'**
+  /// **'Carian dihantar sekali apabila Cari ditekan. Perlu internet.'**
   String get locSearchHelp;
 
   /// No description provided for @locResultsTitle.
@@ -8196,7 +8226,7 @@ abstract class S {
   /// No description provided for @locCityHelp.
   ///
   /// In ms, this message translates to:
-  /// **'Ditunjuk pada kaki skrin TV bila waktu dikira.'**
+  /// **'Ditunjukkan pada kaki skrin TV apabila waktu dikira.'**
   String get locCityHelp;
 
   /// No description provided for @locLatitude.
@@ -8244,7 +8274,7 @@ abstract class S {
   /// No description provided for @locSuggestUse.
   ///
   /// In ms, this message translates to:
-  /// **'Guna {code}'**
+  /// **'Gunakan {code}'**
   String locSuggestUse(String code);
 
   /// No description provided for @locSuggestOther.
@@ -8274,7 +8304,7 @@ abstract class S {
   /// No description provided for @locNeedCoordinates.
   ///
   /// In ms, this message translates to:
-  /// **'Lokasi perlukan koordinat kerana waktu solat dikira'**
+  /// **'Lokasi memerlukan koordinat kerana waktu solat dikira'**
   String get locNeedCoordinates;
 
   /// No description provided for @locSave.
@@ -8346,7 +8376,7 @@ abstract class S {
   /// No description provided for @zonUse.
   ///
   /// In ms, this message translates to:
-  /// **'Guna'**
+  /// **'Gunakan'**
   String get zonUse;
 
   /// No description provided for @zonSave.
@@ -8394,13 +8424,13 @@ abstract class S {
   /// No description provided for @zonListCount.
   ///
   /// In ms, this message translates to:
-  /// **'{n} zon dari e-Solat. Salinan dalam MAXCOM digunakan bila luar talian.'**
+  /// **'{n} zon dari e-Solat. Salinan dalam MAXCOM digunakan apabila luar talian.'**
   String zonListCount(int n);
 
   /// No description provided for @zonListMeta.
   ///
   /// In ms, this message translates to:
-  /// **'{n} zon dari e-Solat, dikemas kini {when}. Salinan dalam MAXCOM digunakan bila luar talian.'**
+  /// **'{n} zon dari e-Solat, dikemas kini {when}. Salinan dalam MAXCOM digunakan apabila luar talian.'**
   String zonListMeta(int n, String when);
 
   /// No description provided for @zonRefresh.
@@ -8682,7 +8712,7 @@ abstract class S {
   /// No description provided for @srcCrossToggle.
   ///
   /// In ms, this message translates to:
-  /// **'Tanda hari yang berbeza lebih 2 minit'**
+  /// **'Tanda hari yang berbeza lebih daripada 2 minit'**
   String get srcCrossToggle;
 
   /// No description provided for @srcCrossHelp.
@@ -8718,7 +8748,7 @@ abstract class S {
   /// No description provided for @srcUseSuggestion.
   ///
   /// In ms, this message translates to:
-  /// **'Guna cadangan laras'**
+  /// **'Gunakan cadangan laras'**
   String get srcUseSuggestion;
 
   /// No description provided for @srcSuggestionNote.
@@ -8802,7 +8832,7 @@ abstract class S {
   /// No description provided for @pdPrevMonth.
   ///
   /// In ms, this message translates to:
-  /// **'Bulan sebelum'**
+  /// **'Bulan sebelumnya'**
   String get pdPrevMonth;
 
   /// No description provided for @pdNextMonth.
@@ -8820,7 +8850,7 @@ abstract class S {
   /// No description provided for @pdTapHint.
   ///
   /// In ms, this message translates to:
-  /// **'Ketik satu hari untuk lihat sumber dan buat pembetulan.'**
+  /// **'Ketik satu hari untuk melihat sumber dan membuat pembetulan.'**
   String get pdTapHint;
 
   /// No description provided for @pdLinkImport.
@@ -8868,7 +8898,7 @@ abstract class S {
   /// No description provided for @pdLegendFlag.
   ///
   /// In ms, this message translates to:
-  /// **'Beza lebih 2 minit dengan kiraan'**
+  /// **'Beza lebih daripada 2 minit dengan kiraan'**
   String get pdLegendFlag;
 
   /// No description provided for @pdEmergency.
@@ -8964,7 +8994,7 @@ abstract class S {
   /// No description provided for @pdReasonNeeded.
   ///
   /// In ms, this message translates to:
-  /// **'Sebab perlu sekurang-kurangnya 3 aksara'**
+  /// **'Sebab mesti sekurang-kurangnya 3 aksara'**
   String get pdReasonNeeded;
 
   /// No description provided for @impTitle.
@@ -9036,7 +9066,7 @@ abstract class S {
   /// No description provided for @impTemplateExcelNone.
   ///
   /// In ms, this message translates to:
-  /// **'Templat Excel belum boleh dimuat turun di peranti ini. Guna templat CSV.'**
+  /// **'Templat Excel belum boleh dimuat turun di peranti ini. Gunakan templat CSV.'**
   String get impTemplateExcelNone;
 
   /// No description provided for @impColumnsTitle.
@@ -9168,7 +9198,7 @@ abstract class S {
   /// No description provided for @impOverlapReplaceNote.
   ///
   /// In ms, this message translates to:
-  /// **'Fail baharu ganti hari yang sudah ada dari fail lama.'**
+  /// **'Fail baharu menggantikan hari yang sudah ada dari fail lama.'**
   String get impOverlapReplaceNote;
 
   /// No description provided for @impOverlapKeep.
@@ -9198,7 +9228,7 @@ abstract class S {
   /// No description provided for @impWouldWrite.
   ///
   /// In ms, this message translates to:
-  /// **'Disimpan: {total} hari. Ditambah {inserted}, diganti {replaced}, dilangkau {skipped}.'**
+  /// **'Akan disimpan: {total} hari. Ditambah {inserted}, diganti {replaced}, dilangkau {skipped}.'**
   String impWouldWrite(int total, int inserted, int replaced, int skipped);
 
   /// No description provided for @impSave.
@@ -9426,7 +9456,7 @@ abstract class S {
   /// No description provided for @finrStatusOpenMonthSub.
   ///
   /// In ms, this message translates to:
-  /// **'Laporan ini draf setakat {date}.'**
+  /// **'Laporan ini ialah draf setakat {date}.'**
   String finrStatusOpenMonthSub(String date);
 
   /// No description provided for @finrStatusClosed.
@@ -9804,7 +9834,7 @@ abstract class S {
   /// No description provided for @finrFundsIntro.
   ///
   /// In ms, this message translates to:
-  /// **'Hanya Pentadbir. Tabung tidak boleh dipadam; tabung yang tidak digunakan lagi diarkibkan.'**
+  /// **'Untuk Pentadbir sahaja. Tabung tidak boleh dipadam; tabung yang tidak digunakan lagi diarkibkan.'**
   String get finrFundsIntro;
 
   /// No description provided for @finrFundsSection.
@@ -9843,12 +9873,6 @@ abstract class S {
   /// **'Arkibkan'**
   String get finrArchive;
 
-  /// No description provided for @finrArchiveNeedsZero.
-  ///
-  /// In ms, this message translates to:
-  /// **'Baki mesti RM 0.00'**
-  String get finrArchiveNeedsZero;
-
   /// No description provided for @finrArchiveTitle.
   ///
   /// In ms, this message translates to:
@@ -9861,11 +9885,47 @@ abstract class S {
   /// **'Tabung ini disembunyikan daripada pilihan baharu. Sejarah dan laporan lama kekal, dan tabung boleh dipulihkan.'**
   String get finrArchiveBody;
 
+  /// No description provided for @finrArchiveBalanceStays.
+  ///
+  /// In ms, this message translates to:
+  /// **'Baki {amount} kekal pada tabung ini.'**
+  String finrArchiveBalanceStays(String amount);
+
+  /// No description provided for @finArchivedFundsTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tabung diarkibkan (baki masih dikira)'**
+  String get finArchivedFundsTitle;
+
+  /// No description provided for @finFundsArchivedGroup.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tabung diarkibkan'**
+  String get finFundsArchivedGroup;
+
+  /// No description provided for @finClosedMonthLateNote.
+  ///
+  /// In ms, this message translates to:
+  /// **'Bulan ini sudah dimuktamadkan. Catatan ini disimpan dan ditanda sebagai ditambah selepas ditutup. Laporan yang disimpan tidak berubah.'**
+  String get finClosedMonthLateNote;
+
+  /// No description provided for @finKuliahComingNote.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kuliah ini belum berlangsung. Bayaran dicatat pada tarikh hari ini.'**
+  String get finKuliahComingNote;
+
+  /// No description provided for @finNoKuliahHelp.
+  ///
+  /// In ms, this message translates to:
+  /// **'Jika tiada kuliah, tulis nama penerima di sini.'**
+  String get finNoKuliahHelp;
+
   /// No description provided for @finrArchivedOn.
   ///
   /// In ms, this message translates to:
-  /// **'Diarkibkan {date}, baki RM 0.00'**
-  String finrArchivedOn(String date);
+  /// **'Diarkibkan {date}, baki {balance}'**
+  String finrArchivedOn(String date, String balance);
 
   /// No description provided for @finrRestore.
   ///
@@ -10044,7 +10104,7 @@ abstract class S {
   /// No description provided for @finrModuleHelp.
   ///
   /// In ms, this message translates to:
-  /// **'Mematikan menyembunyikan menu Kewangan. Data tidak dipadam.'**
+  /// **'Mematikan modul ini menyembunyikan menu Kewangan. Data tidak dipadam.'**
   String get finrModuleHelp;
 
   /// No description provided for @finrModuleOffTitle.
@@ -10170,7 +10230,7 @@ abstract class S {
   /// No description provided for @themeBuiltIn.
   ///
   /// In ms, this message translates to:
-  /// **'Bawaan MAXCOM'**
+  /// **'Terbina dalam MAXCOM'**
   String get themeBuiltIn;
 
   /// No description provided for @themeNewBadge.
@@ -10326,7 +10386,7 @@ abstract class S {
   /// No description provided for @themeTarjamahNote.
   ///
   /// In ms, this message translates to:
-  /// **'Tetapan menentukan sama ada terjemahan dipapar. Di sini hanya kedudukannya.'**
+  /// **'Konfigurasi menentukan sama ada terjemahan dipaparkan. Di sini anda pilih kedudukannya sahaja.'**
   String get themeTarjamahNote;
 
   /// No description provided for @themeAll.
@@ -10344,7 +10404,7 @@ abstract class S {
   /// No description provided for @themeUse.
   ///
   /// In ms, this message translates to:
-  /// **'Guna tema ini'**
+  /// **'Gunakan tema ini'**
   String get themeUse;
 
   /// No description provided for @themeChangedScreens.
@@ -10362,7 +10422,7 @@ abstract class S {
   /// No description provided for @themeGalleryHint.
   ///
   /// In ms, this message translates to:
-  /// **'Tekan tema untuk lihat dan pilih.'**
+  /// **'Tekan tema untuk melihat dan memilihnya.'**
   String get themeGalleryHint;
 
   /// No description provided for @themeChosen.
@@ -10632,7 +10692,7 @@ abstract class S {
   /// No description provided for @themeAlign.
   ///
   /// In ms, this message translates to:
-  /// **'Susunan kandungan'**
+  /// **'Penjajaran kandungan'**
   String get themeAlign;
 
   /// No description provided for @themeGoldOutline.
@@ -10668,7 +10728,7 @@ abstract class S {
   /// No description provided for @themeApplyAll.
   ///
   /// In ms, this message translates to:
-  /// **'Guna untuk semua skrin'**
+  /// **'Gunakan untuk semua skrin'**
   String get themeApplyAll;
 
   /// No description provided for @themeEditTitle.
@@ -10692,13 +10752,13 @@ abstract class S {
   /// No description provided for @themeApplyAllConfirm.
   ///
   /// In ms, this message translates to:
-  /// **'Guna rupa skrin ini untuk semua skrin tema {title}?'**
+  /// **'Gunakan rupa skrin ini untuk semua skrin tema {title}?'**
   String themeApplyAllConfirm(String title);
 
   /// No description provided for @themeApplyAllReplaces.
   ///
   /// In ms, this message translates to:
-  /// **'Guna rupa skrin ini untuk semua skrin tema {title}? Pilihan sendiri bagi {n} skrin lain akan dipadam dan diganti dengan nilai skrin ini.'**
+  /// **'Gunakan rupa skrin ini untuk semua skrin tema {title}? Pilihan sendiri bagi {n} skrin lain akan dipadam dan diganti dengan nilai skrin ini.'**
   String themeApplyAllReplaces(String title, int n);
 
   /// No description provided for @themeResetScreen.
@@ -10746,7 +10806,7 @@ abstract class S {
   /// No description provided for @themeKeepEditing.
   ///
   /// In ms, this message translates to:
-  /// **'Terus sunting'**
+  /// **'Teruskan menyunting'**
   String get themeKeepEditing;
 
   /// No description provided for @themeSaved.
@@ -10800,7 +10860,7 @@ abstract class S {
   /// No description provided for @themeUploadChecksNote.
   ///
   /// In ms, this message translates to:
-  /// **'MAXCOM di surau akan menyemak fail ini: saiz, kandungan, gaya CSS dan versi. Tiada apa dipasang sebelum anda tekan Pasang.'**
+  /// **'MAXCOM di surau akan menyemak fail ini: saiz, kandungan, gaya CSS dan versi. Tiada apa-apa dipasang sebelum anda menekan Pasang.'**
   String get themeUploadChecksNote;
 
   /// No description provided for @themeUploadCancel.
@@ -10944,7 +11004,7 @@ abstract class S {
   /// No description provided for @themeUploadUseNow.
   ///
   /// In ms, this message translates to:
-  /// **'Guna sekarang'**
+  /// **'Gunakan sekarang'**
   String get themeUploadUseNow;
 
   /// No description provided for @themeUploadTooBig.
@@ -11052,7 +11112,7 @@ abstract class S {
   /// No description provided for @themeNameBad.
   ///
   /// In ms, this message translates to:
-  /// **'Nama tidak sah. Guna huruf kecil, nombor dan sempang (paling panjang 32 aksara).'**
+  /// **'Nama tidak sah. Gunakan huruf kecil, nombor dan tanda sempang (paling panjang 32 aksara).'**
   String get themeNameBad;
 
   /// No description provided for @themeDownloaded.
@@ -11088,7 +11148,7 @@ abstract class S {
   /// No description provided for @themeDeleteBuiltIn.
   ///
   /// In ms, this message translates to:
-  /// **'Tema bawaan MAXCOM tidak boleh dipadam.'**
+  /// **'Tema terbina dalam MAXCOM tidak boleh dipadam.'**
   String get themeDeleteBuiltIn;
 
   /// No description provided for @themeDeleted.
@@ -11262,7 +11322,7 @@ abstract class S {
   /// No description provided for @valDecimal.
   ///
   /// In ms, this message translates to:
-  /// **'Mesti nombor {min} hingga {max} dengan paling banyak 4 titik perpuluhan, atau kosong'**
+  /// **'Mesti nombor {min} hingga {max} dengan paling banyak 4 tempat perpuluhan, atau kosong'**
   String valDecimal(int min, int max);
 
   /// No description provided for @valColourHex.
@@ -11514,13 +11574,13 @@ abstract class S {
   /// No description provided for @prayerErrRateLimited.
   ///
   /// In ms, this message translates to:
-  /// **'Terlalu banyak carian. Cuba lagi sebentar lagi'**
+  /// **'Terlalu banyak carian. Cuba sebentar lagi'**
   String get prayerErrRateLimited;
 
   /// No description provided for @prayerErrOffline.
   ///
   /// In ms, this message translates to:
-  /// **'Carian lokasi perlukan sambungan internet pada MAXCOM'**
+  /// **'Carian lokasi memerlukan sambungan internet pada MAXCOM'**
   String get prayerErrOffline;
 
   /// No description provided for @prayerErrUpstream.
@@ -11586,13 +11646,13 @@ abstract class S {
   /// No description provided for @liveRateText.
   ///
   /// In ms, this message translates to:
-  /// **'Terlalu banyak cubaan mula siaran. Cuba lagi sebentar lagi.'**
+  /// **'Terlalu banyak cubaan memulakan siaran. Cuba sebentar lagi.'**
   String get liveRateText;
 
   /// No description provided for @liveWarnYoutubeNotSignedIn.
   ///
   /// In ms, this message translates to:
-  /// **'YouTube belum dilog masuk di MAXCOM. Siaran ke skrin surau berjalan.'**
+  /// **'YouTube belum dilog masuk di MAXCOM. Siaran ke TV surau tetap berjalan.'**
   String get liveWarnYoutubeNotSignedIn;
 
   /// No description provided for @liveWarnYoutubeOff.
@@ -11640,13 +11700,13 @@ abstract class S {
   /// No description provided for @liveExtBoxPullNote.
   ///
   /// In ms, this message translates to:
-  /// **'Di iPad, MAXCOM yang menarik gambar dan audio dari {camera} dan menghantar pratonton ke iPad ini. Siaran yang digabungkan di MAXCOM sampai ke skrin surau dan YouTube 1 hingga 2 saat lewat.'**
+  /// **'Di iPad, MAXCOM yang menarik gambar dan bunyi dari {camera} dan menghantar pratonton ke iPad ini. Siaran yang digabungkan di MAXCOM sampai ke TV surau dan YouTube 1 hingga 2 saat lewat.'**
   String liveExtBoxPullNote(String camera);
 
   /// No description provided for @liveExtControllerOnly.
   ///
   /// In ms, this message translates to:
-  /// **'Audio kamera sahaja. iPad ini mengawal siaran dan memaparkan pratonton; ia tidak menghantar bunyi.'**
+  /// **'Bunyi kamera sahaja. iPad ini mengawal siaran dan memaparkan pratonton; ia tidak menghantar bunyi.'**
   String get liveExtControllerOnly;
 
   /// No description provided for @liveExtScreenLock.
@@ -11670,7 +11730,7 @@ abstract class S {
   /// No description provided for @liveExtMicLostCamera.
   ///
   /// In ms, this message translates to:
-  /// **'{source} terputus. Siaran diteruskan dengan audio kamera.'**
+  /// **'{source} terputus. Siaran diteruskan dengan bunyi kamera.'**
   String liveExtMicLostCamera(String source);
 
   /// No description provided for @liveExtMicLostSilent.
@@ -11688,25 +11748,25 @@ abstract class S {
   /// No description provided for @liveExtMicRefused.
   ///
   /// In ms, this message translates to:
-  /// **'Mikrofon iPad tidak dapat dibuka. Siaran diteruskan dengan audio kamera.'**
+  /// **'Mikrofon iPad tidak dapat dibuka. Siaran diteruskan dengan bunyi kamera.'**
   String get liveExtMicRefused;
 
   /// No description provided for @liveExtMicRefusedSilent.
   ///
   /// In ms, this message translates to:
-  /// **'Mikrofon iPad tidak dapat dibuka dan kamera tiada audio. Siaran diteruskan tanpa bunyi.'**
+  /// **'Mikrofon iPad tidak dapat dibuka dan kamera tiada bunyi. Siaran diteruskan tanpa bunyi.'**
   String get liveExtMicRefusedSilent;
 
   /// No description provided for @liveExtChipRealign.
   ///
   /// In ms, this message translates to:
-  /// **'Diselaraskan semula bila kembali'**
+  /// **'Diselaraskan semula apabila kembali'**
   String get liveExtChipRealign;
 
   /// No description provided for @liveExtChipOnStart.
   ///
   /// In ms, this message translates to:
-  /// **'Diselaraskan bila siaran bermula'**
+  /// **'Diselaraskan apabila siaran bermula'**
   String get liveExtChipOnStart;
 
   /// No description provided for @liveExtChipAligned.
@@ -11724,7 +11784,7 @@ abstract class S {
   /// No description provided for @liveExtChipManual.
   ///
   /// In ms, this message translates to:
-  /// **'Imbangan masa audio'**
+  /// **'Imbangan masa bunyi'**
   String get liveExtChipManual;
 
   /// No description provided for @liveExtChipAligning.
@@ -11736,7 +11796,7 @@ abstract class S {
   /// No description provided for @liveExtAlignFailedCamera.
   ///
   /// In ms, this message translates to:
-  /// **'Penyelarasan automatik belum berjaya, jadi bunyi {source} mungkin tidak selari dengan gambar. Pastikan ada suara di dalam surau dan kamera boleh mendengarnya.'**
+  /// **'Penyelarasan automatik belum berjaya, jadi bunyi {source} mungkin tidak selari dengan gambar. Pastikan ada bunyi di dalam surau dan kamera boleh mendengarnya.'**
   String liveExtAlignFailedCamera(String source);
 
   /// No description provided for @liveExtAlignFailedSilent.
@@ -11748,25 +11808,25 @@ abstract class S {
   /// No description provided for @liveExtUseMicOnly.
   ///
   /// In ms, this message translates to:
-  /// **'Guna {source} sahaja'**
+  /// **'Gunakan {source} sahaja'**
   String liveExtUseMicOnly(String source);
 
   /// No description provided for @liveExtCameraNoAudioMic.
   ///
   /// In ms, this message translates to:
-  /// **'Kamera ini tiada audio. {source} digunakan bersendirian. Tetapkan \'Imbangan masa audio\' dengan \'Uji tepukan\'.'**
+  /// **'Kamera ini tiada bunyi. {source} digunakan bersendirian, jadi tiada bunyi yang perlu diselaraskan dengan gambar.'**
   String liveExtCameraNoAudioMic(String source);
 
   /// No description provided for @liveExtCameraNoAudioAlone.
   ///
   /// In ms, this message translates to:
-  /// **'Kamera ini tiada audio. Tekan \'Tambah audio\' untuk memilih mikrofon, atau siaran tiada bunyi.'**
+  /// **'Kamera ini tiada bunyi. Tekan \'Tambah bunyi\' untuk memilih mikrofon, atau siaran tiada bunyi.'**
   String get liveExtCameraNoAudioAlone;
 
   /// No description provided for @liveExtAllMuted.
   ///
   /// In ms, this message translates to:
-  /// **'Semua sumber audio disenyapkan. Siaran tiada bunyi.'**
+  /// **'Semua sumber bunyi disenyapkan. Siaran tiada bunyi.'**
   String get liveExtAllMuted;
 
   /// No description provided for @liveExtPreviewRetry.
@@ -11790,7 +11850,7 @@ abstract class S {
   /// No description provided for @liveOnlyRevokeWhy.
   ///
   /// In ms, this message translates to:
-  /// **'Pentadbir mesti nampak peranti berjaya dipadam'**
+  /// **'Pentadbir mesti melihat bahawa peranti berjaya dipadam'**
   String get liveOnlyRevokeWhy;
 
   /// No description provided for @liveOnlyAddUser.
@@ -11814,7 +11874,7 @@ abstract class S {
   /// No description provided for @liveOnlyPairDisplay.
   ///
   /// In ms, this message translates to:
-  /// **'Luluskan pasangan paparan'**
+  /// **'Luluskan padanan paparan'**
   String get liveOnlyPairDisplay;
 
   /// No description provided for @liveOnlyYoutubeSign.
@@ -11844,7 +11904,7 @@ abstract class S {
   /// No description provided for @liveOnlyIslamic.
   ///
   /// In ms, this message translates to:
-  /// **'Kandungan Islam'**
+  /// **'Kandungan Islamik'**
   String get liveOnlyIslamic;
 
   /// No description provided for @liveOnlyAnalyse.
@@ -11928,7 +11988,7 @@ abstract class S {
   /// No description provided for @valWhatThemeName.
   ///
   /// In ms, this message translates to:
-  /// **'nama tema (a-z, 0-9, sempang, paling banyak 32 aksara)'**
+  /// **'nama tema (a-z, 0-9, tanda sempang, paling banyak 32 aksara)'**
   String get valWhatThemeName;
 
   /// No description provided for @valWhatReciter.
@@ -12246,13 +12306,13 @@ abstract class S {
   /// No description provided for @errcPairGone.
   ///
   /// In ms, this message translates to:
-  /// **'Pasangan skrin ini sudah tamat atau telah digunakan'**
+  /// **'Padanan skrin ini sudah tamat atau telah digunakan'**
   String get errcPairGone;
 
   /// No description provided for @errcBadPairCode.
   ///
   /// In ms, this message translates to:
-  /// **'Kod pasangan tidak betul'**
+  /// **'Kod padanan tidak betul'**
   String get errcBadPairCode;
 
   /// No description provided for @errcKuliahNotFound.
@@ -12357,6 +12417,24 @@ abstract class S {
   /// **'Siaran langsung sedang berjalan. Cuba selepas siaran tamat.'**
   String get errcLiveBusy;
 
+  /// No description provided for @errcControlUnsupported.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kamera ini tidak boleh dikawal dari MAXCOM, jadi kawalan tidak dapat dihidupkan.'**
+  String get errcControlUnsupported;
+
+  /// No description provided for @errcCameraActionNotSupported.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kamera ini tidak menyokong arahan itu.'**
+  String get errcCameraActionNotSupported;
+
+  /// No description provided for @errcNoCamera.
+  ///
+  /// In ms, this message translates to:
+  /// **'Belum ada kamera yang disimpan.'**
+  String get errcNoCamera;
+
   /// No description provided for @errcBadAddress.
   ///
   /// In ms, this message translates to:
@@ -12414,7 +12492,7 @@ abstract class S {
   /// No description provided for @ra4CamNotIpv4.
   ///
   /// In ms, this message translates to:
-  /// **'Guna alamat IPv4 kamera di rangkaian surau (contoh 10.168.1.20), bukan nama.'**
+  /// **'Gunakan alamat IPv4 kamera di rangkaian surau (contoh 10.168.1.20), bukan nama.'**
   String get ra4CamNotIpv4;
 
   /// No description provided for @ra4CamNotPrivate.
@@ -12444,7 +12522,7 @@ abstract class S {
   /// No description provided for @ra4CamBadPath.
   ///
   /// In ms, this message translates to:
-  /// **'Laluan alamat ada aksara yang tidak dibenarkan (ruang, tanda petik atau #).'**
+  /// **'Laluan alamat ada aksara yang tidak dibenarkan (ruang, tanda petikan atau #).'**
   String get ra4CamBadPath;
 
   /// No description provided for @ra4CamTooLong.
@@ -12456,7 +12534,7 @@ abstract class S {
   /// No description provided for @errcUnusable.
   ///
   /// In ms, this message translates to:
-  /// **'Input audio ini tidak boleh digunakan'**
+  /// **'Input bunyi ini tidak boleh digunakan'**
   String get errcUnusable;
 
   /// No description provided for @errcCameraError.
@@ -12588,7 +12666,7 @@ abstract class S {
   /// No description provided for @errcThemeBuiltIn.
   ///
   /// In ms, this message translates to:
-  /// **'Tema bawaan MAXCOM tidak boleh dipadam'**
+  /// **'Tema terbina dalam MAXCOM tidak boleh dipadam'**
   String get errcThemeBuiltIn;
 
   /// No description provided for @errcImportLimitDay.
@@ -12612,7 +12690,7 @@ abstract class S {
   /// No description provided for @errcImportReaderFailed.
   ///
   /// In ms, this message translates to:
-  /// **'Bacaan jadual gagal. Cuba lagi sebentar lagi. Jika masih gagal, pilih gambar lain.'**
+  /// **'Bacaan jadual gagal. Cuba sebentar lagi. Jika masih gagal, pilih gambar lain.'**
   String get errcImportReaderFailed;
 
   /// No description provided for @errcImportReaderStopped.
@@ -12636,13 +12714,13 @@ abstract class S {
   /// No description provided for @errcServerBusy.
   ///
   /// In ms, this message translates to:
-  /// **'Pelayan sedang sibuk. Cuba lagi sebentar lagi.'**
+  /// **'Pelayan sedang sibuk. Cuba sebentar lagi.'**
   String get errcServerBusy;
 
   /// No description provided for @errcContentInUse.
   ///
   /// In ms, this message translates to:
-  /// **'Masih digunakan oleh {count} kuliah akan datang'**
+  /// **'Masih digunakan oleh {count} kuliah yang akan datang'**
   String errcContentInUse(int count);
 
   /// No description provided for @errcAssetMissing.
@@ -12768,7 +12846,7 @@ abstract class S {
   /// No description provided for @errcAlreadyLinked.
   ///
   /// In ms, this message translates to:
-  /// **'MAXCOM ini sudah dipautkan atau diluluskan. Guna Batalkan, bukan Tolak.'**
+  /// **'MAXCOM ini sudah dipautkan atau diluluskan. Gunakan Batalkan, bukan Tolak.'**
   String get errcAlreadyLinked;
 
   /// No description provided for @errcEsolatNoRecord.
@@ -13194,7 +13272,7 @@ abstract class S {
   /// No description provided for @ra2WarnEmergencyToday.
   ///
   /// In ms, this message translates to:
-  /// **'Hari ini guna kiraan sementara'**
+  /// **'Hari ini menggunakan kiraan sementara'**
   String get ra2WarnEmergencyToday;
 
   /// No description provided for @ra2WarnZoneNoDataFetch.
@@ -13254,7 +13332,7 @@ abstract class S {
   /// No description provided for @ra2RowBeforeMidnight.
   ///
   /// In ms, this message translates to:
-  /// **'Imsak terbitan jatuh sebelum tengah malam'**
+  /// **'Imsak yang dikira jatuh sebelum tengah malam'**
   String get ra2RowBeforeMidnight;
 
   /// No description provided for @ra2RowOrder.
@@ -13278,7 +13356,7 @@ abstract class S {
   /// No description provided for @ra2RowGap.
   ///
   /// In ms, this message translates to:
-  /// **'Ada tarikh yang tiada sebelum baris ini'**
+  /// **'Ada tarikh yang tertinggal sebelum baris ini'**
   String get ra2RowGap;
 
   /// No description provided for @ra2CsvRecorded.
@@ -13290,7 +13368,7 @@ abstract class S {
   /// No description provided for @ra2NoOfficialCard.
   ///
   /// In ms, this message translates to:
-  /// **'Negara ini tiada sumber rasmi. Muat naik fail atau guna kiraan.'**
+  /// **'Negara ini tiada sumber rasmi. Muat naik fail atau gunakan kiraan.'**
   String get ra2NoOfficialCard;
 
   /// No description provided for @valRange.
@@ -13320,13 +13398,13 @@ abstract class S {
   /// No description provided for @errcOpeningExists.
   ///
   /// In ms, this message translates to:
-  /// **'Baki awal tabung ini sudah ada'**
+  /// **'Baki pembukaan tabung ini sudah ada'**
   String get errcOpeningExists;
 
   /// No description provided for @errcOpeningFundFixed.
   ///
   /// In ms, this message translates to:
-  /// **'Baki awal tidak boleh dipindahkan ke tabung lain'**
+  /// **'Baki pembukaan tidak boleh dipindahkan ke tabung lain'**
   String get errcOpeningFundFixed;
 
   /// No description provided for @ra3MonthNames.
@@ -13346,18 +13424,6 @@ abstract class S {
   /// In ms, this message translates to:
   /// **'Minta Pentadbir menutup bulan ini'**
   String get ra3AskAdminClose;
-
-  /// No description provided for @ra3ClosedMonthToday.
-  ///
-  /// In ms, this message translates to:
-  /// **'Bulan kuliah ini sudah ditutup. Bayaran dicatat pada tarikh hari ini.'**
-  String get ra3ClosedMonthToday;
-
-  /// No description provided for @ra3DateClosedNote.
-  ///
-  /// In ms, this message translates to:
-  /// **'Bulan yang sudah ditutup tidak boleh dipilih.'**
-  String get ra3DateClosedNote;
 
   /// No description provided for @ra3LateEntriesShow.
   ///
@@ -13452,7 +13518,7 @@ abstract class S {
   /// No description provided for @ra6RefusedOpeningExists.
   ///
   /// In ms, this message translates to:
-  /// **'Ditolak: baki permulaan sudah ada'**
+  /// **'Ditolak: baki pembukaan sudah ada'**
   String get ra6RefusedOpeningExists;
 
   /// No description provided for @ra6RefusedBlobMissing.
@@ -13512,7 +13578,7 @@ abstract class S {
   /// No description provided for @ra6AppLockNeedsBox.
   ///
   /// In ms, this message translates to:
-  /// **'Perlukan sambungan ke MAXCOM'**
+  /// **'Perlu sambungan ke MAXCOM'**
   String get ra6AppLockNeedsBox;
 
   /// No description provided for @ra6RangeTo.
@@ -13524,7 +13590,7 @@ abstract class S {
   /// No description provided for @ra6FeatureNeeds.
   ///
   /// In ms, this message translates to:
-  /// **'Perlu {name} dihidupkan dahulu'**
+  /// **'{name} perlu dihidupkan dahulu'**
   String ra6FeatureNeeds(String name);
 
   /// No description provided for @ra6TplLabel.
@@ -13650,7 +13716,7 @@ abstract class S {
   /// No description provided for @liveNoticeCardBadge.
   ///
   /// In ms, this message translates to:
-  /// **'SIARAN LANGSUNG'**
+  /// **'LIVE'**
   String get liveNoticeCardBadge;
 
   /// No description provided for @liveNoticePictureFailed.
@@ -13830,7 +13896,7 @@ abstract class S {
   /// No description provided for @usersNoDeviceYet.
   ///
   /// In ms, this message translates to:
-  /// **'Ditambah {n} hari lalu, belum daftar telefon'**
+  /// **'Ditambah {n} hari lalu, belum mendaftar telefon'**
   String usersNoDeviceYet(int n);
 
   /// No description provided for @usersQrButton.
@@ -13860,7 +13926,7 @@ abstract class S {
   /// No description provided for @usersSuggestDeactivate.
   ///
   /// In ms, this message translates to:
-  /// **'{name} tidak menggunakan aplikasi lebih 90 hari. Nyahaktifkan?'**
+  /// **'{name} tidak menggunakan aplikasi lebih daripada 90 hari. Nyahaktifkan?'**
   String usersSuggestDeactivate(String name);
 
   /// No description provided for @usersDeactivatedFold.
@@ -13872,7 +13938,7 @@ abstract class S {
   /// No description provided for @usersDeactivatedHint.
   ///
   /// In ms, this message translates to:
-  /// **'Tidak boleh buka kunci. Nama kekal dalam rekod lama.'**
+  /// **'Tidak boleh membuka kunci. Nama kekal dalam rekod lama.'**
   String get usersDeactivatedHint;
 
   /// No description provided for @usersDeactivatedOn.
@@ -13914,7 +13980,7 @@ abstract class S {
   /// No description provided for @usersRolesFold.
   ///
   /// In ms, this message translates to:
-  /// **'Apa setiap peranan boleh buat'**
+  /// **'Apa yang boleh dilakukan setiap peranan'**
   String get usersRolesFold;
 
   /// No description provided for @usersHintDismiss.
@@ -14028,13 +14094,13 @@ abstract class S {
   /// No description provided for @deviceRemoveHint.
   ///
   /// In ms, this message translates to:
-  /// **'Peranti ini tidak lagi boleh membuka aplikasi. Untuk guna semula, daftar dengan kod QR baharu.'**
+  /// **'Peranti ini tidak lagi boleh membuka aplikasi. Untuk menggunakannya semula, daftar dengan kod QR baharu.'**
   String get deviceRemoveHint;
 
   /// No description provided for @devicesUnusedCard.
   ///
   /// In ms, this message translates to:
-  /// **'{n} peranti tidak digunakan lebih 60 hari'**
+  /// **'{n} peranti tidak digunakan lebih daripada 60 hari'**
   String devicesUnusedCard(int n);
 
   /// No description provided for @devicesUnusedHint.
@@ -14208,13 +14274,13 @@ abstract class S {
   /// No description provided for @addWhatRole.
   ///
   /// In ms, this message translates to:
-  /// **'Apa yang dia akan buat?'**
+  /// **'Apa yang akan dia buat?'**
   String get addWhatRole;
 
   /// No description provided for @addNameHint.
   ///
   /// In ms, this message translates to:
-  /// **'Nama yang AJK lain kenal. Boleh ditukar kemudian.'**
+  /// **'Nama yang dikenali oleh AJK lain. Boleh ditukar kemudian.'**
   String get addNameHint;
 
   /// No description provided for @addRoleAjk.
@@ -14280,7 +14346,7 @@ abstract class S {
   /// No description provided for @addScanTitle.
   ///
   /// In ms, this message translates to:
-  /// **'{name} imbas kod ini dengan aplikasi MAXCOM'**
+  /// **'{name} mengimbas kod ini dengan MAX Admin Client'**
   String addScanTitle(String name);
 
   /// No description provided for @addShare.
@@ -14304,7 +14370,7 @@ abstract class S {
   /// No description provided for @addShareText.
   ///
   /// In ms, this message translates to:
-  /// **'Jemputan MAXCOM untuk {name} di {surau}. Sah {n} minit dan sekali guna. Di Wi-Fi surau, buka aplikasi MAXCOM, pilih \"Masukkan kod secara manual\" dan tampal teks di bawah. Jangan kongsi dengan orang lain.'**
+  /// **'Jemputan MAXCOM untuk {name} di {surau}. Sah {n} minit dan sekali guna. Di Wi-Fi surau, buka MAX Admin Client, pilih \"Masukkan kod secara manual\" dan tampal teks di bawah. Jangan kongsi dengan orang lain.'**
   String addShareText(String name, String surau, int n);
 
   /// No description provided for @addShareAdminInPerson.
@@ -14322,7 +14388,7 @@ abstract class S {
   /// No description provided for @addLockOffHint.
   ///
   /// In ms, this message translates to:
-  /// **'Kunci aplikasi dimatikan. Hidupkan di Konfigurasi untuk keselamatan lebih.'**
+  /// **'Kunci aplikasi dimatikan. Hidupkan di Konfigurasi untuk keselamatan yang lebih baik.'**
   String get addLockOffHint;
 
   /// No description provided for @addWaiting.
@@ -14346,7 +14412,7 @@ abstract class S {
   /// No description provided for @addDoneBody.
   ///
   /// In ms, this message translates to:
-  /// **'Dia boleh guna aplikasi sebagai {roles} mulai sekarang.'**
+  /// **'Dia boleh menggunakan aplikasi sebagai {roles} mulai sekarang.'**
   String addDoneBody(String roles);
 
   /// No description provided for @addDoneDevice.
@@ -14490,7 +14556,7 @@ abstract class S {
   /// No description provided for @userRestored.
   ///
   /// In ms, this message translates to:
-  /// **'{name} dipulihkan sebagai dinyahaktifkan. Aktifkan semula dan daftar telefon dengan kod QR baharu.'**
+  /// **'{name} dipulihkan dalam keadaan tidak aktif. Aktifkan semula dan daftar telefon dengan kod QR baharu.'**
   String userRestored(String name);
 
   /// No description provided for @auditUserDeleted.
@@ -14592,7 +14658,7 @@ abstract class S {
   /// No description provided for @phonePrivate.
   ///
   /// In ms, this message translates to:
-  /// **'Hanya Pentadbir dan orang itu sendiri boleh melihat nombor ini.'**
+  /// **'Hanya Pentadbir dan orang itu sendiri yang boleh melihat nombor ini.'**
   String get phonePrivate;
 
   /// No description provided for @waTo.
@@ -14604,7 +14670,7 @@ abstract class S {
   /// No description provided for @waUnavailable.
   ///
   /// In ms, this message translates to:
-  /// **'WhatsApp tidak dapat dibuka. Guna Kongsi.'**
+  /// **'WhatsApp tidak dapat dibuka. Gunakan Kongsi.'**
   String get waUnavailable;
 
   /// No description provided for @waUnavailablePage.
@@ -14628,7 +14694,7 @@ abstract class S {
   /// No description provided for @userRestoreBody.
   ///
   /// In ms, this message translates to:
-  /// **'{name} ({ref}) kembali ke senarai sebagai dinyahaktifkan, tanpa peranti. Aktifkan semula dan daftar telefon dengan kod QR baharu.'**
+  /// **'{name} ({ref}) kembali ke senarai dalam keadaan tidak aktif, tanpa peranti. Aktifkan semula dan daftar telefon dengan kod QR baharu.'**
   String userRestoreBody(String name, String ref);
 
   /// No description provided for @phoneSave.
@@ -14718,7 +14784,7 @@ abstract class S {
   /// No description provided for @videoAfterPrayerLabel.
   ///
   /// In ms, this message translates to:
-  /// **'Main selepas zikir solat'**
+  /// **'Mainkan selepas zikir solat'**
   String get videoAfterPrayerLabel;
 
   /// No description provided for @videoAfterPrayerNone.
@@ -14838,7 +14904,7 @@ abstract class S {
   /// No description provided for @videoRakamanNote.
   ///
   /// In ms, this message translates to:
-  /// **'Petikan daripada rakaman kuliah surau di YouTube. Tetapkan bila ia bermula dan berhenti.'**
+  /// **'Petikan daripada rakaman kuliah surau di YouTube. Tetapkan masa ia bermula dan berhenti.'**
   String get videoRakamanNote;
 
   /// No description provided for @videoClipStart.
@@ -14874,7 +14940,7 @@ abstract class S {
   /// No description provided for @videoWaitUpload.
   ///
   /// In ms, this message translates to:
-  /// **'Tunggu muat naik selesai sebelum Simpan.'**
+  /// **'Tunggu muat naik selesai sebelum menekan Simpan.'**
   String get videoWaitUpload;
 
   /// No description provided for @videoEstimate.
@@ -14958,25 +15024,25 @@ abstract class S {
   /// No description provided for @errcNoMicDevice.
   ///
   /// In ms, this message translates to:
-  /// **'Tiada Mic-in dikesan pada MAXCOM.'**
+  /// **'Tiada input mikrofon dikesan pada MAXCOM.'**
   String get errcNoMicDevice;
 
   /// No description provided for @errcMicAccessDenied.
   ///
   /// In ms, this message translates to:
-  /// **'Windows tidak membenarkan MAXCOM menggunakan Mic-in. Jalankan Semak MAXCOM.'**
+  /// **'Windows tidak membenarkan MAXCOM menggunakan input mikrofon. Jalankan Semak MAXCOM.'**
   String get errcMicAccessDenied;
 
   /// No description provided for @errcMicListFailed.
   ///
   /// In ms, this message translates to:
-  /// **'Senarai Mic-in tidak dapat dibaca. Cuba semula sebentar lagi.'**
+  /// **'Senarai input mikrofon tidak dapat dibaca. Cuba semula sebentar lagi.'**
   String get errcMicListFailed;
 
   /// No description provided for @errcMicNoTool.
   ///
   /// In ms, this message translates to:
-  /// **'Alat bunyi MAXCOM tiada, jadi Mic-in tidak boleh digunakan.'**
+  /// **'Alat bunyi MAXCOM tiada, jadi input mikrofon tidak boleh digunakan.'**
   String get errcMicNoTool;
 
   /// No description provided for @errcPlayLiveRunning.
@@ -14994,7 +15060,7 @@ abstract class S {
   /// No description provided for @videoPlayNow.
   ///
   /// In ms, this message translates to:
-  /// **'Main sekarang'**
+  /// **'Mainkan sekarang'**
   String get videoPlayNow;
 
   /// No description provided for @videoPlayNowDone.
@@ -15120,13 +15186,13 @@ abstract class S {
   /// No description provided for @errcMicDeviceUnavailable.
   ///
   /// In ms, this message translates to:
-  /// **'Mic-in tidak dapat dibuka. Pastikan mikrofon dipasang dan tidak digunakan oleh program lain.'**
+  /// **'Input mikrofon tidak dapat dibuka. Pastikan mikrofon dipasang dan tidak digunakan oleh program lain.'**
   String get errcMicDeviceUnavailable;
 
   /// No description provided for @errcMicSilent.
   ///
   /// In ms, this message translates to:
-  /// **'Mic-in tidak menghantar bunyi. Pastikan mikrofon dipasang dan tidak senyap (mute).'**
+  /// **'Input mikrofon tidak menghantar bunyi. Pastikan mikrofon dipasang dan tidak disenyapkan.'**
   String get errcMicSilent;
 
   /// No description provided for @liveRecBadPieceNote.
@@ -15174,7 +15240,7 @@ abstract class S {
   /// No description provided for @linkChoiceShowSub.
   ///
   /// In ms, this message translates to:
-  /// **'Pentadbir MAXCOM Kiosk Box yang satu lagi mengimbas kod itu dengan aplikasi mereka.'**
+  /// **'Pentadbir MAXCOM Kiosk Box yang satu lagi mengimbas kod itu dengan MAX Admin Client mereka.'**
   String get linkChoiceShowSub;
 
   /// No description provided for @linkChoiceScan.
@@ -15216,13 +15282,13 @@ abstract class S {
   /// No description provided for @linkPinBodyAgree.
   ///
   /// In ms, this message translates to:
-  /// **'PIN diperlukan semula kerana sudah lama sejak anda memasukkannya.'**
+  /// **'PIN diperlukan sekali lagi kerana sudah lama anda tidak memasukkannya.'**
   String get linkPinBodyAgree;
 
   /// No description provided for @linkShowCode.
   ///
   /// In ms, this message translates to:
-  /// **'Tunjuk kod'**
+  /// **'Tunjukkan kod'**
   String get linkShowCode;
 
   /// No description provided for @linkWaitTitle.
@@ -15234,7 +15300,7 @@ abstract class S {
   /// No description provided for @linkWaitBody.
   ///
   /// In ms, this message translates to:
-  /// **'Minta pentadbir MAXCOM Kiosk Box yang satu lagi mengimbas kod itu dengan aplikasi MAXCOM yang disambung ke Box mereka.'**
+  /// **'Minta pentadbir MAXCOM Kiosk Box yang satu lagi mengimbas kod itu dengan MAX Admin Client yang disambungkan ke Box mereka.'**
   String get linkWaitBody;
 
   /// No description provided for @linkWaitExpires.
@@ -15390,7 +15456,7 @@ abstract class S {
   /// No description provided for @linkCodeNoData.
   ///
   /// In ms, this message translates to:
-  /// **'Belum ada data disalin. Selepas Setuju, anda menjawab dua soalan.'**
+  /// **'Belum ada data disalin. Selepas menekan Setuju, anda akan menjawab dua soalan.'**
   String get linkCodeNoData;
 
   /// No description provided for @linkCodeShowTitle.
@@ -15468,7 +15534,7 @@ abstract class S {
   /// No description provided for @linkQ3Title.
   ///
   /// In ms, this message translates to:
-  /// **'Telefon pengguna Box ini'**
+  /// **'Telefon pengguna Box yang satu lagi'**
   String get linkQ3Title;
 
   /// No description provided for @linkQ3Hint.
@@ -15486,7 +15552,7 @@ abstract class S {
   /// No description provided for @linkQ3DirectHint.
   ///
   /// In ms, this message translates to:
-  /// **'Semua orang yang mempunyai telefon, termasuk pentadbir, menyambung ke Box utama dengan sendiri tanpa kod sertai. Kedua-dua pentadbir sudah bersetuju dengan PIN.'**
+  /// **'Semua orang yang mempunyai telefon, termasuk pentadbir, menyambung sendiri ke Box utama tanpa kod sertai. Kedua-dua pentadbir sudah bersetuju dengan PIN.'**
   String get linkQ3DirectHint;
 
   /// No description provided for @linkQ3Code.
@@ -15498,7 +15564,7 @@ abstract class S {
   /// No description provided for @linkQ3CodeHint.
   ///
   /// In ms, this message translates to:
-  /// **'Orang biasa menyambung dengan sendiri. Pentadbir perlukan kod sertai daripada pentadbir Box utama.'**
+  /// **'Pengguna lain menyambung sendiri. Pentadbir memerlukan kod sertai daripada pentadbir Box utama.'**
   String get linkQ3CodeHint;
 
   /// No description provided for @linkFactContent.
@@ -15727,7 +15793,7 @@ abstract class S {
   /// No description provided for @linkMoreCamera.
   ///
   /// In ms, this message translates to:
-  /// **'Kamera surau: tetapan kamera ikut data yang dikekalkan.'**
+  /// **'Kamera surau: tetapan kamera mengikut data yang dikekalkan.'**
   String get linkMoreCamera;
 
   /// No description provided for @linkMoreBrowser.
@@ -15907,7 +15973,7 @@ abstract class S {
   /// No description provided for @linkCodeLocked.
   ///
   /// In ms, this message translates to:
-  /// **'PIN dikunci buat sementara. Cuba lagi sebentar lagi.'**
+  /// **'PIN dikunci buat sementara. Cuba sebentar lagi.'**
   String get linkCodeLocked;
 
   /// No description provided for @linkCodeWrongStep.
@@ -16099,7 +16165,7 @@ abstract class S {
   /// No description provided for @tvsIntro.
   ///
   /// In ms, this message translates to:
-  /// **'Satu MAXCOM Kiosk Box utama untuk seluruh surau. Tetapan dan kandungan dibuat sekali; setiap TV ikut dalam beberapa saat.'**
+  /// **'Satu MAXCOM Kiosk Box utama untuk seluruh surau. Tetapan dan kandungan dibuat sekali; setiap TV mengikutinya dalam beberapa saat.'**
   String get tvsIntro;
 
   /// No description provided for @tvsCount.
@@ -16249,7 +16315,7 @@ abstract class S {
   /// No description provided for @tvEdFor.
   ///
   /// In ms, this message translates to:
-  /// **'Untuk {name} sahaja. Yang lain ikut tetapan surau.'**
+  /// **'Untuk {name} sahaja. Yang lain mengikut tetapan surau.'**
   String tvEdFor(String name);
 
   /// No description provided for @tvEdName.
@@ -16339,7 +16405,7 @@ abstract class S {
   /// No description provided for @tvEdSoundOff.
   ///
   /// In ms, this message translates to:
-  /// **'Gambar sahaja (elak gema)'**
+  /// **'Gambar sahaja (untuk mengelakkan gema)'**
   String get tvEdSoundOff;
 
   /// No description provided for @tvEdVolume.
@@ -16411,7 +16477,7 @@ abstract class S {
   /// No description provided for @tvEdHide.
   ///
   /// In ms, this message translates to:
-  /// **'Jenis disembunyi di TV ini'**
+  /// **'Jenis yang disembunyikan di TV ini'**
   String get tvEdHide;
 
   /// No description provided for @tvEdHideNone.
@@ -16423,7 +16489,7 @@ abstract class S {
   /// No description provided for @tvEdHideHint.
   ///
   /// In ms, this message translates to:
-  /// **'Ketik untuk sembunyikan di TV ini. Kandungan masih dipaparkan di TV lain. Waktu solat, azan dan iqamah tidak boleh disembunyikan.'**
+  /// **'Ketik untuk menyembunyikan di TV ini. Kandungan masih dipaparkan di TV lain. Waktu solat, azan dan iqamah tidak boleh disembunyikan.'**
   String get tvEdHideHint;
 
   /// No description provided for @tvEdSounds.
@@ -16669,7 +16735,7 @@ abstract class S {
   /// No description provided for @linkCodeHasFollowers.
   ///
   /// In ms, this message translates to:
-  /// **'Box ini masih mempunyai Box pengikut. Tanggalkan mereka dahulu.'**
+  /// **'Box ini masih mempunyai Box pengikut. Tanggalkan Box pengikut dahulu.'**
   String get linkCodeHasFollowers;
 
   /// No description provided for @linkCodeKeptExists.
@@ -16867,7 +16933,7 @@ abstract class S {
   /// No description provided for @moveAskBody.
   ///
   /// In ms, this message translates to:
-  /// **'Satu ketik, kemudian tetapkan PIN baharu. Anda tidak perlu kod sertai.'**
+  /// **'Satu ketik, kemudian tetapkan PIN baharu. Anda tidak memerlukan kod sertai.'**
   String get moveAskBody;
 
   /// No description provided for @moveConnect.
@@ -16939,7 +17005,7 @@ abstract class S {
   /// No description provided for @moveTooMany.
   ///
   /// In ms, this message translates to:
-  /// **'Terlalu banyak percubaan. Cuba lagi sebentar lagi.'**
+  /// **'Terlalu banyak percubaan. Cuba sebentar lagi.'**
   String get moveTooMany;
 
   /// No description provided for @moveWrongBox.
@@ -17023,7 +17089,7 @@ abstract class S {
   /// No description provided for @openByNameDeviceBody.
   ///
   /// In ms, this message translates to:
-  /// **'Peranti ini didaftarkan melalui alamat IP. Jika alamat MAXCOM berubah, pendaftaran ini tidak dapat digunakan lagi. Untuk kekal, buka {origin} dan daftarkan peranti ini di sana.'**
+  /// **'Peranti ini didaftarkan melalui alamat IP. Jika alamat MAXCOM berubah, pendaftaran ini tidak dapat digunakan lagi. Supaya pendaftaran kekal, buka {origin} dan daftarkan peranti ini di sana.'**
   String openByNameDeviceBody(String origin);
 
   /// No description provided for @liveDestUnconfirmed.
@@ -17185,7 +17251,7 @@ abstract class S {
   /// No description provided for @liveCamCtlApply.
   ///
   /// In ms, this message translates to:
-  /// **'Terapkan tetapan kamera'**
+  /// **'Gunakan tetapan kamera'**
   String get liveCamCtlApply;
 
   /// No description provided for @liveCamCtlFocus.
@@ -17215,7 +17281,7 @@ abstract class S {
   /// No description provided for @liveCamCtlTrackingOff.
   ///
   /// In ms, this message translates to:
-  /// **'Tutup'**
+  /// **'Mati'**
   String get liveCamCtlTrackingOff;
 
   /// No description provided for @liveCamCtlTrackingHuman.
@@ -17227,7 +17293,7 @@ abstract class S {
   /// No description provided for @liveCamCtlApplyOnLive.
   ///
   /// In ms, this message translates to:
-  /// **'Terapkan semasa siaran bermula'**
+  /// **'Gunakan semasa siaran bermula'**
   String get liveCamCtlApplyOnLive;
 
   /// No description provided for @liveCamCtlProfileTitle.
@@ -17236,16 +17302,172 @@ abstract class S {
   /// **'Tetapan kamera'**
   String get liveCamCtlProfileTitle;
 
+  /// No description provided for @liveCamCtlAllowNa.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tidak tersedia untuk kamera ini.'**
+  String get liveCamCtlAllowNa;
+
+  /// No description provided for @liveCamCtlScanning.
+  ///
+  /// In ms, this message translates to:
+  /// **'Menyemak kamera...'**
+  String get liveCamCtlScanning;
+
+  /// No description provided for @liveCamCtlScanningNote.
+  ///
+  /// In ms, this message translates to:
+  /// **'MAXCOM sedang bertanya kepada kamera apa yang boleh dikawal. Biasanya beberapa saat sahaja.'**
+  String get liveCamCtlScanningNote;
+
+  /// No description provided for @liveCamCtlSupported.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kamera ini boleh dikawal dari MAXCOM'**
+  String get liveCamCtlSupported;
+
+  /// No description provided for @liveCamCtlModel.
+  ///
+  /// In ms, this message translates to:
+  /// **'Model {model}'**
+  String liveCamCtlModel(String model);
+
+  /// No description provided for @liveCamCtlVia.
+  ///
+  /// In ms, this message translates to:
+  /// **'melalui'**
+  String get liveCamCtlVia;
+
+  /// No description provided for @liveCamCtlCheckAgain.
+  ///
+  /// In ms, this message translates to:
+  /// **'Semak semula'**
+  String get liveCamCtlCheckAgain;
+
+  /// No description provided for @liveCamCtlCheckNotDuringLive.
+  ///
+  /// In ms, this message translates to:
+  /// **'Semakan tidak boleh dibuat semasa siaran berjalan.'**
+  String get liveCamCtlCheckNotDuringLive;
+
+  /// No description provided for @liveCamCtlStdNote.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kamera ini dikawal melalui piawaian umum, jadi hanya kedudukan dan kembali ke asal yang tersedia.'**
+  String get liveCamCtlStdNote;
+
+  /// No description provided for @liveCamCtlNoneTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kamera ini tidak boleh dikawal dari MAXCOM.'**
+  String get liveCamCtlNoneTitle;
+
+  /// No description provided for @liveCamCtlNoneNote.
+  ///
+  /// In ms, this message translates to:
+  /// **'Gambar dan bunyi tetap berfungsi seperti biasa. Jika tetapan kamera baru ditukar, semak semula.'**
+  String get liveCamCtlNoneNote;
+
+  /// No description provided for @liveCamCtlBackHome.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kembali ke asal'**
+  String get liveCamCtlBackHome;
+
+  /// No description provided for @liveCamCtlPowerTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kuasa kamera'**
+  String get liveCamCtlPowerTitle;
+
+  /// No description provided for @liveCamCtlPowerOn.
+  ///
+  /// In ms, this message translates to:
+  /// **'Hidup'**
+  String get liveCamCtlPowerOn;
+
+  /// No description provided for @liveCamCtlPowerStandby.
+  ///
+  /// In ms, this message translates to:
+  /// **'Berehat'**
+  String get liveCamCtlPowerStandby;
+
+  /// No description provided for @liveCamCtlToStandby.
+  ///
+  /// In ms, this message translates to:
+  /// **'Rehatkan'**
+  String get liveCamCtlToStandby;
+
+  /// No description provided for @liveCamCtlTurnOn.
+  ///
+  /// In ms, this message translates to:
+  /// **'Hidupkan'**
+  String get liveCamCtlTurnOn;
+
+  /// No description provided for @liveCamCtlPowerNote.
+  ///
+  /// In ms, this message translates to:
+  /// **'Rehat bukan tutup sepenuhnya. Kamera kekal pada rangkaian supaya boleh dihidupkan semula dari sini.'**
+  String get liveCamCtlPowerNote;
+
+  /// No description provided for @liveCamCtlStandbyNotDuringLive.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tidak boleh direhatkan semasa siaran berjalan.'**
+  String get liveCamCtlStandbyNotDuringLive;
+
+  /// No description provided for @liveCamCtlWakeOnLive.
+  ///
+  /// In ms, this message translates to:
+  /// **'Hidupkan kamera sebelum siaran bermula'**
+  String get liveCamCtlWakeOnLive;
+
+  /// No description provided for @liveCamCtlWakeOnLiveNote.
+  ///
+  /// In ms, this message translates to:
+  /// **'Jika kamera sedang berehat, MAXCOM menghidupkannya dahulu.'**
+  String get liveCamCtlWakeOnLiveNote;
+
+  /// No description provided for @liveCamCtlStandbyTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kamera sedang berehat'**
+  String get liveCamCtlStandbyTitle;
+
+  /// No description provided for @liveCamCtlStandbyNote.
+  ///
+  /// In ms, this message translates to:
+  /// **'Hidupkan kamera dahulu. Kawalan lain boleh digunakan selepas itu.'**
+  String get liveCamCtlStandbyNote;
+
+  /// No description provided for @liveCamCtlTurnOnCamera.
+  ///
+  /// In ms, this message translates to:
+  /// **'Hidupkan kamera'**
+  String get liveCamCtlTurnOnCamera;
+
+  /// No description provided for @liveCamCtlWaking.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kamera sedang dihidupkan. Keadaannya disemak sebentar lagi.'**
+  String get liveCamCtlWaking;
+
+  /// No description provided for @liveCamCtlResting.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kamera sedang direhatkan. Keadaannya disemak sebentar lagi.'**
+  String get liveCamCtlResting;
+
   /// No description provided for @liveCameraHeavyWarn.
   ///
   /// In ms, this message translates to:
-  /// **'Strim kamera terlalu besar untuk YouTube. Turunkan kepada 720p, 3 hingga 4 Mbps pada kamera.'**
+  /// **'Aliran video kamera terlalu besar untuk YouTube. Turunkan kepada 720p, 3 hingga 4 Mbps pada kamera.'**
   String get liveCameraHeavyWarn;
 
   /// No description provided for @liveRecNoBoxPullStart.
   ///
   /// In ms, this message translates to:
-  /// **'Rakam tidak ditawarkan kerana video diambil oleh MAXCOM Kiosk Box. Telefon ini tidak menerima gambar kamera, jadi tiada apa yang boleh dirakam pada telefon. Untuk merakam, pilih Video diambil oleh: Telefon ini.'**
+  /// **'Rakaman tidak ditawarkan kerana video diambil oleh MAXCOM Kiosk Box. Telefon ini tidak menerima gambar kamera, jadi tiada apa yang boleh dirakam pada telefon. Untuk merakam, pilih Video diambil oleh: Telefon ini.'**
   String get liveRecNoBoxPullStart;
 
   /// No description provided for @liveRecNoBoxPullSummary.
@@ -17277,6 +17499,30 @@ abstract class S {
   /// In ms, this message translates to:
   /// **'Kamera sedang digunakan oleh peranti lain. Gambar dikongsi melalui MAXCOM.'**
   String get errcCameraInUse;
+
+  /// No description provided for @errcSourceInUse.
+  ///
+  /// In ms, this message translates to:
+  /// **'Sumber video ini sedang digunakan dalam siaran langsung. Ubah selepas siaran tamat.'**
+  String get errcSourceInUse;
+
+  /// No description provided for @errcSourceNotFound.
+  ///
+  /// In ms, this message translates to:
+  /// **'Sumber video ini sudah tiada. Pilih sumber lain.'**
+  String get errcSourceNotFound;
+
+  /// No description provided for @errcSourceError.
+  ///
+  /// In ms, this message translates to:
+  /// **'Sumber video tidak dapat diproses. Cuba sekali lagi.'**
+  String get errcSourceError;
+
+  /// No description provided for @errcBoxOld.
+  ///
+  /// In ms, this message translates to:
+  /// **'MAXCOM di surau perlu dikemas kini dahulu sebelum sumber video boleh ditetapkan dari luar surau.'**
+  String get errcBoxOld;
 
   /// No description provided for @liveWarnWeakPhoneWifi.
   ///
@@ -17332,6 +17578,24 @@ abstract class S {
   /// **'Hentikan siaran'**
   String get liveNotifStop;
 
+  /// No description provided for @liveNotifTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'MAXCOM sedang bersiaran'**
+  String get liveNotifTitle;
+
+  /// No description provided for @uploadNotifTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'MAXCOM memuat naik rakaman'**
+  String get uploadNotifTitle;
+
+  /// No description provided for @uploadNotifChannel.
+  ///
+  /// In ms, this message translates to:
+  /// **'Muat naik rakaman'**
+  String get uploadNotifChannel;
+
   /// No description provided for @syncBoxFailed.
   ///
   /// In ms, this message translates to:
@@ -17359,7 +17623,7 @@ abstract class S {
   /// No description provided for @cameraResetBody.
   ///
   /// In ms, this message translates to:
-  /// **'Pilihan lanjutan akan dikembalikan kepada lalai. Kamera kekal dihidupkan.'**
+  /// **'Pilihan lanjutan akan dikembalikan kepada tetapan asal. Kamera kekal dihidupkan.'**
   String get cameraResetBody;
 
   /// No description provided for @cameraFoundByPort.
@@ -17431,7 +17695,7 @@ abstract class S {
   /// No description provided for @liveStoppedUnattended.
   ///
   /// In ms, this message translates to:
-  /// **'Siaran dihentikan kerana sambungan telefon ke MAXCOM terputus lebih 10 minit'**
+  /// **'Siaran dihentikan kerana sambungan telefon ke MAXCOM terputus lebih daripada 10 minit'**
   String get liveStoppedUnattended;
 
   /// No description provided for @liveWarnCameraH265.
@@ -17941,7 +18205,7 @@ abstract class S {
   /// No description provided for @unlinkCodeHasBackup.
   ///
   /// In ms, this message translates to:
-  /// **'Box ini mempunyai sandaran. Gunakan kembali ke data sebelum dipautkan.'**
+  /// **'Box ini mempunyai sandaran. Gunakan \"Kembali ke data sebelum dipautkan\".'**
   String get unlinkCodeHasBackup;
 
   /// No description provided for @unlinkKeptMasterNamed.
@@ -17983,7 +18247,7 @@ abstract class S {
   /// No description provided for @errcSurauAsleep.
   ///
   /// In ms, this message translates to:
-  /// **'Data surau ini di awan sedang dikemas kini daripada MAXCOM Kiosk Box. Cuba lagi sebentar lagi.'**
+  /// **'Data surau ini di awan sedang dikemas kini daripada MAXCOM Kiosk Box. Cuba sebentar lagi.'**
   String get errcSurauAsleep;
 
   /// No description provided for @liveYoutubeLaterButton.
@@ -17995,7 +18259,7 @@ abstract class S {
   /// No description provided for @liveYoutubeLaterHint.
   ///
   /// In ms, this message translates to:
-  /// **'Siaran ini hanya ke skrin surau. Anda boleh menambah YouTube sekarang.'**
+  /// **'Siaran ini hanya ke TV surau. Anda boleh menambah YouTube sekarang.'**
   String get liveYoutubeLaterHint;
 
   /// No description provided for @liveYoutubeLaterStarting.
@@ -18013,7 +18277,7 @@ abstract class S {
   /// No description provided for @liveYoutubeLaterNotOwner.
   ///
   /// In ms, this message translates to:
-  /// **'Hanya peranti yang memulakan siaran ini, atau pentadbir, boleh menambah YouTube.'**
+  /// **'Hanya peranti yang memulakan siaran ini, atau pentadbir, yang boleh menambah YouTube.'**
   String get liveYoutubeLaterNotOwner;
 
   /// No description provided for @liveYoutubeLaterBusy.
@@ -18025,7 +18289,7 @@ abstract class S {
   /// No description provided for @liveRecNoSpaceNote.
   ///
   /// In ms, this message translates to:
-  /// **'Tiada ruang mencukupi pada MAXCOM untuk menyambung rakaman. Simpan atau buang rakaman lama dahulu. Setiap bahagian disimpan seperti asalnya.'**
+  /// **'Tiada ruang mencukupi pada MAXCOM untuk menggabungkan rakaman. Simpan atau buang rakaman lama dahulu. Setiap bahagian disimpan seperti asalnya.'**
   String get liveRecNoSpaceNote;
 
   /// No description provided for @uploadErrorClaimLost.
@@ -18115,7 +18379,7 @@ abstract class S {
   /// No description provided for @liveYoutubeLaterNoInternet.
   ///
   /// In ms, this message translates to:
-  /// **'MAXCOM tiada sambungan internet. Cuba lagi sebentar lagi.'**
+  /// **'MAXCOM tiada sambungan internet. Cuba sebentar lagi.'**
   String get liveYoutubeLaterNoInternet;
 
   /// No description provided for @liveYoutubeLaterPrivacyNotAllowed.
@@ -18163,7 +18427,7 @@ abstract class S {
   /// No description provided for @unlockUseRecoveryCode.
   ///
   /// In ms, this message translates to:
-  /// **'Guna kod pemulihan'**
+  /// **'Gunakan kod pemulihan'**
   String get unlockUseRecoveryCode;
 
   /// No description provided for @unlockRecoveryHint.
@@ -18193,7 +18457,7 @@ abstract class S {
   /// No description provided for @liveCtlCloseAppWhy.
   ///
   /// In ms, this message translates to:
-  /// **'Dua pembaca menjatuhkan gambar kepada 4 hingga 6 bingkai sesaat.'**
+  /// **'Apabila dua aplikasi menggunakan kamera serentak, gambar jatuh kepada 4 hingga 6 bingkai sesaat.'**
   String get liveCtlCloseAppWhy;
 
   /// No description provided for @liveCtlLevels.
@@ -18217,19 +18481,19 @@ abstract class S {
   /// No description provided for @liveCtlTvsSub.
   ///
   /// In ms, this message translates to:
-  /// **'Skrin surau, melalui Wi-Fi surau'**
+  /// **'TV surau, melalui Wi-Fi surau'**
   String get liveCtlTvsSub;
 
   /// No description provided for @liveCtlTvsWaiting.
   ///
   /// In ms, this message translates to:
-  /// **'Kad menunggu dipaparkan'**
+  /// **'Siaran akan bersambung sebentar lagi'**
   String get liveCtlTvsWaiting;
 
   /// No description provided for @liveCtlTvsOff.
   ///
   /// In ms, this message translates to:
-  /// **'Skrin surau dimatikan untuk siaran ini'**
+  /// **'TV surau dimatikan untuk siaran ini'**
   String get liveCtlTvsOff;
 
   /// No description provided for @liveCtlYtWaiting.
@@ -18247,7 +18511,7 @@ abstract class S {
   /// No description provided for @liveCtlCamOk.
   ///
   /// In ms, this message translates to:
-  /// **'Bersambung, {mbps} Mbps'**
+  /// **'Bersambung'**
   String liveCtlCamOk(String mbps);
 
   /// No description provided for @liveCtlCamConnected.
@@ -18259,7 +18523,7 @@ abstract class S {
   /// No description provided for @liveCtlCamSlow.
   ///
   /// In ms, this message translates to:
-  /// **'Bersambung, gambar perlahan ({mbps} Mbps)'**
+  /// **'Bersambung, gambar perlahan'**
   String liveCtlCamSlow(String mbps);
 
   /// No description provided for @liveCtlCamGone.
@@ -18319,7 +18583,7 @@ abstract class S {
   /// No description provided for @liveQuietBody.
   ///
   /// In ms, this message translates to:
-  /// **'Peranti yang memulakan siaran tidak dilihat sejak {minutes} minit. Siaran ke TV dan YouTube diteruskan.'**
+  /// **'Peranti yang memulakan siaran sudah {minutes} minit tidak dilihat. Siaran ke TV surau dan YouTube diteruskan.'**
   String liveQuietBody(int minutes);
 
   /// No description provided for @liveQuietStop.
@@ -18331,7 +18595,7 @@ abstract class S {
   /// No description provided for @liveKioskRestored.
   ///
   /// In ms, this message translates to:
-  /// **'YouTube tidak dapat disiarkan. Skrin surau dihidupkan semula supaya siaran tetap ke udara.'**
+  /// **'YouTube tidak dapat disiarkan. TV surau dihidupkan semula supaya siaran tetap ke udara.'**
   String get liveKioskRestored;
 
   /// No description provided for @liveCamSlowTitle.
@@ -18361,7 +18625,7 @@ abstract class S {
   /// No description provided for @liveCamGoneBody.
   ///
   /// In ms, this message translates to:
-  /// **'TV memaparkan kad menunggu. Gambar dan bunyi kembali sendiri apabila kamera bersambung semula. Siaran tidak dihentikan secara automatik; tekan Berhenti jika kuliah sudah tamat.'**
+  /// **'TV surau memaparkan \"Siaran akan bersambung sebentar lagi\". Gambar dan bunyi kembali sendiri apabila kamera bersambung semula. Siaran tidak dihentikan secara automatik; tekan Berhenti jika kuliah sudah tamat.'**
   String get liveCamGoneBody;
 
   /// No description provided for @liveStopOtherTitle.
@@ -18403,7 +18667,7 @@ abstract class S {
   /// No description provided for @liveAudioBoxMicMainHint.
   ///
   /// In ms, this message translates to:
-  /// **'Mic-in pada MAXCOM. Apabila dihidupkan, ini satu-satunya bunyi siaran.'**
+  /// **'Input mikrofon pada MAXCOM. Apabila dihidupkan, ini satu-satunya bunyi siaran.'**
   String get liveAudioBoxMicMainHint;
 
   /// No description provided for @liveAudioCamBoxHint.
@@ -18451,7 +18715,7 @@ abstract class S {
   /// No description provided for @liveSyncBusyBody.
   ///
   /// In ms, this message translates to:
-  /// **'Mikrofon MAXCOM kekal ke udara pada lewat siaran lepas (+{ms} ms) sementara MAXCOM mengukur.'**
+  /// **'Mikrofon MAXCOM kekal ke udara pada kelewatan siaran lepas (+{ms} ms) sementara MAXCOM mengukur.'**
   String liveSyncBusyBody(int ms);
 
   /// No description provided for @liveSyncManual.
@@ -18517,7 +18781,7 @@ abstract class S {
   /// No description provided for @liveDestKioskLabelOff.
   ///
   /// In ms, this message translates to:
-  /// **'Skrin surau: Tidak'**
+  /// **'TV surau: Tidak'**
   String get liveDestKioskLabelOff;
 
   /// No description provided for @liveDestRecSwitchNotNow.
@@ -18571,7 +18835,7 @@ abstract class S {
   /// No description provided for @liveRetrying.
   ///
   /// In ms, this message translates to:
-  /// **'Mencuba semula'**
+  /// **'Menyambung semula'**
   String get liveRetrying;
 
   /// No description provided for @liveDestYoutubeLive.
@@ -18595,7 +18859,7 @@ abstract class S {
   /// No description provided for @liveDestLiveRec.
   ///
   /// In ms, this message translates to:
-  /// **'Merakam sahaja, tiada siaran ke skrin surau atau YouTube'**
+  /// **'Merakam sahaja, tiada siaran ke TV surau atau YouTube'**
   String get liveDestLiveRec;
 
   /// No description provided for @liveCtlSubMicLost.
@@ -18685,7 +18949,7 @@ abstract class S {
   /// No description provided for @liveBusyTitle.
   ///
   /// In ms, this message translates to:
-  /// **'{name} terlalu sibuk (CPU {n}%)'**
+  /// **'{name} terlalu sibuk'**
   String liveBusyTitle(String name, int n);
 
   /// No description provided for @liveBusyBody.
@@ -18709,19 +18973,19 @@ abstract class S {
   /// No description provided for @liveMicSilentTitle.
   ///
   /// In ms, this message translates to:
-  /// **'Tiada bunyi dari Mikrofon MAXCOM'**
+  /// **'Tiada bunyi dari mikrofon MAXCOM'**
   String get liveMicSilentTitle;
 
   /// No description provided for @liveMicSilentBody.
   ///
   /// In ms, this message translates to:
-  /// **'Siaran ke udara tanpa suara penceramah sejak {n} minit.'**
+  /// **'Siaran sudah {n} minit ke udara tanpa bunyi daripada penceramah.'**
   String liveMicSilentBody(int n);
 
   /// No description provided for @liveMicSilentTip1.
   ///
   /// In ms, this message translates to:
-  /// **'Semak kabel mikrofon pada lubang mic-in MAXCOM.'**
+  /// **'Semak kabel mikrofon pada lubang mikrofon MAXCOM.'**
   String get liveMicSilentTip1;
 
   /// No description provided for @liveMicSilentTip2.
@@ -18757,13 +19021,13 @@ abstract class S {
   /// No description provided for @liveMicSilentCamBody.
   ///
   /// In ms, this message translates to:
-  /// **'Siaran kini ada bunyi dari kamera luaran. Jika Mikrofon MAXCOM kembali berbunyi, ia didengar semula.'**
+  /// **'Siaran kini ada bunyi dari kamera luaran. Jika mikrofon MAXCOM kembali berbunyi, ia didengar semula.'**
   String get liveMicSilentCamBody;
 
   /// No description provided for @liveMicTestHint.
   ///
   /// In ms, this message translates to:
-  /// **'Cakap ke mikrofon semasa ujian 5 saat. Pilih input yang ada bunyi.'**
+  /// **'Bercakap ke mikrofon semasa ujian 5 saat. Pilih input yang ada bunyi.'**
   String get liveMicTestHint;
 
   /// No description provided for @liveMicTestBusy.
@@ -18817,7 +19081,7 @@ abstract class S {
   /// No description provided for @liveMicTestSilentBody.
   ///
   /// In ms, this message translates to:
-  /// **'Siaran akan ke udara tanpa suara penceramah. Pilih input lain atau semak kabel, kemudian uji semula.'**
+  /// **'Siaran akan ke udara tanpa bunyi daripada penceramah. Pilih input lain atau semak kabel, kemudian uji semula.'**
   String get liveMicTestSilentBody;
 
   /// No description provided for @liveYoutubeLaterWhySignIn.
@@ -18835,7 +19099,7 @@ abstract class S {
   /// No description provided for @liveYoutubeLaterWhyStarter.
   ///
   /// In ms, this message translates to:
-  /// **'Hanya peranti yang memulakan siaran boleh menambah YouTube.'**
+  /// **'Hanya peranti yang memulakan siaran yang boleh menambah YouTube.'**
   String get liveYoutubeLaterWhyStarter;
 
   /// No description provided for @liveTvShowFailed.
@@ -18904,6 +19168,18 @@ abstract class S {
   /// **'Internet perlahan. Kualiti kembali sendiri apabila internet pulih.'**
   String get liveWarnQualityBody;
 
+  /// No description provided for @liveWarnTvSoundTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Bunyi TV tidak dapat dipulihkan'**
+  String get liveWarnTvSoundTitle;
+
+  /// No description provided for @liveWarnTvSoundBody.
+  ///
+  /// In ms, this message translates to:
+  /// **'Gambar siaran masih berjalan. MAXCOM cuba memulihkan bunyi TV sendiri.'**
+  String get liveWarnTvSoundBody;
+
   /// No description provided for @liveRelayReconnects.
   ///
   /// In ms, this message translates to:
@@ -18937,7 +19213,7 @@ abstract class S {
   /// No description provided for @kimpStripReadingBody.
   ///
   /// In ms, this message translates to:
-  /// **'{file}, dihantar {time}. Anda boleh terus guna aplikasi. Senarai semakan muncul di sini bila siap.'**
+  /// **'{file}, dihantar {time}. Anda boleh terus menggunakan aplikasi. Senarai semakan muncul di sini apabila siap.'**
   String kimpStripReadingBody(String file, String time);
 
   /// No description provided for @kimpStripReadyTitle.
@@ -19021,7 +19297,7 @@ abstract class S {
   /// No description provided for @kimpPickCameraHint.
   ///
   /// In ms, this message translates to:
-  /// **'Guna kamera telefon'**
+  /// **'Gunakan kamera telefon'**
   String get kimpPickCameraHint;
 
   /// No description provided for @kimpPickGallery.
@@ -19093,7 +19369,7 @@ abstract class S {
   /// No description provided for @kimpPrivacy.
   ///
   /// In ms, this message translates to:
-  /// **'Fail dihantar ke awan MAXCOM untuk dibaca secara automatik. Ia dipadam sebaik anda sahkan, atau selepas 24 jam.'**
+  /// **'Fail dihantar ke awan MAXCOM untuk dibaca secara automatik. Fail dipadam sebaik sahaja anda mengesahkannya, atau selepas 24 jam.'**
   String get kimpPrivacy;
 
   /// No description provided for @kimpChosenOther.
@@ -19183,7 +19459,7 @@ abstract class S {
   /// No description provided for @kimpNoCloudMedia.
   ///
   /// In ms, this message translates to:
-  /// **'Hanya Pentadbir surau boleh memautkan surau ke awan. Minta Pentadbir buka Tetapan, Awan.'**
+  /// **'Hanya Pentadbir surau yang boleh memautkan surau ke awan. Minta Pentadbir buka Tetapan, Awan.'**
   String get kimpNoCloudMedia;
 
   /// No description provided for @kimpOfflineTitle.
@@ -19195,7 +19471,7 @@ abstract class S {
   /// No description provided for @kimpOfflineBody.
   ///
   /// In ms, this message translates to:
-  /// **'Jadual dibaca di awan MAXCOM, jadi peranti ini perlukan internet. Semak sambungan internet dan cuba lagi.'**
+  /// **'Jadual dibaca di awan MAXCOM, jadi peranti ini memerlukan internet. Semak sambungan internet dan cuba lagi.'**
   String get kimpOfflineBody;
 
   /// No description provided for @kimpAddOneByOne.
@@ -19417,7 +19693,7 @@ abstract class S {
   /// No description provided for @kimpSummaryRest.
   ///
   /// In ms, this message translates to:
-  /// **'{newLecturers} penceramah baharu, {duplicates} sudah ada, {attention} perlu perhatian. Belum disimpan.'**
+  /// **'{newLecturers} penceramah baharu, {duplicates} sudah ada, {attention} memerlukan perhatian. Belum disimpan.'**
   String kimpSummaryRest(int newLecturers, int duplicates, int attention);
 
   /// No description provided for @kimpFilterAll.
@@ -19441,7 +19717,7 @@ abstract class S {
   /// No description provided for @kimpPosterTapRow.
   ///
   /// In ms, this message translates to:
-  /// **'Ketik baris untuk betulkan'**
+  /// **'Ketik baris untuk membetulkan'**
   String get kimpPosterTapRow;
 
   /// No description provided for @kimpPosterZoom.
@@ -19603,7 +19879,7 @@ abstract class S {
   /// No description provided for @kimpEditTimeComputed.
   ///
   /// In ms, this message translates to:
-  /// **'Dikira: waktu {prayer} {time} tambah {gap} minit, dibundarkan ke {round} minit. Tukar untuk tetapkan sendiri.'**
+  /// **'Dikira: waktu {prayer} {time} tambah {gap} minit, dibundarkan ke {round} minit. Tukar untuk menetapkannya sendiri.'**
   String kimpEditTimeComputed(String prayer, String time, int gap, int round);
 
   /// No description provided for @kimpEditTimeHow.
@@ -19639,7 +19915,7 @@ abstract class S {
   /// No description provided for @kimpNewNote.
   ///
   /// In ms, this message translates to:
-  /// **'Rekod penceramah baharu dicipta semasa simpan'**
+  /// **'Rekod penceramah baharu dicipta semasa disimpan'**
   String get kimpNewNote;
 
   /// No description provided for @kimpFaceTitle.
@@ -20011,7 +20287,7 @@ abstract class S {
   /// No description provided for @kimpUseTimeForMissing.
   ///
   /// In ms, this message translates to:
-  /// **'Guna masa ini untuk {count} baris {month}'**
+  /// **'Gunakan masa ini untuk {count} baris {month}'**
   String kimpUseTimeForMissing(int count, String month);
 
   /// No description provided for @kimpEditTimeRequired.
@@ -20073,6 +20349,2226 @@ abstract class S {
   /// In ms, this message translates to:
   /// **'{name} tanpa gambar'**
   String kimpConfirmLecturerNoFace(String name);
+
+  /// No description provided for @capTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Keupayaan Box'**
+  String get capTitle;
+
+  /// No description provided for @capLevelLabel.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tahap'**
+  String get capLevelLabel;
+
+  /// No description provided for @capLevelBasic.
+  ///
+  /// In ms, this message translates to:
+  /// **'Asas'**
+  String get capLevelBasic;
+
+  /// No description provided for @capLevelReencode.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kod semula'**
+  String get capLevelReencode;
+
+  /// No description provided for @capLevelPip.
+  ///
+  /// In ms, this message translates to:
+  /// **'Dua gambar'**
+  String get capLevelPip;
+
+  /// No description provided for @capMeasuredLabel.
+  ///
+  /// In ms, this message translates to:
+  /// **'Ukuran terakhir'**
+  String get capMeasuredLabel;
+
+  /// No description provided for @capNotMeasured.
+  ///
+  /// In ms, this message translates to:
+  /// **'Belum diukur'**
+  String get capNotMeasured;
+
+  /// No description provided for @capMeasuring.
+  ///
+  /// In ms, this message translates to:
+  /// **'Sedang diukur'**
+  String get capMeasuring;
+
+  /// No description provided for @capMeasureQueued.
+  ///
+  /// In ms, this message translates to:
+  /// **'Akan diukur apabila Box tidak sibuk'**
+  String get capMeasureQueued;
+
+  /// No description provided for @capReportedNote.
+  ///
+  /// In ms, this message translates to:
+  /// **'Seperti yang dilaporkan oleh Box kali terakhir'**
+  String get capReportedNote;
+
+  /// No description provided for @capUnavailableHeading.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tidak tersedia'**
+  String get capUnavailableHeading;
+
+  /// No description provided for @capLimitTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Had Box ini'**
+  String get capLimitTitle;
+
+  /// No description provided for @capLimitFollow.
+  ///
+  /// In ms, this message translates to:
+  /// **'Ikut ukuran'**
+  String get capLimitFollow;
+
+  /// No description provided for @capLimitHelp.
+  ///
+  /// In ms, this message translates to:
+  /// **'Had hanya boleh diturunkan, tidak boleh melebihi tahap yang diukur.'**
+  String get capLimitHelp;
+
+  /// No description provided for @capLimitAtSurau.
+  ///
+  /// In ms, this message translates to:
+  /// **'Had ini hanya boleh diubah di Wi-Fi surau.'**
+  String get capLimitAtSurau;
+
+  /// No description provided for @capMeasureAgain.
+  ///
+  /// In ms, this message translates to:
+  /// **'Ukur semula'**
+  String get capMeasureAgain;
+
+  /// No description provided for @capNumRow.
+  ///
+  /// In ms, this message translates to:
+  /// **'{trial}: {what}'**
+  String capNumRow(String trial, String what);
+
+  /// No description provided for @capNumTrialReencode.
+  ///
+  /// In ms, this message translates to:
+  /// **'Ujian kod semula'**
+  String get capNumTrialReencode;
+
+  /// No description provided for @capNumTrialPip.
+  ///
+  /// In ms, this message translates to:
+  /// **'Ujian dua gambar'**
+  String get capNumTrialPip;
+
+  /// No description provided for @capNumProcessors.
+  ///
+  /// In ms, this message translates to:
+  /// **'Pemproses'**
+  String get capNumProcessors;
+
+  /// No description provided for @capNumMemory.
+  ///
+  /// In ms, this message translates to:
+  /// **'Memori'**
+  String get capNumMemory;
+
+  /// No description provided for @capNumEncoder.
+  ///
+  /// In ms, this message translates to:
+  /// **'Pengekod perkakasan'**
+  String get capNumEncoder;
+
+  /// No description provided for @capNumNone.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tiada'**
+  String get capNumNone;
+
+  /// No description provided for @capNumOutcome.
+  ///
+  /// In ms, this message translates to:
+  /// **'Keputusan'**
+  String get capNumOutcome;
+
+  /// No description provided for @capOutcomeDone.
+  ///
+  /// In ms, this message translates to:
+  /// **'Selesai'**
+  String get capOutcomeDone;
+
+  /// No description provided for @capOutcomeTimeout.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tamat masa'**
+  String get capOutcomeTimeout;
+
+  /// No description provided for @capOutcomeError.
+  ///
+  /// In ms, this message translates to:
+  /// **'Ralat'**
+  String get capOutcomeError;
+
+  /// No description provided for @capNumFrames.
+  ///
+  /// In ms, this message translates to:
+  /// **'Bingkai'**
+  String get capNumFrames;
+
+  /// No description provided for @capNumGap.
+  ///
+  /// In ms, this message translates to:
+  /// **'Selang terpanjang antara bingkai'**
+  String get capNumGap;
+
+  /// No description provided for @capNumLoop.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kelewatan Box'**
+  String get capNumLoop;
+
+  /// No description provided for @capNumHealth.
+  ///
+  /// In ms, this message translates to:
+  /// **'Jawapan kesihatan paling lambat'**
+  String get capNumHealth;
+
+  /// No description provided for @capNumFree.
+  ///
+  /// In ms, this message translates to:
+  /// **'Memori kosong terendah'**
+  String get capNumFree;
+
+  /// No description provided for @capReasonAndroidNoEncoder.
+  ///
+  /// In ms, this message translates to:
+  /// **'Box Android tidak dapat mengekod video.'**
+  String get capReasonAndroidNoEncoder;
+
+  /// No description provided for @capReasonNoFfmpeg.
+  ///
+  /// In ms, this message translates to:
+  /// **'Perisian video tiada pada Box ini.'**
+  String get capReasonNoFfmpeg;
+
+  /// No description provided for @capReasonNoEncoder.
+  ///
+  /// In ms, this message translates to:
+  /// **'Pengekod video tiada pada Box ini.'**
+  String get capReasonNoEncoder;
+
+  /// No description provided for @capReasonNoHardwareEncoder.
+  ///
+  /// In ms, this message translates to:
+  /// **'Box ini tidak mempunyai pengekod video perkakasan.'**
+  String get capReasonNoHardwareEncoder;
+
+  /// No description provided for @capReasonFewProcessors.
+  ///
+  /// In ms, this message translates to:
+  /// **'Box ini mempunyai terlalu sedikit pemproses.'**
+  String get capReasonFewProcessors;
+
+  /// No description provided for @capReasonLittleMemory.
+  ///
+  /// In ms, this message translates to:
+  /// **'Memori Box ini tidak mencukupi.'**
+  String get capReasonLittleMemory;
+
+  /// No description provided for @capReasonEncoderBehind.
+  ///
+  /// In ms, this message translates to:
+  /// **'Semasa ujian, Box ini tidak dapat mengekod video dengan cukup pantas.'**
+  String get capReasonEncoderBehind;
+
+  /// No description provided for @capReasonBoxSlow.
+  ///
+  /// In ms, this message translates to:
+  /// **'Semasa ujian, Box ini menjadi terlalu perlahan untuk menjawab arahan.'**
+  String get capReasonBoxSlow;
+
+  /// No description provided for @capReasonMemoryLow.
+  ///
+  /// In ms, this message translates to:
+  /// **'Semasa ujian, memori kosong Box ini terlalu rendah.'**
+  String get capReasonMemoryLow;
+
+  /// No description provided for @capReasonNotMeasured.
+  ///
+  /// In ms, this message translates to:
+  /// **'Box ini belum diukur.'**
+  String get capReasonNotMeasured;
+
+  /// No description provided for @capReasonUnreliable.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tahap ini terpaksa diturunkan beberapa kali dalam siaran langsung baru-baru ini.'**
+  String get capReasonUnreliable;
+
+  /// No description provided for @capReasonLimitedByAdmin.
+  ///
+  /// In ms, this message translates to:
+  /// **'Pentadbir menetapkan had yang lebih rendah untuk Box ini.'**
+  String get capReasonLimitedByAdmin;
+
+  /// No description provided for @errcCapabilityUnavailable.
+  ///
+  /// In ms, this message translates to:
+  /// **'Box ini tidak mengukur keupayaannya.'**
+  String get errcCapabilityUnavailable;
+
+  /// No description provided for @errcCapabilityNotReady.
+  ///
+  /// In ms, this message translates to:
+  /// **'Box ini belum selesai membaca butirannya. Cuba lagi sebentar lagi.'**
+  String get errcCapabilityNotReady;
+
+  /// No description provided for @settingsReencodeUnavailable.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kod semula tidak tersedia. {reason} Gunakan Salin terus.'**
+  String settingsReencodeUnavailable(String reason);
+
+  /// No description provided for @liveWarnStepDownTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kod semula dihentikan'**
+  String get liveWarnStepDownTitle;
+
+  /// No description provided for @liveWarnStepDownBody.
+  ///
+  /// In ms, this message translates to:
+  /// **'Box tidak cukup pantas untuk kod semula. Gambar ke YouTube kini disalin terus sehingga siaran ini tamat.'**
+  String get liveWarnStepDownBody;
+
+  /// No description provided for @errcScanRunning.
+  ///
+  /// In ms, this message translates to:
+  /// **'Semakan kamera sedang berjalan. Cuba sebentar lagi.'**
+  String get errcScanRunning;
+
+  /// No description provided for @errcCameraChanged.
+  ///
+  /// In ms, this message translates to:
+  /// **'Alamat kamera berubah semasa semakan. Semak semula.'**
+  String get errcCameraChanged;
+
+  /// No description provided for @liveCamCtlUnreachable.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kamera tidak menjawab semasa semakan'**
+  String get liveCamCtlUnreachable;
+
+  /// No description provided for @liveCamCtlLoginHint.
+  ///
+  /// In ms, this message translates to:
+  /// **'Betulkan alamat atau log masuk kamera, kemudian semak semula.'**
+  String get liveCamCtlLoginHint;
+
+  /// No description provided for @liveAutoFrameTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Besarkan penceramah secara automatik'**
+  String get liveAutoFrameTitle;
+
+  /// No description provided for @liveAutoFrameHint.
+  ///
+  /// In ms, this message translates to:
+  /// **'Gambar siaran dipotong supaya penceramah memenuhi skrin. Untuk TV, YouTube dan rakaman.'**
+  String get liveAutoFrameHint;
+
+  /// No description provided for @liveAutoFrameNoAndroid.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tidak tersedia pada MAXCOM ini. Box Android tidak boleh menyediakan gambar yang dipotong.'**
+  String get liveAutoFrameNoAndroid;
+
+  /// No description provided for @liveAutoFrameNoLevel.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tidak tersedia pada MAXCOM ini. Perlu tahap \"Dua gambar\", yang belum dicapai oleh Box ini.'**
+  String get liveAutoFrameNoLevel;
+
+  /// No description provided for @liveAutoFrameChecking.
+  ///
+  /// In ms, this message translates to:
+  /// **'Sedang menyemak. Pilihan ini berubah sendiri apabila semakan selesai.'**
+  String get liveAutoFrameChecking;
+
+  /// No description provided for @liveAutoFrameNoDetector.
+  ///
+  /// In ms, this message translates to:
+  /// **'Pengesan penceramah tidak bersedia pada Box ini.'**
+  String get liveAutoFrameNoDetector;
+
+  /// No description provided for @liveAutoFrameNo.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tidak tersedia pada MAXCOM ini.'**
+  String get liveAutoFrameNo;
+
+  /// No description provided for @liveMeasureButton.
+  ///
+  /// In ms, this message translates to:
+  /// **'Ukur oleh MAXCOM'**
+  String get liveMeasureButton;
+
+  /// No description provided for @liveMeasureRunning.
+  ///
+  /// In ms, this message translates to:
+  /// **'MAXCOM menyemak. Bercakap berhampiran mikrofon selama kira-kira 10 saat.'**
+  String get liveMeasureRunning;
+
+  /// No description provided for @liveMeasureDone.
+  ///
+  /// In ms, this message translates to:
+  /// **'Bunyi sudah dipadankan dengan gambar.'**
+  String get liveMeasureDone;
+
+  /// No description provided for @errcMeasureUnsupported.
+  ///
+  /// In ms, this message translates to:
+  /// **'Pengukuran tidak tersedia bagi mikrofon ini. Guna dua butang itu.'**
+  String get errcMeasureUnsupported;
+
+  /// No description provided for @errcMeasureNoMic.
+  ///
+  /// In ms, this message translates to:
+  /// **'MAXCOM tidak mempunyai mikrofon yang boleh digunakan.'**
+  String get errcMeasureNoMic;
+
+  /// No description provided for @errcMeasureBusy.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kamera sedang digunakan untuk semakan lain. Cuba sebentar lagi.'**
+  String get errcMeasureBusy;
+
+  /// No description provided for @errcMeasureNoCameraSound.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kamera ini tidak mempunyai bunyi sendiri. Guna dua butang itu.'**
+  String get errcMeasureNoCameraSound;
+
+  /// No description provided for @errcMeasureCameraUnreachable.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kamera tidak dapat dicapai. Semak alamat dan log masuk kamera.'**
+  String get errcMeasureCameraUnreachable;
+
+  /// No description provided for @errcMeasureNoSound.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tiada bunyi yang jelas di dalam bilik. Bercakap berhampiran mikrofon, kemudian cuba lagi.'**
+  String get errcMeasureNoSound;
+
+  /// No description provided for @errcMeasureOutOfRange.
+  ///
+  /// In ms, this message translates to:
+  /// **'Bunyi mikrofon lebih lewat daripada kamera, dan penundaan tidak dapat membetulkannya. Guna dua butang itu.'**
+  String get errcMeasureOutOfRange;
+
+  /// No description provided for @errcMeasureRate.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tunggu 15 saat, kemudian cuba lagi.'**
+  String get errcMeasureRate;
+
+  /// No description provided for @errcMeasureFailed.
+  ///
+  /// In ms, this message translates to:
+  /// **'Pengukuran gagal. Cuba lagi.'**
+  String get errcMeasureFailed;
+
+  /// No description provided for @cameraUseTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tawarkan kamera luaran'**
+  String get cameraUseTitle;
+
+  /// No description provided for @cameraUseOn.
+  ///
+  /// In ms, this message translates to:
+  /// **'Dipaparkan sebagai pilihan sebelum siaran'**
+  String get cameraUseOn;
+
+  /// No description provided for @cameraUseOff.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tidak dipaparkan sebagai pilihan siaran'**
+  String get cameraUseOff;
+
+  /// No description provided for @cameraUrlLabel.
+  ///
+  /// In ms, this message translates to:
+  /// **'Alamat RTSP'**
+  String get cameraUrlLabel;
+
+  /// No description provided for @cameraUrlHelp.
+  ///
+  /// In ms, this message translates to:
+  /// **'Dari manual atau aplikasi kamera. Jika alamat sudah mengandungi nama pengguna dan kata laluan, ia disimpan seperti dimasukkan dan medan di bawah boleh dibiarkan kosong.'**
+  String get cameraUrlHelp;
+
+  /// No description provided for @cameraDiscover.
+  ///
+  /// In ms, this message translates to:
+  /// **'Cari kamera di rangkaian'**
+  String get cameraDiscover;
+
+  /// No description provided for @cameraDiscoverTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kamera di rangkaian surau'**
+  String get cameraDiscoverTitle;
+
+  /// No description provided for @cameraDiscoverSearching.
+  ///
+  /// In ms, this message translates to:
+  /// **'Mencari kamera di rangkaian surau'**
+  String get cameraDiscoverSearching;
+
+  /// No description provided for @cameraDiscoverHelp.
+  ///
+  /// In ms, this message translates to:
+  /// **'Ketik satu kamera untuk mengisi alamatnya.'**
+  String get cameraDiscoverHelp;
+
+  /// No description provided for @cameraDiscoverNone.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tiada kamera ditemui'**
+  String get cameraDiscoverNone;
+
+  /// No description provided for @cameraDiscoverNoneHelp.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tiada kamera dijumpai pada rangkaian surau. Pastikan kamera hidup dan ONVIF dihidupkan, atau tampal alamat RTSP.'**
+  String get cameraDiscoverNoneHelp;
+
+  /// No description provided for @cameraDiscoverAgain.
+  ///
+  /// In ms, this message translates to:
+  /// **'Cari lagi'**
+  String get cameraDiscoverAgain;
+
+  /// No description provided for @cameraDiscoverClose.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tutup'**
+  String get cameraDiscoverClose;
+
+  /// No description provided for @cameraDiscoverNoName.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kamera'**
+  String get cameraDiscoverNoName;
+
+  /// No description provided for @cameraLoginTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Log masuk kamera'**
+  String get cameraLoginTitle;
+
+  /// No description provided for @cameraLoginHelp.
+  ///
+  /// In ms, this message translates to:
+  /// **'Masukkan nama pengguna dan kata laluan kamera ini, jika ada. MAXCOM menggunakannya untuk mendapatkan alamat RTSP.'**
+  String get cameraLoginHelp;
+
+  /// No description provided for @cameraLoginFill.
+  ///
+  /// In ms, this message translates to:
+  /// **'Isi alamat'**
+  String get cameraLoginFill;
+
+  /// No description provided for @cameraLoginBack.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kembali'**
+  String get cameraLoginBack;
+
+  /// No description provided for @cameraLoginFilling.
+  ///
+  /// In ms, this message translates to:
+  /// **'MAXCOM sedang bertanya kepada kamera'**
+  String get cameraLoginFilling;
+
+  /// No description provided for @cameraUserLabel.
+  ///
+  /// In ms, this message translates to:
+  /// **'Nama pengguna'**
+  String get cameraUserLabel;
+
+  /// No description provided for @cameraOptional.
+  ///
+  /// In ms, this message translates to:
+  /// **'pilihan'**
+  String get cameraOptional;
+
+  /// No description provided for @cameraPassLabel.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kata laluan'**
+  String get cameraPassLabel;
+
+  /// No description provided for @cameraPassAgain.
+  ///
+  /// In ms, this message translates to:
+  /// **'Masukkan kata laluan semula untuk alamat baharu'**
+  String get cameraPassAgain;
+
+  /// No description provided for @cameraUserMissing.
+  ///
+  /// In ms, this message translates to:
+  /// **'Masukkan nama pengguna bersama kata laluan.'**
+  String get cameraUserMissing;
+
+  /// No description provided for @externalMixFailedMessage.
+  ///
+  /// In ms, this message translates to:
+  /// **'Pencampur bunyi MAXCOM gagal. Siaran mungkin tiada gambar atau bunyi; cuba hentikan dan mulakan semula.'**
+  String get externalMixFailedMessage;
+
+  /// No description provided for @cameraPassShow.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tunjuk kata laluan'**
+  String get cameraPassShow;
+
+  /// No description provided for @cameraPassHide.
+  ///
+  /// In ms, this message translates to:
+  /// **'Sembunyikan kata laluan'**
+  String get cameraPassHide;
+
+  /// No description provided for @cameraPassHelpKept.
+  ///
+  /// In ms, this message translates to:
+  /// **'Disimpan bersulit di MAXCOM sahaja, tidak di awan. Tidak dipaparkan semula.'**
+  String get cameraPassHelpKept;
+
+  /// No description provided for @cameraPassHelpNew.
+  ///
+  /// In ms, this message translates to:
+  /// **'Disimpan bersulit di MAXCOM sahaja, tidak di awan.'**
+  String get cameraPassHelpNew;
+
+  /// No description provided for @cameraTest.
+  ///
+  /// In ms, this message translates to:
+  /// **'Uji sambungan'**
+  String get cameraTest;
+
+  /// No description provided for @cameraTestRunning.
+  ///
+  /// In ms, this message translates to:
+  /// **'MAXCOM sedang menyambung ke kamera'**
+  String get cameraTestRunning;
+
+  /// No description provided for @cameraTestRunningDetail.
+  ///
+  /// In ms, this message translates to:
+  /// **'Menghubungi {host}. Ini mengambil masa hingga 15 saat.'**
+  String cameraTestRunningDetail(String host);
+
+  /// No description provided for @cameraTestOk.
+  ///
+  /// In ms, this message translates to:
+  /// **'Berjaya. MAXCOM menerima gambar dari kamera.'**
+  String get cameraTestOk;
+
+  /// No description provided for @cameraTestUnreachable.
+  ///
+  /// In ms, this message translates to:
+  /// **'Gagal: kamera tidak dapat dihubungi'**
+  String get cameraTestUnreachable;
+
+  /// No description provided for @cameraTestUnreachableDetail.
+  ///
+  /// In ms, this message translates to:
+  /// **'MAXCOM tidak mendapat jawapan dari {host}. Semak alamat, pastikan kamera dihidupkan dan berada pada Wi-Fi atau rangkaian surau yang sama.'**
+  String cameraTestUnreachableDetail(String host);
+
+  /// No description provided for @cameraTestLogin.
+  ///
+  /// In ms, this message translates to:
+  /// **'Gagal: nama pengguna atau kata laluan salah'**
+  String get cameraTestLogin;
+
+  /// No description provided for @cameraTestLoginDetail.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kamera menolak log masuk. Semak nama pengguna dan kata laluan di sini atau di dalam alamat RTSP. Sesetengah kamera mengunci akaun selepas beberapa cubaan salah.'**
+  String get cameraTestLoginDetail;
+
+  /// No description provided for @cameraTestPath.
+  ///
+  /// In ms, this message translates to:
+  /// **'Gagal: alamat strim tidak dijumpai'**
+  String get cameraTestPath;
+
+  /// No description provided for @cameraTestPathDetail.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kamera menjawab tetapi tiada strim di alamat ini. Semak laluan dalam manual kamera, contohnya /stream1 atau /live/ch0.'**
+  String get cameraTestPathDetail;
+
+  /// No description provided for @cameraTestCodec.
+  ///
+  /// In ms, this message translates to:
+  /// **'Gagal: format video tidak disokong, guna H.264'**
+  String get cameraTestCodec;
+
+  /// No description provided for @cameraTestCodecDetail.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kamera menghantar format video yang tidak dapat dibaca. Tukar pengekodan strim utama kepada H.264 dalam tetapan kamera, kemudian uji semula.'**
+  String get cameraTestCodecDetail;
+
+  /// No description provided for @cameraTestNeedUrl.
+  ///
+  /// In ms, this message translates to:
+  /// **'Masukkan alamat kamera dahulu.'**
+  String get cameraTestNeedUrl;
+
+  /// No description provided for @cameraTestOther.
+  ///
+  /// In ms, this message translates to:
+  /// **'Ujian tidak dapat dijalankan'**
+  String get cameraTestOther;
+
+  /// No description provided for @cameraTestBoxAway.
+  ///
+  /// In ms, this message translates to:
+  /// **'MAXCOM tidak dapat dihubungi. Cuba lagi di surau.'**
+  String get cameraTestBoxAway;
+
+  /// No description provided for @cameraTransportHelp.
+  ///
+  /// In ms, this message translates to:
+  /// **'Automatik cuba TCP dahulu, kemudian UDP jika gambar tidak sampai. Pilih TCP atau UDP hanya jika Automatik tidak berjaya.'**
+  String get cameraTransportHelp;
+
+  /// No description provided for @cameraBrightnessHelp.
+  ///
+  /// In ms, this message translates to:
+  /// **'Automatik mencerahkan gambar hanya apabila hari gelap, seperti waktu senja. Pilih Cerah atau Lebih cerah jika gambar sentiasa terlalu gelap.'**
+  String get cameraBrightnessHelp;
+
+  /// No description provided for @cameraTestSurauOnly.
+  ///
+  /// In ms, this message translates to:
+  /// **'Uji kamera hanya di Wi-Fi surau.'**
+  String get cameraTestSurauOnly;
+
+  /// No description provided for @cameraCloudNoBox.
+  ///
+  /// In ms, this message translates to:
+  /// **'MAXCOM belum disambung ke awan, jadi kamera hanya boleh ditetapkan di Wi-Fi surau.'**
+  String get cameraCloudNoBox;
+
+  /// No description provided for @cameraCloudUnsigned.
+  ///
+  /// In ms, this message translates to:
+  /// **'Telefon ini tidak dibenarkan membuat perubahan ini dari jauh. Log masuk semula atau kemas kini MAX Admin Client, atau minta bantuan Pentadbir.'**
+  String get cameraCloudUnsigned;
+
+  /// No description provided for @cameraLoadFailed.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tetapan kamera tidak dapat dimuatkan.'**
+  String get cameraLoadFailed;
+
+  /// No description provided for @liveSourceVideoTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Sumber video'**
+  String get liveSourceVideoTitle;
+
+  /// No description provided for @liveSourcePhoneCamera.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kamera telefon'**
+  String get liveSourcePhoneCamera;
+
+  /// No description provided for @liveSourceIpadCamera.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kamera iPad'**
+  String get liveSourceIpadCamera;
+
+  /// No description provided for @liveSourceExternalCamera.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kamera luaran'**
+  String get liveSourceExternalCamera;
+
+  /// No description provided for @liveAudioTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Bunyi'**
+  String get liveAudioTitle;
+
+  /// No description provided for @liveAudioCameraRow.
+  ///
+  /// In ms, this message translates to:
+  /// **'Bunyi kamera luaran'**
+  String get liveAudioCameraRow;
+
+  /// No description provided for @liveAudioPhoneMicRow.
+  ///
+  /// In ms, this message translates to:
+  /// **'Mikrofon telefon ini'**
+  String get liveAudioPhoneMicRow;
+
+  /// No description provided for @liveAudioIpadMicRow.
+  ///
+  /// In ms, this message translates to:
+  /// **'Mikrofon iPad ini'**
+  String get liveAudioIpadMicRow;
+
+  /// No description provided for @liveAudioPhoneMicShort.
+  ///
+  /// In ms, this message translates to:
+  /// **'Mikrofon telefon'**
+  String get liveAudioPhoneMicShort;
+
+  /// No description provided for @liveAudioIpadMicShort.
+  ///
+  /// In ms, this message translates to:
+  /// **'Mikrofon iPad'**
+  String get liveAudioIpadMicShort;
+
+  /// No description provided for @liveAudioBoxInputRow.
+  ///
+  /// In ms, this message translates to:
+  /// **'Mikrofon MAXCOM'**
+  String get liveAudioBoxInputRow;
+
+  /// No description provided for @liveAudioVolume.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kelantangan'**
+  String get liveAudioVolume;
+
+  /// No description provided for @liveAudioBoxInputMissing.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tiada input bunyi pada MAXCOM ini'**
+  String get liveAudioBoxInputMissing;
+
+  /// No description provided for @liveAudioCameraNone.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kamera ini tiada bunyi'**
+  String get liveAudioCameraNone;
+
+  /// No description provided for @liveAudioPhoneNearSpeaker.
+  ///
+  /// In ms, this message translates to:
+  /// **'Letak telefon dekat penceramah dan kekalkan skrin terbuka.'**
+  String get liveAudioPhoneNearSpeaker;
+
+  /// No description provided for @liveAudioCameraVolumeHint.
+  ///
+  /// In ms, this message translates to:
+  /// **'Mikrofon kamera biasanya jauh dan bising. Rendahkan kelantangannya jika bunyi kurang jelas.'**
+  String get liveAudioCameraVolumeHint;
+
+  /// No description provided for @liveAudioAllMuted.
+  ///
+  /// In ms, this message translates to:
+  /// **'Semua sumber bunyi disenyapkan. Siaran tiada bunyi.'**
+  String get liveAudioAllMuted;
+
+  /// No description provided for @liveAudioBoxInputInPhoneLive.
+  ///
+  /// In ms, this message translates to:
+  /// **'Rakaman di telefon tidak mengandungi bunyi mikrofon MAXCOM.'**
+  String get liveAudioBoxInputInPhoneLive;
+
+  /// No description provided for @liveAudioNoCameraNoneAdded.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kamera ini tiada bunyi. Tekan Tambah bunyi untuk memilih mikrofon, atau siaran tiada bunyi.'**
+  String get liveAudioNoCameraNoneAdded;
+
+  /// No description provided for @liveAudioSourceLostAudible.
+  ///
+  /// In ms, this message translates to:
+  /// **'{source} terputus. Siaran diteruskan dengan bunyi kamera.'**
+  String liveAudioSourceLostAudible(String source);
+
+  /// No description provided for @liveAudioSourceLostMuted.
+  ///
+  /// In ms, this message translates to:
+  /// **'{source} terputus. Siaran diteruskan tanpa bunyi.'**
+  String liveAudioSourceLostMuted(String source);
+
+  /// No description provided for @liveSourceSwitchFailed.
+  ///
+  /// In ms, this message translates to:
+  /// **'Sumber video tidak dapat ditukar. Sumber sebelumnya masih digunakan.'**
+  String get liveSourceSwitchFailed;
+
+  /// No description provided for @liveSoundChangeFailed.
+  ///
+  /// In ms, this message translates to:
+  /// **'Bunyi tidak dapat ditukar. Bunyi sebelumnya masih digunakan.'**
+  String get liveSoundChangeFailed;
+
+  /// No description provided for @liveCameraSourceFailed.
+  ///
+  /// In ms, this message translates to:
+  /// **'Alamat kamera luaran tidak dapat diambil dari MAXCOM. Kamera telefon digunakan.'**
+  String get liveCameraSourceFailed;
+
+  /// No description provided for @liveAudioStatusReceived.
+  ///
+  /// In ms, this message translates to:
+  /// **'Diterima'**
+  String get liveAudioStatusReceived;
+
+  /// No description provided for @liveMicNewToast.
+  ///
+  /// In ms, this message translates to:
+  /// **'Mikrofon baharu: {name}. Digunakan untuk siaran.'**
+  String liveMicNewToast(String name);
+
+  /// No description provided for @liveMicUnplugged.
+  ///
+  /// In ms, this message translates to:
+  /// **'Mikrofon {name} dicabut. Kembali ke mikrofon peranti.'**
+  String liveMicUnplugged(String name);
+
+  /// No description provided for @liveMicBuiltinName.
+  ///
+  /// In ms, this message translates to:
+  /// **'Mikrofon peranti'**
+  String get liveMicBuiltinName;
+
+  /// No description provided for @liveMicExternalName.
+  ///
+  /// In ms, this message translates to:
+  /// **'Mikrofon luaran'**
+  String get liveMicExternalName;
+
+  /// No description provided for @liveMicUnavailable.
+  ///
+  /// In ms, this message translates to:
+  /// **'Mikrofon {name} tidak dapat digunakan; siaran menggunakan mikrofon peranti.'**
+  String liveMicUnavailable(String name);
+
+  /// No description provided for @liveMicTrrsHint.
+  ///
+  /// In ms, this message translates to:
+  /// **'Fon kepala dikesan tanpa mikrofon. Gunakan mikrofon 4-kutub (TRRS) atau penyesuai TRRS.'**
+  String get liveMicTrrsHint;
+
+  /// No description provided for @liveMicUndo.
+  ///
+  /// In ms, this message translates to:
+  /// **'Batal'**
+  String get liveMicUndo;
+
+  /// No description provided for @liveAudioLift.
+  ///
+  /// In ms, this message translates to:
+  /// **'Naikkan bunyi perlahan'**
+  String get liveAudioLift;
+
+  /// No description provided for @liveAudioInputUse.
+  ///
+  /// In ms, this message translates to:
+  /// **'Guna sumber ini'**
+  String get liveAudioInputUse;
+
+  /// No description provided for @liveAudioStatusOff.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tidak digunakan'**
+  String get liveAudioStatusOff;
+
+  /// No description provided for @liveAudioInputGone.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tidak disambungkan'**
+  String get liveAudioInputGone;
+
+  /// No description provided for @liveAudioOnePhoneInput.
+  ///
+  /// In ms, this message translates to:
+  /// **'Peranti ini hanya boleh menggunakan satu mikrofon pada satu masa. Menghidupkan yang ini mematikan mikrofon lain.'**
+  String get liveAudioOnePhoneInput;
+
+  /// No description provided for @liveAudioBluetoothQuality.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kualiti bunyi Bluetooth setaraf panggilan telefon.'**
+  String get liveAudioBluetoothQuality;
+
+  /// No description provided for @liveAudioBluetoothDenied.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kebenaran Bluetooth diperlukan untuk mikrofon ini. Benarkan di tetapan telefon. Siaran diteruskan dengan mikrofon sedia ada.'**
+  String get liveAudioBluetoothDenied;
+
+  /// No description provided for @liveMicBluetoothName.
+  ///
+  /// In ms, this message translates to:
+  /// **'Mikrofon Bluetooth'**
+  String get liveMicBluetoothName;
+
+  /// No description provided for @liveAudioMuteSource.
+  ///
+  /// In ms, this message translates to:
+  /// **'Senyapkan sumber ini'**
+  String get liveAudioMuteSource;
+
+  /// No description provided for @liveAudioUnmuteSource.
+  ///
+  /// In ms, this message translates to:
+  /// **'Hidupkan bunyi sumber ini'**
+  String get liveAudioUnmuteSource;
+
+  /// No description provided for @liveAudioStatusReady.
+  ///
+  /// In ms, this message translates to:
+  /// **'Sedia'**
+  String get liveAudioStatusReady;
+
+  /// No description provided for @liveCameraUnreachableShort.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kamera tidak dapat dihubungi'**
+  String get liveCameraUnreachableShort;
+
+  /// No description provided for @liveAudioStatusCameraLost.
+  ///
+  /// In ms, this message translates to:
+  /// **'Terputus bersama gambar'**
+  String get liveAudioStatusCameraLost;
+
+  /// No description provided for @liveAudioStatusCameraBack.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kembali'**
+  String get liveAudioStatusCameraBack;
+
+  /// No description provided for @liveAudioStatusMuted.
+  ///
+  /// In ms, this message translates to:
+  /// **'Disenyapkan'**
+  String get liveAudioStatusMuted;
+
+  /// No description provided for @liveAudioStatusBoxSignal.
+  ///
+  /// In ms, this message translates to:
+  /// **'Isyarat dikesan pada MAXCOM'**
+  String get liveAudioStatusBoxSignal;
+
+  /// No description provided for @liveAudioOffsetChip.
+  ///
+  /// In ms, this message translates to:
+  /// **'Imbangan +{ms} ms'**
+  String liveAudioOffsetChip(int ms);
+
+  /// No description provided for @liveAudioStatusAlone.
+  ///
+  /// In ms, this message translates to:
+  /// **'Digunakan bersendirian'**
+  String get liveAudioStatusAlone;
+
+  /// No description provided for @liveAudioStatusMicLost.
+  ///
+  /// In ms, this message translates to:
+  /// **'Terputus. Menyambung semula'**
+  String get liveAudioStatusMicLost;
+
+  /// No description provided for @liveAudioAllMutedBody.
+  ///
+  /// In ms, this message translates to:
+  /// **'Naikkan kelantangan sekurang-kurangnya satu sumber jika siaran perlu bunyi.'**
+  String get liveAudioAllMutedBody;
+
+  /// No description provided for @liveBoxLateNote.
+  ///
+  /// In ms, this message translates to:
+  /// **'Bunyi mikrofon ini diproses oleh MAXCOM dahulu, jadi siaran sampai ke TV surau dan YouTube 1 hingga 2 saat lewat.'**
+  String get liveBoxLateNote;
+
+  /// No description provided for @liveBoxPullNote.
+  ///
+  /// In ms, this message translates to:
+  /// **'Di iPad, MAXCOM yang menarik gambar dan bunyi dari {cameraName} dan menghantar pratonton ke iPad ini. Siaran melalui MAXCOM sampai ke TV surau dan YouTube 1 hingga 2 saat lewat.'**
+  String liveBoxPullNote(String cameraName);
+
+  /// No description provided for @liveAudioSummaryMuted.
+  ///
+  /// In ms, this message translates to:
+  /// **'Semua sumber disenyapkan'**
+  String get liveAudioSummaryMuted;
+
+  /// No description provided for @liveAudioSummaryCamera.
+  ///
+  /// In ms, this message translates to:
+  /// **'Bunyi kamera'**
+  String get liveAudioSummaryCamera;
+
+  /// No description provided for @liveAudioSummaryNoCameraAudio.
+  ///
+  /// In ms, this message translates to:
+  /// **', kamera tiada bunyi'**
+  String get liveAudioSummaryNoCameraAudio;
+
+  /// No description provided for @liveAudioSummaryNone.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tiada bunyi'**
+  String get liveAudioSummaryNone;
+
+  /// No description provided for @liveAudioMute.
+  ///
+  /// In ms, this message translates to:
+  /// **'Senyapkan mikrofon'**
+  String get liveAudioMute;
+
+  /// No description provided for @liveAudioUnmute.
+  ///
+  /// In ms, this message translates to:
+  /// **'Hidupkan mikrofon'**
+  String get liveAudioUnmute;
+
+  /// No description provided for @liveSectionOutputsNoRecording.
+  ///
+  /// In ms, this message translates to:
+  /// **'Rakaman: Tidak tersedia, video diambil oleh MAXCOM Kiosk Box'**
+  String get liveSectionOutputsNoRecording;
+
+  /// No description provided for @liveSectionSettings.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tetapan siaran'**
+  String get liveSectionSettings;
+
+  /// No description provided for @liveSettingsMovedRow.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tetapan siaran kini di menu Siaran langsung'**
+  String get liveSettingsMovedRow;
+
+  /// No description provided for @liveSettingsMovedHint.
+  ///
+  /// In ms, this message translates to:
+  /// **'Sumber video dan audio, siaran di TV surau, YouTube dan rakaman'**
+  String get liveSettingsMovedHint;
+
+  /// No description provided for @liveSettingsCameraRow.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kamera luaran'**
+  String get liveSettingsCameraRow;
+
+  /// No description provided for @liveSettingsKioskRow.
+  ///
+  /// In ms, this message translates to:
+  /// **'Siaran langsung di TV surau'**
+  String get liveSettingsKioskRow;
+
+  /// No description provided for @liveSettingsAudioRow.
+  ///
+  /// In ms, this message translates to:
+  /// **'Sumber audio'**
+  String get liveSettingsAudioRow;
+
+  /// No description provided for @liveSettingsAudioHint.
+  ///
+  /// In ms, this message translates to:
+  /// **'Mikrofon MAXCOM dan bunyi perlahan'**
+  String get liveSettingsAudioHint;
+
+  /// No description provided for @liveAudioSetupMicTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Mikrofon MAXCOM'**
+  String get liveAudioSetupMicTitle;
+
+  /// No description provided for @liveAudioSetupNoMic.
+  ///
+  /// In ms, this message translates to:
+  /// **'MAXCOM ini tiada mikrofon yang boleh diuji.'**
+  String get liveAudioSetupNoMic;
+
+  /// No description provided for @liveAudioSetupLiftHelp.
+  ///
+  /// In ms, this message translates to:
+  /// **'Menaikkan suara penceramah yang perlahan. Pilihan ini disimpan pada telefon ini.'**
+  String get liveAudioSetupLiftHelp;
+
+  /// No description provided for @liveSetupAllAdmins.
+  ///
+  /// In ms, this message translates to:
+  /// **'Perubahan di sini digunakan oleh semua pentadbir pada siaran seterusnya.'**
+  String get liveSetupAllAdmins;
+
+  /// No description provided for @liveSettingsKioskHint.
+  ///
+  /// In ms, this message translates to:
+  /// **'Bunyi, kelantangan, isi skrin'**
+  String get liveSettingsKioskHint;
+
+  /// No description provided for @liveSettingsYoutubeRow.
+  ///
+  /// In ms, this message translates to:
+  /// **'Siaran langsung YouTube'**
+  String get liveSettingsYoutubeRow;
+
+  /// No description provided for @liveSettingsYoutubeHint.
+  ///
+  /// In ms, this message translates to:
+  /// **'Keterlihatan, tajuk dan keterangan'**
+  String get liveSettingsYoutubeHint;
+
+  /// No description provided for @liveSettingsRecordingRow.
+  ///
+  /// In ms, this message translates to:
+  /// **'Rakaman'**
+  String get liveSettingsRecordingRow;
+
+  /// No description provided for @liveSettingsRecordingHint.
+  ///
+  /// In ms, this message translates to:
+  /// **'Panjang fail dan simpanan'**
+  String get liveSettingsRecordingHint;
+
+  /// No description provided for @liveSettingsCameraOn.
+  ///
+  /// In ms, this message translates to:
+  /// **'Ditawarkan sebagai pilihan'**
+  String get liveSettingsCameraOn;
+
+  /// No description provided for @liveSettingsCameraOff.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tidak ditawarkan'**
+  String get liveSettingsCameraOff;
+
+  /// No description provided for @liveSourcesRemembered.
+  ///
+  /// In ms, this message translates to:
+  /// **'Sumber video dan bunyi siaran terakhir diingat untuk siaran seterusnya.'**
+  String get liveSourcesRemembered;
+
+  /// No description provided for @liveSourcePhoneCameraHint.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kamera belakang telefon ini, dengan mikrofonnya'**
+  String get liveSourcePhoneCameraHint;
+
+  /// No description provided for @liveSourceIpadCameraHint.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kamera belakang iPad ini, dengan mikrofonnya'**
+  String get liveSourceIpadCameraHint;
+
+  /// No description provided for @liveSourceExternalHint.
+  ///
+  /// In ms, this message translates to:
+  /// **'Gambar dan bunyi kamera bersama'**
+  String get liveSourceExternalHint;
+
+  /// No description provided for @liveSourceExternalOffTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kamera luaran dimatikan'**
+  String get liveSourceExternalOffTitle;
+
+  /// No description provided for @liveSourceExternalOffBody.
+  ///
+  /// In ms, this message translates to:
+  /// **'{name} tidak dipaparkan kerana suisnya dimatikan di Tetapan siaran. Tetapannya masih disimpan.'**
+  String liveSourceExternalOffBody(String name);
+
+  /// No description provided for @liveSourceOpenCamera.
+  ///
+  /// In ms, this message translates to:
+  /// **'Buka Kamera luaran'**
+  String get liveSourceOpenCamera;
+
+  /// No description provided for @liveSourceCameraUnreachableNote.
+  ///
+  /// In ms, this message translates to:
+  /// **'{name} tidak dapat dihubungi sekarang. Siaran akan bermula tanpa gambar kamera sehingga ia disambung; TV surau dan YouTube memaparkan \"Siaran akan bersambung sebentar lagi\".'**
+  String liveSourceCameraUnreachableNote(String name);
+
+  /// No description provided for @liveSourceCameraReady.
+  ///
+  /// In ms, this message translates to:
+  /// **'Sedia'**
+  String get liveSourceCameraReady;
+
+  /// No description provided for @liveSourceCameraUnreachable.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tidak dapat dihubungi'**
+  String get liveSourceCameraUnreachable;
+
+  /// No description provided for @liveSourceCameraUntested.
+  ///
+  /// In ms, this message translates to:
+  /// **'Belum diuji'**
+  String get liveSourceCameraUntested;
+
+  /// No description provided for @liveNoSound.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tiada bunyi'**
+  String get liveNoSound;
+
+  /// No description provided for @liveCameraLostTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Gambar dari kamera terputus seketika'**
+  String get liveCameraLostTitle;
+
+  /// No description provided for @liveSwitchToPhone.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tukar ke kamera telefon'**
+  String get liveSwitchToPhone;
+
+  /// No description provided for @liveSwitchToPhoneHint.
+  ///
+  /// In ms, this message translates to:
+  /// **'Bunyi bertukar kepada Mikrofon telefon ini sahaja. Siaran YouTube tidak terhenti.'**
+  String get liveSwitchToPhoneHint;
+
+  /// No description provided for @liveSwitchToIpad.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tukar ke kamera iPad'**
+  String get liveSwitchToIpad;
+
+  /// No description provided for @liveSwitchToExternal.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tukar ke kamera luaran'**
+  String get liveSwitchToExternal;
+
+  /// No description provided for @liveEmergencyStop.
+  ///
+  /// In ms, this message translates to:
+  /// **'Henti kecemasan'**
+  String get liveEmergencyStop;
+
+  /// No description provided for @liveEmergencyTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Hentikan siaran {starter}?'**
+  String liveEmergencyTitle(String starter);
+
+  /// No description provided for @liveEmergencyBody.
+  ///
+  /// In ms, this message translates to:
+  /// **'Siaran ini dimulakan oleh {starter}. TV surau dan YouTube akan berhenti menerima siaran. Penghentian ini dicatat dalam log perubahan.'**
+  String liveEmergencyBody(String starter);
+
+  /// No description provided for @liveOtherDeviceTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Siaran sedang berjalan dari {starter}'**
+  String liveOtherDeviceTitle(String starter);
+
+  /// No description provided for @liveOtherDeviceBody.
+  ///
+  /// In ms, this message translates to:
+  /// **'Hanya peranti itu boleh mengubah kelantangan atau menghentikan siaran.'**
+  String get liveOtherDeviceBody;
+
+  /// No description provided for @liveOnlyStarterStops.
+  ///
+  /// In ms, this message translates to:
+  /// **'Hanya {starter} boleh menghentikan siaran ini.'**
+  String liveOnlyStarterStops(String starter);
+
+  /// No description provided for @liveAudioUseOnlyNote.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kelantangan bunyi kamera ditetapkan ke 0%. Penyelarasan diteruskan di latar.'**
+  String get liveAudioUseOnlyNote;
+
+  /// No description provided for @liveCameraBackTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Gambar dari {name} kembali'**
+  String liveCameraBackTitle(String name);
+
+  /// No description provided for @liveCameraBackBody.
+  ///
+  /// In ms, this message translates to:
+  /// **'Bunyi siaran kekal {source}.'**
+  String liveCameraBackBody(String source);
+
+  /// No description provided for @liveCamLinkLost.
+  ///
+  /// In ms, this message translates to:
+  /// **'Terputus'**
+  String get liveCamLinkLost;
+
+  /// No description provided for @liveCamLinkReconnecting.
+  ///
+  /// In ms, this message translates to:
+  /// **'Menyambung semula'**
+  String get liveCamLinkReconnecting;
+
+  /// No description provided for @liveCamLinkBack.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kembali'**
+  String get liveCamLinkBack;
+
+  /// No description provided for @liveCamLinkReceived.
+  ///
+  /// In ms, this message translates to:
+  /// **'Diterima'**
+  String get liveCamLinkReceived;
+
+  /// No description provided for @liveCamPulledByBox.
+  ///
+  /// In ms, this message translates to:
+  /// **'Ditarik oleh MAXCOM'**
+  String get liveCamPulledByBox;
+
+  /// No description provided for @liveCamLastPicture.
+  ///
+  /// In ms, this message translates to:
+  /// **'Gambar terakhir'**
+  String get liveCamLastPicture;
+
+  /// No description provided for @liveLipSyncTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Padankan bunyi dengan gambar'**
+  String get liveLipSyncTitle;
+
+  /// No description provided for @liveLipSyncHelp.
+  ///
+  /// In ms, this message translates to:
+  /// **'Jika suara penceramah tidak sepadan dengan gerak bibir, tekan satu butang sehingga sepadan. MAXCOM mengingatnya untuk mikrofon dan kamera ini.'**
+  String get liveLipSyncHelp;
+
+  /// No description provided for @liveLipSyncEarly.
+  ///
+  /// In ms, this message translates to:
+  /// **'Bunyi terlalu awal'**
+  String get liveLipSyncEarly;
+
+  /// No description provided for @liveLipSyncLate.
+  ///
+  /// In ms, this message translates to:
+  /// **'Bunyi terlalu lewat'**
+  String get liveLipSyncLate;
+
+  /// No description provided for @srcPageTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Sumber video'**
+  String get srcPageTitle;
+
+  /// No description provided for @srcAdd.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tambah sumber'**
+  String get srcAdd;
+
+  /// No description provided for @srcCount.
+  ///
+  /// In ms, this message translates to:
+  /// **'{n} daripada {max} sumber digunakan.'**
+  String srcCount(int n, int max);
+
+  /// No description provided for @srcFull.
+  ///
+  /// In ms, this message translates to:
+  /// **'Lapan sumber sudah disimpan. Padam satu untuk menambah yang baharu.'**
+  String get srcFull;
+
+  /// No description provided for @srcEmptyTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Belum ada sumber video'**
+  String get srcEmptyTitle;
+
+  /// No description provided for @srcEmptyBody.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tambah kamera surau atau laptop untuk slaid supaya ia boleh dipilih sebelum siaran. Kamera telefon sentiasa boleh digunakan tanpa ditambah di sini.'**
+  String get srcEmptyBody;
+
+  /// No description provided for @srcNetworkNote.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kamera dan laptop mesti berada pada Wi-Fi atau rangkaian surau yang sama dengan MAXCOM. Internet tidak diperlukan untuk siaran ke TV surau.'**
+  String get srcNetworkNote;
+
+  /// No description provided for @srcStateReady.
+  ///
+  /// In ms, this message translates to:
+  /// **'Sedia'**
+  String get srcStateReady;
+
+  /// No description provided for @srcStateUnreachable.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tidak dapat dihubungi'**
+  String get srcStateUnreachable;
+
+  /// No description provided for @srcStateWaitingLaptop.
+  ///
+  /// In ms, this message translates to:
+  /// **'Menunggu laptop menghantar'**
+  String get srcStateWaitingLaptop;
+
+  /// No description provided for @srcStateWaitingCamera.
+  ///
+  /// In ms, this message translates to:
+  /// **'Menunggu kamera menghantar'**
+  String get srcStateWaitingCamera;
+
+  /// No description provided for @srcPickTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Apa yang anda ada?'**
+  String get srcPickTitle;
+
+  /// No description provided for @srcPickBody.
+  ///
+  /// In ms, this message translates to:
+  /// **'Pilih yang paling hampir. Anda boleh menukarnya kemudian.'**
+  String get srcPickBody;
+
+  /// No description provided for @srcPickHint.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tidak pasti? Cari perkataan RTSP, RTMP atau SRT dalam manual atau menu kamera.'**
+  String get srcPickHint;
+
+  /// No description provided for @srcKindIpCamera.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kamera IP atau CCTV'**
+  String get srcKindIpCamera;
+
+  /// No description provided for @srcKindIpCameraSub.
+  ///
+  /// In ms, this message translates to:
+  /// **'MAXCOM mengambil gambar dari kamera pada rangkaian surau.'**
+  String get srcKindIpCameraSub;
+
+  /// No description provided for @srcKindLaptop.
+  ///
+  /// In ms, this message translates to:
+  /// **'Laptop atau komputer'**
+  String get srcKindLaptop;
+
+  /// No description provided for @srcKindLaptopSub.
+  ///
+  /// In ms, this message translates to:
+  /// **'Untuk slaid. Aplikasi siaran pada laptop menghantar gambar ke MAXCOM.'**
+  String get srcKindLaptopSub;
+
+  /// No description provided for @srcKindPushCamera.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kamera yang boleh menghantar siaran'**
+  String get srcKindPushCamera;
+
+  /// No description provided for @srcKindPushCameraSub.
+  ///
+  /// In ms, this message translates to:
+  /// **'Salin alamat MAXCOM ke dalam menu kamera.'**
+  String get srcKindPushCameraSub;
+
+  /// No description provided for @srcKindSrtCamera.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kamera yang memberi alamat SRT'**
+  String get srcKindSrtCamera;
+
+  /// No description provided for @srcKindSrtCameraSub.
+  ///
+  /// In ms, this message translates to:
+  /// **'Salin alamat dari kamera ke MAXCOM.'**
+  String get srcKindSrtCameraSub;
+
+  /// No description provided for @srcKindNdi.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kamera rangkaian NDI'**
+  String get srcKindNdi;
+
+  /// No description provided for @srcSoon.
+  ///
+  /// In ms, this message translates to:
+  /// **'Akan datang'**
+  String get srcSoon;
+
+  /// No description provided for @srcChange.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tukar'**
+  String get srcChange;
+
+  /// No description provided for @srcName.
+  ///
+  /// In ms, this message translates to:
+  /// **'Nama sumber'**
+  String get srcName;
+
+  /// No description provided for @srcNameHint.
+  ///
+  /// In ms, this message translates to:
+  /// **'Nama ini dipaparkan sebagai pilihan sebelum siaran.'**
+  String get srcNameHint;
+
+  /// No description provided for @srcNameTaken.
+  ///
+  /// In ms, this message translates to:
+  /// **'Nama ini sudah digunakan.'**
+  String get srcNameTaken;
+
+  /// No description provided for @srcOffer.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tawarkan sumber ini'**
+  String get srcOffer;
+
+  /// No description provided for @srcSrtAddress.
+  ///
+  /// In ms, this message translates to:
+  /// **'Alamat SRT'**
+  String get srcSrtAddress;
+
+  /// No description provided for @srcStepCopyAddress.
+  ///
+  /// In ms, this message translates to:
+  /// **'Salin alamat ini ke aplikasi siaran'**
+  String get srcStepCopyAddress;
+
+  /// No description provided for @srcStepCopyKey.
+  ///
+  /// In ms, this message translates to:
+  /// **'Salin kunci strim ini'**
+  String get srcStepCopyKey;
+
+  /// No description provided for @srcKeyNote.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kunci ini untuk {name} sahaja. Sesiapa yang ada kunci ini pada rangkaian surau boleh menghantar gambar.'**
+  String srcKeyNote(String name);
+
+  /// No description provided for @srcStepStartLaptop.
+  ///
+  /// In ms, this message translates to:
+  /// **'Mula menghantar dari laptop'**
+  String get srcStepStartLaptop;
+
+  /// No description provided for @srcStepStartCamera.
+  ///
+  /// In ms, this message translates to:
+  /// **'Mula menghantar dari kamera'**
+  String get srcStepStartCamera;
+
+  /// No description provided for @srcWaitingLaptopPicture.
+  ///
+  /// In ms, this message translates to:
+  /// **'Menunggu gambar dari laptop'**
+  String get srcWaitingLaptopPicture;
+
+  /// No description provided for @srcWaitingCameraPicture.
+  ///
+  /// In ms, this message translates to:
+  /// **'Menunggu gambar dari kamera'**
+  String get srcWaitingCameraPicture;
+
+  /// No description provided for @srcCopy.
+  ///
+  /// In ms, this message translates to:
+  /// **'Salin'**
+  String get srcCopy;
+
+  /// No description provided for @srcCopied.
+  ///
+  /// In ms, this message translates to:
+  /// **'Disalin'**
+  String get srcCopied;
+
+  /// No description provided for @srcNewKey.
+  ///
+  /// In ms, this message translates to:
+  /// **'Buat kunci baharu'**
+  String get srcNewKey;
+
+  /// No description provided for @srcNewKeyAsk.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kunci lama akan berhenti berfungsi serta-merta. Teruskan?'**
+  String get srcNewKeyAsk;
+
+  /// No description provided for @srcKeyRemade.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kunci baharu dibuat. Salin semula ke laptop atau kamera.'**
+  String get srcKeyRemade;
+
+  /// No description provided for @srcCameraMenuSays.
+  ///
+  /// In ms, this message translates to:
+  /// **'Menu kamera menyebut'**
+  String get srcCameraMenuSays;
+
+  /// No description provided for @srcPreferSrt.
+  ///
+  /// In ms, this message translates to:
+  /// **'Jika kedua-duanya ada, pilih SRT.'**
+  String get srcPreferSrt;
+
+  /// No description provided for @srcStepCopyIntoCamera.
+  ///
+  /// In ms, this message translates to:
+  /// **'Salin ke dalam menu kamera'**
+  String get srcStepCopyIntoCamera;
+
+  /// No description provided for @srcAddress.
+  ///
+  /// In ms, this message translates to:
+  /// **'Alamat'**
+  String get srcAddress;
+
+  /// No description provided for @srcStreamId.
+  ///
+  /// In ms, this message translates to:
+  /// **'ID strim'**
+  String get srcStreamId;
+
+  /// No description provided for @srcPassphrase.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kata laluan'**
+  String get srcPassphrase;
+
+  /// No description provided for @srcTestOk.
+  ///
+  /// In ms, this message translates to:
+  /// **'Berjaya. MAXCOM menerima gambar dari {name}.'**
+  String srcTestOk(String name);
+
+  /// No description provided for @srcHasPicture.
+  ///
+  /// In ms, this message translates to:
+  /// **'Ada gambar'**
+  String get srcHasPicture;
+
+  /// No description provided for @srcHasSound.
+  ///
+  /// In ms, this message translates to:
+  /// **'Ada bunyi'**
+  String get srcHasSound;
+
+  /// No description provided for @srcNoSound.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tiada bunyi'**
+  String get srcNoSound;
+
+  /// No description provided for @srcNoSoundNote.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tidak mengapa jika laptop tiada bunyi. Bunyi siaran dipilih sebelum siaran, contohnya Mikrofon MAXCOM.'**
+  String get srcNoSoundNote;
+
+  /// No description provided for @srcTestFailPush.
+  ///
+  /// In ms, this message translates to:
+  /// **'Gagal: belum ada gambar dari {name}'**
+  String srcTestFailPush(String name);
+
+  /// No description provided for @srcCheckLaptop.
+  ///
+  /// In ms, this message translates to:
+  /// **'Semak pada laptop:'**
+  String get srcCheckLaptop;
+
+  /// No description provided for @srcCheck1.
+  ///
+  /// In ms, this message translates to:
+  /// **'Aplikasi siaran sudah mula menghantar.'**
+  String get srcCheck1;
+
+  /// No description provided for @srcCheck2.
+  ///
+  /// In ms, this message translates to:
+  /// **'Alamat dan kunci disalin dengan tepat.'**
+  String get srcCheck2;
+
+  /// No description provided for @srcCheck3.
+  ///
+  /// In ms, this message translates to:
+  /// **'Laptop pada Wi-Fi surau yang sama.'**
+  String get srcCheck3;
+
+  /// No description provided for @srcShowAddressKey.
+  ///
+  /// In ms, this message translates to:
+  /// **'Lihat alamat dan kunci'**
+  String get srcShowAddressKey;
+
+  /// No description provided for @srcSaveFirstNote.
+  ///
+  /// In ms, this message translates to:
+  /// **'Sumber boleh disimpan dahulu dan diuji kemudian.'**
+  String get srcSaveFirstNote;
+
+  /// No description provided for @srcDelete.
+  ///
+  /// In ms, this message translates to:
+  /// **'Padam sumber ini'**
+  String get srcDelete;
+
+  /// No description provided for @srcInUse.
+  ///
+  /// In ms, this message translates to:
+  /// **'Sumber ini sedang digunakan dalam siaran. Hentikan siaran dahulu.'**
+  String get srcInUse;
+
+  /// No description provided for @srcWrongKey.
+  ///
+  /// In ms, this message translates to:
+  /// **'Ada percubaan menghantar dengan kunci yang salah.'**
+  String get srcWrongKey;
+
+  /// No description provided for @srcRtmpAfterLive.
+  ///
+  /// In ms, this message translates to:
+  /// **'Sumber laptop ini boleh menghantar selepas siaran tamat.'**
+  String get srcRtmpAfterLive;
+
+  /// No description provided for @srcRtmpPortBlocked.
+  ///
+  /// In ms, this message translates to:
+  /// **'Laptop belum dapat menyambung ke MAXCOM. Jalankan Semak MAXCOM pada komputer MAXCOM.'**
+  String get srcRtmpPortBlocked;
+
+  /// No description provided for @srcIdentityTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Nama, alamat dan kata laluan'**
+  String get srcIdentityTitle;
+
+  /// No description provided for @srcIdentitySrtTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Nama dan alamat'**
+  String get srcIdentitySrtTitle;
+
+  /// No description provided for @srcIdentityMore.
+  ///
+  /// In ms, this message translates to:
+  /// **'Juga protokol rangkaian'**
+  String get srcIdentityMore;
+
+  /// No description provided for @srcFirewallNote.
+  ///
+  /// In ms, this message translates to:
+  /// **'Jika laptop tidak dapat menyambung, jalankan Semak MAXCOM pada komputer MAXCOM.'**
+  String get srcFirewallNote;
+
+  /// No description provided for @srcSrtBad.
+  ///
+  /// In ms, this message translates to:
+  /// **'Alamat SRT tidak sah. Mulakan dengan srt://, guna alamat peribadi dan masukkan port, contohnya srt://10.168.1.60:9000.'**
+  String get srcSrtBad;
+
+  /// No description provided for @srcDeleteAskTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Padam sumber ini?'**
+  String get srcDeleteAskTitle;
+
+  /// No description provided for @srcDeleteAskBody.
+  ///
+  /// In ms, this message translates to:
+  /// **'{name} dipadam dari MAXCOM. Anda perlu menambahnya semula untuk menggunakannya.'**
+  String srcDeleteAskBody(String name);
+
+  /// No description provided for @srcSecretAgain.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kata laluan kamera perlu ditaip semula.'**
+  String get srcSecretAgain;
+
+  /// No description provided for @srcLoadFailed.
+  ///
+  /// In ms, this message translates to:
+  /// **'Senarai sumber tidak dapat dimuatkan.'**
+  String get srcLoadFailed;
+
+  /// No description provided for @srcViaCloudSent.
+  ///
+  /// In ms, this message translates to:
+  /// **'Perubahan dihantar. MAXCOM di surau akan menggunakannya pada semakan seterusnya.'**
+  String get srcViaCloudSent;
+
+  /// No description provided for @srcKeyOnlyAtSurau.
+  ///
+  /// In ms, this message translates to:
+  /// **'Alamat dan kunci hanya boleh dilihat apabila anda berada pada rangkaian surau.'**
+  String get srcKeyOnlyAtSurau;
+
+  /// No description provided for @srcSavedFirst.
+  ///
+  /// In ms, this message translates to:
+  /// **'Simpan sumber dahulu untuk mendapatkan alamat dan kunci.'**
+  String get srcSavedFirst;
+
+  /// No description provided for @picMain.
+  ///
+  /// In ms, this message translates to:
+  /// **'Gambar utama'**
+  String get picMain;
+
+  /// No description provided for @picPhone.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kamera telefon'**
+  String get picPhone;
+
+  /// No description provided for @picPhoneSub.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kamera belakang telefon ini'**
+  String get picPhoneSub;
+
+  /// No description provided for @picChoose.
+  ///
+  /// In ms, this message translates to:
+  /// **'Pilih'**
+  String get picChoose;
+
+  /// No description provided for @picReceived.
+  ///
+  /// In ms, this message translates to:
+  /// **'Diterima'**
+  String get picReceived;
+
+  /// No description provided for @picLost.
+  ///
+  /// In ms, this message translates to:
+  /// **'Terputus'**
+  String get picLost;
+
+  /// No description provided for @picChooseMainTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Pilih gambar utama'**
+  String get picChooseMainTitle;
+
+  /// No description provided for @picChooseMainBody.
+  ///
+  /// In ms, this message translates to:
+  /// **'TV dan YouTube bertukar bersama. Bunyi tidak berubah.'**
+  String get picChooseMainBody;
+
+  /// No description provided for @picChooseMainBodyTogether.
+  ///
+  /// In ms, this message translates to:
+  /// **'TV dan YouTube bertukar bersama.'**
+  String get picChooseMainBodyTogether;
+
+  /// No description provided for @picMainSoundNote.
+  ///
+  /// In ms, this message translates to:
+  /// **'Bunyi kamera juga akan bertukar kepada {name}.'**
+  String picMainSoundNote(String name);
+
+  /// No description provided for @picInUse.
+  ///
+  /// In ms, this message translates to:
+  /// **'Sedang digunakan'**
+  String get picInUse;
+
+  /// No description provided for @picChangeBtn.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tukar gambar'**
+  String get picChangeBtn;
+
+  /// No description provided for @picUnavailable.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tidak tersedia pada MAXCOM ini'**
+  String get picUnavailable;
+
+  /// No description provided for @picRefuseGone.
+  ///
+  /// In ms, this message translates to:
+  /// **'Sumber ini sudah tiada. Pilih sumber lain.'**
+  String get picRefuseGone;
+
+  /// No description provided for @picRefuseOff.
+  ///
+  /// In ms, this message translates to:
+  /// **'Sumber ini tidak ditawarkan lagi. Pilih sumber lain.'**
+  String get picRefuseOff;
+
+  /// No description provided for @picRefuseNotSet.
+  ///
+  /// In ms, this message translates to:
+  /// **'Sumber ini belum disediakan. Pilih sumber lain.'**
+  String get picRefuseNotSet;
+
+  /// No description provided for @picRefuseTestBusy.
+  ///
+  /// In ms, this message translates to:
+  /// **'Ujian sambungan kamera sedang berjalan. Cuba sebentar lagi.'**
+  String get picRefuseTestBusy;
+
+  /// No description provided for @picRefuseH265.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kamera ini menghantar H.265 dan MAXCOM tidak boleh menariknya. Tukar kamera kepada H.264.'**
+  String get picRefuseH265;
+
+  /// No description provided for @picRefuseNotPulled.
+  ///
+  /// In ms, this message translates to:
+  /// **'Gambar siaran ini tidak boleh ditukar semasa siaran berjalan.'**
+  String get picRefuseNotPulled;
+
+  /// No description provided for @picRefuseServerDown.
+  ///
+  /// In ms, this message translates to:
+  /// **'Pelayan siaran MAXCOM tidak berjalan. Cuba sebentar lagi.'**
+  String get picRefuseServerDown;
+
+  /// No description provided for @picRefuseFailed.
+  ///
+  /// In ms, this message translates to:
+  /// **'Gambar tidak dapat ditukar. Gambar lama diteruskan.'**
+  String get picRefuseFailed;
+
+  /// No description provided for @picRefuseAway.
+  ///
+  /// In ms, this message translates to:
+  /// **'MAXCOM tidak dapat dihubungi. Gambar lama diteruskan.'**
+  String get picRefuseAway;
+
+  /// No description provided for @picSmall.
+  ///
+  /// In ms, this message translates to:
+  /// **'Gambar kecil'**
+  String get picSmall;
+
+  /// No description provided for @picNone.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tiada'**
+  String get picNone;
+
+  /// No description provided for @picNoneSub.
+  ///
+  /// In ms, this message translates to:
+  /// **'Gambar utama sahaja'**
+  String get picNoneSub;
+
+  /// No description provided for @picAlreadyMain.
+  ///
+  /// In ms, this message translates to:
+  /// **'Sudah dipilih sebagai gambar utama'**
+  String get picAlreadyMain;
+
+  /// No description provided for @picCorner.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kedudukan gambar kecil'**
+  String get picCorner;
+
+  /// No description provided for @picCornerTl.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kiri atas'**
+  String get picCornerTl;
+
+  /// No description provided for @picCornerTr.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kanan atas'**
+  String get picCornerTr;
+
+  /// No description provided for @picCornerBl.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kiri bawah'**
+  String get picCornerBl;
+
+  /// No description provided for @picCornerBr.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kanan bawah'**
+  String get picCornerBr;
+
+  /// No description provided for @picSwap.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tukar tempat'**
+  String get picSwap;
+
+  /// No description provided for @picShowSmall.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tunjukkan gambar kecil'**
+  String get picShowSmall;
+
+  /// No description provided for @picHidden.
+  ///
+  /// In ms, this message translates to:
+  /// **'Disembunyikan'**
+  String get picHidden;
+
+  /// No description provided for @picSmallLostTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Gambar kecil terputus, siaran diteruskan'**
+  String get picSmallLostTitle;
+
+  /// No description provided for @picSmallLostBody.
+  ///
+  /// In ms, this message translates to:
+  /// **'TV dan YouTube memaparkan gambar utama sahaja. Bunyi tidak terjejas. {name} kembali sendiri apabila bersambung semula.'**
+  String picSmallLostBody(String name);
+
+  /// No description provided for @picInUseAsSmall.
+  ///
+  /// In ms, this message translates to:
+  /// **'Sedang digunakan sebagai gambar kecil'**
+  String get picInUseAsSmall;
+
+  /// No description provided for @picOneOnlyTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'MAXCOM ini memaparkan satu gambar sahaja'**
+  String get picOneOnlyTitle;
+
+  /// No description provided for @picOneOnlyBody.
+  ///
+  /// In ms, this message translates to:
+  /// **'MAXCOM utama surau ini ialah Box Android. Untuk slaid dan penceramah serentak, MAXCOM utama perlu komputer Windows yang sesuai.'**
+  String get picOneOnlyBody;
+
+  /// No description provided for @picOneOnlyBodyPc.
+  ///
+  /// In ms, this message translates to:
+  /// **'Komputer MAXCOM ini tidak dapat menggabungkan dua gambar.'**
+  String get picOneOnlyBodyPc;
+
+  /// No description provided for @picChooseSmallTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Pilih gambar kecil'**
+  String get picChooseSmallTitle;
+
+  /// No description provided for @picSmallAddWarning.
+  ///
+  /// In ms, this message translates to:
+  /// **'Gambar dan bunyi terhenti seketika apabila gambar kecil ditambah.'**
+  String get picSmallAddWarning;
+
+  /// No description provided for @liveMsgMore.
+  ///
+  /// In ms, this message translates to:
+  /// **'dan {n} lagi'**
+  String liveMsgMore(int n);
+
+  /// No description provided for @liveMsgAllTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Perlu perhatian'**
+  String get liveMsgAllTitle;
+
+  /// No description provided for @liveMsgGenericTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Ada perkara yang perlu diperhatikan'**
+  String get liveMsgGenericTitle;
+
+  /// No description provided for @liveMsgGenericBody.
+  ///
+  /// In ms, this message translates to:
+  /// **'MAXCOM masih menyiarkan. Buka Destinasi siaran untuk butirannya.'**
+  String get liveMsgGenericBody;
+
+  /// No description provided for @liveMsgPicLostTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Gambar terputus'**
+  String get liveMsgPicLostTitle;
+
+  /// No description provided for @liveMsgPicLostBody.
+  ///
+  /// In ms, this message translates to:
+  /// **'MAXCOM sedang menyambung semula. Siaran diteruskan dan gambar terakhir kekal dipaparkan.'**
+  String get liveMsgPicLostBody;
+
+  /// No description provided for @liveMsgPipTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Dua gambar dihentikan, siaran diteruskan'**
+  String get liveMsgPipTitle;
+
+  /// No description provided for @liveMsgPipBody.
+  ///
+  /// In ms, this message translates to:
+  /// **'MAXCOM tidak dapat menggabungkan dua gambar. TV dan YouTube memaparkan gambar utama sahaja.'**
+  String get liveMsgPipBody;
+
+  /// No description provided for @srcFindManual.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tidak jumpa kamera anda?'**
+  String get srcFindManual;
+
+  /// No description provided for @srcFindManualSub.
+  ///
+  /// In ms, this message translates to:
+  /// **'Pilih jenis sumber dan masukkan alamatnya sendiri.'**
+  String get srcFindManualSub;
+
+  /// No description provided for @srcLegacyUpdate.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kemas kini MAXCOM'**
+  String get srcLegacyUpdate;
+
+  /// No description provided for @srcLegacyOldBody.
+  ///
+  /// In ms, this message translates to:
+  /// **'MAXCOM ini belum boleh menyimpan beberapa sumber video. Kamera yang disimpan masih digunakan dalam siaran. Kemas kini MAXCOM untuk menambah atau menukar kamera.'**
+  String get srcLegacyOldBody;
+
+  /// No description provided for @srcLegacyCloudBody.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kamera ini ditukar apabila telefon berada pada Wi-Fi surau. Sambungan jauh hanya menunjukkannya.'**
+  String get srcLegacyCloudBody;
+
+  /// No description provided for @srcLegacyNone.
+  ///
+  /// In ms, this message translates to:
+  /// **'Belum ada kamera disimpan'**
+  String get srcLegacyNone;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

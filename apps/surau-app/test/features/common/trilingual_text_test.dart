@@ -85,9 +85,9 @@ void main() {
       ),
       GoldenSize.phone,
     );
-    expect(find.text('Menyambung ke kotak'), findsOneWidget);
-    expect(find.text('Connecting to the box'), findsOneWidget);
-    expect(find.text('جارٍ الاتصال بالصندوق'), findsOneWidget);
+    expect(find.text('Menyambung ke MAXCOM'), findsOneWidget);
+    expect(find.text('Connecting to MAXCOM'), findsOneWidget);
+    expect(find.text('جارٍ الاتصال بـ MAXCOM'), findsOneWidget);
   });
 
   test('the fixed texts carry no dash, arrow or approximation sign', () {

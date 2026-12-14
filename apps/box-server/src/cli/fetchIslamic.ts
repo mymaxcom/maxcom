@@ -2,12 +2,12 @@ import { createHash } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { AYAT_COUNTS, quranFilePath, saveQuran } from '../islamic/quranStore.ts';
+import { AYAT_COUNTS, QURAN_KEY, quranFilePath, saveQuran } from '../islamic/quranStore.ts';
 import { guardedFetch } from '../net/safeFetch.ts';
 import { fetchEveryAyahSurah, fetchQuranEnc } from '../islamic/fetch.ts';
 
 const USAGE =
-  'usage: node apps/box-server/src/cli/fetchIslamic.ts --data <dir> [--quran] [--audio <surah>[,<surah>...]] [--reciter Husary_64kbps] [--cache-max-mb 300]';
+  'usage: node apps/box-server/src/cli/fetchIslamic.ts --data <dir> [--quran] [--audio <surah>[,<surah>...]] [--reciter Husary_64kbps] [--cache-max-mb 300] [--pause-ms 200]';
 
 export async function runCli(
   argv: string[],
@@ -22,6 +22,7 @@ export async function runCli(
       audio: { type: 'string' },
       reciter: { type: 'string', default: 'Husary_64kbps' },
       'cache-max-mb': { type: 'string', default: '300' },
+      'pause-ms': { type: 'string', default: '200' },
     },
   });
   const surahs = (values.audio ?? '')
@@ -43,16 +44,21 @@ export async function runCli(
     out('--cache-max-mb must be a whole number from 50 to 2000');
     return 2;
   }
+  const pauseMs = Number(values['pause-ms']);
+  if (!Number.isInteger(pauseMs) || pauseMs < 0 || pauseMs > 10_000) {
+    out('--pause-ms must be a whole number from 0 to 10000');
+    return 2;
+  }
   const dataDir = resolve(values.data);
 
   if (values.quran) {
-    out('fetching QuranEnc malay_basumayyah (114 surahs)...');
+    out(`fetching QuranEnc ${QURAN_KEY}, the Arabic text and the English translation (114 surahs)...`);
     const quran = await fetchQuranEnc(fetchImpl, undefined, (done, total) => {
       if (done % 20 === 0 || done === total) out(`  surah ${done}/${total}`);
-    });
+    }, undefined, { pauseMs });
     const file = saveQuran(dataDir, quran);
     const sha = createHash('sha256').update(readFileSync(file)).digest('hex');
-    out(`wrote ${quranFilePath(dataDir)} (${statSync(file).size} bytes, version ${quran.version})`);
+    out(`wrote ${quranFilePath(dataDir)} (${statSync(file).size} bytes, version ${quran.version ?? 'unknown'})`);
     out(`sha256 ${sha}`);
   }
 

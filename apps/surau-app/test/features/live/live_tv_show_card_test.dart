@@ -17,8 +17,8 @@ TvShowTexts _texts() => TvShowTexts(
   switchLabel: (name) => 'Paparkan siaran langsung, $name',
 );
 
-List<TvShowRow> _rows({bool mainShow = true, bool otherShow = true, bool otherBusy = false, String? cpu = 'CPU 92% semasa siaran lepas'}) => [
-  TvShowRow(tvId: 'self', name: 'Kotak contoh A', kindLabel: 'PC mini Windows', server: true, show: mainShow, cpuLine: cpu),
+List<TvShowRow> _rows({bool mainShow = true, bool otherShow = true, bool otherBusy = false}) => [
+  TvShowRow(tvId: 'self', name: 'Kotak contoh A', kindLabel: 'PC mini Windows', server: true, show: mainShow),
   TvShowRow(tvId: 'dev-b', name: 'Kotak contoh B', kindLabel: 'Kotak TV Android', server: false, show: otherShow, busy: otherBusy),
 ];
 
@@ -46,7 +46,7 @@ void main() {
     expect(find.byKey(const ValueKey('live-tv-show-dev-b')), findsOneWidget);
     expect(find.byKey(const ValueKey('live-tv-show-server')), findsOneWidget);
     expect(find.text('Pelayan siaran'), findsOneWidget);
-    expect(find.text('CPU 92% semasa siaran lepas'), findsOneWidget);
+    expect(find.textContaining('CPU'), findsNothing);
     expect(tester.widget<Switch>(find.byKey(const ValueKey('live-tv-show-self'))).value, isTrue);
     // nothing is off: no off line, no all-off note
     expect(find.text('Paparan biasa semasa siaran'), findsNothing);
@@ -68,16 +68,15 @@ void main() {
     expect(find.text('Paparan biasa semasa siaran'), findsNWidgets(2));
   });
 
-  testWidgets('no CPU figure means no CPU line; a follower never gets the badge or the line', (tester) async {
-    await tester.pumpWidget(_app(LiveTvShowCard(rows: _rows(cpu: null), texts: _texts(), onChanged: (_, _) {})));
+  testWidgets('no CPU line anywhere; only the server row gets the badge', (tester) async {
+    await tester.pumpWidget(_app(LiveTvShowCard(rows: _rows(), texts: _texts(), onChanged: (_, _) {})));
     expect(find.textContaining('CPU'), findsNothing);
     expect(find.byKey(const ValueKey('live-tv-show-server')), findsOneWidget);
     const rows = [
-      TvShowRow(tvId: 'dev-b', name: 'Kotak contoh B', kindLabel: 'Kotak TV Android', server: false, show: true, cpuLine: 'CPU 10%'),
+      TvShowRow(tvId: 'dev-b', name: 'Kotak contoh B', kindLabel: 'Kotak TV Android', server: false, show: true),
     ];
     await tester.pumpWidget(_app(LiveTvShowCard(rows: rows, texts: _texts(), onChanged: (_, _) {})));
     expect(find.byKey(const ValueKey('live-tv-show-server')), findsNothing);
-    expect(find.text('CPU 10%'), findsNothing);
   });
 
   testWidgets('a tap on a switch reports the TV id and the new value', (tester) async {
@@ -88,6 +87,22 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('live-tv-show-dev-b')));
     await tester.pump();
     expect(calls, [('self', false), ('dev-b', false)]);
+  });
+
+  testWidgets('a tap on the name of a row toggles it like its switch', (tester) async {
+    final calls = <(String, bool)>[];
+    await tester.pumpWidget(_app(LiveTvShowCard(rows: _rows(), texts: _texts(), onChanged: (id, v) => calls.add((id, v)))));
+    await tester.tap(find.text('Kotak contoh B'));
+    await tester.pump();
+    expect(calls, [('dev-b', false)]);
+  });
+
+  testWidgets('a tap on the name of a disabled row does nothing', (tester) async {
+    final calls = <(String, bool)>[];
+    await tester.pumpWidget(_app(LiveTvShowCard(rows: _rows(otherBusy: true), texts: _texts(), onChanged: (id, v) => calls.add((id, v)))));
+    await tester.tap(find.text('Kotak contoh B'));
+    await tester.pump();
+    expect(calls, isEmpty);
   });
 
   testWidgets('a null onChanged disables every switch', (tester) async {

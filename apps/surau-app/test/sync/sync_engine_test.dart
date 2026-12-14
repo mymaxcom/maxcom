@@ -24,6 +24,7 @@ void main() {
   late int revoked;
   late int wakes;
   late int expired;
+  final List<String> expiredVia = [];
   var clock = DateTime.utc(2026, 11, 5, 10, 0, 0);
 
   Timer fakeTimer(Duration d, void Function() f) {
@@ -42,7 +43,10 @@ void main() {
     onChanged: () => changed++,
     onRevoked: () => revoked++,
     onWakeNeeded: () => wakes++,
-    onSessionExpired: () => expired++,
+    onSessionExpired: (link) {
+      expired++;
+      expiredVia.add(link.via);
+    },
   );
 
   setUp(() async {
@@ -53,6 +57,7 @@ void main() {
     key = FakeDeviceKey(present: true);
     delays = [];
     changed = revoked = wakes = expired = 0;
+    expiredVia.clear();
     engine = make();
   });
 
@@ -766,6 +771,7 @@ void main() {
       server.failStatus = 401;
       final v = await engine.sync();
       expect(expired, 1);
+      expect(expiredVia, ['box'], reason: 'M12: the callback learns which base refused');
       expect(v.lastError, 'session_expired');
       expect(await engine.outbox.count, 1);
     });

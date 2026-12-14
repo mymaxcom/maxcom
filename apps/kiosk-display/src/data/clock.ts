@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import { boxOffsetMs } from './boxTime.ts';
 import { isPreview } from './preview.ts';
 
 /** '?now=2026-11-03T15:52:00%2B08:00' -> that instant; anything invalid -> null. */
@@ -22,9 +23,12 @@ export function nowOverrideAllowed(
   return new URLSearchParams(search).get('proof') === '1' || isPreview(search);
 }
 
-/** Current time, ticking on each second boundary. With ?now= it starts there and advances in real time. */
+/**
+ * Current time, ticking on each second boundary: the TV's clock corrected by the box's time (boxTime.ts). With ?now= it
+ * starts there and advances in real time, uncorrected.
+ */
 export function useNow(): Date {
-  const [offset] = useState(() => {
+  const [fixed] = useState(() => {
     let o: Date | null = null;
     try {
       const search = window.location.search;
@@ -32,19 +36,20 @@ export function useNow(): Date {
     } catch {
       o = null;
     }
-    return o ? o.getTime() - Date.now() : 0;
+    return o ? o.getTime() - Date.now() : null;
   });
-  const [now, setNow] = useState(() => new Date(Date.now() + offset));
+  const [now, setNow] = useState(() => new Date(Date.now() + (fixed ?? boxOffsetMs())));
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
+    const wait = (): number => 1000 - ((Date.now() + (fixed === null ? boxOffsetMs() : 0)) % 1000);
     const tick = (): void => {
-      setNow(new Date(Date.now() + offset));
-      timer = setTimeout(tick, 1000 - (Date.now() % 1000));
+      setNow(new Date(Date.now() + (fixed ?? boxOffsetMs())));
+      timer = setTimeout(tick, wait());
     };
-    timer = setTimeout(tick, 1000 - (Date.now() % 1000));
+    timer = setTimeout(tick, wait());
     return () => clearTimeout(timer);
-  }, [offset]);
+  }, [fixed]);
 
   return now;
 }

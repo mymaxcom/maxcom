@@ -3,16 +3,17 @@
   MAXCOM: install the live video tools (MediaMTX and ffmpeg) for the box. Windows PowerShell 5.1.
 
 .DESCRIPTION
-  Downloads the MediaMTX Windows amd64 release (GitHub, MIT) and the gyan.dev ffmpeg release
-  essentials build (GPL build, run only as a separate process), checks each zip against the sha256
+  Downloads the MediaMTX Windows amd64 release (GitHub, MIT) and the pinned BtbN ffmpeg build of
+  release-pins.json (GPL build, run only as a separate process), checks each zip against the sha256
   that YOU pass on the command line, and unpacks them to:
     <Dest>\mediamtx\mediamtx.exe  (+ the shipped mediamtx.yml, used by the config key test)
     <Dest>\ffmpeg\ffmpeg.exe
-  Then writes <Dest>\VERSIONS.md (name, version, URL, sha256, licence, date) and opens two UDP ports
+  Then writes <Dest>\VERSIONS.md (name, version, URL, sha256, licence, date) and opens the live ports
   on the Windows Firewall (through scripts\ensure-live-firewall.ps1), every network profile but local subnet
-  only: 8189 (WebRTC) and 8890 (SRT). Nothing else is opened: every MediaMTX HTTP port binds loopback.
+  only: UDP 8189 (WebRTC), UDP 8890 (SRT), UDP 8000-8001 (camera RTP) and TCP 1935 (RTMP in, MAXCOM Live RTMP).
+  Nothing else is opened: every MediaMTX HTTP port binds loopback.
   It also registers the scheduled task "MAXCOM Live Firewall" (SYSTEM, at startup) that re-asserts those
-  two rules at every boot. The task runs an admin-only copy of ensure-live-firewall.ps1 in
+  rules at every boot. The task runs an admin-only copy of ensure-live-firewall.ps1 in
   %ProgramData%\MAXCOM (folder writable by Administrators and SYSTEM only, checked after it is set; if the
   check fails the task is not registered), never the script in the repo folder. A repeat run refreshes the copy.
 
@@ -29,12 +30,13 @@
   Adding firewall rules needs an administrator window, so on a real box run this script in an
   elevated PowerShell. Without one the script stops before downloading anything, unless
   -SkipFirewall is passed (development laptops): then it installs the tools and prints the two
-  firewall commands to run later.
+  firewall commands to run later, and says to run scripts\ensure-live-firewall.ps1 for the other rules.
 
 .PARAMETER Dest              Install folder (default: <repo>\tools\live).
 .PARAMETER MediamtxVersion   MediaMTX release tag, for example v1.21.3.
 .PARAMETER MediamtxSha256    sha256 of mediamtx_<version>_windows_amd64.zip (64 hex characters).
-.PARAMETER FfmpegUrl         ffmpeg release essentials zip (https only).
+.PARAMETER FfmpegUrl         ffmpeg zip (https only). Default: ffmpeg.url of release-pins.json beside this script,
+                             else the same pinned build written below.
 .PARAMETER FfmpegSha256      sha256 of that zip (64 hex characters).
 .PARAMETER SourceDir         Folder holding the two zips (the setup bundle); nothing is downloaded.
 .PARAMETER SkipFirewall      Do not add the firewall rules and do not require an administrator window (dev laptops).
@@ -46,7 +48,7 @@ param(
   [string]$MediamtxVersion = 'v1.21.3',
   [ValidatePattern('^[0-9a-fA-F]{64}$')]
   [Parameter(Mandatory = $true)] [string]$MediamtxSha256,
-  [string]$FfmpegUrl = 'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip',
+  [string]$FfmpegUrl = '',
   [ValidatePattern('^[0-9a-fA-F]{64}$')]
   [Parameter(Mandatory = $true)] [string]$FfmpegSha256,
   [string]$SourceDir = '',
@@ -58,6 +60,17 @@ $ErrorActionPreference = 'Stop'
 
 if ($Dest -eq '') { $Dest = Join-Path (Split-Path -Parent $PSScriptRoot) 'tools\live' }
 if ($MediamtxVersion -notmatch '^v\d+\.\d+\.\d+$') { throw 'MediamtxVersion must look like v1.21.3' }
+if ($FfmpegUrl -eq '') {
+  # The pinned build: from release-pins.json (beside this script in the repo and in an installed bin folder), else the
+  # copy below, for a box whose bin folder has no pins file. A test keeps the two the same.
+  try {
+    $pinned = [string](Get-Content -LiteralPath (Join-Path $PSScriptRoot 'release-pins.json') -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json).ffmpeg.url
+    if ($pinned -match '^https://') { $FfmpegUrl = $pinned }
+  } catch { }
+}
+if ($FfmpegUrl -eq '') {
+  $FfmpegUrl = 'https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-10-31-12-59/ffmpeg-n9.0.2-39-g7adfbe40dc-win64-gpl-9.0.zip'
+}
 if ($FfmpegUrl -notmatch '^https://') { throw 'FfmpegUrl must start with https://' }
 
 $mtxUrl = "https://github.com/bluenviron/mediamtx/releases/download/$MediamtxVersion/mediamtx_${MediamtxVersion}_windows_amd64.zip"
@@ -94,13 +107,13 @@ if ($DryRun) {
     Write-Host "  $mtxSource"
     Write-Host "  $ffSource"
   }
-  Write-Host 'Would open UDP 8189 (MAXCOM Live WebRTC) and UDP 8890 (MAXCOM Live SRT) on every network profile, local subnet only, and register the boot task MAXCOM Live Firewall.'
+  Write-Host 'Would open UDP 8189 (MAXCOM Live WebRTC), UDP 8890 (MAXCOM Live SRT), UDP 8000-8001 (MAXCOM Live RTP) and TCP 1935 (MAXCOM Live RTMP) on every network profile, local subnet only, and register the boot task MAXCOM Live Firewall.'
   exit 0
 }
 
 $admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 if (-not $admin -and -not $SkipFirewall) {
-  Write-Host 'This needs an elevated PowerShell (Run as administrator) to open the two firewall ports.'
+  Write-Host 'This needs an elevated PowerShell (Run as administrator) to open the firewall ports.'
   Write-Host 'Nothing was downloaded or changed. Re-run it as administrator, or add -SkipFirewall on a development laptop.'
   exit 1
 }
@@ -213,20 +226,21 @@ try {
   )
   Set-Content -Path (Join-Path $Dest 'VERSIONS.md') -Value $lines -Encoding Ascii
 
-  # Firewall: UDP only, every profile (Private or Public Wi-Fi) but only from the local subnet. ensure-live-firewall.ps1
-  # re-creates the two rules by name (a repeat run never duplicates) and the boot task re-asserts them at every start.
+  # Firewall: every profile (Private or Public Wi-Fi) but only from the local subnet. ensure-live-firewall.ps1
+  # re-creates the rules by name (a repeat run never duplicates) and the boot task re-asserts them at every start.
   if ($SkipFirewall) {
     Write-Host 'Firewall skipped (-SkipFirewall). Run these two commands in an administrator window to open the media ports:'
     Write-Host '  netsh advfirewall firewall add rule name="MAXCOM Live WebRTC" dir=in action=allow protocol=udp localport=8189 profile=any remoteip=localsubnet'
     Write-Host '  netsh advfirewall firewall add rule name="MAXCOM Live SRT" dir=in action=allow protocol=udp localport=8890 profile=any remoteip=localsubnet'
+    Write-Host 'The camera RTP rule (UDP 8000-8001) and the RTMP rule (TCP 1935, MAXCOM Live RTMP) are made by scripts\ensure-live-firewall.ps1: run it in the same window.'
   } elseif ($admin) {
     $ensureScript = Join-Path $PSScriptRoot 'ensure-live-firewall.ps1'
     if (-not (Test-Path $ensureScript)) { throw "ensure-live-firewall.ps1 not found next to this script ($ensureScript)" }
     & $ensureScript
     if ($LASTEXITCODE -ne 0) { throw 'ensure-live-firewall.ps1 failed; the media firewall rules are not set.' }
-    Write-Host 'Firewall rules set: UDP 8189 (MAXCOM Live WebRTC) and UDP 8890 (MAXCOM Live SRT), every network profile, local subnet only.'
+    Write-Host 'Firewall rules set: UDP 8189 (MAXCOM Live WebRTC), UDP 8890 (MAXCOM Live SRT), UDP 8000-8001 (MAXCOM Live RTP) and TCP 1935 (MAXCOM Live RTMP), every network profile, local subnet only.'
 
-    # Boot task: SYSTEM re-asserts the two rules at every start, so a reset or a changed network profile never leaves them wrong.
+    # Boot task: SYSTEM re-asserts the rules at every start, so a reset or a changed network profile never leaves them wrong.
     # SYSTEM must never run a file that a normal user can write (that would be a way to become SYSTEM at the next boot).
     # So the task runs an admin-only COPY in %ProgramData%\MAXCOM, not the script in this repo folder. A repeat run refreshes the copy.
     $taskName = 'MAXCOM Live Firewall'
@@ -278,7 +292,7 @@ try {
       $taskTrigger = New-ScheduledTaskTrigger -AtStartup
       $taskPrincipal = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
       $taskSettings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 5)
-      $task = New-ScheduledTask -Action $taskAction -Trigger $taskTrigger -Principal $taskPrincipal -Settings $taskSettings -Description 'Re-asserts the MAXCOM live media firewall rules (UDP, local subnet) at every start (admin-only copy of scripts\ensure-live-firewall.ps1).'
+      $task = New-ScheduledTask -Action $taskAction -Trigger $taskTrigger -Principal $taskPrincipal -Settings $taskSettings -Description 'Re-asserts the MAXCOM live firewall rules (UDP media and TCP 1935 RTMP, local subnet) at every start (admin-only copy of scripts\ensure-live-firewall.ps1).'
       Register-ScheduledTask -TaskName $taskName -InputObject $task -Force | Out-Null
       Write-Host "Registered task '$taskName': runs $secureScript as SYSTEM at every start (admin-only folder)."
     }

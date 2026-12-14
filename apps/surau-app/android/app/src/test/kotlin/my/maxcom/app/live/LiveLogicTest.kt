@@ -158,7 +158,7 @@ class LiveLogicTest {
 
     // ---- K2: the engine's source wiring must never leak the camera address ----
 
-    private val engineFiles = listOf("LiveEngine.kt", "LiveChannel.kt", "LiveService.kt", "ClapTest.kt", "LiveSourceLogic.kt")
+    private val engineFiles = listOf("LiveEngine.kt", "LiveChannel.kt", "LiveService.kt", "LiveSourceLogic.kt")
         .map { java.io.File("src/main/kotlin/my/maxcom/app/live/$it") }
 
     @Test
@@ -175,7 +175,7 @@ class LiveLogicTest {
     @Test
     fun theChannelAnswersEveryNewCallWithReasonCodesOnly() {
         val src = java.io.File("src/main/kotlin/my/maxcom/app/live/LiveChannel.kt").readText()
-        for (m in listOf("setSource", "setMix", "setAvOffset", "clapCapture", "clapReplay", "clapOffset", "clapStop")) {
+        for (m in listOf("setSource", "setMix", "setAvOffset")) {
             assertTrue("channel handles $m", src.contains("\"$m\""))
         }
         // the address is read in one place and handed on; it is never put into a reply

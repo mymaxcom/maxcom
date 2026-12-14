@@ -9,7 +9,7 @@ import '../l10n/generated/s.dart';
 /// The wording shown when a live-only operation has no connection. Equals
 /// `liveOnlyNeedsConnection` in app_ms.arb (a test checks). The operator's
 /// rule keeps the word "kotak" out of user text: the box is MAXCOM.
-const String liveOnlyMessage = 'Perlukan sambungan ke MAXCOM atau awan';
+const String liveOnlyMessage = 'Perlu sambungan ke MAXCOM atau awan';
 
 /// A live-only operation was attempted with neither the box nor the cloud
 /// reachable. Nothing was sent.
@@ -47,6 +47,8 @@ const List<(String, String)> boxLocalOnly = [
 /// megabytes and the cloud has no such route, so they must never travel there (2026.11.14).
 const List<String> boxLocalOnlyPrefixes = [
   '/api/live/recordings',
+  // The Box's own capability limit and measurement (2026.12.1): the cloud has no such route and only reports the level.
+  '/api/box/capability',
 ];
 
 /// Whether `METHOD path` may only be sent to the surau's own box.

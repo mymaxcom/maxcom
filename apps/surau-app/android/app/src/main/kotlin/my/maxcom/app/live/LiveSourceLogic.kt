@@ -87,7 +87,7 @@ object SourceLogic {
         } else {
             null
         }
-        return SourceSpec(kind, cam, AudioMixCfg.fromMap(mix, kind), ClapPlan.clampOffset(avOffsetMs?.toInt() ?: 0))
+        return SourceSpec(kind, cam, AudioMixCfg.fromMap(mix, kind), AvOffset.clamp(avOffsetMs?.toInt() ?: 0))
     }
 
     /** A lost camera stops the live after this long (4.5 item 6). */
@@ -465,20 +465,11 @@ object SpsSize {
     private val HIGH_PROFILES = setOf(100, 110, 122, 244, 44, 83, 86, 118, 128, 138, 139, 134, 135)
 }
 
-/** The fallback "Imbangan masa audio" and its clap test: pure parts. */
-object ClapPlan {
-    /** The captured clip is about this long (4.3a). */
-    const val CAPTURE_MS = 5000L
-
+/** The fallback "Imbangan masa audio": pure parts. */
+object AvOffset {
     /** Same range as core `AV_OFFSET_MAX_MS` and its steps of 50. */
     const val OFFSET_MAX_MS = 2000
     const val OFFSET_STEP_MS = 50
 
-    fun clampOffset(ms: Int): Int = (min(OFFSET_MAX_MS, max(0, ms)) + OFFSET_STEP_MS / 2) / OFFSET_STEP_MS * OFFSET_STEP_MS
-
-    /**
-     * The clip is captured with the microphone at offset 0 (picture late, sound early). Replaying it with the sound
-     * started [offsetMs] after the picture shows what the live will look like with that offset.
-     */
-    fun soundStartDelayMs(offsetMs: Int): Long = clampOffset(offsetMs).toLong()
+    fun clamp(ms: Int): Int = (min(OFFSET_MAX_MS, max(0, ms)) + OFFSET_STEP_MS / 2) / OFFSET_STEP_MS * OFFSET_STEP_MS
 }

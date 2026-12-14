@@ -130,7 +130,7 @@ void main() {
     await tester.tap(find.byKey(const Key('finr-download')));
     await settle(tester);
     expect(find.byKey(const Key('finr-live-only')), findsOneWidget);
-    expect(find.text('Perlukan sambungan'), findsOneWidget);
+    expect(find.text('Perlu sambungan'), findsOneWidget);
     expect(h.ops.savedNames, isEmpty);
     expect(h.box.pdfRequests, [_oct]);
   });

@@ -88,12 +88,17 @@ const MEDIA_PATH = /^\\/assets\\/[0-9a-f]{64}$/;
 const MEDIA_MAX = 300;
 const MEDIA_ID = /^\\/assets\\/([0-9a-f]{64})$/;
 
-// Keeps only the pictures the latest content uses (keepIds), then at most MEDIA_MAX, oldest first out.
+// The surau logo (/surau-logo?v=<version>) is kept here too: one file, replaced when a new version is fetched.
+const LOGO_PATH = '/surau-logo';
+const isLogo = (url) => new URL(url).pathname === LOGO_PATH;
+
+// Keeps only the files the latest content and settings use (keepIds) and the logo, then at most MEDIA_MAX, oldest first out.
 async function pruneMedia(keepIds) {
   const cache = await caches.open(MEDIA);
   const keep = keepIds ? new Set(keepIds) : null;
   const live = [];
   for (const req of await cache.keys()) {
+    if (isLogo(req.url)) continue;
     const m = MEDIA_ID.exec(new URL(req.url).pathname);
     if (keep && (!m || !keep.has(m[1]))) await cache.delete(req);
     else live.push(req);
@@ -119,6 +124,9 @@ async function mediaFirst(request) {
   if (response.ok) {
     try {
       await cache.put(request.url, response.clone());
+      if (isLogo(request.url)) {
+        for (const req of await cache.keys()) if (isLogo(req.url) && req.url !== request.url) await cache.delete(req);
+      }
       await pruneMedia(null);
     } catch {
       /* storage full or a partial response: serve it without keeping it */
@@ -173,9 +181,10 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(cacheFirst(request, url.pathname));
     return;
   }
-  // A video is read in byte ranges (206): never answered from, or kept in, the picture cache.
-  if (request.headers.has('range')) return;
-  if (MEDIA_PATH.test(url.pathname)) {
+  // A video is read in byte ranges (206): never answered from, or kept in, the picture cache. The first Subuh azan is
+  // asked for from byte 0 to the end, so the whole kept file (200) answers it.
+  if (request.headers.has('range') && !(request.destination === 'audio' && request.headers.get('range') === 'bytes=0-')) return;
+  if (MEDIA_PATH.test(url.pathname) || (url.pathname === LOGO_PATH && url.searchParams.has('v'))) {
     event.respondWith(mediaFirst(request));
     return;
   }

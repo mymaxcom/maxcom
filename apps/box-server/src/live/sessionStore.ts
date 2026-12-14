@@ -24,6 +24,8 @@ export interface LiveSessionStore {
   markYoutube(sessionId: string, channelId: string | null): void;
   /** A destination was switched during the live: the row carries the outputs as they stand now. Unknown session: a no-op. */
   setOutputs(sessionId: string, outputs: LiveSessionRecord['outputs']): void;
+  /** The small picture of a live (2026.12.1); null when it was taken away. Optional so older stand-ins still fit. */
+  setSmallSource?(sessionId: string, sourceId: string | null): void;
   /** Closes the row: when it stopped (ISO time) and why. A row already closed keeps its first stop. */
   end(sessionId: string, stoppedAt: string, reason: string): void;
   /** One row, or null. */
@@ -57,6 +59,8 @@ interface Row {
   gaps_json: string;
   gap_seconds: number | bigint;
   outputs_json: string | null;
+  source_id: string | null;
+  small_source_id: string | null;
 }
 
 /** A JSON array from a column, or an empty one when the text is not an array (a damaged row never breaks a read). */
@@ -95,6 +99,9 @@ function recordOf(r: Row): LiveSessionRecord {
     source: r.source === 'web' ? 'web' : 'android',
     video: r.video === 'external' ? 'external' : 'phone',
     videoPath: r.video_path === 'box' ? 'box' : 'device',
+    // a row from before 2026.12.1 has no source id: it reads as the old single camera (`external`)
+    ...(typeof r.source_id === 'string' && r.source_id !== '' ? { sourceId: r.source_id } : r.video === 'external' ? { sourceId: 'external' } : {}),
+    ...(typeof r.small_source_id === 'string' && r.small_source_id !== '' ? { smallSourceId: r.small_source_id } : {}),
     outputs: outputsOf(r),
     youtubeVia: r.youtube_via === 'box' ? 'box' : 'device',
     youtubeChannelId: r.youtube_channel_id,
@@ -165,9 +172,9 @@ export function createLiveSessionStore(db: DatabaseSync): LiveSessionStore {
       if (get(row.id) === null) {
         try {
           db.prepare(
-            `INSERT INTO live_sessions (id, surau_id, box_id, owner_device_id, started_by, kuliah_id, source, video, video_path, youtube, youtube_via, youtube_channel_id, started_at, outputs_json)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          ).run(row.id, row.surauId, row.boxId, row.ownerDeviceId, row.startedBy, row.kuliahId, row.source, row.video, row.videoPath, row.outputs.youtube ? 1 : 0, row.youtubeVia, row.youtubeChannelId, row.startedAt, JSON.stringify(row.outputs));
+            `INSERT INTO live_sessions (id, surau_id, box_id, owner_device_id, started_by, kuliah_id, source, video, video_path, youtube, youtube_via, youtube_channel_id, started_at, outputs_json, source_id, small_source_id)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          ).run(row.id, row.surauId, row.boxId, row.ownerDeviceId, row.startedBy, row.kuliahId, row.source, row.video, row.videoPath, row.outputs.youtube ? 1 : 0, row.youtubeVia, row.youtubeChannelId, row.startedAt, JSON.stringify(row.outputs), row.sourceId ?? null, row.smallSourceId ?? null);
         } catch (error) {
           const errcode = (error as { errcode?: unknown } | null)?.errcode;
           console.warn(`live: the record of this live was refused by the table (code: ${typeof errcode === 'number' ? `sqlite_${errcode}` : 'store_error'})`);
@@ -195,6 +202,9 @@ export function createLiveSessionStore(db: DatabaseSync): LiveSessionStore {
     },
     setOutputs(sessionId, outputs): void {
       db.prepare('UPDATE live_sessions SET outputs_json = ?, youtube = ? WHERE id = ?').run(JSON.stringify(outputs), outputs.youtube ? 1 : 0, sessionId);
+    },
+    setSmallSource(sessionId, sourceId): void {
+      db.prepare('UPDATE live_sessions SET small_source_id = ? WHERE id = ?').run(sourceId, sessionId);
     },
     markYoutube(sessionId, channelId): void {
       db.prepare(

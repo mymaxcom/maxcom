@@ -51,7 +51,7 @@ function followStub(rec: FollowRecord | null) {
 
 function mirrorStub(state: Partial<MirrorState> = {}): Mirror {
   const s: MirrorState = { connected: true, lastOkAt: null, masterVersion: null, needsUpdate: false, removed: false, ...state };
-  return { start: vi.fn(), stop: async () => undefined, state: () => s, origin: () => A1 };
+  return { start: vi.fn(), stop: async () => undefined, resume: vi.fn(), state: () => s, origin: () => A1 };
 }
 
 interface Call {

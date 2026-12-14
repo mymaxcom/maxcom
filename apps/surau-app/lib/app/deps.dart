@@ -194,6 +194,7 @@ LivePublisher publisherFor(
   Future<String?> Function()? tokenProvider,
   int segmentMinutes = 15,
   int maxBitrateKbps = 3500,
+  Map<String, String> Function()? notificationTexts,
 }) {
   if (kIsWeb || platform == 'web' || platform == 'ios-web') {
     return WebPublisher(
@@ -207,6 +208,7 @@ LivePublisher publisherFor(
     return AndroidPublisher(
       segmentMinutes: segmentMinutes,
       videoBitrateKbps: maxBitrateKbps,
+      notificationTexts: notificationTexts,
     );
   }
   return FakePublisher();

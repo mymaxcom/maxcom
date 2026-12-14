@@ -114,10 +114,12 @@ export interface HadisSettings extends FeatureSettings {
 export interface LiveOnKioskSettings extends FeatureSettings { audio: boolean; volume: number; showStrip: boolean; fit: 'cover' | 'contain' }
 export interface LiveYoutubeSettings extends FeatureSettings {
   privacy: 'public' | 'unlisted' | 'private';
+  /** Ignored since 2026.12.1 (the Box always relays; hidden). Kept so the stored value and the app's registry still read it. */
   relayFrom: 'box' | 'phone';
   relayVideo: 'copy' | 'reencode';
   titleTemplate: string;
   descriptionTemplate: string;
+  /** Ignored since 2026.12.1 (the cap is fixed at 3500 and no longer read; hidden). Kept for the same reason. */
   maxBitrateKbps: number;
   /**
    * The surau's choice for the NEXT live: broadcast to YouTube or not. One setting for the whole surau (every admin with
@@ -217,7 +219,7 @@ export const FEATURES: readonly FeatureDef[] = [
   def('zone', 'solat', true, true, { zone: 'SGR01', autoFetch: true }, 'Zon waktu solat', 'Prayer time zone', 'منطقة مواقيت الصلاة'),
   def('location', 'solat', true, true,
     { country: 'MY', timezone: 'Asia/Kuala_Lumpur', latitude: null, longitude: null, city: '' },
-    'Lokasi surau', 'Surau location', 'موقع المصلى'),
+    'Lokasi surau', 'Musalla location', 'موقع المصلى'),
   def('prayerCalc', 'solat', true, true,
     {
       method: 'auto',
@@ -233,7 +235,7 @@ export const FEATURES: readonly FeatureDef[] = [
   def('azanCountdown', 'solat', false, true,
     { minutesBefore: { subuh: 10, zohor: 10, asar: 10, maghrib: 10, isyak: 10 }, fullScreen: true, beep: true },
     'Kiraan detik azan', 'Azan countdown', 'العد التنازلي للأذان'),
-  def('masukWaktu', 'solat', false, true, { screenSeconds: 60, beep: true }, 'Skrin masuk waktu', 'Prayer time entered screen', 'شاشة دخول الوقت'),
+  def('masukWaktu', 'solat', false, true, { screenSeconds: 60, beep: true }, 'Skrin masuk waktu', 'Prayer time start screen', 'شاشة دخول الوقت'),
   def('iqamahCountdown', 'solat', false, true,
     { minutes: week({ subuh: 12, zohor: 10, asar: 10, maghrib: 10, isyak: 10 }), endWarningSeconds: 30, beep: true },
     'Kiraan detik iqamah', 'Iqamah countdown', 'العد التنازلي للإقامة'),
@@ -262,10 +264,10 @@ export const FEATURES: readonly FeatureDef[] = [
   def('language', 'skrin', true, true, { lang: 'auto' }, 'Bahasa skrin TV', 'TV screen language', 'لغة شاشة التلفاز'),
   def('surauInfo', 'skrin', true, true,
     { name: 'Surau', shortName: '', kind: 'surau', shortAddress: '', helpName: '', helpPhone: '', helpEmail: '', logo: '', showName: true },
-    'Maklumat surau', 'Surau details', 'بيانات المصلى'),
+    'Maklumat surau', 'Musalla details', 'بيانات المصلى'),
   def('hijriDate', 'skrin', false, true, { adjustDays: 0, switchAt: 'maghrib' }, 'Tarikh Hijrah', 'Hijri date', 'التاريخ الهجري'),
   def('backgrounds', 'skrin', false, true, { images: ['default-1', 'default-2'], rotate: 'daily' }, 'Latar belakang', 'Backgrounds', 'الخلفيات'),
-  def('autoTone', 'skrin', false, true, { override: null }, 'Warna teks automatik', 'Automatic text tone', 'لون النص التلقائي'),
+  def('autoTone', 'skrin', false, true, { override: null }, 'Warna teks automatik', 'Automatic text colour', 'لون النص التلقائي'),
   def('orientation', 'skrin', false, true, { mode: 'landscape' }, 'Orientasi skrin', 'Screen orientation', 'اتجاه الشاشة'),
   def('kioskTemplate', 'skrin', false, true, { templateId: 'default' }, 'Templat paparan', 'Display template', 'قالب العرض'),
   def('themeStyle', 'skrin', false, true, { styles: {}, packs: {} }, 'Gaya tema', 'Theme style', 'نمط القالب'),
@@ -275,7 +277,7 @@ export const FEATURES: readonly FeatureDef[] = [
   def('penceramahPhoto', 'kandungan', false, true, { shape: 'round' }, 'Gambar penceramah', 'Speaker photo', 'صورة المحاضر'),
   def('kitabCover', 'kandungan', false, true, {}, 'Kulit kitab', 'Book cover', 'غلاف الكتاب'),
   def('pengumuman', 'kandungan', false, true, { durationSeconds: 15, order: 2, daysAhead: 7, maxItems: 5 }, 'Pengumuman', 'Announcements', 'الإعلانات'),
-  def('ticker', 'kandungan', false, true, { speed: 'normal' }, 'Teks bergerak', 'Ticker', 'النص المتحرك'),
+  def('ticker', 'kandungan', false, true, { speed: 'normal' }, 'Teks bergerak', 'Scrolling text', 'النص المتحرك'),
   def('posters', 'kandungan', false, true, { durationSeconds: 15, order: 3 }, 'Poster', 'Posters', 'الملصقات'),
   // Video: each video plays to its own end (slot = video length, at most 10 min); `durationSeconds` is not used.
   // `volume` (0..100) is the sound level of a video whose own sound switch is on.
@@ -313,7 +315,7 @@ export const FEATURES: readonly FeatureDef[] = [
 
   def('liveOnKiosk', 'live', false, true,
     { audio: false, volume: 50, showStrip: true, fit: 'cover' },
-    'Siaran langsung di skrin', 'Live on kiosk', 'البث المباشر على الشاشة'),
+    'Siaran langsung di skrin', 'Live on the screen', 'البث المباشر على الشاشة'),
   def('liveYoutube', 'live', false, true,
     {
       privacy: 'unlisted',

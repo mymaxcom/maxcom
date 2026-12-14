@@ -1,10 +1,12 @@
 import { dateOf } from '@surau/core';
-import { daysBetween, fmtDateLong, t } from '../../i18n.ts';
+import { daysBetween, daysLeftLabel, fmtDateLong, t } from '../../i18n.ts';
 import { num } from '../assets.ts';
 import type { CardProps } from '../ContentLayer.tsx';
 
 /** Rows readable from 10 m: the card holds at most this many whatever `takwim.count` says. */
 const MAX_ROWS = 3;
+/** A title longer than this does not fit one line at the list's size: it takes two, a step smaller. */
+const LONG_TITLE = 32;
 
 export function TakwimCard({ view, lang, content }: CardProps) {
   const today = dateOf(view.now, view.tz);
@@ -29,12 +31,12 @@ export function TakwimCard({ view, lang, content }: CardProps) {
                 ) : (
                   <>
                     <b class="takwim__n num">{n}</b>
-                    <small>{t('daysLeftWord', lang)}</small>
+                    <small>{daysLeftLabel(n, lang)}</small>
                   </>
                 )}
               </span>
               <span class="takwim__text">
-                <span class="takwim__title">{r.title}</span>
+                <span class={`takwim__title${Array.from(r.title).length > LONG_TITLE ? ' is-long' : ''}`}>{r.title}</span>
                 <span class="takwim__date">
                   <span>{fmtDateLong(r.date, lang)}</span>
                   {r.hijriLabel ? (

@@ -66,20 +66,14 @@
 .stage[data-template='minimal'] .ident__name {
   margin: 0;
   min-width: 0;
-  font-size: 2.6rem;
+  font-size: max(0.9375rem, calc(2.6rem * var(--bn-fk, 1)));
   font-weight: 700;
   line-height: 1.2;
   letter-spacing: -0.005em;
   text-transform: none;
   color: var(--text);
 }
-.stage[data-template='minimal'] .screen--main .ident__name {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-}
-.stage[data-template='minimal'] .phase__head .ident__name { font-size: 1.9rem; }
+.stage[data-template='minimal'] .phase__head .ident__name { font-size: max(0.9375rem, calc(1.9rem * var(--bn-fk, 1))); }
 /* The thin wall clock. */
 .stage[data-template='minimal'] .screen--main .clock { grid-area: clock; justify-self: center; line-height: 0.86; }
 .stage[data-template='minimal'] .clock__hm { font-weight: 300; letter-spacing: -0.045em; color: var(--text); }
@@ -231,7 +225,7 @@
 /* Hadis: the Arabic and the Malay keep their clamp height, so a text taller than the narrower card overflows
    the body and the card's own fit (useFit) shrinks it, instead of a squeezed clamp box cutting a line in half. */
 .stage[data-template='minimal'] .hadis__body > * { flex-shrink: 0; }
-/* Minimalis: a white page; the picture is a clean panel with a hairline, the clock stays thin. */
+/* (for the packs made on it) Minimalis: a white page; the picture is a clean panel with a hairline, the clock stays thin. */
 .stage[data-template='minimal'] {
   --live-pad-top: 2rem;
   --live-pad-bottom: 1.6rem;
@@ -253,6 +247,18 @@
 .stage[data-template='minimal'] .live-strip__tag { background: var(--accent); color: #ffffff; border-inline-end: 0; }
 .stage[data-template='minimal'] .live-strip__tag .live-strip__dot { box-shadow: 0 0 0 0.22rem rgb(255 255 255 / 0.9); }
 .stage[data-template='minimal'] .live-screen__waiting { color: var(--accent); }
+/* Minimalis itself, the video on the whole stage: plain white labels with a thin teal line, which keeps them apart from a
+   white slide. */
+.stage[data-template='minimal'][data-live-layout='full'] { --live-plate: #ffffff; --live-name-fs: 1.7rem; --live-name-ls: 0em; }
+.stage[data-template='minimal'][data-kind='live'][data-live-layout='full'] :is(.live-screen__ident, .live-screen__time, .next--chip, .live-strip, .live-notice) { border: 0; border-radius: 1rem; box-shadow: 0 0 0 0.13rem var(--accent); }
+.stage[data-template='minimal'][data-kind='live'][data-live-layout='full'] .screen--live .live-screen__ident .brand-name { font-weight: 700; text-transform: none; color: var(--text); }
+.stage[data-template='minimal'][data-kind='live'][data-live-layout='full'] .screen--live .live-screen__time .clock--compact .hm { font-weight: 500; }
+.stage[data-template='minimal'][data-kind='live'][data-live-layout='full'] .screen--live .live-screen__time small { color: var(--accent); opacity: 1; }
+.stage[data-template='minimal'][data-kind='live'][data-live-layout='full'] .screen--live .next--chip { --chip-cd-bg: var(--accent); --chip-cd-ink: #ffffff; }
+.stage[data-template='minimal'][data-kind='live'][data-live-layout='full'] .screen--live .next--chip .chip-k { font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--muted); }
+.stage[data-template='minimal'][data-kind='live'][data-live-layout='full'] .screen--live .next--chip .chip-t { font-weight: 700; color: var(--text); }
+.stage[data-template='minimal'][data-kind='live'][data-live-layout='full'] .screen--live .next--chip .chip-cd { border-radius: 0.7rem; }
+.stage[data-template='minimal'][data-live-layout='full'] :is(.live-strip, .live-notice) { background: #ffffff; }
 /* ======================================================================================================
    Every layout template: the identity block is `display: contents` on the main screen, so its own fade (the
    poster takeover, the idle <-> card settle in styles.css) is carried by its three children instead.
@@ -342,6 +348,7 @@
 /* Theme round 2, rule 14: sentence case (no tracked capitals), hairlines instead of boxes, a bold clock. */
 .stage[data-template='minimal'][data-kind='content'] .region-clock .hm { font-weight: 700; letter-spacing: -0.02em; }
 .stage[data-template='minimal'][data-kind='content'] .brand-name { font-weight: 700; --bn-ls: 0em; text-transform: none; color: var(--text); }
+.stage[data-template='minimal'][data-kind='content'] .region-brand:is(.name-t2, .name-t3, .name-t4):not(.name-ar) .brand-name { --bn-fk: 0.96; }
 .stage[data-template='minimal'][data-kind='content'] .next--chip { --chip-cd-bg: var(--accent); --chip-cd-ink: #ffffff; background: #ffffff; color: var(--text); border: 1px solid var(--hair); }
 .stage[data-template='minimal'][data-kind='content'] .chip-k { font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--muted); }
 .stage[data-template='minimal'][data-kind='content'] .strip { background: transparent; border: 0; border-top: 1px solid var(--hair); border-radius: 0; box-shadow: none; }

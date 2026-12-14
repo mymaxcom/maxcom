@@ -295,7 +295,7 @@ void main() {
     await settle(tester);
     await openSheet(tester, 'minimal');
     expect(k('theme-delete'), findsNothing);
-    expect(find.text('Tema bawaan MAXCOM tidak boleh dipadam.'), findsOneWidget);
+    expect(find.text('Tema terbina dalam MAXCOM tidak boleh dipadam.'), findsOneWidget);
   });
 
   testWidgets('a role without settings:write sees no download, delete or upload', (tester) async {

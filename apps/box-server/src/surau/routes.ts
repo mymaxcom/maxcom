@@ -49,7 +49,7 @@ const FLEET_PATHS: readonly (readonly ['GET' | 'POST' | 'PUT' | 'DELETE', string
 const BOX_ID_RE = /^[0-9a-f]{16}$/;
 const REASON_MAX = 200;
 const SMALL_BODY = { bodyLimit: 8 * 1024 } as const;
-const MSG_WORKER = 'MAXCOM tidak dapat menyemak pendaftaran kotak sekarang; cuba lagi';
+const MSG_WORKER = 'MAXCOM tidak dapat menyemak pendaftaran Box sekarang; cuba lagi';
 
 const isPlain = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
@@ -76,7 +76,7 @@ function caller(request: FastifyRequest): AuthContext {
 const workerDown = (): AuthError => new AuthError(502, 'worker_unreachable', MSG_WORKER);
 const noWorker = (): AuthError => new AuthError(400, 'no_worker', 'Worker MAXCOM tidak ditetapkan pada awan ini');
 const surauNotFound = (): AuthError => new AuthError(404, 'surau_not_found', 'Surau tidak dijumpai');
-const boxNotFound = (): AuthError => new AuthError(404, 'not_found', 'Kotak tidak dijumpai');
+const boxNotFound = (): AuthError => new AuthError(404, 'not_found', 'Box tidak dijumpai');
 const badArgs = (message: string): AuthError => new AuthError(400, 'bad_args', message);
 
 function fromApproval(e: ApprovalError): AuthError {
@@ -199,7 +199,7 @@ export function registerFleetRoutes(app: FastifyInstance, deps: FleetRouteDeps):
     noStore(reply);
     const a = caller(request);
     const boxId = boxParam(request);
-    if (boxId === '') throw badArgs('ID kotak tidak sah');
+    if (boxId === '') throw badArgs('ID Box tidak sah');
     const target = targetOf(bodyOf(request));
     // an unknown target is refused before the Worker is asked (approveSite checks it again in its transaction)
     if ('surauId' in target && getSurau(db, target.surauId) === null) throw surauNotFound();
@@ -210,7 +210,7 @@ export function registerFleetRoutes(app: FastifyInstance, deps: FleetRouteDeps):
     } catch {
       throw workerDown();
     }
-    if (reg === null) throw new AuthError(404, 'not_registered', 'Kotak ini belum mendaftar (atau pendaftarannya sudah tamat)');
+    if (reg === null) throw new AuthError(404, 'not_registered', 'Box ini belum mendaftar (atau pendaftarannya sudah tamat)');
     // a new surau is named from the registration, as the automatic link would name it
     const name = cleanText(reg.name, 120) || `Surau ${boxId}`;
     let done: { surauId: string; created: boolean };
@@ -237,12 +237,12 @@ export function registerFleetRoutes(app: FastifyInstance, deps: FleetRouteDeps):
       db.prepare('SELECT 1 AS x FROM sites WHERE box_id = ?').get(boxId) !== undefined ||
       db.prepare('SELECT 1 AS x FROM site_approvals WHERE box_id = ?').get(boxId) !== undefined
     ) {
-      throw new AuthError(409, 'already_linked', 'Kotak ini sudah dipautkan atau diluluskan; guna Batalkan, bukan Tolak');
+      throw new AuthError(409, 'already_linked', 'Box ini sudah dipautkan atau diluluskan; guna Batalkan, bukan Tolak');
     }
     if (deps.workerAdmin === null) throw noWorker();
     try {
       if ((await getRegistration(deps.workerAdmin, boxId)) === null) {
-        throw new AuthError(404, 'not_registered', 'Kotak ini belum mendaftar (atau pendaftarannya sudah tamat)');
+        throw new AuthError(404, 'not_registered', 'Box ini belum mendaftar (atau pendaftarannya sudah tamat)');
       }
       await deleteRegistration(deps.workerAdmin, boxId);
     } catch (e) {
@@ -342,7 +342,7 @@ export function registerFleetRoutes(app: FastifyInstance, deps: FleetRouteDeps):
       (db.prepare('SELECT 1 AS x FROM sites WHERE box_id = ?').get(boxId) !== undefined ||
         db.prepare('SELECT 1 AS x FROM site_approvals WHERE box_id = ?').get(boxId) !== undefined);
     if (!known) throw boxNotFound();
-    if (!revokeSite({ db, now }, boxId, actor(a))) throw new AuthError(409, 'not_linked', 'Kotak ini sudah dibatalkan');
+    if (!revokeSite({ db, now }, boxId, actor(a))) throw new AuthError(409, 'not_linked', 'Box ini sudah dibatalkan');
     logDone(request, a, 'fleet_revoke', `box:${boxId}`);
     return { revoked: true };
   });

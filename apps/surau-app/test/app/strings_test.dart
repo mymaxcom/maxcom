@@ -65,9 +65,12 @@ void main() {
   });
 
   test('ms, en and ar use the same placeholders in every string', () {
-    final re = RegExp(r'\{(\w+)\}');
+    // A placeholder is {name}, or the selector of an ICU plural {name, plural, ...}.
+    // The branch openers of a plural (=1{..}, few{..}, other{..}) are not placeholders,
+    // and a name repeated in several branches counts once.
+    final re = RegExp(r'(?<!=\d+|zero|one|two|few|many|other)\{(\w+)(?:\}|,\s*plural,)');
     List<String> names(String v) =>
-        (re.allMatches(v).map((m) => m.group(1)!).toList()..sort());
+        (re.allMatches(v).map((m) => m.group(1)!).toSet().toList()..sort());
     final offenders = <String>[];
     for (final k in ms.keys) {
       final base = names(ms[k]!);
@@ -127,7 +130,7 @@ void main() {
     expect(ms['settingsTitle'], 'Konfigurasi');
     expect(ms['errorForbidden'], 'Tiada kebenaran untuk tindakan ini');
     expect(ms['errorBoxUnreachable'], 'Tidak dapat menghubungi MAXCOM');
-    expect(ms['hadisReorderNeedsConnection'], 'Susun semula perlukan sambungan ke MAXCOM');
+    expect(ms['hadisReorderNeedsConnection'], 'Susun semula memerlukan sambungan ke MAXCOM');
     expect(en['hadisReorderNeedsConnection'], isNotEmpty);
   });
 

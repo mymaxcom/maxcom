@@ -89,7 +89,7 @@ void main() {
     testWidgets('a current box offers all four, in BM; Arabic saves ar', (tester) async {
       final h = await _open(tester);
       expect(find.text('Bahasa skrin TV'), findsWidgets);
-      expect(find.text('Kemas kini MAXCOM untuk Bahasa Arab'), findsNothing);
+      expect(find.text('Kemas kini MAXCOM untuk bahasa Arab'), findsNothing);
       await expectGoldens(tester, h.app, 'tv_lang_setting');
       await tester.tap(k('setting-lang'));
       await settle(tester);
@@ -130,7 +130,7 @@ void main() {
 
     testWidgets('an older box: no Arabic choice and the short note', (tester) async {
       final h = await _open(tester, arabicBox: false);
-      expect(find.text('Kemas kini MAXCOM untuk Bahasa Arab'), findsOneWidget);
+      expect(find.text('Kemas kini MAXCOM untuk bahasa Arab'), findsOneWidget);
       expect(find.byType(SegmentedButton<String>), findsOneWidget, reason: 'three choices side by side');
       expect(find.text('العربية'), findsNothing);
       await expectGoldens(tester, h.app, 'tv_lang_setting_older_box');
@@ -147,7 +147,7 @@ void main() {
       await settle(tester);
       await tester.tap(find.text('Simpan'));
       await settle(tester);
-      expect(find.text('Kemas kini MAXCOM untuk Bahasa Arab'), findsWidgets);
+      expect(find.text('Kemas kini MAXCOM untuk bahasa Arab'), findsWidgets);
     });
   });
 
@@ -180,7 +180,7 @@ void main() {
       final h = await _open(tester, route: '/settings/templat');
       await _useArabicArt(tester);
       expect(k('tvlang-ar-ask'), findsOneWidget);
-      expect(find.text('Tukar bahasa skrin TV ke Bahasa Arab?'), findsOneWidget);
+      expect(find.text('Tukar bahasa skrin TV kepada bahasa Arab?'), findsOneWidget);
       await expectGoldens(tester, h.app, 'tv_lang_ask');
       await tester.tap(k('tvlang-ar-ask-no'));
       await settle(tester);
@@ -214,7 +214,7 @@ void main() {
       await settle(tester);
       expect(find.text('Tema ditukar'), findsNothing);
       expect(k('theme-use'), findsOneWidget, reason: 'the sheet is still open');
-      expect(find.text('Kemas kini MAXCOM untuk Bahasa Arab'), findsWidgets);
+      expect(find.text('Kemas kini MAXCOM untuk bahasa Arab'), findsWidgets);
       // the box is fixed: the same choice asks again, and now it works
       h.handlers.remove('PUT /api/settings/language');
       await tester.tap(k('theme-use'));

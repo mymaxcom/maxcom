@@ -8,6 +8,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../app/app_lang.dart' show appLangProvider;
 import '../app/providers.dart';
 import '../box/box_address.dart' show currentIpOrigin;
 import '../box/box_name.dart' show isBoxName;
@@ -15,6 +16,8 @@ import '../box/trust.dart' show CaDerSource, usesPublicTls;
 import '../box/wire.dart' show SessionDto;
 import '../features/enrol/enrol_flow.dart' show EnrolledBox;
 import '../features/settings_defaults.dart';
+import '../l10n/notification_texts.dart' show notificationTextsOf;
+import '../l10n/s_lookup.dart' show sFor;
 import '../store/local_store.dart';
 import '../sync/sync_providers.dart';
 import '../sync/transport.dart' show SessionTokens;
@@ -91,6 +94,10 @@ final uploadRunnerProvider = Provider<UploadRunner?>((ref) {
   final build = ref.watch(appDepsProvider).uploadRunnerBuilder;
   if (build == null) return null;
   final runner = build();
+  // the phone's progress notification speaks the language chosen in the app
+  if (runner is AndroidUploadRunner) {
+    runner.notificationTexts = () => notificationTextsOf(sFor(ref.read(appLangProvider)));
+  }
   ref.onDispose(() => unawaited(runner.dispose()));
   return runner;
 });

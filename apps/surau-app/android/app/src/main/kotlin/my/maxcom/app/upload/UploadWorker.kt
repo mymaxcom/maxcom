@@ -8,6 +8,7 @@ import android.content.pm.ServiceInfo
 import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
+import my.maxcom.app.NotificationTextsStore
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.WorkManager
@@ -56,7 +57,8 @@ class ChannelSource(private val pfd: android.os.ParcelFileDescriptor) : OpenSour
             if (n < 0) break
             pos += n
         }
-        return buf.array().copyOf(buf.position())
+        // A full chunk is returned as it is; only a short read (the file's tail) is copied.
+        return if (!buf.hasRemaining()) buf.array() else buf.array().copyOf(buf.position())
     }
 
     override fun close() {
@@ -96,22 +98,26 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
 
     private fun foreground(index: Int, count: Int, sent: Long, total: Long): ForegroundInfo {
         val nm = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        if (nm.getNotificationChannel(UploadPlan.CHANNEL_ID) == null) {
+        // The texts of the last `enqueue`, read from disk: the worker can run with no app process behind it.
+        val texts = NotificationTextsStore.load(applicationContext)
+        // The channel is created once per install; a missing one or one named in another language is (re)created
+        // with the same id, which renames it and keeps its importance.
+        if (nm.getNotificationChannel(UploadPlan.CHANNEL_ID)?.name?.toString() != texts.uploadChannel) {
             nm.createNotificationChannel(
-                NotificationChannel(UploadPlan.CHANNEL_ID, UploadPlan.CHANNEL_NAME, NotificationManager.IMPORTANCE_LOW),
+                NotificationChannel(UploadPlan.CHANNEL_ID, texts.uploadChannel, NotificationManager.IMPORTANCE_LOW),
             )
         }
         val pct = UploadPlan.percent(sent, total)
         val n = NotificationCompat.Builder(applicationContext, UploadPlan.CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_upload)
-            .setContentTitle(UploadPlan.TITLE)
-            .setContentText(UploadPlan.notificationText(index, count, sent, total))
+            .setContentTitle(texts.uploadTitle)
+            .setContentText(UploadPlan.notificationText(index, count, sent, total, texts))
             .setProgress(100, pct, total <= 0)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .addAction(
                 android.R.drawable.ic_menu_close_clear_cancel,
-                UploadPlan.CANCEL,
+                texts.uploadCancel,
                 WorkManager.getInstance(applicationContext).createCancelPendingIntent(id),
             )
             .build()
@@ -230,7 +236,7 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         if (state.joined || spec.joined) {
             val known = state.joinedBytes.takeIf { it > 0 } ?: spec.parts.firstOrNull()?.bytes ?: out.length()
             val partDone = state.parts[1]?.state == "done" || spec.parts.firstOrNull()?.done == true
-            return when (UploadPlan.joinedFilePlan(out.exists(), partDone, UploadPlan.canRejoin(spec.segments))) {
+            return when (UploadPlan.joinedFilePlan(UploadPlan.joinedFileWhole(out.exists(), out.length(), known), partDone, UploadPlan.canRejoin(spec.segments))) {
                 UploadPlan.JoinedFilePlan.USE_FILE -> joinedPart(if (out.exists()) out.length() else known)
                 UploadPlan.JoinedFilePlan.MISSING -> joinedPart(known)
                 UploadPlan.JoinedFilePlan.REJOIN -> rejoin(spec, state, store, emit, out, known)

@@ -90,6 +90,13 @@ export interface MixArgsInput {
    * the first output). The mix is decoded once and encoded twice (`asplit`). Left out, the arguments are as before.
    */
   ytOutputPath?: string;
+  /**
+   * Two pictures: the picture comes from this path (the finished picture of the compositor) instead of the unit's own. It is
+   * the last input; the unit input stays for the camera's sound. Left out, the arguments are as before.
+   */
+  picturePath?: string;
+  /** With `picturePath`: the unit's sound waits this long more (ms) for the later picture of the compositor. */
+  pictureExtraDelayMs?: number;
 }
 
 export const MIX_PATHS = { camera: 'surau-cam', ingest: 'surau-in', deviceMic: 'surau-mic' } as const;
@@ -203,7 +210,14 @@ export function mixArgs(i: MixArgsInput): string[] {
   }
   // The unit input: its own timestamps; the headroom delays picture and sound together.
   const unitIdx = next;
-  args.push('-itsoffset', seconds(i.headroomMs), '-rtsp_transport', 'tcp', '-i', rtspUrl(i, MIX_PATHS[i.unit]));
+  const extra = i.picturePath === undefined ? 0 : intIn('pictureExtraDelayMs', i.pictureExtraDelayMs ?? 0, 0, MAX_DELAY_MS);
+  args.push('-itsoffset', seconds(i.headroomMs + extra), '-rtsp_transport', 'tcp', '-i', rtspUrl(i, MIX_PATHS[i.unit]));
+  // two pictures: the finished picture is the LAST input, with the same fixed delay as the unit had without it
+  let pictureIdx = unitIdx;
+  if (i.picturePath !== undefined) {
+    pictureIdx = unitIdx + 1;
+    args.push('-itsoffset', seconds(i.headroomMs), '-rtsp_transport', 'tcp', '-i', rtspUrl(i, i.picturePath));
+  }
 
   const norm = `aformat=sample_rates=${DEFAULT_SOURCE_RATE}:channel_layouts=stereo`;
   const tap = `aresample=${MONITOR_RATE},aformat=sample_fmts=s16:channel_layouts=mono`;
@@ -241,10 +255,10 @@ export function mixArgs(i: MixArgsInput): string[] {
 
   args.push('-filter_complex', g.join(';'));
   // Output 1: the copied picture + the mix as Opus, to MediaMTX.
-  args.push('-map', `${unitIdx}:v`, '-map', '[mix]', '-c:v', 'copy', '-c:a', 'libopus', '-b:a', '96k', '-ar', '48000', '-ac', '2', '-f', 'rtsp', '-rtsp_transport', 'tcp', rtspUrl(i, out));
+  args.push('-map', `${pictureIdx}:v`, '-map', '[mix]', '-c:v', 'copy', '-c:a', 'libopus', '-b:a', '96k', '-ar', '48000', '-ac', '2', '-f', 'rtsp', '-rtsp_transport', 'tcp', rtspUrl(i, out));
   // Output 2 (only with a YouTube rendition): the same copied picture + the same mix as AAC (YouTube's RTMP needs AAC, the TVs' WebRTC needs Opus).
   if (i.ytOutputPath !== undefined) {
-    args.push('-map', `${unitIdx}:v`, '-map', '[mixyt]', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '128k', '-ar', '48000', '-ac', '2', '-f', 'rtsp', '-rtsp_transport', 'tcp', rtspUrl(i, i.ytOutputPath));
+    args.push('-map', `${pictureIdx}:v`, '-map', '[mixyt]', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '128k', '-ar', '48000', '-ac', '2', '-f', 'rtsp', '-rtsp_transport', 'tcp', rtspUrl(i, i.ytOutputPath));
   }
   // The last output: the PCM monitor (s16le, 16 kHz, channel 0 = reference, channel n = added source n after its delay).
   args.push('-map', '[mon]', '-c:a', 'pcm_s16le', '-ar', String(MONITOR_RATE), '-f', 's16le', 'pipe:1');
@@ -456,6 +470,10 @@ export interface MixerStartConfig {
   added: MixAdded[];
   /** Publish an AAC rendition of the mix to this path as well (see `MixArgsInput.ytOutputPath`). */
   ytOutputPath?: string;
+  /** Two pictures (2026.12.1): the picture is read from this path (`surau-pip`); the unit stays the camera's sound. */
+  picturePath?: string;
+  /** With `picturePath`: how much later the finished picture is than the unit's own (ms). */
+  extraDelayMs?: number;
 }
 
 function childEnv(): NodeJS.ProcessEnv {
@@ -658,14 +676,19 @@ export class Mixer {
           }
         }, this.o.killAfterMs ?? 3000);
         kill.unref();
+        // V8: a child that never reports its end does not hold the stop for ever
+        const give = setTimeout(resolve, (this.o.killAfterMs ?? 3000) + 1000);
+        give.unref();
         c.once('close', () => {
           clearTimeout(kill);
+          clearTimeout(give);
           resolve();
         });
         try {
           c.kill('SIGTERM');
         } catch {
           clearTimeout(kill);
+          clearTimeout(give);
           resolve();
         }
       });
@@ -700,6 +723,7 @@ export class Mixer {
       appLevelled: this.o.appLevelled === true,
       logLevel: this.debugOn() ? 'info' : 'warning',
       ytOutputPath: cfg.ytOutputPath,
+      ...(cfg.picturePath !== undefined ? { picturePath: cfg.picturePath, pictureExtraDelayMs: cfg.extraDelayMs ?? 0 } : {}),
     });
   }
 
@@ -925,9 +949,12 @@ export class Mixer {
       this.lastError = this.stderrTail[this.stderrTail.length - 1] ?? reason;
       this.afterExit();
     };
+    // V8: an error of a child that started (a failed kill, a pipe) is not its end: the run waits for `close`
     proc.on('error', (e: NodeJS.ErrnoException) => {
-      this.lastError = `spawn ${e.code ?? 'error'}`;
-      finish(this.lastError);
+      if (proc.pid === undefined) {
+        this.lastError = `spawn ${e.code ?? 'error'}`;
+        finish(this.lastError);
+      }
     });
     proc.on('close', (code, signal) => finish(`ffmpeg exited with code ${code ?? 'null'}`, code, signal));
   }

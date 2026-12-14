@@ -53,7 +53,8 @@ class ThemeGalleryScreen extends ConsumerWidget {
     final text = Theme.of(context).textTheme;
     final settings = ref.watch(settingsProvider).value?.value ?? const <String, dynamic>{};
     final canWrite = canSee(ref.watch(rolesProvider), 'settings:write');
-    final support = ref.watch(themeSupportProvider).value;
+    final supportRead = ref.watch(themeSupportProvider);
+    final support = supportRead.value;
     final canCustomise = canWrite && supportsThemeEditing(support);
     final full = ref.watch(themeSupportFullProvider).value;
     // The newer built-in themes are offered only when every box of the surau lists them.
@@ -67,7 +68,8 @@ class ThemeGalleryScreen extends ConsumerWidget {
       title: s.themeGalleryTitle,
       body: SurauTheme.page(
         children: [
-          if (!supportsThemeEditing(support)) ...[
+          // Only a box that answered and is too old gets the notice; while its answer is loading or failed it is not known.
+          if (supportRead.hasValue && !supportsThemeEditing(support)) ...[
             Container(
               key: const ValueKey('theme-needs-update'),
               padding: const EdgeInsets.all(14),

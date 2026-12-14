@@ -150,11 +150,31 @@ export function creditFor(text: string, lang: Lang): string {
     .replace(/, versi /, w.ver);
 }
 
+/**
+ * The translation lines a TV shows, by its language: the Malay one on a BM TV, the English one on an English TV (none
+ * when the box has no English, never the Malay under an English label), none on an Arabic TV (the verse alone).
+ */
+export function ayatTranslationLines(a: Pick<AyatData, 'malay' | 'english'>, lang: Lang): string[] {
+  if (lang === 'ar') return [];
+  if (lang === 'en') return a.english ?? [];
+  return a.malay;
+}
+
+/** The credit of the translation shown, in the TV language; '' when no translation shows. */
+export function ayatTranslationCredit(credits: { translation: string; translationEn?: string }, lang: Lang): string {
+  if (lang === 'ar') return '';
+  if (lang === 'en') return credits.translationEn ?? '';
+  return credits.translation;
+}
+
 export function AyatCard({ view, lang, content, startedAt, durationSeconds }: CardProps) {
-  const a = content.ayat.today;
+  const a0 = content.ayat.today;
   const f = view.settings.ayatCard as unknown as { showTranslation?: unknown; textSize?: unknown };
-  // Tetapan decides on every TV, an Arabic one too (F30: only the zikir is Arabic-only).
-  const showTranslation = f.showTranslation !== false;
+  const lines = a0 ? ayatTranslationLines(a0, lang) : [];
+  const a = a0 ? { ...a0, malay: lines } : null;
+  // Tetapan decides on every TV; a TV whose language has no translation shows the verse alone.
+  const showTranslation = f.showTranslation !== false && lines.length > 0 && lines.some((x) => x !== '');
+  const trCredit = ayatTranslationCredit(content.credits, lang);
   const size = textSizeOf(f.textSize);
   const scale = useScale();
   const pages = a ? paginateAyat(a, { showTranslation, textSize: size, scale }) : [];
@@ -202,11 +222,11 @@ export function AyatCard({ view, lang, content, startedAt, durationSeconds }: Ca
         ) : null}
       </div>
       <footer class="ayat__credit">
-        {/* the translation credit stays when Tetapan hides the translation */}
-        <span>{creditFor(content.credits.translation, lang)}</span>
+        {/* the translation credit stays when Tetapan hides the translation; none when the TV has no translation */}
+        {trCredit ? <span>{creditFor(trCredit, lang)}</span> : null}
         {content.credits.font ? (
           <>
-            <span class="sep" aria-hidden="true" />
+            {trCredit ? <span class="sep" aria-hidden="true" /> : null}
             <span>{creditFor(content.credits.font, lang)}</span>
           </>
         ) : null}

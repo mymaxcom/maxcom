@@ -66,7 +66,7 @@ describe('checkCss', () => {
     const m = (css: string): string => checkCss(css, ctx).errors[0]!.messageMs;
     expect(m('@import "a";')).toBe('theme.css baris 1: @import tidak dibenarkan.');
     expect(checkCss('.a{--pack-x:expression(1)}', ctx).errors.find((e) => e.code === 'css_script')!.messageMs).toBe('theme.css baris 1: skrip tidak dibenarkan dalam tema.');
-    expect(m('.box-screen{}')).toBe('theme.css baris 1: skrin tetapan kotak MAXCOM tidak boleh digayakan.');
+    expect(m('.box-screen{}')).toBe('theme.css baris 1: skrin tetapan MAXCOM tidak boleh digayakan.');
     expect(m('a{')).toBe('theme.css baris 1: CSS tidak dapat dibaca.');
   });
 
@@ -74,7 +74,7 @@ describe('checkCss', () => {
     const r = checkCss('@container (min-width:1px){.a{color:red}} .d{color:color-mix(in srgb,red,blue)} @layer x{.a{color:red}}', ctx);
     expect(r.errors).toEqual([]);
     expect(r.warnings.map((w) => w.code)).toEqual(['css_newer', 'css_newer', 'css_newer']);
-    expect(r.warnings[0]!.messageMs).toBe('Kotak T95 (Chrome 91). theme.css baris 1 guna @container. Gaya ini tidak akan kelihatan pada kotak ini. Waktu solat dan jam tidak terjejas.');
+    expect(r.warnings[0]!.messageMs).toBe('Box T95 (Chrome 91). theme.css baris 1 guna @container. Gaya ini tidak akan kelihatan pada Box ini. Waktu solat dan jam tidak terjejas.');
     const more = checkCss('.a{color:red}'+String.fromCharCode(10)+'@layer x{.a{color:red}}'+String.fromCharCode(10)+'.p{ &:first-child{color:red} }', ctx);
     expect(more.errors).toEqual([]);
     expect(more.warnings.map((w) => w.messageEn.match(/uses (.*)\. This/)![1])).toEqual(['@layer', 'CSS nesting']);

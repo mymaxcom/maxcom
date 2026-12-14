@@ -158,7 +158,7 @@ void main() {
       );
       await reveal(tester, k('live-youtube-later'));
       expect(enabled(tester), isFalse);
-      expect(tester.widget<Text>(k('live-youtube-later-why')).data, 'Hanya peranti yang memulakan siaran boleh menambah YouTube.');
+      expect(tester.widget<Text>(k('live-youtube-later-why')).data, 'Hanya peranti yang memulakan siaran yang boleh menambah YouTube.');
       h.container.dispose();
     });
 

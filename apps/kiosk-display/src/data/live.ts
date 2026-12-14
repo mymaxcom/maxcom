@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import type { KioskLive, Settings } from '@surau/core';
+import { LIVE_PHASES } from '@surau/core';
+import type { KioskLive, LivePhase, Settings } from '@surau/core';
 import { subscribeLive } from './bundle.ts';
 import { PREVIEW_POLL_MS, isPreview, kioskFetch } from './preview.ts';
 
@@ -40,14 +41,22 @@ export function parseKioskLive(v: unknown): (KioskLive & { path?: string }) | nu
     kuliah = { label, penceramah, topic: topic === '' ? null : topic };
   }
   const volume = typeof o.volume === 'number' && Number.isFinite(o.volume) ? Math.min(100, Math.max(0, o.volume)) : 50;
+  // 2026.12.1 (N1): the Box's phase of the live. An unknown word is ignored (a newer Box), and a Box without it is as before.
+  const phase = typeof o.phase === 'string' && (LIVE_PHASES as readonly string[]).includes(o.phase) ? (o.phase as LivePhase) : null;
+  // A lost picture inside a live is what `waiting` always meant: the last picture stays with the resume card.
+  const parts = typeof o.parts === 'object' && o.parts !== null ? (o.parts as Record<string, unknown>) : null;
+  const picture = parts !== null && typeof parts.picture === 'object' && parts.picture !== null ? (parts.picture as Record<string, unknown>) : null;
+  const pictureLost = o.live === true && picture !== null && picture.state === 'lost';
   return {
     live: o.live,
     since: typeof o.since === 'string' ? o.since : null,
     kuliah,
     audio: o.audio === true,
     volume,
-    ...(o.waiting === true ? { waiting: true } : {}),
+    ...(o.waiting === true || pictureLost ? { waiting: true } : {}),
+    ...(phase !== null ? { phase } : {}),
     ...(o.path === 'surau' || o.path === 'surau-kiosk' ? { path: o.path } : {}),
+    ...(o.pip === true ? { pip: true } : {}),
   };
 }
 

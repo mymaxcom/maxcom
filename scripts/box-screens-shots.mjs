@@ -3,13 +3,14 @@
 //
 // Proof shots for the box's own screens in their three languages (BM, English, Arabic): setup, recovery (no
 // Pentadbir, damaged database), stopped, pairing (code, unreachable) and the network check, at the T95's real
-// WebView viewport (960x540 CSS px at DPR 2) and at 1920x1080. Then the switch itself: a click on عربي, a reload
+// WebView viewport (960x540 CSS px at DPR 2), at 1280x720 and at 1920x1080. Then the switch itself: a click on عربي, a reload
 // (the choice must persist), and the remote (arrows + Enter) choosing English.
 //
 //   node scripts/box-screens-shots.mjs [outDir] [filter]
 //
 // Same method as ui-preview.mjs / uiux-matrix.mjs: Vite dev server (port 5184), Playwright, seeded bundle cache,
-// every /api route mocked or aborted. Prints one line per shot with layout warnings and fails on a wrong state.
+// every /api route mocked or aborted. Prints one line per shot with layout warnings and fails on a wrong state, and on
+// any layout warning or a QR module under 3 device pixels on the setup and pairing screens.
 
 import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -60,6 +61,9 @@ const NET = (probe) => ({
 const SCREENS = [
   { name: 'setup', box: () => boxView({ qr: { payload: qrPayload('setup'), expiresAt: expiresAt() } }) },
   { name: 'setup-nocert', box: () => boxView({ https: false, appDownloadUrl: 'https://mymaxcom.my/app', qr: { payload: qrPayload('setup', { box: '', caSha256: null }), expiresAt: expiresAt() } }) },
+  // Both codes and everything else that can be on the screen at once: the link QR, a local name, a download address.
+  { name: 'setup-link', link: true, box: () => boxView({ localName: 'box1-surau.local', appDownloadUrl: 'https://mymaxcom.my/app', qr: { payload: qrPayload('setup', { cloud: 'https://cloud.mymaxcom.my' }), expiresAt: expiresAt() } }) },
+  { name: 'setup-link-nocert', link: true, box: () => boxView({ https: false, appDownloadUrl: 'https://mymaxcom.my/app', qr: { payload: qrPayload('setup', { box: '', caSha256: null }), expiresAt: expiresAt() } }) },
   { name: 'recovery', settings: { surauInfo: { name: 'Surau Contoh' } }, box: () => boxView({ state: 'recovery', reason: 'no_admin', linked: true, surauName: 'Surau Contoh', name: 'MAXCOM Dewan Utama', recoveryCodeSet: true, qr: { payload: qrPayload('recovery', { linked: true }), expiresAt: expiresAt() } }) },
   { name: 'recovery-damaged', box: () => boxView({ state: 'recovery', reason: 'db_damaged', linked: false, surauName: 'Surau Contoh' }) },
   { name: 'locked', box: () => boxView({ state: 'locked' }) },
@@ -70,6 +74,7 @@ const SCREENS = [
 const LANGS = ['ms', 'en', 'ar'];
 const VIEWPORTS = [
   { tag: '960x540@2', width: 960, height: 540, dpr: 2 },
+  { tag: '1280x720@1', width: 1280, height: 720, dpr: 1 },
   { tag: '1920x1080@1', width: 1920, height: 1080, dpr: 1 },
 ];
 
@@ -93,7 +98,7 @@ const AUDIT = () => {
     }
     if (r.right > vw + 1 || r.bottom > vh + 1 || r.left < -1 || r.top < -1) out.push(`offstage ${name(el)} ${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.right)},${Math.round(r.bottom)}`);
   }
-  const boxes = ['.box-brandrow', '.langswitch', '[data-role="clock"]', '.qrcard', '.box-body', '.box-foot', '.pair__centre .pair__title', '.ident', '.box-corner', '.netcheck__keys', '.netcheck__body', '.pbar']
+  const boxes = ['.box-brandrow', '.langswitch', '[data-role="clock"]', '.qrcard', '.box-body', '.box-body > *', '.box-foot', '.box-head', '.pair__centre .pair__title', '.ident', '.box-corner', '.netcheck__keys', '.netcheck__body', '.pbar']
     .flatMap((q) => [...root.querySelectorAll(q)].filter(vis).map((el) => ({ q, el, r: el.getBoundingClientRect() })));
   for (let i = 0; i < boxes.length; i++) {
     for (let j = i + 1; j < boxes.length; j++) {
@@ -116,6 +121,21 @@ const AUDIT = () => {
     const gapY = Math.max(b.top - a.bottom, a.top - b.bottom);
     if (Math.max(gapX, gapY) < 8) out.push(`crowded switch~${q} gap ${Math.round(Math.max(gapX, gapY))}px`);
   }
+  // Every code, its countdown, the fingerprint and the footer stand whole on the stage.
+  if (root.querySelector('.screen--setup')) {
+    const want = ['.qrcard__code svg', '.qrcard__left', '.qrcard__fp', '.box-foot', '.box-foot .tvbtn'];
+    if (root.querySelector('[data-testid="setup-link"] .linkqr')) want.push('.linkqr__code svg', '.linkqr__left');
+    for (const q of want) if (!root.querySelector(q)) out.push(`missing ${q}`);
+  }
+  for (const el of root.querySelectorAll('.qrcard *')) {
+    const c = el.closest('.qrcard').getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    if (r.width > 0 && (r.top < c.top - 1 || r.bottom > c.bottom + 1 || r.left < c.left - 1 || r.right > c.right + 1)) out.push(`outside its card ${name(el)}`);
+  }
+  for (const svg of root.querySelectorAll('svg[data-testid="qr"]')) {
+    const px = (svg.getBoundingClientRect().width / svg.viewBox.baseVal.width) * devicePixelRatio;
+    if (px < 3) out.push(`small QR ${px.toFixed(2)} device px a module`);
+  }
   return [...new Set(out)].slice(0, 12);
 };
 
@@ -132,6 +152,10 @@ async function stageContext(browser, vp, sc, initLang) {
   if (sc.box) {
     const view = sc.box();
     await ctx.route('**/api/box/state', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(view) }));
+  }
+  if (sc.link) {
+    const link = { mode: 'main', master: null, serverTime: new Date().toISOString(), qr: { payload: qrPayload('link'), expiresAt: expiresAt() }, step: null, code: null, peer: null, progress: null, last: null, unlink: null };
+    await ctx.route('**/api/kiosk/link', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(link) }));
   }
   if (sc.netcheck) {
     const net = NET(qrPayload('probe'));
@@ -154,6 +178,7 @@ async function settle(page, sc) {
   await page.waitForSelector(want, { timeout: 10_000 });
   if (sc.pair === 'ok') await page.waitForSelector('.screen--pair [data-code]', { timeout: 10_000 });
   if (sc.pair === 'error') await page.waitForSelector('.screen--pair[data-state="error"]', { timeout: 15_000 });
+  if (sc.link) await page.waitForSelector('[data-testid="setup-link"] .linkqr', { timeout: 10_000 });
   if (sc.netcheck) {
     // A mouse click on the button: proves the pointer path, not just the remote.
     await page.click('.box-foot .tvbtn');
@@ -195,7 +220,9 @@ try {
           amiri: document.fonts.check('700 20px Amiri', 'عربي'),
         }));
         if (seen.pressed !== lang) process.exitCode = 1;
-        report(file, await page.evaluate(AUDIT), `  switch=${seen.pressed} amiri=${seen.amiri}${errors.length ? `  ERRORS ${errors.join(' | ')}` : ''}`);
+        const warn = await page.evaluate(AUDIT);
+        if (warn.length > 0 && /^(setup|pair)/.test(sc.name)) process.exitCode = 1;
+        report(file, warn, `  switch=${seen.pressed} amiri=${seen.amiri}${errors.length ? `  ERRORS ${errors.join(' | ')}` : ''}`);
         await ctx.close();
       }
     }

@@ -25,6 +25,9 @@ class SessionTokens {
 
   void set(Uri base, String token) => _tokens[hostKey(base)] = token;
 
+  /// Forgets the token of one base (it was refused); the others stay.
+  void remove(Uri base) => _tokens.remove(hostKey(base));
+
   void clear() => _tokens.clear();
 }
 

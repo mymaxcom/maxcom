@@ -85,9 +85,14 @@ class _LiveNoticeSheetState extends ConsumerState<LiveNoticeSheet> {
   /// The edited text the box held when it was last read (null: the original stands).
   String? _boxEdited;
 
+  /// The box session of the live this sheet shares (null: none runs, the live of [LiveNoticeSheet.input] is over).
+  String? _session;
+
   @override
   void initState() {
     super.initState();
+    final live = ref.read(liveBoxProvider);
+    _session = live.sessionId ?? live.otherLive?.sessionId;
     _lang = ref.read(appLangProvider);
     _text = TextEditingController();
     final input = widget.input;
@@ -115,7 +120,8 @@ class _LiveNoticeSheetState extends ConsumerState<LiveNoticeSheet> {
     // is written), never right after a share: the other app may still be reading it.
     unawaited(platform.cleanTemp());
     final wa = await platform.whatsAppInstalled();
-    final box = await _readBox();
+    final read = await _readBox();
+    final box = read != null && _accepts(read) ? read : null;
     if (!mounted) return;
     setState(() {
       _whatsApp = wa;
@@ -151,14 +157,49 @@ class _LiveNoticeSheetState extends ConsumerState<LiveNoticeSheet> {
   Future<bool> _refreshFromBox() async {
     if (_box == null) return false;
     final box = await _readBox();
-    if (box == null || !mounted) return false;
+    if (box == null || !mounted || !_accepts(box)) return false;
     final changed = box.editedText != _boxEdited;
     final lost = changed && _userEdited && _text.text != (box.editedText ?? _original);
     setState(() {
       _box = box;
-      if (changed) _adopt(box);
+      if (changed) {
+        _adopt(box);
+      } else {
+        _follow(box.videoId);
+      }
     });
     return lost;
+  }
+
+  /// The box's notice is of the live this sheet shares: the same live (its start), or, for a live that is over, its
+  /// own video. The notice of another live is never taken in.
+  bool _accepts(BoxLiveNotice n) {
+    final had = _box;
+    final was = had?.startedAt;
+    final now = n.startedAt;
+    if (was != null && now != null) return was.isAtSameMomentAs(now);
+    final input = widget.input;
+    if (input != null && _session == null) return n.videoId == input.videoId;
+    return true;
+  }
+
+  /// The live's watch link changed while the sheet is open (its broadcast was made only now, or again): the text
+  /// carries the new link, an edit of the person included.
+  void _follow(String id) {
+    final old = _videoId;
+    _videoId = id;
+    if (old == null || old == id) return;
+    _original = _original.replaceAll(liveWatchLink(old), liveWatchLink(id));
+    _text.text = _text.text.replaceAll(liveWatchLink(old), liveWatchLink(id));
+  }
+
+  /// The live this sheet shares got another watch link (the screen's state follows the box).
+  void _onWatchUrl(String? url) {
+    final id = liveNoticeVideoId(url);
+    final live = ref.read(liveBoxProvider);
+    if (id == null || id == _videoId || _session == null || (live.sessionId ?? live.otherLive?.sessionId) != _session) return;
+    setState(() => _follow(id));
+    unawaited(_onNoticeRev());
   }
 
   /// The text with the watch link back on its own line when it was removed.
@@ -392,6 +433,9 @@ class _LiveNoticeSheetState extends ConsumerState<LiveNoticeSheet> {
     final text = Theme.of(context).textTheme;
     ref.listen(liveBoxProvider.select((b) => b.noticeRev), (prev, next) {
       if (prev != next) unawaited(_onNoticeRev());
+    });
+    ref.listen(liveBoxProvider.select((b) => b.watchUrl), (prev, next) {
+      if (prev != next) _onWatchUrl(next);
     });
     final editedLine = _editing ? null : _editedLine(s);
     final roles = ref.watch(rolesProvider);

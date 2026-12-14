@@ -87,7 +87,7 @@ void main() {
     expect(find.byKey(const ValueKey('user-locked-card')), findsOneWidget);
     expect(find.byKey(const ValueKey('user-unlock')), findsOneWidget);
     expect(find.text(ltr('+60 12-000 0001')), findsOneWidget);
-    expect(find.text('Hanya Pentadbir dan orang itu sendiri boleh melihat nombor ini.'), findsOneWidget);
+    expect(find.text('Hanya Pentadbir dan orang itu sendiri yang boleh melihat nombor ini.'), findsOneWidget);
     expect(find.byKey(const ValueKey('user-whatsapp')), findsOneWidget);
     expect(find.text('Tukar nombor'), findsOneWidget);
     // Live phones and computers only: not the revoked one, not the TV screen.
@@ -167,7 +167,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('user-rename-save')));
     await settle(tester);
     expect(api.renamed, [('u2', 'Puan Aminah Contoh')]);
-    expect(find.text('Perlukan sambungan'), findsNothing);
+    expect(find.text('Perlu sambungan'), findsNothing);
     expect(find.text('Nama ditukar kepada Puan Aminah Contoh.'), findsOneWidget);
   });
 
@@ -363,7 +363,7 @@ void main() {
     await settle(tester);
     await tester.tap(find.widgetWithText(FilledButton, 'Padam'));
     await settle(tester);
-    expect(find.text('Perlukan sambungan'), findsOneWidget);
+    expect(find.text('Perlu sambungan'), findsOneWidget);
     expect(h.location, '/users/u2');
   });
 

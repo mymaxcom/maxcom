@@ -101,7 +101,7 @@ void main() {
   testWidgets('the saved entry of this TV, and nothing changed yet', (tester) async {
     await openEditor(tester, 'dev-b2');
     expect(find.text('Tetapan TV ini'), findsWidgets);
-    expect(find.text('Untuk Ruang Muslimat sahaja. Yang lain ikut tetapan surau.'), findsOneWidget);
+    expect(find.text('Untuk Ruang Muslimat sahaja. Yang lain mengikut tetapan surau.'), findsOneWidget);
     expect(tester.widget<TextField>(find.byKey(const ValueKey('tv-ed-name'))).controller!.text, 'Ruang Muslimat');
     expect(await selected(tester, 'tv-ed-show-false'), isTrue);
     expect(await selected(tester, 'tv-ed-sound-follow'), isTrue, reason: 'no choice of its own: follows the surau');

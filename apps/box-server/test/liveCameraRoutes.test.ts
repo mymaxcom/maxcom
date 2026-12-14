@@ -214,7 +214,7 @@ describe('POST /api/live/camera/test', () => {
     m.store.save({ url: ADDRESS });
     const r = await m.app.inject({ method: 'POST', url: '/api/live/camera/test', payload: {} });
     expect(r.statusCode).toBe(200);
-    expect(r.json()).toMatchObject({ code: 'ok', ok: true, message: 'Berjaya. Kotak menerima gambar dari kamera.', hasAudio: true, codecs: ['H264', 'MPEG-4 Audio'], transport: 'tcp' });
+    expect(r.json()).toMatchObject({ code: 'ok', ok: true, message: 'Berjaya. MAXCOM menerima gambar dari kamera.', hasAudio: true, codecs: ['H264', 'MPEG-4 Audio'], transport: 'tcp' });
     expect(r.body).not.toMatch(/lihat123|192\.168/);
     expect(m.store.lastTest).toMatchObject({ code: 'ok', hasAudio: true });
     expect(m.patches.at(-1)).toEqual({ source: 'publisher' });
@@ -264,7 +264,7 @@ describe('the MediaMTX configuration with a camera', () => {
     expect(before).not.toMatch(/lihat123|rtsp:\/\/viewer/);
   });
 
-  it('the template adds only the publisher paths of plan 4.6, the AAC rendition path and the two solo sound paths', () => {
+  it('the template adds only the publisher paths of plan 4.6, the AAC rendition path, the two solo sound paths and the 2026.12.1 slots', () => {
     const t = readFileSync(new URL('../src/live/mediamtx.template.yml', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
     const paths = t.slice(t.indexOf('\npaths:\n') + 8);
     const names = [...paths.matchAll(/^ {2}([A-Za-z0-9_-]+):\n {4}source: (\S+)/gm)].map((m) => [m[1], m[2]]);
@@ -278,6 +278,10 @@ describe('the MediaMTX configuration with a camera', () => {
       ['surau-snd', 'publisher'],
       ['surau-snd-aac', 'publisher'],
       ['surau-uji', 'publisher'],
+      // 2026.12.1: eight inbound slots, the small picture's pull and the compositor's output
+      ...Array.from({ length: 8 }, (_, i) => [`surau-src-${i + 1}`, 'publisher']),
+      ['surau-cam2', 'publisher'],
+      ['surau-pip', 'publisher'],
     ]);
     expect(t).not.toMatch(/rtsp:\/\/\d/);
     expect(t).toMatch(/^rtmp: no$/m);
@@ -354,6 +358,101 @@ describe('A4: camera/source during a live, the camera-in-use flag, joining the s
     expect(flag).toMatchObject([{ cameraId: 'external', via: 'device', by: { mine: false }, since: new Date(h.clock.t).toISOString() }]);
     // now the camera is held: the second device gets the in-use answer
     expect((await call(h, 'GET', '/api/live/camera/source', other.headers)).json().code).toBe('camera_in_use');
+  });
+
+  it('2026.12.1: a start names a saved source, POST /api/live/picture changes only the main picture, and the old route keeps its rule for external', async () => {
+    const { h, owner, other } = await withCamera();
+    const made = (await call(h, 'POST', '/api/live/sources', owner.headers, { name: 'Dewan', kind: 'ipCamera', type: 'rtsp', url: 'rtsp://10.168.1.22:554/a' })).json();
+    expect((await call(h, 'POST', '/api/live/start', owner.headers, external(h, { sourceId: 'nope' }))).statusCode).toBe(400);
+    expect((await call(h, 'POST', '/api/live/start', owner.headers, external(h, { sourceId: 'phone' }))).statusCode).toBe(400);
+    const unknown = await call(h, 'POST', '/api/live/start', owner.headers, external(h, { sourceId: 's99999999' }));
+    expect([unknown.statusCode, unknown.json().code]).toEqual([404, 'source_not_found']);
+    // a start with a small picture is not offered yet
+    expect((await call(h, 'POST', '/api/live/start', owner.headers, external(h, { small: { ref: made.id } }))).json().code).toBe('pip_unavailable');
+
+    const start = await call(h, 'POST', '/api/live/start', owner.headers, external(h, { videoPath: 'box', sourceId: made.id }));
+    expect(start.statusCode).toBe(200);
+    const status = (await call(h, 'GET', '/api/live/status', owner.headers)).json();
+    expect(status.picture).toMatchObject({ main: { ref: made.id, name: 'Dewan' }, small: null, canPip: false });
+    expect(status.cameraUse[0].cameraId).toBe(made.id);
+
+    // a camera slice that is not main: the old route keeps its rule, a source the live does not hold is the starter's alone
+    expect((await call(h, 'GET', '/api/live/camera/source', other.headers)).json().code).toBe('not_owner');
+
+    // main only; anything else is not offered yet; an empty body and an unknown source are refused
+    expect((await call(h, 'POST', '/api/live/picture', owner.headers, {})).statusCode).toBe(400);
+    expect((await call(h, 'POST', '/api/live/picture', owner.headers, { main: made.id, corner: 'tl' })).json().code).toBe('pip_unavailable');
+    expect((await call(h, 'POST', '/api/live/picture', owner.headers, { small: null })).statusCode).toBe(409);
+    expect((await call(h, 'POST', '/api/live/picture', owner.headers, { main: 's99999999' })).statusCode).toBe(404);
+    // any live:control device may change the picture of a live the box pulls (the same callers as Stop)
+    const changed = await call(h, 'POST', '/api/live/picture', other.headers, { main: 'external' });
+    expect(changed.statusCode).toBe(200);
+    expect(changed.json().picture.main).toMatchObject({ ref: 'external' });
+    expect(changed.json().cameraUse[0].cameraId).toBe('external');
+    await call(h, 'POST', '/api/live/stop', owner.headers, {});
+    expect((await call(h, 'POST', '/api/live/picture', owner.headers, { main: 'external' })).statusCode).toBe(409);
+
+    // a live on the phone's own camera cannot change its picture
+    await call(h, 'POST', '/api/live/start', owner.headers, startBody(h));
+    const refused = await call(h, 'POST', '/api/live/picture', owner.headers, { main: made.id });
+    expect([refused.statusCode, refused.json().code]).toEqual([409, 'audio_unsupported']);
+  });
+
+  it('2026.12.1 two pictures over HTTP: small, swap, show and corner reach the live for any live:control device; a role without live:control is refused; the status carries the layout', async () => {
+    const chains: Array<{ calls: string[]; st: Record<string, unknown> }> = [];
+    const { h, owner, other } = await withCamera({
+      live: {
+        pip: {
+          probe: async () => ({ ok: true }),
+          compositorFactory: () => {
+            const c = {
+              calls: [] as string[],
+              st: { state: 'two', smallLost: false, launches: 1, lastGapMs: null, encoderLaunches: 1, fps: 25, repeatedMain: 0, swapMs: null as number | null },
+              start: () => void c.calls.push('start'),
+              setCorner: (x: string) => void c.calls.push(`corner ${x}`),
+              hideSmall: () => void c.calls.push('hide'),
+              showSmall: () => void c.calls.push('show'),
+              swap: () => void c.calls.push('swap'),
+              setSmall: (p: string | null) => void c.calls.push(`small ${p ?? 'off'}`),
+              status: () => c.st,
+              stop: async () => void c.calls.push('stop'),
+            };
+            chains.push(c);
+            return c as never;
+          },
+          sleep: async () => {
+            const c = chains.at(-1);
+            if (c) c.st.swapMs = ((c.st.swapMs as number | null) ?? 0) + 1;
+          },
+        },
+      },
+    });
+    const a = (await call(h, 'POST', '/api/live/sources', owner.headers, { name: 'Dewan', kind: 'ipCamera', type: 'rtsp', url: 'rtsp://10.168.1.22:554/a' })).json();
+    const b = (await call(h, 'POST', '/api/live/sources', owner.headers, { name: 'Slaid', kind: 'ipCamera', type: 'rtsp', url: 'rtsp://10.168.1.23:554/b' })).json();
+    for (let i = 0; i < 100 && !(await call(h, 'GET', '/api/health', owner.headers)).json().features.includes('videoPip'); i++) await new Promise((r) => setTimeout(r, 10));
+    const start = await call(h, 'POST', '/api/live/start', owner.headers, external(h, { videoPath: 'box', sourceId: a.id, small: { ref: b.id, corner: 'tl' } }));
+    expect(start.statusCode).toBe(200);
+    const st = (await call(h, 'GET', '/api/live/status', owner.headers)).json();
+    expect(st.picture).toMatchObject({ main: { ref: a.id }, small: { ref: b.id, state: 'received' }, corner: 'tl', show: true, canPip: true });
+    expect(JSON.stringify(st)).not.toContain('10.168.1.2');
+    const pic = (who: { headers: Record<string, string> }, body: object) => call(h, 'POST', '/api/live/picture', who.headers, body);
+    // a body with main and a corner is both: main first (here the same one, a plain success), then the corner
+    expect((await pic(other, { corner: 'br' })).json().picture).toMatchObject({ corner: 'br' });
+    expect((await pic(other, { show: false })).json().picture).toMatchObject({ show: false, small: { state: 'hidden' } });
+    expect((await pic(owner, { show: true })).statusCode).toBe(200);
+    expect((await pic(owner, { swap: true })).json().picture).toMatchObject({ main: { ref: b.id }, small: { ref: a.id } });
+    expect((await pic(owner, { small: a.id })).statusCode).toBe(200);
+    expect((await pic(owner, { main: b.id, small: b.id })).statusCode).toBe(400);
+    expect((await pic(owner, { swap: true, corner: 'tl', show: 'no' })).statusCode).toBe(400);
+    expect((await pic(owner, { small: 's99999999' })).json().code).toBe('source_not_found');
+    expect((await pic(owner, { small: null })).json().picture.small).toBeNull();
+    expect(chains[0]!.calls.filter((c) => c === 'start')).toHaveLength(1);
+    const media = await loginAs(h.app, 'media');
+    expect((await pic(media, { swap: true })).statusCode).toBe(403);
+    // an unrelated device without live:control or no login at all gets nothing
+    expect((await h.app.inject({ method: 'POST', url: '/api/live/picture', payload: { swap: true } })).statusCode).toBeGreaterThanOrEqual(401);
+    await call(h, 'POST', '/api/live/stop', owner.headers, {});
+    expect(chains[0]!.calls).toContain('stop');
   });
 
   it('a second device joins the shared picture through the box while the camera is in use, one viewer per device; not during a phone-camera live', async () => {

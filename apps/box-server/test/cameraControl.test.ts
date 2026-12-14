@@ -3,6 +3,7 @@ import { createSocket, type Socket as UdpSocket } from 'node:dgram';
 import { afterEach, describe, expect, it } from 'vitest';
 import Fastify from 'fastify';
 import type { FastifyInstance } from 'fastify';
+import type { CameraControlCapability } from '@surau/core';
 import { createLimiters } from '../src/auth/authz.ts';
 import { CameraStore } from '../src/live/camera.ts';
 import { CameraController, oscAnswerVerdict, parseControlRequest } from '../src/live/cameraControl.ts';
@@ -315,7 +316,13 @@ async function mini(o: { ports: { osc: number; visca: number }; roles?: string[]
   return { app, h, store, asked };
 }
 const control = (m: { app: FastifyInstance }, payload: object) => m.app.inject({ method: 'POST', url: '/api/live/camera/control', payload });
-const enable = (m: { app: FastifyInstance }, protocol: 'osc' | 'visca') => m.app.inject({ method: 'PUT', url: '/api/live/camera/control', payload: { enabled: true, protocol } });
+/** A scan result as the store keeps it: the protocol the scan chose and every action it can do. */
+const capabilityOf = (protocol: 'osc' | 'visca'): CameraControlCapability => ({ protocol, found: [protocol], actions: ['preset', 'reset', 'tracking', 'exposure'], presets: 3, power: null, model: null, checkedAt: '2026-12-10T08:00:00.000Z', reachable: true, loginFailed: false });
+/** Switching control on: the protocol comes from the scan (seeded here), not from the request. */
+const enable = (m: { app: FastifyInstance; store: CameraStore }, protocol: 'osc' | 'visca') => {
+  if (m.store.get() !== null) m.store.setControl({ ...m.store.getMasked().control, protocol, capability: capabilityOf(protocol) });
+  return m.app.inject({ method: 'PUT', url: '/api/live/camera/control', payload: { enabled: true } });
+};
 
 describe('POST /api/live/camera/control', () => {
   it('opt-in off (the default): 404 and nothing is sent; no camera saved: also 404', async () => {
@@ -330,7 +337,7 @@ describe('POST /api/live/camera/control', () => {
     await wait(40);
     expect(osc.connections).toBe(0);
     expect(v.got).toEqual([]);
-    expect(m.store.getMasked().control).toEqual({ enabled: false, protocol: 'http', profile: { preset: 1, focus: 'continuous', tracking: 'off', exposureEv: 0 }, applyOnLive: false });
+    expect(m.store.getMasked().control).toEqual({ enabled: false, protocol: 'http', profile: { preset: 1, focus: 'continuous', tracking: 'off', exposureEv: 0 }, applyOnLive: false, capability: null, wakeOnLive: false });
   });
 
   it('with the opt-in on (osc): one framed message to the saved host; a host named in the request is ignored; the change log has a row without the address', async () => {
@@ -394,7 +401,7 @@ describe('POST /api/live/camera/control', () => {
     // the box learned its own address after the camera was saved
     const store = new CameraStore(h.dataDir, { boxIps: [] });
     store.save({ url: `rtsp://${BOX}:554/main` });
-    store.setControl({ enabled: true, protocol: 'osc', profile: { preset: 1, focus: 'continuous', tracking: 'off', exposureEv: 0 }, applyOnLive: false });
+    store.setControl({ enabled: true, protocol: 'osc', profile: { preset: 1, focus: 'continuous', tracking: 'off', exposureEv: 0 }, applyOnLive: false, capability: null, wakeOnLive: false });
     const asked: string[] = [];
     const app = Fastify();
     apps.push(app);
@@ -428,7 +435,11 @@ describe('POST /api/live/camera/control', () => {
     const m = await mini({ ports: { osc: 1, visca: 1 } });
     expect((await enable(m, 'osc')).statusCode).toBe(404); // no camera yet
     m.store.save({ url: ADDRESS });
-    expect((await m.app.inject({ method: 'PUT', url: '/api/live/camera/control', payload: { enabled: true, protocol: 'onvif' } })).statusCode).toBe(400);
+    // never scanned: control cannot be switched on; the protocol of the body is not read
+    const unscanned = await m.app.inject({ method: 'PUT', url: '/api/live/camera/control', payload: { enabled: true, protocol: 'osc' } });
+    expect(unscanned.statusCode).toBe(409);
+    expect(unscanned.json()).toMatchObject({ code: 'control_unsupported' });
+    expect(m.store.getMasked().control).toMatchObject({ enabled: false, protocol: 'http' });
     expect((await m.app.inject({ method: 'PUT', url: '/api/live/camera/control', payload: { enabled: 'yes' } })).statusCode).toBe(400);
     const ok = await enable(m, 'visca');
     expect(ok.statusCode).toBe(200);
@@ -441,7 +452,7 @@ describe('POST /api/live/camera/control', () => {
     // removing the camera removes the opt-in with it
     m.store.clear();
     m.store.save({ url: ADDRESS });
-    expect(m.store.getMasked().control).toEqual({ enabled: false, protocol: 'http', profile: { preset: 1, focus: 'continuous', tracking: 'off', exposureEv: 0 }, applyOnLive: false });
+    expect(m.store.getMasked().control).toEqual({ enabled: false, protocol: 'http', profile: { preset: 1, focus: 'continuous', tracking: 'off', exposureEv: 0 }, applyOnLive: false, capability: null, wakeOnLive: false });
   });
 });
 

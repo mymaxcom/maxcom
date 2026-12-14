@@ -60,6 +60,9 @@ const _serverSentenceCodes = <String>{
   'at_surau_only',
   'no_box',
   'stale',
+  // A relayed source/camera change this phone's signature did not prove (2026.12.1 X14): the camera card and the
+  // sources list word it themselves (cameraCloudUnsigned in lib/features/labels_cam.dart).
+  'unsigned',
   // The YouTube handover between the box and the cloud (2026.11.13): only the box reads it, never a person.
   'claimed',
   // The cloud's handover answer when the token file will not open (503): the box retries on its next cycle, no person reads it.
@@ -72,6 +75,12 @@ const _serverSentenceCodes = <String>{
   'clock',
   'no_key',
   'replay',
+  // The person detector's own reply to the framing supervisor (apps/box-server/src/live/framing/detectorLink.ts): it
+  // travels between two box processes and ends as a start-check reason the Box words itself, never as a refusal a person reads.
+  'detect_failed',
+  // The live picture route (webrtcProxy.ts) answers 404 `no_stream` when no live is running yet; the picture area shows
+  // its own empty state. The camera address filler's `no_stream` is worded by the camera card from the box's fixed sentence.
+  'no_stream',
 };
 
 void main() {
@@ -129,6 +138,20 @@ void main() {
       expect(errorText(_locales['en']!, const BoxError(400, 'x', code: 'password_again')), 'Type the camera password again.');
     });
 
+    test('build 2: the camera scan and control refusals have their own texts in ms, en and ar', () {
+      for (final e in _locales.entries) {
+        final s = e.value;
+        expect(errorText(s, const BoxError(409, 'x', code: 'control_unsupported')), s.errcControlUnsupported, reason: e.key);
+        expect(errorText(s, const BoxError(400, 'x', code: 'not_supported')), s.errcCameraActionNotSupported, reason: e.key);
+        expect(errorText(s, const BoxError(404, 'x', code: 'no_camera')), s.errcNoCamera, reason: e.key);
+        expect(errorText(s, const BoxError(409, 'x', code: 'scan_running')), s.errcScanRunning, reason: e.key);
+        expect(errorText(s, const BoxError(409, 'x', code: 'camera_changed')), s.errcCameraChanged, reason: e.key);
+        expect(s.errcScanRunning, isNot(s.errcCameraChanged), reason: e.key);
+        expect(errorText(s, const BoxError(404, 'x', code: 'source_not_found')), s.errcSourceNotFound, reason: e.key);
+      }
+      expect(errorText(_locales['ms']!, const BoxError(409, 'x', code: 'control_unsupported')), 'Kamera ini tidak boleh dikawal dari MAXCOM, jadi kawalan tidak dapat dihidupkan.');
+    });
+
     test('[L8] unknown_video and a refused cloud sign-out have their own texts', () {
       for (final s in _locales.values) {
         expect(errorText(s, const BoxError(409, 'x', code: 'unknown_video')), s.errcUnknownVideo);
@@ -167,11 +190,11 @@ void main() {
       final ms = _locales['ms']!;
       expect(
         errorText(ms, const BoxError(409, 'x', code: 'device_unavailable')),
-        'Mic-in tidak dapat dibuka. Pastikan mikrofon dipasang dan tidak digunakan oleh program lain.',
+        'Input mikrofon tidak dapat dibuka. Pastikan mikrofon dipasang dan tidak digunakan oleh program lain.',
       );
       expect(
         errorText(ms, const BoxError(409, 'x', code: 'silent')),
-        'Mic-in tidak menghantar bunyi. Pastikan mikrofon dipasang dan tidak senyap (mute).',
+        'Input mikrofon tidak menghantar bunyi. Pastikan mikrofon dipasang dan tidak disenyapkan.',
       );
       final seen = <String>{};
       for (final e in _locales.entries) {
@@ -281,10 +304,10 @@ void main() {
 
     test('[W25] the Windows Mic-in and play-now refusals read in plain words in every language', () {
       final ms = _locales['ms']!;
-      expect(errorText(ms, const BoxError(409, 'x', code: 'no_device')), 'Tiada Mic-in dikesan pada MAXCOM.');
+      expect(errorText(ms, const BoxError(409, 'x', code: 'no_device')), 'Tiada input mikrofon dikesan pada MAXCOM.');
       expect(
         errorText(ms, const BoxError(409, 'x', code: 'access_denied')),
-        'Windows tidak membenarkan MAXCOM menggunakan Mic-in. Jalankan Semak MAXCOM.',
+        'Windows tidak membenarkan MAXCOM menggunakan input mikrofon. Jalankan Semak MAXCOM.',
       );
       expect(errorText(ms, const BoxError(409, 'x', code: 'prayer_phase')), 'Tidak boleh dimainkan semasa waktu solat.');
       expect(errorText(ms, const BoxError(409, 'x', code: 'live_running')), 'Siaran langsung sedang berjalan di skrin TV.');

@@ -32,15 +32,29 @@ Future<void> expectGoldens(
   Widget widget,
   String name, {
   List<GoldenSize> sizes = GoldenSize.values,
+  bool waitForImages = false,
 }) async {
   for (final size in sizes) {
     await pumpAtSize(tester, widget, size);
+    if (waitForImages) await _decodeImages(tester);
     await expectLater(
       find.byWidget(widget),
       matchesGoldenFile('${name}_${size.name}.png'),
       reason: 'golden $name at ${size.name}',
     );
   }
+}
+
+/// Decodes every [Image] on screen for real (pictures shown at their drawn size decode per size, and a
+/// widget test does not wait for that by itself), then pumps so the frames are drawn.
+Future<void> _decodeImages(WidgetTester tester) async {
+  final elements = find.byType(Image).evaluate().toList();
+  await tester.runAsync(() async {
+    for (final e in elements) {
+      await precacheImage((e.widget as Image).image, e);
+    }
+  });
+  await tester.pumpAndSettle();
 }
 
 /// Sizes the test window to [size] at [goldenPixelRatio], pumps [widget]

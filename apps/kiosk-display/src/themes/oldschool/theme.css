@@ -74,7 +74,12 @@
     'ticker ticker ticker';
 }
 .stage[data-template='oldschool'] .screen--main .ident { display: contents; }
-/* Masthead: the name between two ruled ornaments (they give way to a long name, which wraps to two lines). */
+/* Masthead: the name between two ruled ornaments (they give way to a long name, which wraps to two lines a step
+   smaller: the board under it keeps its height). */
+.stage[data-template='oldschool'] .ident__head.name-t2 { --bn-fk: 0.84; }
+.stage[data-template='oldschool'] .ident__head.name-t3 { --bn-fk: 0.68; }
+.stage[data-template='oldschool'] .ident__head.name-t4 { --bn-fk: 0.6; }
+.stage[data-template='oldschool'] .ident__head.name-ar { --bn-fk: 0.86; }
 .stage[data-template='oldschool'] .ident__head { justify-content: center; gap: 1.2rem; }
 .stage[data-template='oldschool'] .screen--main .ident__head { grid-area: name; min-width: 0; margin: 0; }
 .stage[data-template='oldschool'] .ident__head::before,
@@ -92,21 +97,17 @@
 .stage[data-template='oldschool'] .ident__name {
   font-family: var(--serif);
   font-weight: 700;
-  letter-spacing: 0.02em;
+  letter-spacing: calc(0.02em * var(--bn-lk, 1));
   text-transform: none;
   color: var(--accent);
 }
 .stage[data-template='oldschool'] .ident__name {
   margin: 0;
   min-width: 0;
-  font-size: 3.5rem;
+  font-size: max(0.9375rem, calc(3.5rem * var(--bn-fk, 1)));
   line-height: 1.3;
-  padding-bottom: 0.22em; /* Amiri's descenders sit below the line box: room inside the clamp box */
+  padding-bottom: 0.22em; /* Amiri's descenders sit below the line box */
   text-align: center;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
 }
 .stage[data-template='oldschool'] .screen--main .ident__dates {
   grid-area: dates;
@@ -383,10 +384,11 @@
 .stage[data-template='oldschool'] .hadis__body > * { flex-shrink: 0; }
 /* ======================================================================================================
    The live, every layout template (operator decision 2026-11-14). Two states, same DOM in every template:
-   - data-live='clear': the live screen (.screen--live, data-screen="live"): the 16:9 frame takes the main
-     area, the side column keeps the name, the clock and the dates, the bottom row is the kuliah strip and the
-     next prayer chip. No jadual, no cards, no ticker. Each template sets the live.css custom properties
-     (--live-*) and dresses the side column, the strip and the chip in its own colours and type.
+   - data-live='clear': the live screen (.screen--live, data-screen="live"): the video is the whole stage, the
+     name, the clock, the chip and the kuliah strip are a layer over it (live.css places them). No jadual, no
+     cards, no ticker. Each template sets the live.css custom properties (--live-*) and dresses the pieces in its
+     own colours and type. The framed look (the picture in the main area, a side column beside it) is worn by the
+     packs made on the template only.
    - data-live='blurred': the prayer screen of the window on the template's own field (--live-veil) laid over
      the blurred picture; the template's frame / slab pseudo-elements are shared with .live__veil above, so the
      prayer screen reads exactly as it does on its normal background.
@@ -437,6 +439,16 @@
 .stage[data-template='oldschool'] .live-strip__tag .live-strip__dot { box-shadow: 0 0 0 0.22rem rgb(255 255 255 / 0.9); }
 .stage[data-template='oldschool'] .live-strip__who { font-family: var(--serif); font-weight: 700; font-size: 2.6rem; }
 .stage[data-template='oldschool'] .live-screen__waiting { color: var(--accent); font-family: var(--serif); }
+/* The template itself, the video on the whole stage: printed labels laid on the picture, paper with the double rule. */
+.stage[data-template='oldschool'][data-live-layout='full'] { --live-plate: #fdf6e6; --live-name-fs: 1.8rem; --live-name-ls: 0.04em; }
+.stage[data-template='oldschool'][data-kind='live'][data-live-layout='full'] :is(.live-screen__ident, .live-screen__time) { border: 0.3rem double #b5737b; border-radius: 0.208rem; }
+.stage[data-template='oldschool'][data-kind='live'][data-live-layout='full'] .live-screen__ident { justify-content: flex-start; }
+.stage[data-template='oldschool'][data-kind='live'][data-live-layout='full'] .live-screen__time { padding: 0.35rem 1.3rem 0.4rem; }
+.stage[data-template='oldschool'][data-kind='live'][data-live-layout='full'] .screen--live .next--chip { --chip-cd-bg: var(--accent); --chip-cd-ink: #fdf6e6; padding-inline-end: 0.9rem; border: 0.3rem double #b5737b; background: #fdf6e6; box-shadow: none; }
+.stage[data-template='oldschool'][data-kind='live'][data-live-layout='full'] .screen--live .next--chip .chip-cd { height: 2.9rem; border-radius: 0.208rem; }
+.stage[data-template='oldschool'][data-kind='live'][data-live-layout='full'] :is(.live-strip, .live-notice) { background: #fdf6e6; border: 0.3rem double #b5737b; border-radius: 0.208rem; }
+.stage[data-template='oldschool'][data-kind='live'][data-live-layout='full'] .live-strip__who.is-long { font-size: 2.05rem; }
+.stage[data-template='oldschool'] .live-screen__ident:is(.name-t3, .name-t4):not(.name-ar) { --bn-fk: 0.84; }
 /* ======================================================================================================
    Every layout template: the identity block is `display: contents` on the main screen, so its own fade (the
    poster takeover, the idle <-> card settle in styles.css) is carried by its three children instead.
@@ -511,6 +523,7 @@
    ====================================================================================================== */
 .stage[data-template='oldschool'][data-kind='content'] .screen--shell { padding-inline-start: 3.75rem; padding-inline-end: 3.75rem; padding-bottom: 2.5rem; }
 .stage[data-template='oldschool'][data-kind='content'] .region-brand { margin-top: 2.813rem; }
+.stage[data-template='oldschool'][data-kind='content'] .region-brand.name-t3 { max-width: 45rem; }
 .stage[data-template='oldschool'][data-kind='content'] .shell-top { inset-inline-end: 3.75rem; top: 1.979rem; }
 .stage[data-template='oldschool'][data-kind='content'] .brand-name { font-family: var(--serif); font-weight: 700; --bn-fs: 1.875rem; --bn-ls: 0.2em; }
 .stage[data-template='oldschool'][data-kind='content'] .shell-date { font-family: var(--serif); font-weight: 500; font-size: 1.75rem; }
@@ -539,7 +552,14 @@
   border: 2px solid var(--rule);
   box-shadow: inset 0 0 0 0.625rem var(--paper), inset 0 0 0 0.729rem rgb(122 31 43 / 0.55);
 }
-.stage[data-template='oldschool'][data-kind='content'] .kuliah { padding: 1.875rem 4.688rem; }
+.stage[data-template='oldschool'][data-kind='content'] .kuliah { padding: 2.2rem 4rem; gap: 3rem; }
+/* The serif is taller than the sans these sizes are drawn for: a step smaller, so a long kuliah stays inside the rule. */
+.stage[data-template='oldschool'][data-kind='content'] .kul-day-word { font-size: calc(3.2rem * var(--scale, 1) * var(--fit, 1)); }
+.stage[data-template='oldschool'][data-kind='content'] .kul-day-date { font-size: calc(2.8rem * var(--scale, 1) * var(--fit, 1)); }
+.stage[data-template='oldschool'][data-kind='content'] .kul-label { font-size: calc(2.5rem * var(--scale, 1) * var(--fit, 1)); margin-top: calc(0.8rem * var(--fit, 1)); }
+.stage[data-template='oldschool'][data-kind='content'] .kul-name { font-size: calc(5rem * var(--scale, 1) * var(--fit, 1)); line-height: 1.2; margin-top: 0; }
+.stage[data-template='oldschool'][data-kind='content'] .kul-topic { font-size: calc(3.2rem * var(--scale, 1) * var(--fit, 1)); margin-top: calc(0.5rem * var(--fit, 1)); }
+.stage[data-template='oldschool'][data-kind='content'] .kul-facts { margin-top: calc(1.4rem * var(--fit, 1)); }
 .stage[data-template='oldschool'][data-kind='content'] .kul-photo {
   border: 0.729rem solid #fffaf0;
   box-shadow: 0 0 0 1px var(--rule), 0 0.729rem 1.563rem rgb(80 50 20 / 0.22);

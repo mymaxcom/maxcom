@@ -13,7 +13,27 @@ import '../shell/live_camera_gateway.dart' show LiveAudioMix;
 import 'lost_card.dart';
 import 'publisher.dart';
 
-class FakePublisher implements LivePublisher, LiveSourceControl, LiveBrightnessControl, LiveLostCardControl, LiveScreenKeep {
+class FakePublisher implements LivePublisher, LiveSourceControl, LiveBrightnessControl, LiveLostCardControl, LiveScreenKeep, LiveRecordingClaims, LivePictureTrackControl {
+  /// The second WHIP of the phone as the small picture: how often it was opened and closed, and whether it is open now.
+  int pictureOpens = 0;
+  int pictureCloses = 0;
+  bool _pictureOpen = false;
+
+  @override
+  bool get pictureTrackOpen => _pictureOpen;
+
+  @override
+  Future<bool> openPictureTrack() async {
+    pictureOpens++;
+    return _pictureOpen = true;
+  }
+
+  @override
+  Future<void> closePictureTrack() async {
+    pictureCloses++;
+    _pictureOpen = false;
+  }
+
   FakePublisher({PublisherState initial = PublisherState.initial})
     : _state = initial;
 
@@ -36,7 +56,6 @@ class FakePublisher implements LivePublisher, LiveSourceControl, LiveBrightnessC
   final List<VideoSourceKind> sourceSwitches = [];
   final List<LiveAudioMix> mixes = [];
   final List<int> avOffsets = [];
-  final List<String> clapCalls = [];
 
   /// What [sessionRecordings] answers (a test sets it; Android names).
   List<String> recordedNames = const [];
@@ -112,6 +131,19 @@ class FakePublisher implements LivePublisher, LiveSourceControl, LiveBrightnessC
   @override
   Future<List<String>> sessionRecordings() async => recordedNames;
 
+  /// What [pendingRecordings] answers (a test sets it), and every session the controller claimed, in order.
+  Map<String, List<String>> pending = const {};
+  final List<String> claimed = [];
+
+  @override
+  Future<Map<String, List<String>>> pendingRecordings() async => {
+    for (final e in pending.entries)
+      if (!claimed.contains(e.key)) e.key: e.value,
+  };
+
+  @override
+  Future<void> claimRecordings(String sessionId) async => claimed.add(sessionId);
+
   @override
   Future<void> switchCamera() async {
     switches++;
@@ -155,20 +187,6 @@ class FakePublisher implements LivePublisher, LiveSourceControl, LiveBrightnessC
 
   @override
   Future<void> keepScreenOn(bool on) async => screenKeeps.add(on);
-
-  @override
-  Future<void> clapCapture() async => clapCalls.add('capture');
-
-  @override
-  Future<void> clapReplay(int offsetMs) async =>
-      clapCalls.add('replay:$offsetMs');
-
-  @override
-  Future<void> clapOffset(int offsetMs) async =>
-      clapCalls.add('offset:$offsetMs');
-
-  @override
-  Future<void> clapStop() async => clapCalls.add('stop');
 
   Future<void> dispose() => _controller.close();
 }

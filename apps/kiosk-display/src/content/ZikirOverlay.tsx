@@ -2,7 +2,7 @@ import type { KioskContent, Zikir } from '@surau/core';
 import type { ContentView } from '../data/content.ts';
 import type { KioskView } from '../data/kiosk.ts';
 import { prayerLabel } from '../format.ts';
-import { t } from '../i18n.ts';
+import { t, timesLabel } from '../i18n.ts';
 import type { Lang } from '../i18n.ts';
 import { num } from './assets.ts';
 import { planHadisPages } from './cards/HadisCard.tsx';
@@ -146,7 +146,7 @@ export function ZikirOverlay(props: ZikirOverlayProps) {
       {repeat ? (
         <span class="zikir__repeat">
           <b class="num">{`×${repeat}`}</b>
-          <small>{t('timesWord', lang)}</small>
+          <small>{timesLabel(repeat, lang)}</small>
         </span>
       ) : null}
     </section>

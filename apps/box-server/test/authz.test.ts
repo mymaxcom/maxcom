@@ -345,28 +345,27 @@ describe('rate limits', () => {
     expect(first429).toBe(601);
   });
 
-  it('auth endpoints: 20 per 5 minutes per IP', async () => {
+  it('auth endpoints: 60 per 5 minutes per IP', async () => {
     const app = makeApp();
     const codes: number[] = [];
-    for (let i = 0; i < 21; i++) {
+    for (let i = 0; i < 61; i++) {
       const r = await app.inject({ method: 'POST', url: '/api/auth/challenge', remoteAddress: '10.1.1.1', payload: { deviceId: `d${i}` } });
       codes.push(r.statusCode);
     }
-    expect(codes.slice(0, 20).every((c) => c === 401)).toBe(true);
-    expect(codes[20]).toBe(429);
+    expect(codes.slice(0, 60).every((c) => c === 401)).toBe(true);
+    expect(codes[60]).toBe(429);
     // another address is unaffected
     expect((await app.inject({ method: 'POST', url: '/api/auth/challenge', remoteAddress: '10.1.1.2', payload: { deviceId: 'x' } })).statusCode).toBe(401);
   });
 
-  it('auth endpoints: 10 per 5 minutes per device, across addresses', async () => {
+  it('auth endpoints: asking a challenge is never limited per device (only failed unlocks count, see security.test.ts)', async () => {
     const app = makeApp();
     const codes: number[] = [];
     for (let i = 0; i < 11; i++) {
       const r = await app.inject({ method: 'POST', url: '/api/auth/challenge', remoteAddress: `10.2.2.${i}`, payload: { deviceId: 'same-device' } });
       codes.push(r.statusCode);
     }
-    expect(codes.slice(0, 10).every((c) => c === 401)).toBe(true);
-    expect(codes[10]).toBe(429);
+    expect(codes.every((c) => c === 401)).toBe(true);
   });
 
   it('enrolment completion: 5 per 10 minutes per IP', async () => {
@@ -784,6 +783,45 @@ describe('the lecture timetable import rules', () => {
   it('a verb the table does not list on an import path is not a rule', () => {
     for (const [m, p] of [['DELETE', '/api/kuliah/import/jobs/abcdefghij0123456789'], ['PUT', '/api/kuliah/import/state'], ['GET', '/api/kuliah/import/jobs/abcdefghij0123456789/confirm'], ['GET', '/api/hooks/reader']] as const) {
       expect(classifyRequest(m, p).kind, `${m} ${p}`).toBe('unlisted');
+    }
+  });
+});
+
+describe('2026.12.1: the rows of the saved video sources', () => {
+  const rows: Array<['GET' | 'POST' | 'PUT' | 'DELETE', string, 'live:settings' | 'live:control']> = [
+    ['GET', '/api/live/sources', 'live:settings'],
+    ['POST', '/api/live/sources', 'live:settings'],
+    ['PUT', '/api/live/sources/s1a2b3c4d', 'live:settings'],
+    ['DELETE', '/api/live/sources/s1a2b3c4d', 'live:settings'],
+    ['POST', '/api/live/sources/s1a2b3c4d/test', 'live:settings'],
+    ['GET', '/api/live/sources/s1a2b3c4d/ingest', 'live:settings'],
+    ['POST', '/api/live/sources/s1a2b3c4d/key', 'live:settings'],
+    ['PUT', '/api/live/sources/s1a2b3c4d/control', 'live:settings'],
+    ['POST', '/api/live/sources/s1a2b3c4d/control', 'live:control'],
+    ['GET', '/api/live/sources/s1a2b3c4d/source', 'live:control'],
+  ];
+
+  it('each route has one row with its permission and a tenant rule', () => {
+    for (const [method, path, permission] of rows) {
+      const hits = ROUTE_PERMISSIONS.filter((r) => r.method === method && r.pattern.test(path));
+      expect(hits, `${method} ${path}`).toHaveLength(1);
+      expect(hits[0]!.permission, `${method} ${path}`).toBe(permission);
+      expect((hits[0] as { tenant?: string }).tenant, `${method} ${path}`).toBe('required');
+      expect(classifyRequest(method, path)).toEqual({ kind: 'rule', permission });
+    }
+  });
+
+  it('a path with a slash, a dot segment or an extra part is not a row (unlisted: refused)', () => {
+    for (const [m, p] of [['GET', '/api/live/sources/a/b/ingest'], ['GET', '/api/live/sources/x/ingest/more'], ['DELETE', '/api/live/sources/x/test'], ['GET', '/api/live/sources/x/key']] as const) {
+      expect(classifyRequest(m, p).kind, `${m} ${p}`).toBe('unlisted');
+    }
+  });
+
+  it('the roles that run a live may use them; Media, AJK and Treasurer may not', () => {
+    for (const [, , permission] of rows) {
+      expect((PERMISSIONS.live as readonly string[]).includes(permission)).toBe(true);
+      expect((PERMISSIONS.admin as readonly string[]).includes(permission)).toBe(true);
+      for (const role of ['media', 'ajk', 'treasurer'] as const) expect((PERMISSIONS[role] as readonly string[]).includes(permission), `${role} ${permission}`).toBe(false);
     }
   });
 });

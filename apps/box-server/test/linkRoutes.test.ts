@@ -296,7 +296,20 @@ describe('case N-S through the routes (box B never set up)', () => {
     expect(before.status).toBe(200);
     expect(before.body).toEqual({ order: null });
 
-    const del = await a.call('DELETE', `/api/boxes/${rec.deviceId}`);
+    // H7: removing a box needs the PIN and an explicit confirm; an app that sends neither is refused and nothing changes
+    const bare = await a.call('DELETE', `/api/boxes/${rec.deviceId}`);
+    expect(bare.status).toBe(400);
+    expect(bare.body.code).toBe('pin_required');
+    const wrong = await a.call('DELETE', `/api/boxes/${rec.deviceId}`, { pin: '999999', confirm: true });
+    expect(wrong.status).toBe(401);
+    expect(wrong.body.code).toBe('wrong_pin');
+    const noConfirm = await a.call('DELETE', `/api/boxes/${rec.deviceId}`, { pin: PIN });
+    expect(noConfirm.status).toBe(400);
+    expect(noConfirm.body.code).toBe('confirm_required');
+    expect((await a.call('GET', '/api/kiosk/bundle', undefined, { as: null, from: b.addr, headers: cookie })).status).toBe(200);
+    expect((await ask()).body).toEqual({ order: null });
+
+    const del = await a.call('DELETE', `/api/boxes/${rec.deviceId}`, { pin: PIN, confirm: true });
     expect(del.status).toBe(200);
     const dead = await a.call('GET', '/api/kiosk/bundle', undefined, { as: null, from: b.addr, headers: cookie });
     expect([401, 403]).toContain(dead.status);
@@ -311,8 +324,8 @@ describe('case N-S through the routes (box B never set up)', () => {
     expect(verifyLink(rec.masterPub, 'order-forget', '0'.repeat(32), after.body.body, after.body.sig)).toBe(false);
 
     // a second removal of the same box is harmless
-    expect((await a.call('DELETE', `/api/boxes/${rec.deviceId}`)).status).toBe(200);
-    expect((await a.call('DELETE', '/api/boxes/nosuchbox')).status).toBe(404);
+    expect((await a.call('DELETE', `/api/boxes/${rec.deviceId}`, { pin: PIN, confirm: true })).status).toBe(200);
+    expect((await a.call('DELETE', '/api/boxes/nosuchbox', { pin: PIN, confirm: true })).status).toBe(404);
   });
 
   it('the order route says not_found for an unknown box, a wrong link id, a malformed id and a LIKE trick', async () => {
@@ -565,7 +578,7 @@ describe('writes are refused while the boxes link (409 linking)', () => {
     const put = await a.call('PUT', '/api/settings/appLock', { enabled: false });
     expect(put.status).toBe(409);
     expect(put.body.code).toBe('linking');
-    const del = await a.call('DELETE', '/api/boxes/someone');
+    const del = await a.call('DELETE', '/api/boxes/someone', { pin: PIN, confirm: true });
     expect(del.status).toBe(409);
     expect(del.body.code).toBe('linking');
     expect((await a.call('GET', '/api/settings')).status).toBe(200);

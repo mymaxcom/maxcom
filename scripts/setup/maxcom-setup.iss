@@ -145,7 +145,7 @@ var
   // run state (from the @@MAXCOM marker lines)
   CurStepNo, DoneStepNo, FailStepNo: Integer;
   Failed, WarnMic, SawEnd, SawHomeDone: Boolean;
-  EndState, FailReason, ResultKiosk, BoxName, PassedKiosk: String;
+  EndState, FailReason, ResultKiosk, BoxName, PassedKiosk, ResultCapability: String;
   ShownPm: Integer;
   TimerId: LongWord;
   RunLog, KeptLog: String;
@@ -255,10 +255,27 @@ begin
   end;
 end;
 
-// A value is unsafe when it holds a double quote or a line break. Nothing else is put on the command line.
+// A value is unsafe when it holds a double quote or a line break, or starts with a dash (powershell -File reads it as a
+// parameter name; PowerShell also takes the en dash, em dash and horizontal bar). Nothing else is put on the command line.
 function IsBadValue(const S: String): Boolean;
 begin
-  Result := (Pos('"', S) > 0) or (Pos(#13, S) > 0) or (Pos(#10, S) > 0);
+  Result := (Pos('"', S) > 0) or (Pos(#13, S) > 0) or (Pos(#10, S) > 0) or
+    (Copy(S, 1, 1) = '-') or (Copy(S, 1, 1) = #$2013) or (Copy(S, 1, 1) = #$2014) or (Copy(S, 1, 1) = #$2015);
+end;
+
+// A thumbprint for -KeepRoot: exactly 40 hexadecimal characters.
+function IsHex40(const S: String): Boolean;
+var
+  I: Integer;
+begin
+  Result := Length(S) = 40;
+  if not Result then Exit;
+  for I := 1 to 40 do
+    if Pos(Uppercase(Copy(S, I, 1)), '0123456789ABCDEF') = 0 then
+    begin
+      Result := False;
+      Exit;
+    end;
 end;
 
 function SwitchGiven(const Name: String): Boolean;
@@ -422,6 +439,7 @@ begin
         and CheckValue('/SURAU', ExpandConstant('{param:SURAU|}'))
         and CheckValue('/KIOSK', ExpandConstant('{param:KIOSK|}'))
         and CheckKiosk(ExpandConstant('{param:KIOSK|}'))
+        and CheckValue('/KIOSKUSER', ExpandConstant('{param:KIOSKUSER|}'))
         and CheckValue('/DATADIR', ExpandConstant('{param:DATADIR|}'))
         and CheckValue('/CLOUDURL', ExpandConstant('{param:CLOUDURL|}'));
   if Result then DetectExisting;
@@ -950,7 +968,9 @@ begin
     begin
       if IsKioskWord(Copy(Arg, 7, 10)) then ResultKiosk := LowerCase(Copy(Arg, 7, 10));
     end else if Copy(Arg, 1, 8) = 'boxname=' then
-      BoxName := Copy(Arg, 9, 80);
+      BoxName := Copy(Arg, 9, 80)
+    else if Copy(Arg, 1, 11) = 'capability=' then
+      ResultCapability := LowerCase(Copy(Arg, 12, 10));
   end else if Verb = 'fail' then
   begin
     N := StrToIntDef(First, -1);
@@ -979,6 +999,16 @@ begin
     if Pos(Result[I], 'abcdefghijklmnopqrstuvwxyz0123456789.-') = 0 then begin Result := ''; Exit; end;
 end;
 
+// The one line about what the Box can do, from the level the setup measured (basic, reencode, pip) or "not measured yet".
+// The measurement never changes the result of the installation: this is information only.
+function CapabilityLine: String;
+begin
+  if ResultCapability = 'basic' then Result := FmtMessage(CustomMessage('CapLine'), [CustomMessage('CapBasic')])
+  else if ResultCapability = 'reencode' then Result := FmtMessage(CustomMessage('CapLine'), [CustomMessage('CapReencode')])
+  else if ResultCapability = 'pip' then Result := FmtMessage(CustomMessage('CapLine'), [CustomMessage('CapPip')])
+  else Result := CustomMessage('CapNone');
+end;
+
 procedure OnScriptLine(const S: String; const Error, FirstLine: Boolean);
 begin
   if Error then
@@ -1001,15 +1031,24 @@ end;
 // Builds the setup.ps1 argument list from validated values and fixed words only.
 function BuildArgs(var Err: String): String;
 var
-  Migrate, Surau, Kiosk, DataDir, CloudUrl: String;
+  Migrate, Surau, Kiosk, KioskUser, DataDir, CloudUrl, KeepRoot: String;
 begin
   Err := '';
   Migrate := ExpandConstant('{param:MIGRATEFROM|}');
   Surau := ExpandConstant('{param:SURAU|}');
   Kiosk := ExpandConstant('{param:KIOSK|}');
+  // the account that shows the screen, for a PC where setup cannot see it (installed over SSH or by a management tool)
+  KioskUser := ExpandConstant('{param:KIOSKUSER|}');
   DataDir := ExpandConstant('{param:DATADIR|}');
   CloudUrl := ExpandConstant('{param:CLOUDURL|}');
-  if IsBadValue(Migrate) or IsBadValue(Surau) or IsBadValue(Kiosk) or IsBadValue(DataDir) or IsBadValue(CloudUrl) then
+  KeepRoot := ExpandConstant('{param:KEEPROOT|}');
+  if (KeepRoot <> '') and not IsHex40(KeepRoot) then
+  begin
+    Err := CustomMessage('ArgBad');
+    Result := '';
+    Exit;
+  end;
+  if IsBadValue(Migrate) or IsBadValue(Surau) or IsBadValue(Kiosk) or IsBadValue(KioskUser) or IsBadValue(DataDir) or IsBadValue(CloudUrl) then
   begin
     Err := CustomMessage('ArgBad');
     Result := '';
@@ -1027,9 +1066,16 @@ begin
   if Migrate <> '' then Result := Result + ' -MigrateFrom ' + QuoteArg(Migrate);
   if Surau <> '' then Result := Result + ' -Surau ' + QuoteArg(Surau);
   if Kiosk <> '' then Result := Result + ' -Kiosk ' + QuoteArg(LowerCase(Kiosk));
+  if KioskUser <> '' then Result := Result + ' -KioskUser ' + QuoteArg(KioskUser);
+  // nobody is watching: setup must not take the installing account for the screen account
+  if WizardSilent then Result := Result + ' -Silent';
   if DataDir <> '' then Result := Result + ' -DataDir ' + QuoteArg(DataDir);
   if CloudUrl <> '' then Result := Result + ' -CloudUrl ' + QuoteArg(CloudUrl);
   if SwitchGiven('YES') then Result := Result + ' -Yes';
+  // kept or restored data whose root key is not on this PC: a new root, only when the person asks for it
+  if SwitchGiven('NEWROOT') then Result := Result + ' -NewRoot';
+  // the thumbprint of the root made on the old PC, confirmed once so its saved box certificate can be kept
+  if KeepRoot <> '' then Result := Result + ' -KeepRoot ' + KeepRoot;
 #ifdef UiProof
   Result := Result + ' -Proof ' + ProofCase;
 #endif
@@ -1127,6 +1173,7 @@ begin
   FailReason := '';
   ResultKiosk := '';
   BoxName := '';
+  ResultCapability := '';
   if ShownPm < 80 then ShownPm := 80;
   RunLog := RunDir + '\setup-wizard.log';
   WizardForm.CancelButton.Enabled := False;
@@ -1424,6 +1471,7 @@ begin
       FlowParaAdd(FinPara, FmtMessage(CustomMessage('UpdTo'), [VerText('{#MyVersionText}')]), False, ColMuted, 10);
     FlowItemAdd(FinMark, FinItem, #$E73E, True, ColGreen, CustomMessage('FinNoRestart'), 4);
     FlowItemAdd(FinMark, FinItem, #$EA18, True, ColTeal, CustomMessage('UpdKept'), 4);
+    FlowParaAdd(FinPara, CapabilityLine, False, ColMuted, 8);
     if K = 'khas' then
       FlowItemAdd(FinMark, FinItem, #$E7F4, True, ColTeal, CustomMessage('UpdBack'), 12)
     else
@@ -1457,6 +1505,7 @@ begin
       FlowParaAdd(FinPara, FmtMessage(CustomMessage('FinWhereShort'), [CustomMessage('SmDisplay'), CustomMessage('SmCheck'), CustomMessage('SmRemove')]), False, ColMuted, 4);
     if CleanBoxName(BoxName) <> '' then
       FlowParaAdd(FinPara, FmtMessage(CustomMessage('FinNet'), [Ltr(CleanBoxName(BoxName))]), False, ColMuted, 4);
+    FlowParaAdd(FinPara, CapabilityLine, False, ColMuted, 4);
     ShowOpen := True;
   end;
   if ShowOpen then

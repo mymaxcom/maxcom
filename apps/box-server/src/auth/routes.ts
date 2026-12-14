@@ -170,12 +170,16 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthRouteDeps): v
   const limitAuth = async (request: FastifyRequest, reply: FastifyReply): Promise<unknown> => {
     const ip = limiters.authIp.hit(request.ip);
     if (!ip.ok) return tooMany(reply, ip.retryAfterSec);
+    // per phone only failed unlocks count (recorded below): a phone with too many recent failures is refused here
     const deviceId = isPlain(request.body) ? str(request.body.deviceId) : '';
     if (deviceId.length > 0 && deviceId.length <= 100) {
-      const dev = limiters.authDevice.hit(deviceId);
+      const dev = limiters.authDevice.check?.(deviceId) ?? { ok: true, retryAfterSec: 0 };
       if (!dev.ok) return tooMany(reply, dev.retryAfterSec);
     }
     return undefined;
+  };
+  const noteFailedUnlock = (deviceId: string): void => {
+    if (deviceId.length > 0 && deviceId.length <= 100) limiters.authDevice.hit(deviceId);
   };
 
   app.post('/api/enrol/complete', {
@@ -223,6 +227,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthRouteDeps): v
       if (error instanceof AuthError && error.code === 'pin_required') {
         return reply.code(409).send({ errors: [error.message], pinRequired: true });
       }
+      noteFailedUnlock(input.deviceId);
       throw error;
     }
   });

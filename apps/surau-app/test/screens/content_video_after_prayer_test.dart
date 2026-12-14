@@ -57,7 +57,7 @@ void main() {
     await _open(tester, '/content/video/new');
     await _fillYoutube(tester);
     await reveal(tester, _chooser);
-    expect(find.text('Main selepas zikir solat'), findsOneWidget);
+    expect(find.text('Mainkan selepas zikir solat'), findsOneWidget);
     for (final label in ['Tidak', 'Subuh', 'Zohor (Jumaat pada hari Jumaat)', 'Asar', 'Maghrib', 'Isyak']) {
       expect(find.descendant(of: _chooser, matching: find.text(label)), findsOneWidget, reason: label);
     }
@@ -129,7 +129,7 @@ void main() {
     await _fillYoutube(tester);
     await reveal(tester, find.byKey(const ValueKey('field-order')));
     expect(_chooser, findsNothing);
-    expect(find.text('Main selepas zikir solat'), findsNothing);
+    expect(find.text('Mainkan selepas zikir solat'), findsNothing);
     await reveal(tester, _save);
     await tester.tap(_save);
     await settle(tester);
@@ -163,9 +163,9 @@ void main() {
 
   group('goldens', () {
     for (final (name, lang, label) in [
-      ('bm', AppLang.ms, 'Main selepas zikir solat'),
+      ('bm', AppLang.ms, 'Mainkan selepas zikir solat'),
       ('en', AppLang.en, 'Play after the post-prayer zikir'),
-      ('ar', AppLang.ar, 'التشغيل بعد ذكر الصلاة'),
+      ('ar', AppLang.ar, 'التشغيل بعد أذكار الصلاة'),
     ]) {
       testWidgets('the video editor with the zikir option, $name', (tester) async {
         final h = await _open(

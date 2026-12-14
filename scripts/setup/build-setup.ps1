@@ -291,6 +291,24 @@ $relBuild = 0
 if ($null -ne $rel.PSObject.Properties['build']) { $relBuild = [int]$rel.build }
 if ($relBuild -ne $Build) { Fail "release.json dalam arkib berbinaan $relBuild, builds.json kiosk-server-windows $Build" }
 
+# The preacher framing: an archive that holds its code must also hold the person model and the trimmed runtime
+# (Windows x64, no DirectML, nothing of other systems), or the Box would offer a switch it cannot keep.
+$names = @(& $tar -tzf $archiveSrc)
+if ($LASTEXITCODE -ne 0 -or $names.Count -eq 0) { Fail "tar.exe tidak dapat menyenaraikan $archiveName" }
+if (@($names | Where-Object { $_ -match '^apps/box-server/src/live/framing/' }).Count -gt 0) {
+  foreach ($need in 'apps/box-server/models/yolox_nano.onnx', 'apps/box-server/models/LICENSE-yolox_nano.txt', 'node_modules/onnxruntime-node/package.json',
+    'node_modules/onnxruntime-node/bin/napi-v6/win32/x64/onnxruntime.dll', 'node_modules/onnxruntime-node/bin/napi-v6/win32/x64/onnxruntime_binding.node') {
+    if ($names -notcontains $need) { Fail "$archiveName tiada $need (pengecaman penceramah)" }
+  }
+  $extra = @($names | Where-Object { $_ -match '^node_modules/onnxruntime-node/bin/napi-v6/' -and $_ -notmatch '/$' -and $_ -notmatch '^node_modules/onnxruntime-node/bin/napi-v6/win32/x64/(onnxruntime\.dll|onnxruntime_binding\.node)$' })
+  if ($extra.Count -gt 0) { Fail "$archiveName membawa fail runtime yang tidak diperlukan: $($extra[0])" }
+  # the dependencies of onnxruntime-node that only its removed wrapper and install script used
+  foreach ($gone in 'adm-zip', 'global-agent', 'onnxruntime-common', 'serialize-error', 'matcher', 'globalthis') {
+    $left = @($names | Where-Object { $_ -eq "node_modules/$gone/" -or $_ -like "node_modules/$gone/*" })
+    if ($left.Count -gt 0) { Fail "$archiveName membawa kebergantungan onnxruntime-node yang tidak dipakai: $($left[0])" }
+  }
+}
+
 # ---------------------------------------------------------------------------------------------
 # Pinned tools: verified before use
 # ---------------------------------------------------------------------------------------------

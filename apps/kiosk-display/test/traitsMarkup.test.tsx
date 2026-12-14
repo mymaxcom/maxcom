@@ -89,7 +89,7 @@ const STATES: MarkupState[] = [
   { name: 'phase-syuruk', run: async () => showWith(null, {}, '2026-11-03', '06:52') },
   { name: 'phase-nodata', run: async () => showWith(null, {}, '2027-01-01', '09:00') },
   {
-    name: 'live-framed',
+    name: 'live-clear',
     run: async () => {
       const r = showWith(null, { settings: { liveOnKiosk: { enabled: true }, kioskTemplate: { templateId: 'minimal' } }, at: instantOf('2026-11-05', '15:50', 'Asia/Kuala_Lumpur') }, '2026-11-05', '15:50', ON_AIR);
       const video = r.container.querySelector('video');

@@ -108,6 +108,38 @@ void main() {
     });
   });
 
+  group('a hadis HadeethEnc no longer serves', () {
+    test('is flagged gone, not as a changed text, and has its own tag', () async {
+      rig.items = [providerItem('1', order: 1000), providerItem('2', order: 2000)];
+      rig.updates = [
+        {
+          'itemId': 'hadeethenc-1',
+          'providerId': '1',
+          'foundAt': 'x',
+          'changed': ['gone'],
+          'gone': true,
+          'preview': {'title': 'T', 'textMs': '', 'textAr': '', 'gradeAr': ''},
+        },
+        {
+          'itemId': 'hadeethenc-2',
+          'providerId': '2',
+          'foundAt': 'x',
+          'changed': ['textMs'],
+          'preview': {'textMs': 'Baharu'},
+        },
+      ];
+      await ctl().load();
+      expect(st().gone, {'hadeethenc-1'});
+      expect(st().updates, {'hadeethenc-2'});
+      final first = ctl().tagsFor(st().items.first).map((t) => t.kind);
+      expect(first, contains(HadisTagKind.sourceGone));
+      expect(first, isNot(contains(HadisTagKind.textUpdated)));
+      final second = ctl().tagsFor(st().items.last).map((t) => t.kind);
+      expect(second, contains(HadisTagKind.textUpdated));
+      expect(second, isNot(contains(HadisTagKind.sourceGone)));
+    });
+  });
+
   group('toggleShown', () {
     test('a HadeethEnc hadis sends only shown: what HadeethEnc served is never in the body', () async {
       rig.items = [providerItem('1', order: 1000), ownItem('a', order: 2000)];

@@ -312,14 +312,14 @@ void main() {
       expect(find.byKey(const ValueKey('users-unlock-u3')), findsOneWidget);
       expect(find.byKey(const ValueKey('users-phone-u3')), findsNothing);
       // Kak Siti: added 4 days ago (server clock), no phone yet.
-      expect(find.text('Ditambah 4 hari lalu, belum daftar telefon'), findsOneWidget);
+      expect(find.text('Ditambah 4 hari lalu, belum mendaftar telefon'), findsOneWidget);
       expect(find.byKey(const ValueKey('users-qr-u6')), findsOneWidget);
       // Ustaz Ahmad U-0001: no phone number.
       expect(find.byKey(const ValueKey('users-phone-u1')), findsOneWidget);
       expect(find.text('Nombor telefon sama dengan pengguna lain'), findsOneWidget);
       expect(find.text('Nombor telefon diperlukan'), findsNothing);
       // The 90-day suggestion opens the person.
-      expect(find.text('${isolate('Ustaz Ahmad')} tidak menggunakan aplikasi lebih 90 hari. Nyahaktifkan?'), findsOneWidget);
+      expect(find.text('${isolate('Ustaz Ahmad')} tidak menggunakan aplikasi lebih daripada 90 hari. Nyahaktifkan?'), findsOneWidget);
 
       // The active list: device counts and the server's day words.
       expect(find.text('Semua pengguna aktif (6)'), findsOneWidget);

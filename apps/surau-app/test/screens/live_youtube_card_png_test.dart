@@ -72,6 +72,9 @@ void main() {
         if (lang != AppLang.ms) await h.container.read(appLangProvider.notifier).set(lang);
         h.router.go('/live');
         await settle(tester);
+        // build 3: the account card lives on the setup page behind the gear
+        await tester.tap(find.byKey(const ValueKey('live-setup-gear')));
+        await settle(tester);
         final card = find.byKey(const ValueKey('live-youtube-account'));
         await reveal(tester, card);
         expect(card, findsOneWidget);

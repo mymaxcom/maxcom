@@ -1,6 +1,8 @@
 /** Shapes of the live feature shared by the box, the kiosk and the app. */
 
 import type { AddedAudioId, AlignState, AudioSourceId, LiveAudioMix, LiveVideoSource } from './sources.ts';
+import type { LivePictureStatus, PictureRef, PipCorner } from './videoSources.ts';
+import type { AudioMeasureStatus, LiveHeadline, LiveNextLive, LiveParts, LivePhase } from './liveView.ts';
 
 export type LiveSource = 'android' | 'web';
 
@@ -41,6 +43,13 @@ export interface LiveStartRequest {
    * Read only when `video` is `external`. Additive: an older app sends nothing and gets `device`.
    */
   videoPath?: LiveVideoPath;
+  /**
+   * The saved source that is the main picture, read with `video: 'external'` (2026.12.1). Absent means `external`, the
+   * upgraded single camera. Additive: an older app sends nothing.
+   */
+  sourceId?: string;
+  /** The small picture and its corner (2026.12.1); absent or null = one picture. Additive. */
+  small?: { ref: PictureRef; corner?: PipCorner } | null;
 }
 
 /** Who pulls the external camera of a live: the starting device, or the box itself. */
@@ -89,6 +98,9 @@ export function videoPathOf(req: Pick<LiveStartRequest, 'source' | 'video' | 'vi
  *   the TVs and on YouTube; only the iPad's browser owner keeps its one reader, to record).
  * - `last_output`: `POST /api/live/outputs` would leave Skrin, YouTube and Merakam all off.
  * - `no_destination` (400): the start refusal for the same case (YouTube counts only when it is enabled and signed in).
+ * - 2026.12.1: `source_in_use` (a saved source is in a live and cannot be changed or deleted), `source_not_found` (404),
+ *   `sources_full` (8 saved sources), `pip_unavailable` (this box cannot show two pictures), `picture_same` (main and small are the same),
+ *   `auto_frame_unavailable` (the switch of the automatic framing on a Box that cannot crop).
  */
 export const LIVE_REFUSALS = [
   'resume_mismatch',
@@ -100,6 +112,14 @@ export const LIVE_REFUSALS = [
   'preview_off',
   'last_output',
   'no_destination',
+  // 2026.12.1: saved video sources and two pictures
+  'source_in_use',
+  'source_not_found',
+  'sources_full',
+  'pip_unavailable',
+  'picture_same',
+  // 2026.12.1: the switch of the automatic framing of the preacher on a Box that cannot crop
+  'auto_frame_unavailable',
 ] as const;
 export type LiveRefusal = (typeof LIVE_REFUSALS)[number];
 export const LIVE_REFUSAL_STATUS: Readonly<Record<LiveRefusal, number>> = {
@@ -112,6 +132,12 @@ export const LIVE_REFUSAL_STATUS: Readonly<Record<LiveRefusal, number>> = {
   preview_off: 409,
   last_output: 409,
   no_destination: 400,
+  source_in_use: 409,
+  source_not_found: 404,
+  sources_full: 409,
+  pip_unavailable: 409,
+  picture_same: 409,
+  auto_frame_unavailable: 409,
 };
 
 export function isLiveRefusal(v: unknown): v is LiveRefusal {
@@ -124,7 +150,7 @@ export function isLiveRefusal(v: unknown): v is LiveRefusal {
  * picture through the box (the preview the box already serves) instead of pulling the same camera again.
  */
 export interface LiveCameraUse {
-  /** Which camera. A box holds one camera record today, named `external`; the id leaves room for more. */
+  /** Which camera: the id of a saved source. `external` is the upgraded single camera and keeps its meaning. */
   cameraId: string;
   /** The live that holds the camera. */
   sessionId: string;
@@ -148,9 +174,75 @@ export function cameraUseBlocksPull(use: readonly LiveCameraUse[] | undefined, c
 
 /* ---------------------------------------------------------------- camera control (Lane X) */
 
-/** The network control protocol of a camera: the camera's own HTTP interface (default), OSC over TCP, or VISCA over IP (UDP). */
-export const CAMERA_CONTROL_PROTOCOLS = ['http', 'osc', 'visca'] as const;
+/** The network control protocol of a camera: the camera's own HTTP interface, OSC over TCP, VISCA over IP (UDP), or ONVIF PTZ (SOAP). */
+export const CAMERA_CONTROL_PROTOCOLS = ['http', 'osc', 'visca', 'onvif'] as const;
 export type CameraControlProtocol = (typeof CAMERA_CONTROL_PROTOCOLS)[number];
+
+/** What a camera can be asked to do, as the scan words it (the request names are `resetPosition`, `aiTracking`, ...). */
+export const CAMERA_CONTROL_ACTIONS = ['preset', 'reset', 'tracking', 'focus', 'exposure', 'power'] as const;
+export type CameraControlActionName = (typeof CAMERA_CONTROL_ACTIONS)[number];
+
+/** The most presets the app offers (preset 1 to 3). */
+export const CAMERA_PRESETS_MAX = 3;
+/** The longest model text kept from a camera's own answer. */
+export const CAMERA_MODEL_MAX = 40;
+
+/**
+ * The result of the capability scan of the SAVED camera: what answered and what the chosen protocol can do. Nothing
+ * here comes from a request, and nothing in it is a login or a raw answer of the camera.
+ */
+export interface CameraControlCapability {
+  /** The chosen protocol (preference http, visca, onvif); null = nothing answered. */
+  protocol: CameraControlProtocol | null;
+  /** Every protocol that answered. */
+  found: CameraControlProtocol[];
+  /** What the chosen protocol can do on this camera. */
+  actions: CameraControlActionName[];
+  /** Usable presets (1 to 3), 0 when none. */
+  presets: number;
+  /** Last known state when the protocol can tell, else null. */
+  power: 'on' | 'standby' | null;
+  /** Short neutral text from the camera's own answer: printable only, at most 40 characters. */
+  model: string | null;
+  /** ISO time of the scan. */
+  checkedAt: string;
+  /** True on a scan that found the camera; false when a later scan found nothing and the earlier result was kept. Records without it read as true. */
+  reachable: boolean;
+  /** The camera refused the login during the ONVIF look of the scan (the app then points at the address and login, not at "not supported"). Default false. */
+  loginFailed: boolean;
+}
+
+/** A camera's own model text made safe to keep and show: printable ASCII only, one line, at most 40 characters; null when nothing is left. */
+export function sanitiseCameraModel(v: unknown): string | null {
+  if (typeof v !== 'string') return null;
+  const t = v.replace(/[^ -~]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, CAMERA_MODEL_MAX).trim();
+  return t === '' ? null : t;
+}
+
+/** A stored or received capability, every field checked; null when anything is off. */
+export function parseCameraCapability(v: unknown): CameraControlCapability | null {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return null;
+  const o = v as Record<string, unknown>;
+  const protocols = CAMERA_CONTROL_PROTOCOLS as readonly unknown[];
+  const actions = CAMERA_CONTROL_ACTIONS as readonly unknown[];
+  if (o.protocol !== null && !protocols.includes(o.protocol)) return null;
+  if (!Array.isArray(o.found) || !o.found.every((p) => protocols.includes(p))) return null;
+  if (!Array.isArray(o.actions) || !o.actions.every((a) => actions.includes(a))) return null;
+  if (typeof o.presets !== 'number' || !Number.isInteger(o.presets) || o.presets < 0 || o.presets > CAMERA_PRESETS_MAX) return null;
+  if (o.power !== null && o.power !== 'on' && o.power !== 'standby') return null;
+  if (typeof o.checkedAt !== 'string' || o.checkedAt === '' || Number.isNaN(Date.parse(o.checkedAt))) return null;
+  return {
+    protocol: o.protocol as CameraControlProtocol | null,
+    found: [...new Set(o.found as CameraControlProtocol[])],
+    actions: [...new Set(o.actions as CameraControlActionName[])],
+    presets: o.presets,
+    power: o.power,
+    model: sanitiseCameraModel(o.model),
+    checkedAt: o.checkedAt,
+    reachable: o.reachable !== false,
+    loginFailed: o.loginFailed === true,
+  };
+}
 
 /** Focus mode of the one-tap profile: continuous autofocus, single autofocus, manual. */
 export const CAMERA_FOCUS_MODES = ['continuous', 'single', 'manual'] as const;
@@ -194,9 +286,13 @@ export interface CameraControlSetting {
   profile: CameraProfile;
   /** Send the profile once when a live that uses this camera starts (best effort, off by default). */
   applyOnLive: boolean;
+  /** The last capability scan of the saved camera; null = never scanned. The protocol is chosen from it, never typed. */
+  capability: CameraControlCapability | null;
+  /** Wake the camera from standby before a live that uses it starts (best effort, off by default). */
+  wakeOnLive: boolean;
 }
 
-export const CAMERA_CONTROL_DEFAULT: CameraControlSetting = { enabled: false, protocol: 'http', profile: CAMERA_PROFILE_DEFAULT, applyOnLive: false };
+export const CAMERA_CONTROL_DEFAULT: CameraControlSetting = { enabled: false, protocol: 'http', profile: CAMERA_PROFILE_DEFAULT, applyOnLive: false, capability: null, wakeOnLive: false };
 
 /**
  * The exposure compensation steps the camera accepts, in tenths of an EV (-3.0 to +3.0). A requested value is moved to
@@ -204,13 +300,14 @@ export const CAMERA_CONTROL_DEFAULT: CameraControlSetting = { enabled: false, pr
  */
 export const CAMERA_EXPOSURE_STEPS: readonly number[] = [-30, -27, -23, -20, -17, -13, -10, -7, -3, 0, 3, 7, 10, 13, 17, 20, 23, 27, 30];
 
-/** The fixed list of camera actions; nothing free-form. `ev` is in EV (-3 to 3), `preset` is 1 to 3. `applyProfile` sends the SAVED profile. */
+/** The fixed list of camera actions; nothing free-form. `ev` is in EV (-3 to 3), `preset` is 1 to 3. `applyProfile` sends the SAVED profile. `power` wakes (`on`) or rests the camera. */
 export type CameraControlRequest =
   | { action: 'exposure'; ev: number }
   | { action: 'preset'; preset: 1 | 2 | 3 }
   | { action: 'resetPosition' }
   | { action: 'aiTracking'; on: boolean }
-  | { action: 'applyProfile' };
+  | { action: 'applyProfile' }
+  | { action: 'power'; on: boolean };
 
 /** One step of the profile: what was sent and whether the camera confirmed it. */
 export type CameraProfileStepName = 'preset' | 'focus' | 'tracking' | 'exposure';
@@ -263,6 +360,10 @@ export interface LiveSessionRecord {
   source: LiveSource;
   video: LiveVideoSource;
   videoPath: LiveVideoPath;
+  /** The saved source that was the main picture (2026.12.1); absent = `external`. Additive. */
+  sourceId?: string;
+  /** The saved source that was the small picture at the start (2026.12.1); absent = none. Additive. */
+  smallSourceId?: string;
   outputs: LiveOutputs;
   youtubeVia: YoutubeVia;
   /** The YouTube channel this box was signed in to at the start; null when YouTube was off or not signed in. */
@@ -367,6 +468,15 @@ export const LIVE_WARNINGS = [
   'box_mic_drops',
   'upload_behind',
   'quality_lowered',
+  // 2026.12.1: the small picture was lost (the main picture carries on); a pushing source used the wrong key
+  'small_lost',
+  'ingest_wrong_key',
+  // 2026.12.1: the TV sound leg gave up while the picture is fine; the box tries it again by itself
+  'tv_sound_failed',
+  // 2026.12.1 Box capability: the re-encoding YouTube relay had sustained trouble and copies the picture for the rest of the live
+  'reencode_stepped_down',
+  // 2026.12.1 two pictures: the chain could not start or failed for good and the live carries on with one picture
+  'pip_stepped_down',
 ] as const;
 export type LiveWarning = (typeof LIVE_WARNINGS)[number];
 
@@ -398,6 +508,20 @@ export interface LiveStatus {
     startedBoxPulled?: boolean;
   } | null;
   mediamtx: { running: boolean; tools: { mediamtx: boolean; ffmpeg: boolean } };
+  /** The pictures of the live and whether two can be shown (2026.12.1). Additive: absent on an older box. */
+  picture?: LivePictureStatus;
+  /**
+   * 2026.12.1 redesign (package N1), additive, absent on an older box: the phase of the live, the state of each part and
+   * the one most important problem (`headline`, chosen by the Box in a fixed order from `warnings`). Present with and
+   * without a live (without one, `parts` describe the next live and `phase` is `ready`, or `ended` for 8 s after a stop).
+   */
+  phase?: LivePhase;
+  parts?: LiveParts;
+  headline?: LiveHeadline | null;
+  /** What the surau chose for its next live, kept on the Box (`GET`/`PUT /api/live/next`). Additive: absent on an older box. */
+  nextLive?: LiveNextLive;
+  /** The Box's own measure of the sound delay (`POST /api/live/audio/measure`); additive, absent on an older box. */
+  audioMeasure?: AudioMeasureStatus;
   /**
    * Standing warnings the app shows on the live screen (see `LIVE_WARNINGS`): `media_ports_blocked` (the box's
    * firewall rules for the media ports are missing or wrong), `no_video_from_device` (no picture 12 s after the
@@ -539,4 +663,14 @@ export interface KioskLive {
   path?: 'surau' | 'surau-kiosk';
   /** The surau's live notice text was edited (changes with every edit); the apps re-read `GET /api/live/notice`. Absent: never edited in this live. */
   noticeRev?: number;
+  /** The live carries a small picture over the main one (2026.12.1); absent or false = one picture. Additive. */
+  pip?: boolean;
+  /**
+   * 2026.12.1 redesign (package N1), additive: the same `phase`, `parts` and `headline` as `LiveStatus`, so the TV can
+   * word "Sedang bermula", "Siaran akan bersambung" and "Siaran telah tamat" from one source. Absent on an older box.
+   * `parts.tv.count` is the number of TVs watching; the TV profile of one TV never changes these.
+   */
+  phase?: LivePhase;
+  parts?: LiveParts;
+  headline?: LiveHeadline | null;
 }

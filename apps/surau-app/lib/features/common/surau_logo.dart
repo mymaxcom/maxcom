@@ -18,6 +18,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/decode_size.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../box/box_client.dart';
@@ -97,6 +98,8 @@ class LogoImage extends StatelessWidget {
       b,
       fit: BoxFit.contain,
       gaplessPlayback: true,
+      // Contain never draws wider than the tile, so its width is enough to stay sharp.
+      cacheWidth: decodePx(context, width),
       filterQuality: FilterQuality.medium,
       errorBuilder: (_, _, _) => const SizedBox.shrink(),
     );

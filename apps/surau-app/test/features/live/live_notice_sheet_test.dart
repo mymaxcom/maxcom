@@ -13,7 +13,7 @@ import 'package:http/http.dart' as http;
 import 'package:surau_app/app/app_lang.dart';
 import 'package:surau_app/features/finance/share.dart' show ShareFailed, ShareResult;
 import 'package:surau_app/features/live/fake_publisher.dart';
-import 'package:surau_app/features/live/live_controller.dart' show LiveController, liveBoxProvider;
+import 'package:surau_app/features/live/live_controller.dart' show LiveBoxStatus, LiveController, liveBoxProvider;
 import 'package:surau_app/features/live/live_notice.dart';
 import 'package:surau_app/features/live/live_screen.dart' show livePublisherProvider;
 import 'package:surau_app/features/live/live_notice_box.dart';
@@ -133,6 +133,7 @@ Future<_T> _open(
   bool frameOk = true,
   bool photoOk = true,
   GoldenSize size = GoldenSize.phone,
+  LiveBoxStatus? live,
 }) async {
   final p = platform ?? FakePlatform();
   final cards = <_Card>[];
@@ -181,6 +182,7 @@ Future<_T> _open(
   // The dashboard behind the sheet read the notice before these answers were set.
   h.container.invalidate(liveBoxNoticeProvider);
   if (lang != AppLang.ms) await h.container.read(appLangProvider.notifier).set(lang);
+  if (live != null) h.container.read(liveBoxProvider.notifier).set(live);
   await settle(tester);
   final ctx = tester.element(find.byType(Scaffold).first);
   unawaited(
@@ -334,6 +336,33 @@ void main() {
       await tester.enterText(_field, 'Lain.\n$_link');
       await _tap(tester, find.byKey(const ValueKey('live-notice-edit-done')));
       expect(t.patches, isEmpty);
+    });
+
+    testWidgets('iPhone F2: the live gets its own link while the sheet is open: the text follows it', (tester) async {
+      const other = 'BBBBBBBBBBB';
+      final t = await _open(tester, live: const LiveBoxStatus(sessionId: 's1', watchUrl: _link));
+      expect(tester.widget<Text>(_preview).data, _bmText);
+      t.h.container.read(liveBoxProvider.notifier).set(
+        const LiveBoxStatus(sessionId: 's1', watchUrl: 'https://www.youtube.com/live/$other'),
+      );
+      await settle(tester);
+      final text = tester.widget<Text>(_preview).data!;
+      expect(text, contains('https://www.youtube.com/live/$other'));
+      expect(text, isNot(contains(_link)));
+      await _tap(tester, _primary);
+      expect(t.platform.shares.single.text, isNot(contains(_link)));
+    });
+
+    testWidgets('iPhone F2: a sheet of a live that is over never takes in the box notice of another live', (tester) async {
+      const other = 'BBBBBBBBBBB';
+      final t = await _open(
+        tester,
+        box: {..._boxNotice(), 'videoId': other, 'watchUrl': 'https://www.youtube.com/live/$other'},
+      );
+      expect(tester.widget<Text>(_preview).data, _bmText);
+      await _tap(tester, _primary);
+      expect(t.platform.shares.single.text, contains(_link));
+      expect(t.platform.shares.single.text, isNot(contains(other)));
     });
 
     testWidgets('a removed link is put back on its own line when sharing', (tester) async {
@@ -559,7 +588,7 @@ void main() {
       expect(
         t.cards.single.fields,
         const LiveCardFields(
-          badge: 'SIARAN LANGSUNG',
+          badge: 'LIVE',
           surau: 'Surau Contoh',
           slot: 'Kuliah Maghrib',
           speaker: 'Ustaz Ahmad',
@@ -620,7 +649,7 @@ void main() {
       final c = t.cards.single;
       expect(c.background, isNull);
       expect(c.photo, isNull);
-      expect(c.fields, const LiveCardFields(badge: 'SIARAN LANGSUNG', surau: 'Surau Contoh'));
+      expect(c.fields, const LiveCardFields(badge: 'LIVE', surau: 'Surau Contoh'));
       expect(c.fields.hasKuliah, isFalse);
       expect(t.platform.shares.single.picture, _jpeg);
     });
@@ -629,7 +658,7 @@ void main() {
       final t = await _open(tester, frameOk: false, lang: AppLang.en);
       await _tap(tester, _primary);
       expect(t.cards.single.fields.slot, 'Maghrib Talk');
-      expect(t.cards.single.fields.badge, 'LIVE NOW');
+      expect(t.cards.single.fields.badge, 'LIVE');
     });
 
     testWidgets('an older box (no frame route): the kuliah card', (tester) async {
@@ -641,12 +670,12 @@ void main() {
 
     test('the fields carry nothing but the notice words: no number, no address; a missing one keeps its role', () {
       final f = liveCardFields(
-        badge: 'SIARAN LANGSUNG',
+        badge: 'LIVE',
         surau: 'Surau Contoh',
         title: 'Kuliah Maghrib',
         speaker: 'Ustaz Ahmad +60 12-000 0042',
       );
-      expect(f, const LiveCardFields(badge: 'SIARAN LANGSUNG', surau: 'Surau Contoh', title: 'Kuliah Maghrib'));
+      expect(f, const LiveCardFields(badge: 'LIVE', surau: 'Surau Contoh', title: 'Kuliah Maghrib'));
       expect(f.speaker, isNull);
       final bad = liveCardFields(surau: 'https://10.168.0.154:8443', title: 'Kuliah 0123456789', speaker: 'www.contoh.my');
       expect(bad.isEmpty, isTrue);
@@ -662,7 +691,7 @@ void main() {
     testWidgets('renders from lines with no background and from a still', (tester) async {
       await tester.runAsync(() async {
         final out = await renderLiveCard(
-          fields: const LiveCardFields(badge: 'SIARAN LANGSUNG', surau: 'Surau Contoh', title: 'Kuliah Maghrib', speaker: 'Ustaz Ahmad'),
+          fields: const LiveCardFields(badge: 'LIVE', surau: 'Surau Contoh', title: 'Kuliah Maghrib', speaker: 'Ustaz Ahmad'),
         );
         expect(out.sublist(0, 2), [0xFF, 0xD8]);
         expect(out.length, greaterThan(2000));
@@ -672,7 +701,7 @@ void main() {
         expect(ui.height, liveCardHeight);
         // the same from a still of another shape
         final out2 = await renderLiveCard(
-          fields: const LiveCardFields(badge: 'SIARAN LANGSUNG', title: 'Kuliah'),
+          fields: const LiveCardFields(badge: 'LIVE', title: 'Kuliah'),
           background: out,
           rtl: true,
         );

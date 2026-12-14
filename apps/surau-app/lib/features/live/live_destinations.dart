@@ -21,6 +21,7 @@ import '../../box/box_client.dart';
 import '../common/ui_flags.dart';
 import '../settings_defaults.dart';
 import '../shell/box_gateway.dart';
+import 'live_next.dart';
 
 class LiveDestinations {
   const LiveDestinations({
@@ -183,6 +184,9 @@ class LiveKioskChoiceNotifier extends Notifier<bool> {
 
   @override
   bool build() {
+    // a Box that keeps the next live's choices (2026.12.1) leads: every admin sees the same Skrin choice
+    final boxTv = ref.watch(liveNextProvider.select((n) => n.tv));
+    if (boxTv != null) return boxTv;
     final key = 'live.kioskOff.${ref.watch(enrolledBoxProvider.select((b) => b?.boxId)) ?? ''}';
     final off = ref.watch(uiFlagProvider(key)).value ?? false;
     return !off;
@@ -193,6 +197,8 @@ class LiveKioskChoiceNotifier extends Notifier<bool> {
     state = on;
     final key = _key;
     await ref.read(uiFlagsStoreProvider).set(key, !on);
+    // the Box keeps it too where it offers to (an older Box: this phone only)
+    await ref.read(liveNextProvider.notifier).save({'tv': on});
   }
 }
 
@@ -204,7 +210,11 @@ class LiveRecordingChoiceNotifier extends Notifier<bool?> {
   @override
   bool? build() => null;
 
-  void set(bool? on) => state = on;
+  void set(bool? on) {
+    state = on;
+    // the Box keeps the choice for the next live where it offers to; a reset (null) is not a choice
+    if (on != null) unawaited(ref.read(liveNextProvider.notifier).save({'recording': on}));
+  }
 }
 
 final liveRecordingChoiceProvider = NotifierProvider<LiveRecordingChoiceNotifier, bool?>(

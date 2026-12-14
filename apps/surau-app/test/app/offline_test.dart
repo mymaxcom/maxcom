@@ -198,7 +198,7 @@ void main() {
         await h.container.read(healthProvider.notifier).refresh();
         await settle(tester);
         expect(h.location, '/unlock');
-        expect(find.text('Masukkan PIN untuk teruskan'), findsOneWidget);
+        expect(find.text('Masukkan PIN untuk meneruskan'), findsOneWidget);
         expect(h.container.read(sessionProvider), isNull);
         expect(
           h.container.read(readCacheProvider).get('/api/health'),

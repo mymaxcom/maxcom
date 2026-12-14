@@ -13,6 +13,8 @@ import { atUnlinkFolder, backupDirOf, readManifest, writeManifest } from '../src
 import { signLink } from '../src/link/sign.ts';
 import { ORDER_LABEL, clearKeptNote, orderAad, readKeptNote, sweepKeptNote, switchKept, writeKeptNote } from '../src/link/unlink.ts';
 import type { KeptNote } from '../src/link/unlink.ts';
+import { CameraStore } from '../src/live/camera.ts';
+import { SourceStore } from '../src/live/sourceStore.ts';
 import { TokenStore } from '../src/live/youtube/tokenStore.ts';
 import { issueRecoveryCode, verifyRecoveryCode } from '../src/setup/codes.ts';
 import { loadIdentity } from '../src/setup/identity.ts';
@@ -153,7 +155,7 @@ interface Ctx {
 }
 
 /** A linked pair, the follower's Pentadbir of link day as a signed-in person of the master. */
-async function setup(kind: 'S' | 'X', o: { youtube?: boolean; recovery?: boolean } = {}): Promise<Ctx> {
+async function setup(kind: 'S' | 'X', o: { youtube?: boolean; recovery?: boolean; seed?: (m: XBox, f: XBox) => void } = {}): Promise<Ctx> {
   const m = await w.make(1);
   const f = await w.make(2);
   const fAdminOnF = f.admin!.userId;
@@ -161,6 +163,7 @@ async function setup(kind: 'S' | 'X', o: { youtube?: boolean; recovery?: boolean
   f.app.surau.db.prepare('UPDATE users SET phone = ? WHERE id = ?').run(F_PHONE, fAdminOnF);
   if (o.youtube === true) new TokenStore(f.dir).save(YT);
   const code0 = o.recovery === true ? issueRecoveryCode(f.app.surau.db) : '';
+  o.seed?.(m, f);
   const linkId = kind === 'S' ? await linkS(m, f) : await linkX(m, f);
   const deviceId = String((await m.call('GET', '/api/boxes')).body.boxes[0].id);
   const mapped = row(m, 'SELECT user_id FROM link_people WHERE link_id = ? AND peer_user_id = ?', linkId, fAdminOnF);
@@ -1365,4 +1368,63 @@ describe('O23: stale follower rows', () => {
     expect(f.app.link!.follow.present()).toBe(true);
     expect(f.restarts).toBe(restartsBefore);
   }, SLOW);
+});
+
+// ---------------------------------------------------------------- the saved video sources across a link and the way back
+
+describe('video sources across a link (case X) and the way back', () => {
+  const PW = 'KamPass-9988';
+  const SRT_PASS = 'srtphrase-7766';
+  const STREAM = 'read:dewan:streamsecret55';
+  const sourcesOf = (dir: string): ReturnType<SourceStore['list']> => new SourceStore(dir).list();
+
+  it('the eight sources of the follower and its saved camera arrive at the master with no secret and asked again; the way back restores what each box had', async () => {
+    let gKey = '';
+    const c = await setup('X', {
+      seed: (m, f) => {
+        const g = new SourceStore(f.dir);
+        g.create({ name: 'Dewan', kind: 'ipCamera', type: 'rtsp', url: 'rtsp://10.168.50.21:554/a', username: 'viewer', password: PW });
+        g.create({ name: 'Tarik SRT', kind: 'srtCamera', type: 'srt', url: `srt://10.168.50.22:9000?streamid=${STREAM}&passphrase=${SRT_PASS}` });
+        gKey = g.create({ name: 'Komputer riba', kind: 'laptop', type: 'rtmp' }).key!;
+        for (let i = 0; i < 5; i++) g.create({ name: `Lain ${i}`, kind: 'ipCamera', type: 'rtsp', url: `rtsp://10.168.50.${30 + i}:554/x` });
+        // an old app saved the camera: it sits beside the eight
+        new CameraStore(f.dir).save({ url: 'rtsp://10.168.50.40:554/stream1', username: 'admin', password: 'CamPass1' });
+        // the master's own list, with a name the follower also has
+        const own = new SourceStore(m.dir);
+        own.create({ name: 'Dewan', kind: 'ipCamera', type: 'rtsp', url: 'rtsp://10.168.50.99:554/m', username: 'mu', password: 'MasterPw-1' });
+        own.create({ name: 'Milik M', kind: 'laptop', type: 'rtmp' });
+      },
+    });
+    const { m, f } = c;
+    expect(gKey).toMatch(/^[A-Za-z0-9]{24}$/);
+    // the master now serves the follower's data: its eight, asked again, and the saved camera too
+    const list = sourcesOf(m.dir);
+    expect(list.filter((s) => s.id !== 'external')).toHaveLength(8);
+    expect(list.some((s) => s.id === 'external')).toBe(true);
+    expect(list.map((s) => s.name)).not.toContain('Milik M');
+    for (const s of list.filter((x) => x.id !== 'external')) expect(s.secretNeeded === true, s.name).toBe(!s.name.startsWith('Lain'));
+    expect(list.find((s) => s.name === 'Dewan')?.camera).toMatchObject({ url: 'rtsp://10.168.50.21:554/a', username: 'viewer' });
+    expect(list.find((s) => s.name === 'Dewan')?.camera?.password).toBeUndefined();
+    expect(list.find((s) => s.name === 'Tarik SRT')?.camera?.url).toBe('srt://10.168.50.22:9000');
+    const push = list.find((s) => s.name === 'Komputer riba')!;
+    expect(push.key).toMatch(/^[A-Za-z0-9]{24}$/);
+    expect(push.key).not.toBe(gKey);
+    // no secret on the wire, none in plain on the master
+    const wire = JSON.stringify(w.calls);
+    for (const secret of [PW, SRT_PASS, STREAM, gKey, 'MasterPw-1']) expect(wire.includes(secret), secret).toBe(false);
+    expect(wire).toContain('"sources"');
+    // the way back: both boxes return to what they had
+    const d = await untilFollowerRestored(c, 'back');
+    await joinAndReport(c, d);
+    await w.restartAll();
+    const mine = sourcesOf(m.dir);
+    expect(mine.map((s) => s.name).sort()).toEqual(['Dewan', 'Milik M']);
+    expect(mine.find((s) => s.name === 'Dewan')?.camera).toMatchObject({ url: 'rtsp://10.168.50.99:554/m', username: 'mu', password: 'MasterPw-1' });
+    expect(mine.find((s) => s.name === 'Dewan')?.secretNeeded).toBeUndefined();
+    const theirs = sourcesOf(f.dir);
+    expect(theirs.filter((s) => s.id !== 'external')).toHaveLength(8);
+    expect(theirs.find((s) => s.name === 'Dewan')?.camera).toMatchObject({ password: PW });
+    expect(theirs.find((s) => s.name === 'Komputer riba')?.key).toBe(gKey);
+    expect(theirs.find((s) => s.id === 'external')?.camera).toMatchObject({ password: 'CamPass1' });
+  }, 240_000);
 });

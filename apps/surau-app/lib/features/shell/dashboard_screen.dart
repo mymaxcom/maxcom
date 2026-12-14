@@ -33,6 +33,7 @@ import '../prayer_year.dart';
 import '../sync/sync_actions.dart';
 import '../sync/sync_status_chip.dart' show showSyncSheet, stampWords;
 import 'box_name_dialog.dart';
+import 'capability_section.dart';
 import 'connection_icons.dart';
 import 'permissions.dart';
 import 'read_cache.dart';
@@ -500,6 +501,8 @@ class _SystemDetailsState extends ConsumerState<_SystemDetails> {
           value: last == null ? s.syncNever : stampWords(deps.toLocal(last), today: deps.toLocal(deps.now()), lang: appLangOfS(s)),
           onTap: () => showSyncSheet(context),
         ),
+      // What this Box may do (2026.12.1); an older Box sends nothing and nothing is said.
+      if (h?.capability != null) BoxCapabilitySection(capability: h!.capability!),
       _StatusRow(
         key: const ValueKey('status-app-version'),
         icon: Icons.phone_android_outlined,

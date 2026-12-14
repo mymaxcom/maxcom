@@ -139,7 +139,7 @@ if (-not $DryRun) {
 $script:taskDisabled = $false
 try {
 if (-not $LayoutOnly) {
-  Invoke-Step -Name 'henti kotak' -DryRun:$DryRun -Describe 'henti tugas MAXCOM Box dan proses (ikut PID) yang dijalankan dari folder pemasangan' -Action {
+  Invoke-Step -Name 'henti MAXCOM' -DryRun:$DryRun -Describe 'henti tugas MAXCOM Box dan proses (ikut PID) yang dijalankan dari folder pemasangan' -Action {
     $changed = $false
     $t = Get-ScheduledTask -TaskName 'MAXCOM Box' -ErrorAction SilentlyContinue | Where-Object { $_.TaskPath -eq '\' }
     if ($null -ne $t) {
@@ -188,7 +188,7 @@ Invoke-Step -Name 'keluaran' -DryRun:$DryRun -Describe "tukar current ke $Versio
 } | Out-Null
 
 if (-not $LayoutOnly) {
-  Invoke-Step -Name 'mula kotak' -DryRun:$DryRun -Describe 'mula tugas MAXCOM Box dan jalankan doctor.ps1 -Wait 90' -Action {
+  Invoke-Step -Name 'mula MAXCOM' -DryRun:$DryRun -Describe 'mula tugas MAXCOM Box dan jalankan doctor.ps1 -Wait 90' -Action {
     Enable-ScheduledTask -TaskName 'MAXCOM Box' | Out-Null
     $script:taskDisabled = $false
     Start-ScheduledTask -TaskName 'MAXCOM Box'

@@ -63,7 +63,7 @@ void main() {
     expect(find.text('Butiran teknikal'), findsOneWidget);
     expect(find.textContaining('127.0.0.1'), findsNothing, reason: 'folded');
     expect(find.text('Tukar PIN'), findsOneWidget);
-    expect(find.text('Guna cap jari'), findsNothing, reason: 'no biometrics here');
+    expect(find.text('Gunakan cap jari'), findsNothing, reason: 'no biometrics here');
     expect(find.text('Log keluar'), findsOneWidget);
     expect(find.text('Lupakan peranti ini'), findsNothing);
     await expectGoldens(tester, h.app, 'this_device');
@@ -79,7 +79,7 @@ void main() {
   ) async {
     final h = await openThisDevice(tester, biometric: true, lock: false);
     expect(find.text('Tukar PIN'), findsNothing);
-    expect(find.text('Guna cap jari'), findsNothing);
+    expect(find.text('Gunakan cap jari'), findsNothing);
     expect(find.text('Kunci aplikasi dimatikan'), findsOneWidget);
     expect(
       find.text(
@@ -95,7 +95,7 @@ void main() {
   testWidgets('lock on with biometrics: the fingerprint row is back', (tester) async {
     await openThisDevice(tester, biometric: true, lock: true);
     expect(find.text('Tukar PIN'), findsOneWidget);
-    expect(find.text('Guna cap jari'), findsOneWidget);
+    expect(find.text('Gunakan cap jari'), findsOneWidget);
     expect(find.text('Kunci aplikasi dimatikan'), findsNothing);
   });
 
@@ -141,7 +141,7 @@ void main() {
   ) async {
     final h = await openThisDevice(tester, biometric: true);
     final bio = h.deps.biometric as FakeBiometricPin;
-    expect(find.text('Guna cap jari'), findsOneWidget);
+    expect(find.text('Gunakan cap jari'), findsOneWidget);
     await tester.tap(find.byType(Switch));
     await settle(tester);
     expect(find.text('Masukkan PIN anda'), findsOneWidget);

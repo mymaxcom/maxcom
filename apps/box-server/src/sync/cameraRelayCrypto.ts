@@ -1,5 +1,5 @@
 import type { JsonWebKey } from '../auth/crypto.ts';
-import { SEAL_VERSION, openWithBoxKey, sealToBoxKey } from './boxSeal.ts';
+import { SEAL_VERSION, openWithBoxKey, sealToBoxKey, sealedRe } from './boxSeal.ts';
 
 /**
  * The seal of a camera address sent to a box through the cloud ("Kamera luaran" set from anywhere). SECURITY code.
@@ -19,8 +19,15 @@ const INFO = 'maxcom-camera-relay-v1';
 
 export const relayAad = (boxId: string, seq: number): string => `${INFO}|${boxId}|${seq}`;
 
+/**
+ * The longest ciphertext part (base64url characters) of a relayed value: 3600 bytes of plaintext. The largest message a
+ * phone can legally build, signed, fits with room: measured worst case 2928 bytes (a source with the longest ASCII
+ * address and a name and login made only of characters that are escaped twice). The phone's twin is `relayCiphertextMax`.
+ */
+export const RELAY_CIPHER_MAX = 4800;
+
 /** The shape of a sealed value, checked by the cloud without opening it. */
-export const SEALED_RE = /^e1\.[A-Za-z0-9_-]{87}\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{1,1400}\.[A-Za-z0-9_-]{22}$/;
+export const SEALED_RE = sealedRe(RELAY_CIPHER_MAX);
 
 /** Seals [plaintext] to the box's public JWK. Tests and tools; the phone has its own twin. */
 export function sealToBox(publicJwk: JsonWebKey, plaintext: string, aad: string): string {

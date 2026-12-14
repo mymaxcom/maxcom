@@ -43,6 +43,8 @@ export function storeLink(
   db.prepare("INSERT INTO sync_state (key, value) VALUES ('link_history', '1') ON CONFLICT(key) DO UPDATE SET value = excluded.value").run();
   db.prepare("INSERT INTO sync_state (key, value) VALUES ('cloud_url', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(o.cloudUrl);
   db.prepare("DELETE FROM sync_state WHERE key IN ('last_error', 'last_push_seq', 'last_pull_seq', 'site_role')").run();
+  // a new link is a new sync key and a new numbering: the relay numbers of the old link would make every change `stale`
+  db.prepare("DELETE FROM sync_state WHERE key IN ('camera_relay_seq', 'camera_relay_result', 'source_relay_seq', 'source_relay_result')").run();
   // the automatic link's own state (register.ts: cadence stamps, claim code)
   db.prepare("DELETE FROM sync_state WHERE key LIKE 'autolink\\_%' ESCAPE '\\'").run();
   if (o.enable === 'always' || getSettings(db, LOCAL_SURAU_ID).cloudSync.enabled !== true) putFeature(db, 'cloudSync', { enabled: true }, 'local', undefined, LOCAL_SURAU_ID);

@@ -22,7 +22,7 @@ export function noteFinanceView(
   if (!isPentadbirMaxcom(auth)) return;
   let map = seen.get(db);
   if (map === undefined) { map = new Map(); seen.set(db, map); }
-  const key = `${auth.sessionId}|${route}`;
+  const key = `${surauId}|${auth.sessionId}|${route}`;
   const nowMs = now.getTime();
   const last = map.get(key);
   if (last !== undefined && nowMs - last < VIEW_WINDOW_MS) return;

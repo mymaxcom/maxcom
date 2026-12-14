@@ -1,5 +1,5 @@
 {
-  "kiosk-server-windows": 6,
-  "kiosk-server-android": 4,
-  "admin-client-android": 4
+  "admin-client-android": 7,
+  "kiosk-server-android": 7,
+  "kiosk-server-windows": 7
 }

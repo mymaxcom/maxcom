@@ -190,6 +190,8 @@ $stageList = @(
   'apps/kiosk-display/dist/',
   'packages/core/package.json',
   'packages/core/src/',
+  $(if ($Platform -eq 'windows') { 'apps/box-server/models/yolox_nano.onnx (person model of the preacher framing)' }),
+  $(if ($Platform -eq 'windows') { 'apps/box-server/models/LICENSE-yolox_nano.txt (Apache License 2.0 text of the model)' }),
   $(if ($Platform -eq 'windows') { 'scripts/ensure-live-firewall.ps1' }),
   'THIRD-PARTY-NOTICES.md',
   'node_modules/ (npm ci --omit=dev --ignore-scripts --workspace @surau/box-server)',
@@ -204,7 +206,7 @@ if ($DryRun) {
   Write-Host "DRYRUN platform: $Platform"
   foreach ($s in @($stageList | Where-Object { $_ })) { Write-Host "DRYRUN stage: $s" }
   Write-Host "DRYRUN tar: $tar -czf $archivePath (entri di akar arkib)"
-  Write-Host 'DRYRUN ujian asap: ekstrak ke folder sementara, pautan @surau/core, mula kotak pada port rawak, semak /api/health, / dan /app/'
+  Write-Host 'DRYRUN ujian asap: ekstrak ke folder sementara, pautan @surau/core, mula MAXCOM pada port rawak, semak /api/health, / dan /app/'
   Write-Host 'DRYRUN tiada apa yang ditulis atau dibina.'
   exit 0
 }
@@ -284,6 +286,9 @@ try {
   Copy-One (Join-Path $repo 'packages\core\package.json') (Join-Path $stage 'packages\core\package.json')
   Copy-Tree (Join-Path $repo 'packages\core\src') (Join-Path $stage 'packages\core\src')
   if ($Platform -eq 'windows') { Copy-One (Join-Path $repo 'scripts\ensure-live-firewall.ps1') (Join-Path $stage 'scripts\ensure-live-firewall.ps1') }
+  # The person model of the preacher framing (Apache-2.0, pinned by sha256 in the Box code): Windows only.
+  if ($Platform -eq 'windows') { Copy-One (Join-Path $repo 'apps\box-server\models\yolox_nano.onnx') (Join-Path $stage 'apps\box-server\models\yolox_nano.onnx') }
+  if ($Platform -eq 'windows') { Copy-One (Join-Path $repo 'apps\box-server\models\LICENSE-yolox_nano.txt') (Join-Path $stage 'apps\box-server\models\LICENSE-yolox_nano.txt') }
   Copy-One (Join-Path $repo 'THIRD-PARTY-NOTICES.md') (Join-Path $stage 'THIRD-PARTY-NOTICES.md')
 
   # Stub workspaces: npm ci refuses a lockfile whose workspaces are missing. Only the bare package.json
@@ -325,6 +330,58 @@ try {
   }
   $nmLock = Join-Path $stage 'node_modules\.package-lock.json'
   if (Test-Path -LiteralPath $nmLock) { Remove-Item -LiteralPath $nmLock -Force }
+
+  # The runtime of the preacher framing (onnxruntime-node): the Box loads only the native binding and its runtime library of
+  # the package, on Windows x64 with the CPU provider. Everything else of the package is removed: other systems, Windows on
+  # ARM, DirectML and dxcompiler (not used by the CPU provider), the JavaScript wrapper and the install script. On a
+  # platform other than Windows the package is not shipped at all.
+  $ort = Join-Path $stage 'node_modules\onnxruntime-node'
+  if (Test-Path -LiteralPath $ort) {
+    if ($Platform -ne 'windows') {
+      Remove-TreeSafe $ort
+    } else {
+      $x64 = Join-Path $ort 'bin\napi-v6\win32\x64'
+      foreach ($need in 'onnxruntime.dll', 'onnxruntime_binding.node') {
+        if (-not (Test-Path -LiteralPath (Join-Path $x64 $need) -PathType Leaf)) { Fail "onnxruntime-node: $need tiada dalam bin\napi-v6\win32\x64." }
+      }
+      foreach ($d in @(Get-ChildItem -LiteralPath (Join-Path $ort 'bin\napi-v6') -Directory -Force)) {
+        if ($d.Name -ne 'win32') { Remove-TreeSafe $d.FullName }
+      }
+      foreach ($d in @(Get-ChildItem -LiteralPath (Join-Path $ort 'bin\napi-v6\win32') -Directory -Force)) {
+        if ($d.Name -ne 'x64') { Remove-TreeSafe $d.FullName }
+      }
+      foreach ($f in 'DirectML.dll', 'dxcompiler.dll') {
+        $p = Join-Path $x64 $f
+        if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force }
+      }
+      foreach ($d in 'dist', 'lib', 'script') {
+        $p = Join-Path $ort $d
+        if (Test-Path -LiteralPath $p) { Remove-TreeSafe $p }
+      }
+    }
+  }
+
+  # onnxruntime-node's own dependencies (adm-zip, global-agent with its tree, onnxruntime-common) only serve its install
+  # script, its JavaScript wrapper and its types, all removed above; the Box loads the native binding directly. Remove every
+  # package that only they pull in: computed from package-lock.json as the packages the production tree reaches with and
+  # without those three edges (node reads the lock, as above). A package any other production dependency (or workspace) uses is reachable either way and stays.
+  $deadJs = @'
+const l=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')).packages;
+const skip=new Set(['adm-zip','global-agent','onnxruntime-common']);
+const res=(from,name)=>{let b=from;for(;;){const k=(b?b+'/':'')+'node_modules/'+name;if(l[k])return k;if(!b)return null;const i=b.lastIndexOf('/node_modules/');b=i<0?'':b.slice(0,i);}};
+const reach=(excl)=>{const seen=new Set(),q=[];for(const w of Object.keys(l)){if(w===''||w.includes('node_modules/'))continue;const p=l[w];for(const d of Object.keys({...p.dependencies,...p.optionalDependencies}))q.push([w,d]);}
+while(q.length){const [f,n]=q.pop();if(excl&&f==='node_modules/onnxruntime-node'&&skip.has(n))continue;const k=res(f,n);if(!k||seen.has(k))continue;seen.add(k);const p=l[k];for(const d of Object.keys({...p.dependencies,...p.optionalDependencies}))q.push([k,d]);}return seen;};
+const a=reach(false),b=reach(true);console.log([...a].filter(x=>!b.has(x)).sort().join(','));
+'@
+  $dead = @(@(& $node.Source -e $deadJs (Join-Path $repo 'package-lock.json')) -split ',' | Where-Object { $_ -ne '' })
+  if ($LASTEXITCODE -ne 0) { Fail 'package-lock.json: kebergantungan onnxruntime-node tidak dapat dikira.' }
+  foreach ($d in $dead) {
+    $dp = Join-Path $stage ($d -replace '/', '\')
+    if (Test-Path -LiteralPath $dp) { Remove-TreeSafe $dp }
+  }
+  foreach ($need in 'adm-zip', 'global-agent', 'onnxruntime-common') {
+    if (Test-Path -LiteralPath (Join-Path $stage ('node_modules\' + $need))) { Fail "$need masih ada dalam stage (kebergantungan onnxruntime-node yang tidak dipakai)." }
+  }
 
   # Dependencies ship their own test folders (with fixtures such as a file named "snow <snowman>" that crash the
   # Windows bsdtar). A package's top-level test/tests folder is never loaded at run time: remove them.
@@ -410,7 +467,7 @@ try {
     $errTail = ''
     $errLog = Join-Path $work 'smoke.err.log'
     if (Test-Path -LiteralPath $errLog) { $errTail = ((Get-Content -LiteralPath $errLog -Tail 10 -ErrorAction SilentlyContinue) -join "`n") }
-    Fail "ujian asap: kotak tidak menjawab /api/health.`n$errTail"
+    Fail "ujian asap: MAXCOM tidak menjawab /api/health.`n$errTail"
   }
   $h = $health.Body | ConvertFrom-Json
   if ($h.ok -ne $true) { Fail 'ujian asap: /api/health tidak ok.' }

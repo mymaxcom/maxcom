@@ -590,14 +590,14 @@ describe('HadisCard', () => {
     expect(card.querySelector('.hadis-credit')!.textContent).toBe('Source: HadeethEnc.com');
   });
 
-  it('R5: an Arabic TV reads the grade and the attribution in Arabic; the Malay text follows Tetapan (F30)', () => {
+  it('R5: an Arabic TV reads the grade and the attribution in Arabic, and the Arabic text only (no translation, 2026.12.1)', () => {
     const r = show(fixture({ hadisToday: [PROVIDER] }), 'hadis', '2026-11-03', '15:00', {}, 'ar');
     const card = hadisCard(r);
     expect(card.querySelector('.hadis-grade')!.textContent).toBe('صحيح');
-    expect(card.querySelector('.hadis-attr')!.textContent).toBe('متفق عليه (al-Bukhari و Muslim)');
+    expect(card.querySelector('.hadis-attr')!.textContent).toBe('متفق عليه (البخاري و مسلم)');
     expect(card.querySelector('[dir="rtl"]')).toBeTruthy();
-    // showMalay is on by default: the surau's translation stays on an Arabic TV (only the zikir is Arabic-only)
-    expect(card.textContent).toMatch(/Islam itu dibina atas lima perkara/);
+    // an Arabic TV shows no translation line (it replaces F30, where the Malay stayed by Tetapan)
+    expect(card.textContent).not.toMatch(/Islam itu dibina atas lima perkara/);
     cleanup();
     // showMalay off: the Arabic stands in for it, as on any TV
     const off = show(fixture({ hadisToday: [PROVIDER] }), 'hadis', '2026-11-03', '15:00', { settings: { hadis: { showMalay: false } } }, 'ar');
@@ -775,27 +775,22 @@ describe('AyatCard', () => {
     expect(card.classList.contains('is-size-m')).toBe(true);
   });
 
-  it('R5/F30: an Arabic TV shows the translation as Tetapan says, with the credit words in Arabic', () => {
-    const r = show(fixture({ ayat: { today: ayatShort, tomorrow: null }, credits }), 'ayatCard', '2026-11-03', '15:00', {}, 'ar');
-    const card = section(r).querySelector('[data-card="ayatCard"]')!;
-    expect(card.querySelector('[dir="rtl"]')!.textContent).toContain(short.arabic_text);
-    expect(r.getByText(/Kitab Al-Quran ini, tidak ada sebarang syak/)).toBeTruthy();
-    expect(r.getByText('الترجمة: Abdullah Basmeih (QuranEnc.com)')).toBeTruthy();
-    expect(r.getByText('خط المصحف: KFGQPC Uthmanic Hafs')).toBeTruthy();
+  it('an Arabic TV shows the verse alone (no translation, 2026.12.1, replacing F30), the script credit in Arabic', () => {
+    for (const settings of [{}, { ayatCard: { showTranslation: false } }]) {
+      const r = show(fixture({ ayat: { today: ayatShort, tomorrow: null }, credits }), 'ayatCard', '2026-11-03', '15:00', { settings }, 'ar');
+      const card = section(r).querySelector('[data-card="ayatCard"]')!;
+      expect(card.querySelector('[dir="rtl"]')!.textContent).toContain(short.arabic_text);
+      expect(r.queryByText(/Kitab Al-Quran ini, tidak ada sebarang syak/)).toBeNull();
+      expect(r.queryByText(/Abdullah Basmeih/)).toBeNull();
+      expect(r.getByText('خط المصحف: KFGQPC Uthmanic Hafs')).toBeTruthy();
+      cleanup();
+    }
   });
 
-  it('F30: showTranslation off on an Arabic TV: the verse alone, the credits as on any TV', () => {
-    const r = show(fixture({ ayat: { today: ayatShort, tomorrow: null }, credits }), 'ayatCard', '2026-11-03', '15:00', { settings: { ayatCard: { showTranslation: false } } }, 'ar');
-    const card = section(r).querySelector('[data-card="ayatCard"]')!;
-    expect(card.querySelector('[dir="rtl"]')!.textContent).toContain(short.arabic_text);
-    expect(r.queryByText(/Kitab Al-Quran ini, tidak ada sebarang syak/)).toBeNull();
-    expect(r.getByText('الترجمة: Abdullah Basmeih (QuranEnc.com)')).toBeTruthy();
-    expect(r.getByText('خط المصحف: KFGQPC Uthmanic Hafs')).toBeTruthy();
-  });
-
-  it('R5: an English TV reads the credit words in English', () => {
+  it('R5: an English TV reads the credit words in English; with no English text it shows no translation and no Malay credit', () => {
     const r = show(fixture({ ayat: { today: ayatShort, tomorrow: null }, credits }), 'ayatCard', '2026-11-03', '15:00', {}, 'en');
-    expect(r.getByText('Translation: Abdullah Basmeih (QuranEnc.com)')).toBeTruthy();
+    expect(r.queryByText(/Kitab Al-Quran ini/)).toBeNull();
+    expect(r.queryByText(/Abdullah Basmeih/)).toBeNull();
     expect(r.getByText('Quran script: KFGQPC Uthmanic Hafs')).toBeTruthy();
     expect(creditFor('Terjemahan: Abdullah Basmeih (QuranEnc.com), versi 1.2', 'en')).toBe('Translation: Abdullah Basmeih (QuranEnc.com), version 1.2');
     expect(creditFor('Terjemahan: X', 'ms')).toBe('Terjemahan: X');

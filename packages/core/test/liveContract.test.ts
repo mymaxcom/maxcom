@@ -80,7 +80,7 @@ describe('videoPathOf: who pulls the camera in a live', () => {
 describe('the new refusal codes', () => {
   it('lists every code once, each with its HTTP status', () => {
     expect([...LIVE_REFUSALS].sort()).toEqual(
-      ['box_clock_wrong', 'camera_in_use', 'last_output', 'no_destination', 'preview_off', 'resume_mismatch', 'too_many_viewers', 'youtube_busy_other_box', 'youtube_live_not_enabled'].sort(),
+      ['auto_frame_unavailable', 'box_clock_wrong', 'camera_in_use', 'last_output', 'no_destination', 'picture_same', 'pip_unavailable', 'preview_off', 'resume_mismatch', 'source_in_use', 'source_not_found', 'sources_full', 'too_many_viewers', 'youtube_busy_other_box', 'youtube_live_not_enabled'].sort(),
     );
     expect(new Set(LIVE_REFUSALS).size).toBe(LIVE_REFUSALS.length);
     for (const code of LIVE_REFUSALS) expect(LIVE_REFUSAL_STATUS[code]).toBeGreaterThanOrEqual(400);

@@ -196,7 +196,6 @@ class KuliahPickerSheet extends StatelessWidget {
             for (final i in list)
               ListTile(
                 key: Key('fin-kuliah-${i.kuliah.kuliahId}'),
-                enabled: !i.future,
                 selected: i.kuliah.kuliahId == selected,
                 selectedTileColor: SurauColors.tealSoft,
                 shape: RoundedRectangleBorder(
@@ -208,7 +207,7 @@ class KuliahPickerSheet extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: text.bodyLarge!.copyWith(
                     fontWeight: FontWeight.w600,
-                    color: i.future ? SurauColors.outline : null,
+                    color: i.future ? SurauColors.muted : null,
                   ),
                 ),
                 subtitle: Text(
@@ -220,9 +219,7 @@ class KuliahPickerSheet extends StatelessWidget {
                 trailing: i.kuliah.cancelled
                     ? FinPill(s.finKuliahCancelled, danger: true)
                     : null,
-                onTap: i.future
-                    ? null
-                    : () => Navigator.of(context).pop(i.kuliah),
+                onTap: () => Navigator.of(context).pop(i.kuliah),
               ),
           ],
       ],

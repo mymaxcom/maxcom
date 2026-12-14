@@ -179,11 +179,11 @@ void main() {
     await reveal(tester, k('ctl-tarjamah-bawah'));
     expect(k('ctl-tarjamah-sisi'), findsOneWidget);
     expect(k('ctl-tarjamah-sembunyi'), findsNothing);
-    expect(find.textContaining('Tetapan menentukan'), findsOneWidget);
+    expect(find.textContaining('Konfigurasi menentukan'), findsOneWidget);
     // Elsewhere the translation always sits below: nothing to choose, so nothing is offered.
     await pick(tester, 'ayat');
     expect(k('ctl-tarjamah-bawah'), findsNothing);
-    expect(find.textContaining('Tetapan menentukan'), findsNothing);
+    expect(find.textContaining('Konfigurasi menentukan'), findsNothing);
     expect(k('ctl-tarjamah-sembunyi'), findsNothing);
   });
 

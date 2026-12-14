@@ -299,7 +299,7 @@ void main() {
           ),
         ),
       );
-      expect(LiveOnly.message, 'Perlukan sambungan ke MAXCOM atau awan');
+      expect(LiveOnly.message, 'Perlu sambungan ke MAXCOM atau awan');
       expect(engine.view.pendingOut, 0, reason: 'never queued');
       expect(reach.reach.down, isTrue);
     });

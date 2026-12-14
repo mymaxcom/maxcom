@@ -198,6 +198,7 @@ void main() {
       '/finance/setup': '/api/finance/funds',
       '/live': '/api/live/status',
       '/live/settings': '/api/settings',
+      '/live/settings/audio': '/api/live/audio-inputs',
       '/upload': '/api/youtube/quota',
       '/jemaah': '/api/settings',
     };

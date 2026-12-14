@@ -1,7 +1,7 @@
 import { zikirOptions, zikirTier, useZikirSlot, ZikirTimeLeft } from '../../content/ZikirOverlay.tsx';
 import type { ZikirOverlayProps } from '../../content/ZikirOverlay.tsx';
 import { prayerLabel } from '../../format.ts';
-import { t } from '../../i18n.ts';
+import { t, timesLabel } from '../../i18n.ts';
 import { useArabEnv } from '../../themes/arabContext.ts';
 import { Hk } from '../../ui/Hk.tsx';
 import { tarjamahMode } from './arabLook.ts';
@@ -47,7 +47,7 @@ export function ArabZikirScreen(props: ZikirOverlayProps) {
       {repeat ? (
         <div class="zk-count">
           <b class="num">{repeat}</b>
-          <span>{t('timesWord', lang)}</span>
+          <span>{timesLabel(repeat, lang)}</span>
         </div>
       ) : null}
     </section>

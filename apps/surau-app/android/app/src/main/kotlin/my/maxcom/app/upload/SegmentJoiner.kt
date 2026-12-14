@@ -141,18 +141,33 @@ object SegmentJoiner {
      * failure (the worker then uploads the segments one by one and reports `join_failed`); a
      * half-written output is deleted.
      */
-    fun join(context: Context, uris: List<Uri>, outFile: File): Long {
-        outFile.parentFile?.mkdirs()
-        if (outFile.exists()) outFile.delete()
+    fun join(context: Context, uris: List<Uri>, outFile: File): Long = writeThenRename(outFile) { part ->
         val sources = ArrayList<SegmentSource>()
         try {
             for (u in uris) sources.add(ExtractorSource(context, u))
-            return JoinCore.join(sources, MuxerSink(outFile))
-        } catch (e: Exception) {
-            outFile.delete()
-            throw e
+            JoinCore.join(sources, MuxerSink(part))
         } finally {
             for (s in sources) try { s.close() } catch (_: RuntimeException) {}
+        }
+    }
+
+    /**
+     * Runs [write] on `<outFile>.part` and gives it the final name only when it finished: a process killed during the
+     * join leaves no cut file under the name the upload takes (audit 2 M11). On a failure neither file is left.
+     */
+    fun <T> writeThenRename(outFile: File, write: (File) -> T): T {
+        outFile.parentFile?.mkdirs()
+        if (outFile.exists()) outFile.delete()
+        val part = File(outFile.path + ".part")
+        if (part.exists()) part.delete()
+        try {
+            val out = write(part)
+            if (!part.renameTo(outFile)) throw java.io.IOException("rename")
+            return out
+        } catch (e: Exception) {
+            part.delete()
+            outFile.delete()
+            throw e
         }
     }
 }

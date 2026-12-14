@@ -73,23 +73,66 @@ export function hadisAttributionFor(text: string, lang: Lang): string {
   const words = lang === 'ar'
     ? { agreed: 'متفق عليه', narrated: 'رواه ', and: ' و ' }
     : { agreed: 'Agreed upon', narrated: 'Narrated by ', and: ' and ' };
-  return text
+  const fixed = text
     .replace(/^Muttafaq alaih/i, words.agreed)
     .replace(/^Riwayat /, words.narrated)
     .replace(/ dan /g, words.and);
+  return lang === 'ar' ? collectorsInArabic(fixed) : fixed;
+}
+
+/** The common collectors as the box and the app write them in BM (and near spellings) with their Arabic names. */
+const COLLECTORS_AR: readonly (readonly [RegExp, string])[] = [
+  [/(?:al-|at-)?Bukhari/, 'البخاري'],
+  [/Muslim/, 'مسلم'],
+  [/Abu Da(?:u|w)d|Abu Dawood/, 'أبو داود'],
+  [/(?:al-|at-)?Tirm(?:i|id)(?:z|dz|dh)i/, 'الترمذي'],
+  [/(?:al-|an-)?Nasa'?i/, 'النسائي'],
+  [/Ibnu? Majah/, 'ابن ماجه'],
+  [/Ahmad/, 'أحمد'],
+  [/Malik/, 'مالك'],
+];
+
+/** A name not in the list stays as written: an own text the surau typed is never dropped. */
+function collectorsInArabic(text: string): string {
+  let out = text;
+  for (const [re, ar] of COLLECTORS_AR) {
+    out = out.replace(new RegExp(`(?<![\\p{L}'-])(?:${re.source})(?![\\p{L}])`, 'gu'), ar);
+  }
+  return out;
+}
+
+type TvHadis = CardProps['content']['hadisToday'][number];
+
+/**
+ * The hadis with `textMs` / `intro` set to the translation the TV shows: Malay on BM; English on English (a HadeethEnc
+ * hadis with no English shows none, never the Malay; an own hadis keeps its own text); none on Arabic when there is
+ * Arabic to show (an own hadis without Arabic keeps its only text).
+ */
+export function hadisForLang(h: TvHadis, lang: Lang): TvHadis {
+  const none = { ...h, textMs: '', intro: undefined };
+  if (lang === 'ar') return h.textAr ? none : h;
+  if (lang === 'en') {
+    if (h.textEn && h.textEn.trim() !== '') return { ...h, textMs: h.textEn, intro: h.introEn };
+    return h.credit && h.textAr ? none : h;
+  }
+  return h;
 }
 
 export function useHadisSlot({ content, itemId, view, page, startedAt, durationSeconds, lang }: CardProps, opts: { fitMax?: number } = {}): HadisSlot | null {
-  const h = (itemId === null ? content.hadisToday[0] : content.hadisToday.find((x) => x.id === itemId)) ?? null;
+  const h0 = (itemId === null ? content.hadisToday[0] : content.hadisToday.find((x) => x.id === itemId)) ?? null;
   const settings = (view.settings?.hadis ?? {}) as Partial<HadisSettings>;
   const part = page ?? 0;
   // The text size (Ubah suai) is part of the key: a new size measures the fit again from the full size.
   const scale = useScale();
-  const { ref, fit, pages } = useFit<HTMLDivElement>(`${h?.id ?? ''}|${part}|${scale}`, { paged: true, max: opts.fitMax });
-  if (!h) return null;
+  const { ref, fit, pages } = useFit<HTMLDivElement>(`${h0?.id ?? ''}|${part}|${scale}|${lang}`, { paged: true, max: opts.fitMax });
+  if (!h0) return null;
+  const h = hadisForLang(h0, lang);
+  const noTranslation = h.textMs.trim() === '' && !!h.textAr;
 
-  const plan = hadisPlan(h, settings);
-  const showAr = settings.showArabic !== false;
+  // A hadis with no translation in the TV language is its Arabic alone, on one card (the layout pages it), even when
+  // Tetapan hides the Arabic: the Arabic is then all there is.
+  const plan: ReturnType<typeof hadisPlan> = noTranslation ? { mode: 'single', tier: 'm', showIntro: true, showAr: true } : hadisPlan(h, settings);
+  const showAr = settings.showArabic !== false || noTranslation;
   const showMalay = settings.showMalay !== false;
   const hasAr = plan.mode === 'single' && plan.showAr && showAr && !!h.textAr;
   // Malay is hidden only when the Arabic is there to stand in for it; Tetapan decides on an Arabic TV too (F30).
@@ -108,12 +151,17 @@ export function useHadisSlot({ content, itemId, view, page, startedAt, durationS
 
   const grade = settings.showGrade !== false && h.grade ? hadisGradeLabel(h.grade, lang) : null;
   const attribution =
-    settings.showAttribution !== false && h.attribution
-      ? hadisAttributionFor(
-        h.attributionLong ? `${h.attribution} (${h.attributionLong.replace(/^Riwayat /, '')})` : h.attribution,
-        lang,
-      )
-      : null;
+    settings.showAttribution === false
+      ? null
+      : lang === 'ar' && h.attributionAr
+        // HadeethEnc's own Arabic line, even where the box has no BM name for it
+        ? h.attributionAr
+        : h.attribution
+          ? hadisAttributionFor(
+            h.attributionLong ? `${h.attribution} (${h.attributionLong.replace(/^Riwayat /, '')})` : h.attribution,
+            lang,
+          )
+          : null;
   return { h, tier: plan.tier, parts, partIndex, nPages, sub, shown, text, malayOn, grade, attribution, ref, fit };
 }
 

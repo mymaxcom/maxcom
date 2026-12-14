@@ -1,5 +1,6 @@
 import { surauNameBox, tb, tbx } from '../i18n-box.ts';
 import { PrayerBar } from '../ui/PrayerBar.tsx';
+import { MxText } from '../ui/MxText.tsx';
 import { QrCard } from '../ui/QrCard.tsx';
 import { BoxClock, BoxHead, textAttrs } from './BoxChrome.tsx';
 import { NetCheckButton } from './Setup.tsx';
@@ -49,20 +50,28 @@ export function Recovery({ box, view, lang, surauLang, onLang, focus, onNetCheck
         <div class="box-body" {...textAttrs(lang)}>
           <div class={`box-pill${damaged ? ' is-bad' : ''}`}>{tb('recoveryPill', lang)}</div>
           <h1 class="box-title">{tb(damaged ? 'recoveryTitleDamaged' : 'recoveryTitleNoAdmin', lang)}</h1>
-          <p class="box-lead">{tbx(damaged ? 'recoveryWhyDamaged' : 'recoveryWhyNoAdmin', lang, { surau })}</p>
+          <p class="box-lead">
+            <MxText text={tbx(damaged ? 'recoveryWhyDamaged' : 'recoveryWhyNoAdmin', lang, { surau })} />
+          </p>
           {noCode ? (
             <div class="box-how glass" data-role="no-recovery-code">
-              <h2>{tb('recoveryNoCodeMade', lang)}</h2>
-              <p>{tb('recoveryNoCodeContact', lang)}</p>
+              <h2>
+                <MxText text={tb('recoveryNoCodeMade', lang)} />
+              </h2>
+              <p>
+                <MxText text={tb('recoveryNoCodeContact', lang)} />
+              </p>
             </div>
           ) : (
             <div class="box-how glass">
-              <h2>{tb(box.linked ? 'recoveryHowLinked' : 'recoveryHowUnlinked', lang)}</h2>
+              <h2>
+                <MxText text={tb(box.linked ? 'recoveryHowLinked' : 'recoveryHowUnlinked', lang)} />
+              </h2>
               <ol class="box-steps">
                 {stepKeys(damaged, box.linked).map((k, i) => (
                   <li key={k}>
                     <i aria-hidden="true">{i + 1}</i>
-                    {tb(k, lang)}
+                    <MxText text={tb(k, lang)} />
                   </li>
                 ))}
               </ol>

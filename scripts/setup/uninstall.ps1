@@ -66,7 +66,7 @@ Import-Module -Name (Join-Path $PSScriptRoot 'MaxcomSetup.psm1') -Force
 $WordData = 'BUANG DATA'
 $WordCa = 'BUANG SIJIL'
 $TaskNames = @('MAXCOM Kiosk', 'MAXCOM Box', 'MaxcomCertRenew', 'MAXCOM Live Firewall')
-$RuleNames = @('MAXCOM Live WebRTC', 'MAXCOM Live SRT', 'MAXCOM Live RTP', 'MAXCOM Box HTTPS', 'MAXCOM Box mDNS')
+$RuleNames = @('MAXCOM Live WebRTC', 'MAXCOM Live SRT', 'MAXCOM Live RTP', 'MAXCOM Live RTMP', 'MAXCOM Box HTTPS', 'MAXCOM Box mDNS')
 
 # ---------------------------------------------------------------------------------------------
 # Messages: key -> @(Malay, English). Malay is the original text. Arabic is in lang-ar.json (same keys).
@@ -74,7 +74,7 @@ $RuleNames = @('MAXCOM Live WebRTC', 'MAXCOM Live SRT', 'MAXCOM Live RTP', 'MAXC
 # ---------------------------------------------------------------------------------------------
 
 $script:Msg = @{
-  'pause'          = @('Tekan Enter untuk tutup', 'Press Enter to close')
+  'pause'          = @('Tekan Enter untuk menutup', 'Press Enter to close')
   'q_quote'        = @('nilai tidak boleh mengandungi tanda petik: {0}', 'the value must not contain a quotation mark: {0}')
   'elev_note'      = @('Membuang MAX Kiosk Server memerlukan hak pentadbir. Tetingkap baharu akan dibuka; sila benarkan (Yes).', 'Removing MAX Kiosk Server needs administrator rights. A new window will open. Please allow it (Yes).')
   'elev_denied'    = @('hak pentadbir tidak diberi. Klik kanan Buang MAXCOM dan pilih Run as administrator. Tiada apa yang dibuang.', 'Administrator rights were not given. Right-click "Remove MAXCOM" and choose Run as administrator. Nothing was removed.')
@@ -109,7 +109,7 @@ $script:Msg = @{
   'd_proc'         = @('henti proses (ikut PID) yang dijalankan dari folder pemasangan, dan Edge skrin MAXCOM', 'stop the processes (by PID) that run from the installation folder, and the Edge window of the MAXCOM display')
   'proc_stop'      = @('  henti PID {0}: {1}', '  stopping process {0}: {1}')
   'proc_stop_edge' = @('  henti Edge PID {0}: {1}', '  stopping Edge process {0}: {1}')
-  'st_fw'          = @('peraturan firewall', 'firewall rules')
+  'st_fw'          = @('peraturan tembok api', 'firewall rules')
   'd_fw'           = @('buang peraturan: {0}', 'remove the rules: {0}')
   'st_power'       = @('tetapan kuasa', 'power settings')
   'd_power'        = @('pulihkan tetapan kuasa dari state\power-before.json', 'restore the power settings from state\power-before.json')
@@ -129,16 +129,16 @@ $script:Msg = @{
   'st_root'        = @('folder pemasangan', 'installation folder')
   'd_root'         = @('buang {0}', 'remove {0}')
   'st_data'        = @('data surau', 'surau data')
-  'd_data'         = @('buang {0} dan backups (perkataan {1} {2})', 'remove {0} and backups (the word {1} was {2})')
+  'd_data'         = @('buang {0} dan sandaran (perkataan {1} {2})', 'remove {0} and backups (the word {1} was {2})')
   'word_given'     = @('diberi', 'given')
   'word_not'       = @('BELUM diberi: akan ditolak', 'NOT given, so it will be refused')
-  'st_backups'     = @('backups', 'backups')
+  'st_backups'     = @('sandaran', 'backups')
   'backups_other'  = @('{0} mengandungi bukan salinan MAXCOM (pre-*), tidak dibuang', '{0} holds things that are not MAXCOM copies (pre-*), so it was not removed')
   'dry_done'       = @('DRYRUN selesai: tiada apa yang diubah.', 'DRYRUN finished: nothing was changed.')
   'all_done'       = @('Perisian MAX Kiosk Server telah dibuang.', 'The MAX Kiosk Server software has been removed.')
   'data_removed'   = @('DIBUANG: data surau di {0}', 'REMOVED: the surau data in {0}')
   'data_kept'      = @('KEKAL: data surau di {0}', 'KEPT: the surau data stays in {0}')
-  'backups_kept'   = @('KEKAL: salinan simpanan di {0}', 'KEPT: the backup copies stay in {0}')
+  'backups_kept'   = @('KEKAL: sandaran di {0}', 'KEPT: the backup copies stay in {0}')
   'ca_removed'     = @('DIBUANG: sijil root CA MAXCOM dan kuncinya.', 'REMOVED: the MAXCOM root CA certificate and its key.')
   'ca_kept'        = @('KEKAL: sijil root CA MAXCOM (LocalMachine\Root) dan kuncinya; pasang semula di PC ini tidak memerlukan apa-apa pada telefon.', 'KEPT: the MAXCOM root CA certificate (LocalMachine\Root) and its key. Installing again on this computer needs nothing on the phones.')
   'u_title'       = @($null, 'Remove MAXCOM')
@@ -567,7 +567,8 @@ if (-not $LayoutOnly) {
     if ($null -eq $script) { Write-UStep 'LANGKAU' (Get-Msg 'st_power') (Get-Msg 'power_noscript'); return $false }
     $ps = Join-Path $PSHOME 'powershell.exe'
     & $ps -NoProfile -ExecutionPolicy Bypass -File $script -Restore -StateFile $paths.PowerBefore
-    if ($LASTEXITCODE -ne 0) { throw (Get-Msg 'power_fail' $LASTEXITCODE) }
+    # a deleted plan or a damaged power-before.json must not stop the removal half way (tasks gone, files kept)
+    if ($LASTEXITCODE -ne 0) { Write-UStep 'LANGKAU' (Get-Msg 'st_power') (Get-Msg 'power_fail' $LASTEXITCODE); return $false }
     $true
   } | Out-Null
 

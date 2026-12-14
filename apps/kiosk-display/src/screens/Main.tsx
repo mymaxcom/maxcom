@@ -24,6 +24,7 @@ import { Clock } from '../ui/Clock.tsx';
 import { Countdown } from '../ui/Countdown.tsx';
 import { EmergencyBand } from '../ui/EmergencyBand.tsx';
 import { nameShownOf, SurauLogo } from '../ui/Logo.tsx';
+import { nameStepClass } from '../ui/nameStep.ts';
 import { PrayerBar } from '../ui/PrayerBar.tsx';
 import { QuietBoundary } from '../ui/QuietBoundary.tsx';
 import type { Shown } from './screenId.ts';
@@ -200,7 +201,7 @@ export function Main({ view, lang, onScreen, forceShell = false }: MainProps) {
         <ContentShell view={view} lang={lang} hideClock={zikirOn && !zikirOptions(settings).showClock} />
       ) : (
         <div class="ident">
-          <div class={`ident__head region-brand has-logo`}>
+          <div class={`ident__head region-brand has-logo${showName ? nameStepClass(name) : ''}`}>
             <SurauLogo src={logo} class="ident__logo" />
             {showName ? <div class="ident__name free-text">{name}</div> : null}
           </div>

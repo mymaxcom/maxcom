@@ -14,6 +14,8 @@ param(
   [string]$DataDir = '',
   [string]$CloudUrl = '',
   [switch]$Yes,
+  [switch]$Silent,
+  [string]$KioskUser = '',
   [ValidateSet('ok', 'warn', 'fail', 'update')][string]$Proof = 'ok'
 )
 $ErrorActionPreference = 'Stop'

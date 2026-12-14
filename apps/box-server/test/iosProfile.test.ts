@@ -72,7 +72,7 @@ describe('GET /app/ios.mobileconfig', () => {
     expect(xml).toContain('<key>Precomposed</key>\n\t\t\t<true/>');
     expect(xml).toContain('<key>PayloadRemovalDisallowed</key>\n\t<false/>');
     expect(xml).toContain('<string>my.maxcom.box.box123abc.ios</string>');
-    expect(xml).toContain('<string>Pasang sijil kotak MAXCOM surau ini dan ikon aplikasi pentadbiran pada skrin utama.</string>');
+    expect(xml).toContain('<string>Pasang sijil MAXCOM surau ini dan ikon MAX Admin Client pada skrin utama.</string>');
     expect(xml).toContain(`<data>${PNG.toString('base64')}</data>`);
   });
 
@@ -147,8 +147,8 @@ describe('GET /app/ios help page', () => {
     expect(r.body).toContain('href="/app/ios.mobileconfig?via=cloud"');
     expect((r.body.match(/<li>/g) ?? []).length).toBe(4);
     expect(r.body).toContain('Tetapan Kepercayaan Sijil');
-    expect(r.body).toContain('hanya untuk kotak surau anda sendiri');
-    expect(r.body).toContain('Install a MAXCOM profile only for your own surau box');
+    expect(r.body).toContain('hanya untuk MAXCOM di surau anda sendiri');
+    expect(r.body).toContain('Install a MAXCOM profile only for your own MAXCOM at the musalla');
     expect(r.body).toContain('VPN &amp; Pengurusan Peranti');
     expect(r.body).not.toMatch(/(src|href)="https?:/);
   });

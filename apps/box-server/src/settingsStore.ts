@@ -237,6 +237,18 @@ function withoutUnknown(patch: unknown, errors: readonly string[]): Plain | null
   return out;
 }
 
+/**
+ * Field paths of a replicated settings entry that this build does not know (a newer peer sent them). `putFeatureIn`
+ * leaves them out and applies the rest; the caller uses this to keep the entry for the day the fields are known.
+ */
+export function unknownSettingFields(key: string, patch: unknown): string[] {
+  if (!isFeatureKey(key) || !isPlain(patch)) return [];
+  const SUFFIX = ' is not a known setting';
+  const result = validateFeatureSettings(key, patch, undefined);
+  if (result.ok) return [];
+  return result.errors.filter((e) => e.endsWith(SUFFIX)).map((e) => e.slice(0, -SUFFIX.length));
+}
+
 export interface PutFeatureResult {
   /** False only when a synced edit had fields and none of them was newer than what the row holds. */
   applied: boolean;

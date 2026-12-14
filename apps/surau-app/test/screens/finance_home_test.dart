@@ -19,6 +19,7 @@ import '../features/shell/harness.dart';
 import '../golden_sizes.dart';
 import 'finance_a_harness.dart';
 import 'package:surau_app/ops/ops_build.dart';
+import 'package:surau_app/store/local_store.dart';
 
 void main() {
   late FinA f;
@@ -27,6 +28,30 @@ void main() {
     f = await FinA.create();
   });
   tearDown(() => f.dispose());
+
+  testWidgets('an archived tabung that still holds money stays in the total and is listed apart', (
+    tester,
+  ) async {
+    await f.store.putDoc(Collections.financeFunds, 'f2', {
+      'id': 'f2',
+      'name': 'Tabung Am',
+      'sortOrder': 2,
+      'archivedAt': '2026-11-03T01:00:00.000Z',
+    });
+    final h = await pumpFinance(tester, f);
+    expect(h.location, '/finance');
+    // the total is unchanged: f1 1,984.30 plus the archived f2 500.00
+    expect(
+      tester.widget<Text>(find.byKey(const Key('fin-hero-value'))).data,
+      'RM 2,484.30',
+    );
+    await reveal(tester, find.byKey(const Key('fin-archived-funds')));
+    expect(find.text('Tabung diarkibkan (baki masih dikira)', skipOffstage: false), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('fin-fund-balance-f2'))).data,
+      'RM 500.00',
+    );
+  });
 
   testWidgets('a treasurer sees the totals, four actions and every tabung', (
     tester,

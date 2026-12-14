@@ -9,7 +9,8 @@ const repoRoot = fileURLToPath(new URL('../../../', import.meta.url));
 const setupDir = join(repoRoot, 'scripts', 'setup');
 const issBytes = readFileSync(join(setupDir, 'maxcom-setup.iss'));
 const ps1Bytes = readFileSync(join(setupDir, 'build-setup-exe.ps1'));
-const iss = issBytes.toString('utf8');
+// what git holds: a Windows checkout shows CRLF in the working copy
+const iss = issBytes.toString('utf8').replace(/\r\n/g, '\n');
 const ps1 = ps1Bytes.toString('utf8');
 const LANGS = ['en', 'ms', 'ar'] as const;
 const islBytes = Object.fromEntries(LANGS.map((l) => [l, readFileSync(join(setupDir, 'lang', `${l}.isl`))])) as Record<
@@ -276,15 +277,36 @@ describe('maxcom-setup.iss', () => {
     }
     expect(iss).toContain("SwitchGiven('YES')");
     expect(iss).toContain("' -Yes'");
+    // kept data whose root key is not on this PC can only go on with a new root: the wizard must be able to say so
+    expect(iss).toContain("if SwitchGiven('NEWROOT') then Result := Result + ' -NewRoot';");
+    // the thumbprint of the old root, confirmed once: exactly 40 hex characters, else the same refusal as any bad argument
+    expect(iss).toContain("KeepRoot := ExpandConstant('{param:KEEPROOT|}');");
+    expect(iss).toContain("if KeepRoot <> '' then Result := Result + ' -KeepRoot ' + KeepRoot;");
+    expect(iss).toMatch(/if \(KeepRoot <> ''\) and not IsHex40\(KeepRoot\) then\s+begin\s+Err := CustomMessage\('ArgBad'\);/);
+    expect(iss).toMatch(/function IsHex40[\s\S]*?Result := Length\(S\) = 40;/);
     expect(iss).toMatch(/Pos\('"', S\) > 0/);
     expect(iss).toMatch(/Pos\(#13, S\) > 0/);
     expect(iss).toMatch(/Pos\(#10, S\) > 0/);
+    // powershell -File reads a value with a leading dash (hyphen, en dash, em dash, horizontal bar) as a parameter name
+    expect(iss).toMatch(/function IsBadValue[\s\S]*?Copy\(S, 1, 1\) = '-'[\s\S]*?#\$2013[\s\S]*?#\$2014[\s\S]*?#\$2015[\s\S]*?end;/);
+    for (const lang of ['ms', 'en', 'ar']) {
+      const isl = readFileSync(new URL(`../../../scripts/setup/lang/${lang}.isl`, import.meta.url), 'utf8');
+      expect(/^BadValue=.*$/m.exec(isl)?.[0]).toContain('(-)');
+    }
     for (const v of ['Migrate', 'Surau', 'Kiosk', 'DataDir', 'CloudUrl']) expect(iss).toContain(`IsBadValue(${v})`);
     expect(iss).toMatch(/function QuoteArg/);
     expect(iss).toContain("Result := '\"' + V + '\"';");
     expect(iss).toMatch(/function InitializeSetup\(\): Boolean;/);
     // the page answer is one of two fixed words
     expect(iss).toMatch(/if RadioKhas\.Checked then Result := 'khas'\s+else if RadioKongsi\.Checked then Result := 'kongsi';/);
+  });
+
+  it('passes /KIOSKUSER= to setup.ps1 and tells it when the run is silent', () => {
+    expect(iss).toContain("KioskUser := ExpandConstant('{param:KIOSKUSER|}');");
+    expect(iss).toContain("CheckValue('/KIOSKUSER', ExpandConstant('{param:KIOSKUSER|}'))");
+    expect(iss).toContain("IsBadValue(KioskUser)");
+    expect(iss).toContain("' -KioskUser ' + QuoteArg(KioskUser)");
+    expect(iss).toContain("if WizardSilent then Result := Result + ' -Silent';");
   });
 
   it('whitelists KIOSK to khas, kongsi, tiada', () => {
@@ -323,7 +345,7 @@ describe('maxcom-setup.iss', () => {
 
   it('defines every custom message the script uses, in every language', () => {
     const used = new Set<string>();
-    for (const m of iss.matchAll(/CustomMessage\('([A-Za-z0-9]+)'\)/g)) used.add(m[1]);
+    for (const m of iss.matchAll(/CustomMessage\('([A-Za-z0-9]+)'\)/g)) used.add(m[1]!);
     for (let i = 0; i <= 5; i++) used.add(`Stage${i}`);
     expect(used.size).toBeGreaterThan(60);
     for (const l of LANGS) {

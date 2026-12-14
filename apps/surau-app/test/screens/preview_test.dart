@@ -184,7 +184,7 @@ void main() {
         });
       },
     );
-    expect(find.text('Butang keadaan perlukan data waktu solat dari MAXCOM.'), findsOneWidget);
+    expect(find.text('Butang keadaan memerlukan data waktu solat dari MAXCOM.'), findsOneWidget);
     final iqamah = tester.widget<ChoiceChip>(
       find.ancestor(of: find.text('Iqamah'), matching: find.byType(ChoiceChip)),
     );

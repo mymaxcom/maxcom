@@ -256,7 +256,7 @@ while ($true) {
   if (-not (Wait-BoxHealthy 180)) {
     if (Test-Path -LiteralPath $stopFile) { Write-Output 'Henti skrin MAXCOM diminta; berhenti.'; exit 0 }
     if ($Once) {
-      Write-Output "GAGAL: kotak MAXCOM tidak menjawab di $healthUrl dalam 180 saat. (box did not answer in 180 seconds)"
+      Write-Output "GAGAL: MAXCOM tidak menjawab di $healthUrl dalam 180 saat. (box did not answer in 180 seconds)"
       exit 1
     }
     continue

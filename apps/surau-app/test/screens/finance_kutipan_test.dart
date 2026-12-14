@@ -62,7 +62,7 @@ void main() {
     expect(text('fin-reference').length, 60);
   });
 
-  testWidgets('[F4] the date picker starts in the first open month', (
+  testWidgets('a closed month can still be picked, with the late note', (
     tester,
   ) async {
     await f.store.putDoc(Collections.financeMonths, '2026-10', {
@@ -75,7 +75,51 @@ void main() {
     final picker = tester.widget<CalendarDatePicker>(
       find.byType(CalendarDatePicker),
     );
-    expect(picker.firstDate, DateTime(2026, 11, 1));
+    expect(picker.firstDate, DateTime(2026, 10, 1));
+  });
+
+  testWidgets('a collection dated in a closed month is queued, with the note shown', (
+    tester,
+  ) async {
+    await f.store.putDoc(Collections.financeMonths, '2026-11', {
+      'id': '2026-11',
+      'ym': '2026-11',
+      'status': 'closed',
+    });
+    await pumpFinance(tester, f, route: '/finance/kutipan');
+    expect(find.byKey(const Key('fin-closed-month-note')), findsOneWidget);
+    await typeAt(tester, find.byKey(const Key('fin-amount')), '50');
+    await tapAt(tester, find.byKey(const Key('fin-counter-u3')));
+    await tapAt(tester, find.byKey(const Key('fin-counter-other')));
+    await typeAt(tester, find.byKey(const Key('fin-counter-name')), 'Tuan Haji Ali');
+    await tapAt(tester, find.byKey(const Key('fin-counter-add')));
+    await tapAt(tester, find.byKey(_review));
+    await tapAt(tester, find.byKey(const Key('fin-confirm-save')));
+    final p = (await f.ops()).single.payload as Map;
+    expect(p['entryDate'], '2026-11-04');
+  });
+
+  testWidgets('an archived tabung is offered in a group of its own and takes the collection', (
+    tester,
+  ) async {
+    await f.store.putDoc(Collections.financeFunds, 'f2', {
+      'id': 'f2',
+      'name': 'Tabung Am',
+      'sortOrder': 2,
+      'archivedAt': '2026-11-03T01:00:00.000Z',
+    });
+    await pumpFinance(tester, f, route: '/finance/kutipan');
+    expect(find.byKey(const Key('fin-funds-archived-group')), findsOneWidget);
+    await tapAt(tester, find.byKey(const Key('fin-chip-f2')));
+    await typeAt(tester, find.byKey(const Key('fin-amount')), '50');
+    await tapAt(tester, find.byKey(const Key('fin-counter-u3')));
+    await tapAt(tester, find.byKey(const Key('fin-counter-other')));
+    await typeAt(tester, find.byKey(const Key('fin-counter-name')), 'Tuan Haji Ali');
+    await tapAt(tester, find.byKey(const Key('fin-counter-add')));
+    await tapAt(tester, find.byKey(_review));
+    await tapAt(tester, find.byKey(const Key('fin-confirm-save')));
+    final p = (await f.ops()).single.payload as Map;
+    expect(p['fundId'], 'f2');
   });
 
   testWidgets('a name outside the app counts as a counter', (tester) async {

@@ -271,7 +271,6 @@ class _CorrectionScreenState extends ConsumerState<CorrectionScreen> {
     final e = d.entry;
     final lookups =
         ref.watch(financeLookupsProvider).value ?? const FinLookups();
-    final funds = ref.watch(financeFundsProvider).value ?? const <Fund>[];
     final cur = d.effective.voided ? 0 : d.effective.effAmountSen;
     final sign = e.kind == 'out' ? -1 : 1;
     final right = _right;
@@ -436,11 +435,8 @@ class _CorrectionScreenState extends ConsumerState<CorrectionScreen> {
               if (_kind == 'fund')
                 FinField(
                   label: s.finCorRightFund,
-                  child: FinChips<String>(
-                    items: [
-                      for (final f in funds)
-                        if (f.id != d.effective.effFundId) (f.id, f.name),
-                    ],
+                  child: FinFundChips(
+                    exclude: d.effective.effFundId,
                     value: _toFundId,
                     onChanged: (v) => setState(() => _toFundId = v),
                   ),

@@ -6,14 +6,15 @@ import { Readable } from 'node:stream';
 import { rootCertificates } from 'node:tls';
 import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
-import { CONTENT_KINDS, KIOSK_TEMPLATE_IDS, MAX_PHOTO_BYTES, SERVER_FEATURES, THEME_CONTRACT, VIDEO_MIME, isoInstantMs, normalisePhone } from '@surau/core';
+import { BOX_LEVEL_FEATURES, CONTENT_KINDS, KIOSK_TEMPLATE_IDS, MAIN_BOX_FEATURES, MERGED_SOURCES_FEATURE, MAX_PHOTO_BYTES, SERVER_FEATURES, THEME_CONTRACT, VIDEO_MIME, isoInstantMs, normalisePhone } from '@surau/core';
+import type { BoxLevel } from '@surau/core';
 import type { FeedEntry, Snapshot } from '@surau/core';
 import { getAssetPath, isAssetId, putAsset } from '../assets/store.ts';
 import { sweepVideoOrphans } from '../assets/video.ts';
 import { PHOTO_ID_RE, checkJpeg, checkReplicatedBytes, markPresent, photoMeta, photoPath, writePhotoFile } from '../finance/photos.ts';
 import { setCloudReceived } from '../finance/store.ts';
 import type { ChangeBus } from '../events.ts';
-import { getSettings, getVersion } from '../settingsStore.ts';
+import { getSettings, getVersion, unknownSettingFields } from '../settingsStore.ts';
 import { applyFeedEntry } from './apply.ts';
 import { readFeed } from './feed.ts';
 import { mergeDeviceSeen } from './deviceSeen.ts';
@@ -73,6 +74,42 @@ export const FEATURES_HEADER = 'X-Maxcom-Features';
 export const FEATURES_HEADER_VALUE = SERVER_FEATURES.join(',');
 /** Both report headers, sent on every request a box makes to its cloud. */
 export const BOX_REPORT_HEADERS: Record<string, string> = { [THEMES_HEADER]: THEMES_HEADER_VALUE, [FEATURES_HEADER]: FEATURES_HEADER_VALUE };
+
+/**
+ * A box that serves the video source routes (the main box of 2026.12.1) adds `MAIN_BOX_FEATURES` to what it reports, so the
+ * cloud can tell a phone that this box can apply a source change. The cloud never lists them in its own health answer. The
+ * header is read on every request, so this takes effect at once. One box runs per process.
+ */
+export function setBoxMainFeatures(on: boolean): void {
+  reportMain = on;
+  BOX_REPORT_HEADERS[FEATURES_HEADER] = reportedFeatures();
+}
+
+/**
+ * The merged path (`videoSourcesMerged`) is reported only while the Box's own merged flag is set (`SourceSecretSync.merged()`),
+ * so the cloud never relays a camera change this Box would refuse. Read on every request, like the features.
+ */
+export function setBoxMergedFeature(on: boolean): void {
+  reportMerged = on;
+  BOX_REPORT_HEADERS[FEATURES_HEADER] = reportedFeatures();
+}
+
+let reportMain = false;
+let reportMerged = false;
+let reportLevel: BoxLevel | null = null;
+
+function reportedFeatures(): string {
+  return [...SERVER_FEATURES, ...(reportMain ? [...MAIN_BOX_FEATURES, ...(reportMerged ? [MERGED_SOURCES_FEATURE] : [])] : []), ...(reportLevel !== null ? [BOX_LEVEL_FEATURES[reportLevel]] : [])].join(',');
+}
+
+/**
+ * 2026.12.1: the measured level of this Box travels with its features (one word, `boxLevelBasic` and so on), so the app
+ * away from the surau sees the same level through the cloud. Null drops it. Read on every request, like the features.
+ */
+export function setBoxLevelFeature(level: BoxLevel | null): void {
+  reportLevel = level;
+  BOX_REPORT_HEADERS[FEATURES_HEADER] = reportedFeatures();
+}
 /** A parked settings entry (one a mixed rollout made one side refuse) is dropped after this long. */
 const PARKED_MAX_AGE_MS = 60 * 24 * 3_600_000;
 const PEER_TOKEN_RE = /^[0-9.]{1,20};b[0-9]$/;
@@ -83,6 +120,23 @@ const MAX_PHOTOS_PER_CYCLE = 10;
 const PHOTO_SENT_PREFIX = 'photo_up/';
 const FINANCE_TRAVELS: ReadonlySet<string> = new Set(['finance:entry', 'finance:fund', 'finance:perihal', 'finance:month', 'finance:photo']);
 const HEX64 = /^[0-9a-f]{64}$/;
+/** sync_state keys of pictures still owed to the cloud (`owe_up/<id>`) or to this box (`owe_down/<id>`); the value is `tries|next try (ms)|first seen (ms)`. */
+const OWE_UP = 'owe_up/';
+const OWE_DOWN = 'owe_down/';
+/** Delay before the next try of a picture that did not move, by the number of failed tries (the last one repeats). */
+const OWE_BACKOFF_MS = [5 * 60_000, 15 * 60_000, 3_600_000, 3 * 3_600_000, 6 * 3_600_000, 12 * 3_600_000, 24 * 3_600_000];
+/** A picture still not moved after this long is given up on (a purged file never turns up). */
+const OWE_GIVE_UP_MS = 14 * 86_400_000;
+/** Work left by the per-round cap starts another round after this. */
+const OWE_FOLLOWUP_MS = 30_000;
+/** How often a box whose surau sleeps on the cloud asks whether it may sync again (each ask wakes the cloud). */
+const ASLEEP_RETRY_MS = 12 * 3_600_000;
+/** The theme-support list from the cloud lives 24 hours: it is read again about 20 hours after the last good read, with a spread. */
+const SUPPORT_REFRESH_MS = 20 * 3_600_000;
+const SUPPORT_SPREAD_MS = 3_600_000;
+/** After a failed read: try again well before the 24 hours end. */
+const SUPPORT_RETRY_MS = 30 * 60_000;
+const SUPPORT_RETRY_SPREAD_MS = 10 * 60_000;
 /** Largest answer read for the small calls (dirty flag, push reply). */
 export const SMALL_BODY_LIMIT = 1024 * 1024;
 /** A changes page: the same order as the largest request body the sync routes accept. */
@@ -204,7 +258,7 @@ export interface AgentOptions {
   /** Replaces `setTimeout` for waiting out `Retry-After` (tests). */
   sleep?: (ms: number) => Promise<void>;
   /** Answer size caps in bytes (tests lower them). */
-  limits?: { small?: number; page?: number; snapshot?: number; /** Largest push request body (tests lower it). */ push?: number };
+  limits?: { small?: number; page?: number; snapshot?: number; /** Largest push request body (tests lower it). */ push?: number; /** Most pictures moved in one round (tests lower it). */ assets?: number };
 }
 
 type StateRow = Record<string, unknown>;
@@ -219,6 +273,8 @@ export class SyncAgent {
   private running: Promise<void> | null = null;
   private tickTimer: NodeJS.Timeout | null = null;
   private debounceTimer: NodeJS.Timeout | null = null;
+  private supportTimer: NodeJS.Timeout | null = null;
+  private supportDelay: number | null = null;
   private unsubscribe: (() => void) | null = null;
   private failures = 0;
   private nextDelay: number | null = null;
@@ -233,7 +289,7 @@ export class SyncAgent {
   private peerToken: string | null = null;
   private cycleReasons: string[] = [];
   private cycleHook: (() => void) | null = null;
-  /** The cloud answered 409 `surau_asleep` (another box of the surau leads): no cycle runs until the next `start()`. */
+  /** The cloud answered 409 `surau_asleep` (another box of the surau leads): no cycle runs until the hourly ask finds it awake (or the next `start()`). */
   private asleepSeen = false;
   private halted = false;
 
@@ -274,7 +330,52 @@ export class SyncAgent {
     this.asleepSeen = false;
     this.unsubscribe = this.o.bus.on(() => this.noteLocalChange());
     this.schedule(this.o.initialDelayMs ?? 10_000);
+    this.armSupport();
     this.noteLocalChange();
+  }
+
+  /** Delay of the next theme-support read, for tests. */
+  get supportDelayMs(): number | null {
+    return this.supportDelay;
+  }
+
+  /**
+   * The theme-support list is read again about 20 hours after the last good read (a round that read it sets the clock
+   * again), with a spread so boxes do not ask together; after a failed read, in about half an hour.
+   */
+  private armSupport(retry = false): void {
+    if (this.stopped) return;
+    if (this.supportTimer) clearTimeout(this.supportTimer);
+    let delay: number;
+    if (retry) {
+      delay = SUPPORT_RETRY_MS + Math.floor(Math.random() * SUPPORT_RETRY_SPREAD_MS);
+    } else {
+      const at = Date.parse(this.getState('theme_support_at') ?? '');
+      const now = this.o.now().getTime();
+      const due = Number.isFinite(at) ? at + SUPPORT_REFRESH_MS - now : SUPPORT_RETRY_MS;
+      delay = Math.max(60_000, due) + Math.floor(Math.random() * SUPPORT_SPREAD_MS);
+    }
+    this.supportDelay = delay;
+    this.supportTimer = setTimeout(() => {
+      this.supportTimer = null;
+      this.supportDelay = null;
+      if (this.stopped) return;
+      void this.refreshSupport().then((ok) => this.armSupport(!ok));
+    }, delay);
+    this.supportTimer.unref();
+  }
+
+  private async refreshSupport(): Promise<boolean> {
+    if (this.dead || this.halted || this.running !== null || !this.enabled()) return true;
+    const key = this.linkOrNull();
+    if (key === null) return true;
+    const before = this.state;
+    try {
+      return await this.themeSupportDown(key);
+    } finally {
+      // a read made while the cloud wakes must not leave the agent looking busy
+      if (this.running === null && this.state === 'waking') this.state = before;
+    }
   }
 
   stop(): void {
@@ -284,8 +385,11 @@ export class SyncAgent {
     this.unsubscribe = null;
     if (this.tickTimer) clearTimeout(this.tickTimer);
     if (this.debounceTimer) clearTimeout(this.debounceTimer);
+    if (this.supportTimer) clearTimeout(this.supportTimer);
     this.tickTimer = null;
     this.debounceTimer = null;
+    this.supportTimer = null;
+    this.supportDelay = null;
     this.nextDelay = null;
   }
 
@@ -308,6 +412,13 @@ export class SyncAgent {
 
   /** A full push and pull now (the app's "Selaraskan sekarang", also what every wake runs). Never throws. */
   runOnce(): Promise<void> {
+    // the person's own ask goes out even while halted for a sleeping surau; if it still sleeps the halt is set again
+    if (this.halted) {
+      this.halted = false;
+      this.asleepSeen = false;
+      if (this.tickTimer) clearTimeout(this.tickTimer);
+      this.tickTimer = null;
+    }
     return this.guarded();
   }
 
@@ -393,12 +504,25 @@ export class SyncAgent {
         await this.guarded();
         return;
       }
+      if (this.owedDue()) await this.owedPass(key);
       this.failures = 0;
       this.state = 'idle';
-      this.schedule(this.intervalMs());
+      this.schedule(this.nextCheckMs());
     } catch (error) {
       this.fail(error);
     }
+  }
+
+  /** Pictures owed and due, moved on their own (no push, no pull). */
+  private async owedPass(key: SyncKeyData): Promise<void> {
+    await this.assetsUp(key, new Set());
+    await this.assetsDown(key, new Set());
+  }
+
+  /** The next check: the usual interval, sooner when owed pictures are due (or left by the cap). */
+  private nextCheckMs(): number {
+    const owed = this.owedDelay();
+    return owed === null ? this.intervalMs() : Math.min(this.intervalMs(), owed);
   }
 
   /** Run one cycle, record the outcome, schedule the next check. */
@@ -442,7 +566,7 @@ export class SyncAgent {
         this.state = 'idle';
         this.setState('last_error', this.cycleRefused > 0 ? 'refused' : null);
         this.runCycleHook();
-        this.schedule(this.intervalMs());
+        this.schedule(this.nextCheckMs());
       } catch (error) {
         this.fail(error);
       }
@@ -464,7 +588,7 @@ export class SyncAgent {
     if (this.dead) return;
     const reason: AgentErrorReason = error instanceof CycleError ? error.reason : 'unreachable';
     if (reason === 'surau_asleep') {
-      // the surau sleeps on the cloud: nothing to retry (the next start asks again)
+      // the surau sleeps on the cloud: no cycle runs, and the box asks again on a slow timer (the surau may be woken)
       this.halted = true;
       this.state = 'offline';
       this.setState('last_error', 'surau_asleep');
@@ -473,6 +597,17 @@ export class SyncAgent {
       this.tickTimer = null;
       this.debounceTimer = null;
       this.nextDelay = null;
+      if (!this.stopped) {
+        this.nextDelay = ASLEEP_RETRY_MS;
+        this.tickTimer = setTimeout(() => {
+          this.tickTimer = null;
+          if (this.stopped) return;
+          this.halted = false;
+          this.asleepSeen = false;
+          void this.tick();
+        }, ASLEEP_RETRY_MS);
+        this.tickTimer.unref();
+      }
       return;
     }
     this.failures += 1;
@@ -536,7 +671,9 @@ export class SyncAgent {
     const row = this.o.db
       .prepare(
         `SELECT COUNT(*) AS n FROM change_log WHERE id > ? AND origin IN ('local', 'app')
-           AND (entity LIKE 'content:%' OR entity IN ('settings', 'users', 'user', 'devices', 'device'))`,
+           AND (entity LIKE 'content:%' OR entity IN ('settings', 'users', 'user', 'devices', 'device',
+                'finance:entry', 'finance:fund', 'finance:perihal', 'finance:month', 'finance:photo',
+                'prayer:official', 'prayer:import', 'prayer:correction'))`,
       )
       .get(this.num(LAST_PUSH_SEQ_KEY));
     return Number(row?.n ?? 0);
@@ -752,7 +889,7 @@ export class SyncAgent {
     const { head, pulledAssets } = await this.pull(key);
     await this.assetsDown(key, pulledAssets);
     await this.photosDown(key);
-    await this.themeSupportDown(key);
+    if (await this.themeSupportDown(key)) this.armSupport();
     await this.retryParked(key);
     await this.idsPushUp(key);
     await this.peopleResyncDown(key);
@@ -834,6 +971,7 @@ export class SyncAgent {
           const caughtUp = this.num(LAST_PUSH_SEQ_KEY) === headSeq(this.o.db, ALL);
           const res = applyFeedEntry(this.o.db, e, { now: this.o.now(), origin: 'cloud', actor: e.actor, dataDir: this.o.dataDir, role: 'box', surauId: LOCAL_SURAU_ID });
           if (res.status === 'refused' && res.reason === 'invalid') continue;
+          if (unknownSettingFields(e.entityId, e.after).length > 0) continue; // still not known here: kept
           gone();
           if (res.status === 'applied') {
             changed = true;
@@ -852,16 +990,16 @@ export class SyncAgent {
    * The theme contract of the surau's other boxes, from the cloud, kept in sync_state for `GET /api/themes/support`.
    * Best effort: a refusal or a bad answer keeps the older copy (which then ages out), it never fails the cycle.
    */
-  private async themeSupportDown(key: SyncKeyData): Promise<void> {
+  private async themeSupportDown(key: SyncKeyData): Promise<boolean> {
     try {
       const res = await this.call(key, '/api/sync/theme-support', () => ({ method: 'GET' }));
       if (res.status !== 200) {
         await res.arrayBuffer().catch(() => undefined);
-        return;
+        return false;
       }
       const body = JSON.parse(await this.readCapped(res, 64 * 1024)) as unknown;
       const raw = typeof body === 'object' && body !== null ? (body as { boxes?: unknown }).boxes : undefined;
-      if (!Array.isArray(raw) || raw.length > 100) return;
+      if (!Array.isArray(raw) || raw.length > 100) return false;
       const boxes = raw.flatMap((b: unknown) => {
         if (typeof b !== 'object' || b === null) return [];
         const o = b as Record<string, unknown>;
@@ -875,8 +1013,10 @@ export class SyncAgent {
       });
       this.setState('theme_support_json', JSON.stringify(boxes));
       this.setState('theme_support_at', this.o.now().toISOString());
+      return true;
     } catch {
       /* the cached list ages out; "cannot confirm" is the safe answer */
+      return false;
     }
   }
 
@@ -1012,7 +1152,11 @@ export class SyncAgent {
           this.noteRefusals(reply);
           this.noteCloudReceipts(reply);
           await this.parkRefusedSettings(key, batch.entries, reply);
-          for (const e of batch.entries) assetIdsIn(e.after, assets);
+          const owed = new Set<string>();
+          for (const e of batch.entries) this.travellingAssets(e, owed);
+          // kept before the cursor moves, so a failed upload is tried again in a later round
+          this.owe(OWE_UP, owed);
+          for (const id of owed) assets.add(id);
         }
         // everything before this batch's last entry that is not in `up` never travels, so the cursor may pass it
         cursor = batch.throughSeq;
@@ -1162,36 +1306,138 @@ export class SyncAgent {
     this.setState('last_refusal', this.cycleReasons.join(',').slice(0, 120));
   }
 
-  private async assetsUp(key: SyncKeyData, ids: Set<string>): Promise<void> {
-    let n = 0;
+  private parseOwed(v: unknown): { tries: number; next: number; first: number } {
+    const [t, n, f] = String(v ?? '').split('|');
+    return { tries: Number(t) || 0, next: Number(n) || 0, first: Number(f) || 0 };
+  }
+
+  /** Remember pictures owed in one direction; kept until they have moved (or been given up on). */
+  private owe(prefix: string, ids: Iterable<string>): void {
+    if (this.dead) return;
+    const first = this.o.now().getTime();
     for (const id of ids) {
-      if (n >= MAX_ASSETS_PER_CYCLE) break;
+      if (!HEX64.test(id)) continue;
+      this.o.db.prepare('INSERT OR IGNORE INTO sync_state (key, value) VALUES (?, ?)').run(prefix + id, `0|0|${first}`);
+    }
+  }
+
+  /** The owed pictures of one direction whose next try is due, in a fixed order. */
+  private owedIds(prefix: string): string[] {
+    if (this.dead) return [];
+    const now = this.o.now().getTime();
+    return this.o.db
+      .prepare('SELECT key, value FROM sync_state WHERE substr(key, 1, ?) = ? ORDER BY key')
+      .all(prefix.length, prefix)
+      .filter((r) => this.parseOwed(r.value).next <= now)
+      .map((r) => String(r.key).slice(prefix.length));
+  }
+
+  private owedRows(): Array<{ next: number }> {
+    if (this.dead) return [];
+    return this.o.db
+      .prepare('SELECT value FROM sync_state WHERE substr(key, 1, ?) = ? OR substr(key, 1, ?) = ?')
+      .all(OWE_UP.length, OWE_UP, OWE_DOWN.length, OWE_DOWN)
+      .map((r) => this.parseOwed(r.value));
+  }
+
+  private owedDue(): boolean {
+    const now = this.o.now().getTime();
+    return this.owedRows().some((r) => r.next <= now);
+  }
+
+  /** Milliseconds until the next owed picture is due (never under the follow-up delay); null when nothing is owed. */
+  private owedDelay(): number | null {
+    const rows = this.owedRows();
+    if (rows.length === 0) return null;
+    const now = this.o.now().getTime();
+    return Math.max(OWE_FOLLOWUP_MS, Math.min(...rows.map((r) => r.next)) - now);
+  }
+
+  private settleOwed(prefix: string, id: string): void {
+    this.setState(prefix + id, null);
+  }
+
+  /** A failed try: the next one is later each time (minutes, then hours), and after OWE_GIVE_UP_MS the picture is dropped. */
+  private retryOwed(prefix: string, id: string): void {
+    const now = this.o.now().getTime();
+    const cur = this.parseOwed(this.getState(prefix + id));
+    const first = cur.first > 0 ? cur.first : now;
+    if (now - first > OWE_GIVE_UP_MS) {
+      this.setState(prefix + id, null);
+      return;
+    }
+    const tries = cur.tries + 1;
+    const delay = OWE_BACKOFF_MS[Math.min(tries, OWE_BACKOFF_MS.length) - 1]!;
+    this.setState(prefix + id, `${tries}|${now + delay}|${first}`);
+  }
+
+  /**
+   * A try that failed because the link is down says nothing about the picture: the next try is the shortest delay and the
+   * back-off does not climb. Two in a row end the pass (the caller throws), so the rest keep their place.
+   */
+  private linkDownOwed(prefix: string, id: string): void {
+    const now = this.o.now().getTime();
+    const cur = this.parseOwed(this.getState(prefix + id));
+    this.setState(prefix + id, `${cur.tries}|${now + OWE_BACKOFF_MS[0]!}|${cur.first > 0 ? cur.first : now}`);
+  }
+
+  /** The asset ids of an entry that can be owed: an uploaded video's file never travels, so it is left out. */
+  private travellingAssets(e: FeedEntry, into: Set<string>): void {
+    const ids = assetIdsIn(e.after);
+    if (e.entity === 'content:video' && typeof e.after === 'object' && e.after !== null) ids.delete(String((e.after as { assetId?: unknown }).assetId));
+    for (const id of ids) into.add(id);
+  }
+
+  private async assetsUp(key: SyncKeyData, ids: Set<string>): Promise<void> {
+    this.owe(OWE_UP, ids);
+    const cap = this.o.limits?.assets ?? MAX_ASSETS_PER_CYCLE;
+    let n = 0;
+    let down = 0;
+    for (const id of this.owedIds(OWE_UP)) {
+      if (n >= cap) break;
       const local = getAssetPath(this.o.db, this.o.dataDir, id);
-      if (local === null) continue;
       // A video file never goes to the cloud (only the item's details do); another box lacking it skips the item.
-      if (local.mime === VIDEO_MIME) continue;
+      if (local === null || local.mime === VIDEO_MIME) {
+        this.settleOwed(OWE_UP, id);
+        continue;
+      }
       const head = await this.call(key, `/assets/${id}`, () => ({ method: 'HEAD' }));
       if (head.status !== 404) {
         if (head.status >= 500) throw new CycleError('http_5xx');
+        this.settleOwed(OWE_UP, id);
         continue;
       }
       n++;
-      const res = await this.call(
-        key,
-        `/api/sync/assets/${id}`,
-        () => ({
-          method: 'PUT',
-          headers: { 'Content-Type': local.mime },
-          body: Readable.toWeb(createReadStream(local.path)) as never,
-          duplex: 'half',
-        } as RequestInit),
-        ASSET_TIMEOUT_MS,
-      );
-      await this.okJson(res).catch((e: unknown) => {
-        // an asset the cloud refuses (4xx) must not hold the feed back; transport and 5xx still fail the cycle
-        if (e instanceof CycleError && (e.reason === 'http_4xx' || e.reason === 'bad_answer')) return {};
-        throw e;
-      });
+      try {
+        const res = await this.call(
+          key,
+          `/api/sync/assets/${id}`,
+          () => ({
+            method: 'PUT',
+            headers: { 'Content-Type': local.mime },
+            body: Readable.toWeb(createReadStream(local.path)) as never,
+            duplex: 'half',
+          } as RequestInit),
+          ASSET_TIMEOUT_MS,
+        );
+        await this.okJson(res).catch((e: unknown) => {
+          // an asset the cloud refuses (4xx) is let go; anything else is tried again later
+          if (e instanceof CycleError && (e.reason === 'http_4xx' || e.reason === 'bad_answer')) return {};
+          throw e;
+        });
+        this.settleOwed(OWE_UP, id);
+        down = 0;
+      } catch (error) {
+        // this picture alone: the ones behind it still go
+        if (error instanceof CycleError && (error.reason === 'surau_asleep' || error.reason === 'unauthorised')) throw error;
+        if (error instanceof CycleError && (error.reason === 'unreachable' || error.reason === 'tls')) {
+          this.linkDownOwed(OWE_UP, id);
+          if (++down >= 2) throw error;
+          continue;
+        }
+        down = 0;
+        this.retryOwed(OWE_UP, id);
+      }
     }
   }
 
@@ -1223,11 +1469,17 @@ export class SyncAgent {
       const e = raw as FeedEntry;
       if (e.origin === `box:${this.o.boxId}`) continue;
       const r = applyFeedEntry(this.o.db, e, { now: this.o.now(), origin: 'cloud', actor: e.actor, dataDir: this.o.dataDir, role: 'box', surauId: LOCAL_SURAU_ID });
-      // a settings value this build does not know yet (the cloud is newer): kept, and applied once this box is upgraded
+      // every refusal is counted, so the sync status shows it (an unseen device being revoked is normal)
+      if (r.status === 'refused' && r.reason !== 'device_unknown') {
+        this.cycleRefused += 1;
+        this.noteReason(`pull_${r.reason ?? 'refused'}`);
+      }
+      // a settings value this build does not know yet (the cloud is newer) is kept whole and applied once this box is upgraded
       if (r.status === 'refused' && r.reason === 'invalid' && e.entity === 'settings') this.park('pull', e);
+      else if (r.status !== 'refused' && e.entity === 'settings' && unknownSettingFields(e.entityId, e.after).length > 0) this.park('pull', e);
       if (r.status === 'applied') {
         changed = true;
-        assetIdsIn(e.after, assets);
+        this.travellingAssets(e, assets);
         if (e.entity === 'finance:entry' && (e.origin === 'app' || e.origin === 'local') && typeof e.after === 'object' && e.after !== null && (e.after as { refNo?: unknown }).refNo == null) owesNumber = true;
       }
     }
@@ -1249,6 +1501,7 @@ export class SyncAgent {
         const upAssets = await this.push(key);
         await this.assetsUp(key, upAssets);
         const snap = await this.snapshotApply(key, assets);
+        this.owe(OWE_DOWN, assets);
         cursor = snap.seq;
         head = snap.seq;
         changed = true;
@@ -1260,6 +1513,7 @@ export class SyncAgent {
       const pageHead = Number(j.head ?? j.seq);
       if (entries === null || !Number.isFinite(pageHead)) throw new CycleError('bad_answer');
       if (this.applyPulled(entries, assets)) changed = true;
+      this.owe(OWE_DOWN, assets); // before the cursor moves, so a failed download is tried again in a later round
       head = pageHead;
       const next = j.next === null || j.next === undefined ? null : Number(j.next);
       cursor = next ?? pageHead;
@@ -1417,38 +1671,62 @@ export class SyncAgent {
   }
 
   private async assetsDown(key: SyncKeyData, ids: Set<string>): Promise<void> {
+    this.owe(OWE_DOWN, ids);
     let n = 0;
-    for (const id of ids) {
-      if (!isAssetId(id) || getAssetPath(this.o.db, this.o.dataDir, id) !== null) continue;
-      if (n++ >= MAX_ASSETS_PER_CYCLE) break;
-      const res = await this.call(key, `/assets/${id}`, () => ({ method: 'GET' }), ASSET_TIMEOUT_MS);
-      if (res.status === 404) {
-        await res.arrayBuffer().catch(() => undefined);
+    let down = 0;
+    for (const id of this.owedIds(OWE_DOWN)) {
+      if (!isAssetId(id) || getAssetPath(this.o.db, this.o.dataDir, id) !== null) {
+        this.settleOwed(OWE_DOWN, id);
         continue;
       }
-      if (res.status >= 500) throw new CycleError('http_5xx');
-      if (res.status < 200 || res.status >= 300 || res.body === null) throw new CycleError(res.status === 401 || res.status === 403 ? 'unauthorised' : 'http_4xx');
-      const hash = createHash('sha256');
-      const chunks: Buffer[] = [];
-      let size = 0;
+      if (n++ >= (this.o.limits?.assets ?? MAX_ASSETS_PER_CYCLE)) break;
       try {
-        for await (const chunk of Readable.fromWeb(res.body as never)) {
-          const b = chunk as Buffer;
-          size += b.length;
-          if (size > ASSET_MAX_BYTES) throw new CycleError('bad_answer');
-          hash.update(b);
-          chunks.push(b);
+        const res = await this.call(key, `/assets/${id}`, () => ({ method: 'GET' }), ASSET_TIMEOUT_MS);
+        if (res.status === 404) {
+          await res.arrayBuffer().catch(() => undefined);
+          down = 0;
+          this.retryOwed(OWE_DOWN, id); // not on the cloud yet: asked again later, minutes at first, then hours
+          continue;
         }
+        if (res.status >= 500) throw new CycleError('http_5xx');
+        if (res.status < 200 || res.status >= 300 || res.body === null) throw new CycleError(res.status === 401 || res.status === 403 ? 'unauthorised' : 'http_4xx');
+        const hash = createHash('sha256');
+        const chunks: Buffer[] = [];
+        let size = 0;
+        try {
+          for await (const chunk of Readable.fromWeb(res.body as never)) {
+            const b = chunk as Buffer;
+            size += b.length;
+            if (size > ASSET_MAX_BYTES) throw new CycleError('bad_answer');
+            hash.update(b);
+            chunks.push(b);
+          }
+        } catch (error) {
+          if (error instanceof CycleError) throw error;
+          throw new CycleError('unreachable');
+        }
+        // The id is the sha256 of the bytes: anything else is discarded.
+        if (hash.digest('hex') !== id || !HEX64.test(id)) {
+          this.settleOwed(OWE_DOWN, id);
+          continue;
+        }
+        try {
+          putAsset(this.o.db, this.o.dataDir, Buffer.concat(chunks), res.headers.get('content-type') ?? '', 'sync');
+        } catch {
+          /* an unreadable or oversize file is skipped; the item still shows without it */
+        }
+        this.settleOwed(OWE_DOWN, id);
+        down = 0;
       } catch (error) {
-        if (error instanceof CycleError) throw error;
-        throw new CycleError('unreachable');
-      }
-      // The id is the sha256 of the bytes: anything else is discarded.
-      if (hash.digest('hex') !== id || !HEX64.test(id)) continue;
-      try {
-        putAsset(this.o.db, this.o.dataDir, Buffer.concat(chunks), res.headers.get('content-type') ?? '', 'sync');
-      } catch {
-        /* an unreadable or oversize file is skipped; the item still shows without it */
+        // this picture alone: the ones behind it still come
+        if (error instanceof CycleError && (error.reason === 'surau_asleep' || error.reason === 'unauthorised')) throw error;
+        if (error instanceof CycleError && (error.reason === 'unreachable' || error.reason === 'tls')) {
+          this.linkDownOwed(OWE_DOWN, id);
+          if (++down >= 2) throw error;
+          continue;
+        }
+        down = 0;
+        this.retryOwed(OWE_DOWN, id);
       }
     }
   }

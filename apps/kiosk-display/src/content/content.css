@@ -695,6 +695,16 @@
 .stage[data-kind='content'] .card--takwim .takwim__text { gap: 0.3rem; }
 /* (three rows share the height: the text size (Ubah suai) grows them up to 1.1, so the third row never runs under the strip) */
 .stage[data-kind='content'] .card--takwim .takwim__title { font-size: calc(4.6rem * min(var(--scale, 1), 1.1)); line-height: 1.2; }
+/* A long event name takes two lines a step smaller rather than end in an ellipsis. */
+.stage[data-kind='content'] .card--takwim .takwim__list .takwim__title.is-long {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: calc(3.1rem * min(var(--scale, 1), 1.1));
+  line-height: 1.2;
+}
 .stage[data-kind='content'] .card--takwim .takwim__date { font-size: calc(2.4rem * min(var(--scale, 1), 1.1)); }
 .stage[data-kind='content'] .card--takwim .takwim__list:not(.n-3) .takwim__title { font-size: calc(4.6rem * var(--scale, 1)); }
 .stage[data-kind='content'] .card--takwim .takwim__list:not(.n-3) .takwim__date { font-size: calc(2.4rem * var(--scale, 1)); }
@@ -1006,7 +1016,7 @@
   font-family: var(--tb-titlefont);
   font-size: calc(2.29rem * var(--scale, 1));
   font-weight: 800;
-  line-height: 1.1;
+  line-height: 1.35; /* room for the descenders inside the clipped box */
   color: var(--tb-title);
   white-space: nowrap;
   text-overflow: ellipsis;

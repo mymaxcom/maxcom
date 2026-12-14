@@ -1,0 +1,49 @@
+# MAXCOM bench: MediaMTX for scripts/test/bench-ingest.mjs (plan 2026.12.1, Task 2). Test ports only, loopback only.
+# Same shape as apps/box-server/src/live/mediamtx.template.yml: every path listed, no catch-all, the RTMP listener off until
+# the bench turns it on through the API, users added through the API (the bench adds src1 and src2 with SHA-256 keys).
+
+logLevel: info
+logDestinations: [stdout]
+writeQueueSize: 16384
+
+api: yes
+apiAddress: 127.0.0.1:29997
+
+rtsp: yes
+rtspAddress: 127.0.0.1:28554
+rtspTransports: [tcp]
+
+rtmp: no
+rtmpAddress: 127.0.0.1:21935
+hls: no
+playback: no
+metrics: no
+pprof: no
+moq: no
+webrtc: no
+
+srt: yes
+srtAddress: 127.0.0.1:28890
+
+authMethod: internal
+authInternalUsers:
+  - user: box
+    pass: sha256:BENCH_BOX_HASH
+    ips: ['127.0.0.1', '::1']
+    permissions:
+      - action: publish
+      - action: read
+      - action: api
+
+pathDefaults:
+  record: no
+
+paths:
+  surau-src-1:
+    source: publisher
+  surau-src-2:
+    source: publisher
+  surau-cam:
+    source: publisher
+  surau-pull-srt:
+    source: publisher

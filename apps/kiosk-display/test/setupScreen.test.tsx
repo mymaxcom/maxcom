@@ -19,6 +19,7 @@ vi.mock('../src/data/boxState.ts', async (orig) => ({
 
 import { App } from '../src/app.tsx';
 import { qrPixelSize } from '../src/ui/QrCard.tsx';
+import { altText, findByAltText } from './mxHelpers.ts';
 
 function show(box: BoxStateView | null, view: KioskView = makeView('2026-11-03', '15:52')) {
   holder.box = box;
@@ -55,10 +56,10 @@ describe('Setup screen', () => {
     expect(r.getByTestId('qr')).toBeTruthy();
     expect(r.getByText('Persediaan pertama')).toBeTruthy();
     expect(r.container.querySelector('[data-role="maxcom-logo"]')).toBeTruthy();
-    expect(r.getByText('Sediakan MAXCOM ini')).toBeTruthy();
+    expect(findByAltText(r.container, 'Sediakan MAXCOM ini')).not.toBeNull();
     expect(r.getByText(/Buka aplikasi MAX Admin Client/)).toBeTruthy();
     expect(r.getByText('Kod persediaan, sekali guna')).toBeTruthy();
-    expect(r.getByText('Persediaan perlukan telefon atau iPad dengan kamera')).toBeTruthy();
+    expect(r.getByText('Persediaan memerlukan telefon atau iPad dengan kamera')).toBeTruthy();
     expect(r.container.querySelector('[data-role="clock"]')).toBeTruthy();
     expect(r.container.querySelector('.bg')).toBeTruthy();
     // The normal kiosk is not underneath.
@@ -119,7 +120,7 @@ describe('Setup screen', () => {
 
   it('says the certificate is missing when the box has no address', () => {
     const r = show(boxView({ https: false, qr: { payload: qrPayload({ box: '', caSha256: null }), expiresAt } }));
-    expect(r.getByText('MAXCOM ini belum ada sijil HTTPS: pemasang perlu melengkapkan pemasangan')).toBeTruthy();
+    expect(findByAltText(r.container, 'MAXCOM ini belum ada sijil HTTPS: pemasang perlu melengkapkan pemasangan')).not.toBeNull();
     expect(r.queryByText('https://10.168.1.20:8443')).toBeNull();
   });
 
@@ -133,15 +134,15 @@ describe('Setup screen', () => {
 
   it('shows the app line only when there is a download address', () => {
     const none = show(setup());
-    expect(none.queryByText(/Aplikasi MAXCOM:/)).toBeNull();
+    expect(none.queryByText(/Aplikasi MAX Admin Client:/)).toBeNull();
     cleanup();
     const some = show(setup({ appDownloadUrl: 'https://mymaxcom.my/app' }));
-    expect(some.getByText('Aplikasi MAXCOM: https://mymaxcom.my/app')).toBeTruthy();
+    expect(some.getByText('Aplikasi MAX Admin Client: https://mymaxcom.my/app')).toBeTruthy();
   });
 
   it('speaks English when the kiosk language is English', () => {
     const r = show(setup(), makeView('2026-11-03', '15:52', { settings: { language: { lang: 'en' } } }));
-    expect(r.getByText('Set up this MAXCOM')).toBeTruthy();
+    expect(findByAltText(r.container, 'Set up this MAXCOM')).not.toBeNull();
     expect(r.getByText('Network check')).toBeTruthy();
   });
 });

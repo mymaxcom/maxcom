@@ -20,6 +20,7 @@ const UPLOAD_SESSION_MS = 7 * 24 * 3_600_000;
 const SESSION_BODY_CAP = 64 * 1024;
 /** Y8: a complete that failed (no internet, a token Google withdrew) is tried again this often until it lands. */
 const COMPLETE_RETRY_MS = 60_000;
+const MAX_CLOSE_WAIT_MS = 3_600_000;
 /*
  * Y11 IS DORMANT (operator decision 23 Nov 2026, kept for future reference, not wired):
  * - `setPeersOpen` has no caller, so `peersBusy()` / `busyOnPeer()` always answer false and `createNew` never refuses
@@ -152,6 +153,9 @@ interface OpenRec {
   seenAt: string;
   /** Y8: `complete` was asked and failed; it is tried again until it lands. */
   ending?: boolean;
+  /** Failed closing tries so far, and when the next one may run (kept in the file: a restart does not start over). */
+  tries?: number;
+  nextTryAt?: number;
 }
 
 /** How long an open broadcast may go unseen by the box before the cloud's sweep treats it as an orphan. */
@@ -223,7 +227,7 @@ export function createYoutubeService(deps: YoutubeServiceDeps): YoutubeService {
       audit(signInActor, 'signin', { channelTitle }, surauOf);
       changed();
       // Y8: a broadcast the withdrawn grant could not close is closed with the new one
-      void retryCompletes();
+      void retryCompletes(true);
     },
     // a box keeps the last good sign-in and the end of a sign-in across restarts
     persistState: (deps.role ?? 'box') === 'box',
@@ -405,6 +409,8 @@ export function createYoutubeService(deps: YoutubeServiceDeps): YoutubeService {
   const openFile = join(deps.dataDir, 'live', deps.openFile ?? 'youtube-open.json');
   const open = new Map<string, OpenRec>();
   const creating = new Map<string, Promise<{ broadcastId: string; watchUrl: string; key: string }>>();
+  /** The session of the newest create asked for: only its broadcast is the one the status follows. */
+  let newest: string | null = null;
   let persistedSeen = 0;
   const persistOpen = (): void => {
     try {
@@ -438,6 +444,8 @@ export function createYoutubeService(deps: YoutubeServiceDeps): YoutubeService {
             createdAt: typeof r.createdAt === 'string' ? r.createdAt : at,
             seenAt: typeof r.seenAt === 'string' ? r.seenAt : at,
             ...(r.ending === true ? { ending: true as const } : {}),
+            ...(typeof r.tries === 'number' && r.tries >= 0 && r.tries < 1000 ? { tries: Math.floor(r.tries) } : {}),
+            ...(typeof r.nextTryAt === 'number' && Number.isFinite(r.nextTryAt) ? { nextTryAt: r.nextTryAt } : {}),
           });
         }
       } else if (idOk(j.broadcastId)) {
@@ -457,23 +465,48 @@ export function createYoutubeService(deps: YoutubeServiceDeps): YoutubeService {
    * broadcast itself could not be ended (the open file then stays for the next start).
    * Quota: liveBroadcasts.list 1, transition 50, delete 50 (published table).
    */
-  async function finish(id: string, streamId: string | null): Promise<void> {
-    let wentLive = true;
+  /** A closing try failed: the next one waits 1 min, then 2, 4 ... up to an hour (each try costs quota units). */
+  function markFailed(r: OpenRec): void {
+    r.ending = true;
+    r.tries = (r.tries ?? 0) + 1;
+    const base = deps.completeRetryMs ?? COMPLETE_RETRY_MS;
+    r.nextTryAt = now().getTime() + Math.min(MAX_CLOSE_WAIT_MS, base * 2 ** (r.tries - 1));
+  }
+  const dueNow = (r: OpenRec): boolean => (r.nextTryAt ?? 0) <= now().getTime();
+
+  /** V5: the broadcast reads as ended (complete or revoked); a failed read is not an answer. */
+  async function readEnded(id: string): Promise<boolean> {
     try {
       const b = items(await call('GET', 'liveBroadcasts', { part: 'status', id }))[0];
       const life = (b?.status as { lifeCycleStatus?: unknown } | undefined)?.lifeCycleStatus;
+      return life === 'complete' || life === 'revoked';
+    } catch {
+      return false;
+    }
+  }
+
+  async function finish(id: string, streamId: string | null): Promise<void> {
+    let wentLive = true;
+    let life: unknown;
+    try {
+      const b = items(await call('GET', 'liveBroadcasts', { part: 'status', id }))[0];
+      life = (b?.status as { lifeCycleStatus?: unknown } | undefined)?.lifeCycleStatus;
       if (b === undefined || life === 'created' || life === 'ready') wentLive = false;
     } catch {
       wentLive = true; // cannot tell: the old behaviour, try to complete
     }
-    if (wentLive) {
+    // the status read (1 unit) decides: the transition (50 units) is sent only when it can work
+    if (wentLive && (life === 'testStarting' || life === 'liveStarting')) throw new YoutubeError('bad_response', 0, 'notLiveYet');
+    if (wentLive && life !== 'complete' && life !== 'revoked') {
       try {
         await call('POST', 'liveBroadcasts/transition', { broadcastStatus: 'complete', id, part: 'status' });
       } catch (e) {
         // already complete: nothing left to do
         if (!(e instanceof YoutubeError && e.status === 403 && /redundantTransition|invalidTransition/.test(e.detail))) throw e;
+        // V5: invalidTransition also means "not live yet" (a stop right after the start): done only when it reads ended
+        if (/invalidTransition/.test(e.detail) && !(await readEnded(id))) throw e;
       }
-    } else {
+    } else if (!wentLive) {
       try {
         await call('DELETE', 'liveBroadcasts', { id });
       } catch (e) {
@@ -502,8 +535,11 @@ export function createYoutubeService(deps: YoutubeServiceDeps): YoutubeService {
   async function pollHealth(): Promise<void> {
     if (polling || broadcastId === null || streamIdLive === null) return;
     polling = true;
+    const asked = streamIdLive;
     try {
-      const s = items(await call('GET', 'liveStreams', { part: 'status', id: streamIdLive }))[0];
+      const s = items(await call('GET', 'liveStreams', { part: 'status', id: asked }))[0];
+      // a newer broadcast was adopted meanwhile: this answer is the older stream's, not its
+      if (streamIdLive !== asked) return;
       const status = s?.status as { streamStatus?: unknown; healthStatus?: { status?: unknown } } | undefined;
       const h = status?.healthStatus?.status;
       health = typeof h === 'string' && HEALTHS.has(h) ? (h as Health) : null;
@@ -514,6 +550,7 @@ export function createYoutubeService(deps: YoutubeServiceDeps): YoutubeService {
       if (state === 'live') markReceiving(active && health !== 'noData');
     } catch (e) {
       // a failed health read never stops the broadcast; it only shows as a short reason
+      if (streamIdLive !== asked) return;
       lastError = e instanceof YoutubeError ? e.reason : 'network';
       // D1: Google cannot be reached from here, so the relay cannot reach it either: the gap starts now
       if (state === 'live' && lastError === 'network') markReceiving(false);
@@ -556,11 +593,12 @@ export function createYoutubeService(deps: YoutubeServiceDeps): YoutubeService {
   }
 
   /** Y8: the completes that failed, tried again. One pass; the timer stops when none is left. */
-  async function retryCompletes(): Promise<number> {
+  async function retryCompletes(force = false): Promise<number> {
     try {
       if (auth.signedIn()) {
         for (const [k, r] of [...open]) {
           if (r.ending !== true) continue;
+          if (!force && !dueNow(r)) continue;
           try {
             await finish(r.broadcastId, r.streamId === '' ? null : r.streamId);
             open.delete(k);
@@ -571,7 +609,8 @@ export function createYoutubeService(deps: YoutubeServiceDeps): YoutubeService {
               lastError = null;
             }
           } catch {
-            /* the next pass */
+            markFailed(r);
+            persistOpen();
           }
         }
       }
@@ -587,7 +626,7 @@ export function createYoutubeService(deps: YoutubeServiceDeps): YoutubeService {
   }
   function scheduleCompleteRetry(): void {
     if (completeTimer !== null) return;
-    completeTimer = setInterval(() => void retryCompletes(), deps.completeRetryMs ?? COMPLETE_RETRY_MS);
+    completeTimer = setInterval(() => void retryCompletes(false), deps.completeRetryMs ?? COMPLETE_RETRY_MS);
     completeTimer.unref();
   }
 
@@ -639,7 +678,8 @@ export function createYoutubeService(deps: YoutubeServiceDeps): YoutubeService {
       const at = now().toISOString();
       open.set(sessionKey, { broadcastId: id, streamId: stream.id, createdAt: at, seenAt: at });
       persistOpen();
-      adopt(id, stream.id);
+      // a create that answers after a newer one was asked for belongs to an ended live: the status stays the newer one's
+      if (newest === sessionKey || broadcastId === null) adopt(id, stream.id);
       return { broadcastId: id, watchUrl: `https://youtu.be/${id}`, key: stream.key };
     } catch (e) {
       // nothing half-made is left behind: a failed insert or bind removes what was created
@@ -647,8 +687,10 @@ export function createYoutubeService(deps: YoutubeServiceDeps): YoutubeService {
         if (id !== '') await drop('liveBroadcasts', id);
         if (stream !== null) await drop('liveStreams', stream.id);
       }
-      lastError = e instanceof YoutubeError ? e.reason : 'network';
-      state = 'error';
+      if (newest === sessionKey) {
+        lastError = e instanceof YoutubeError ? e.reason : 'network';
+        state = 'error';
+      }
       throw e;
     }
   }
@@ -682,6 +724,7 @@ export function createYoutubeService(deps: YoutubeServiceDeps): YoutubeService {
       const sessionKey = req.sessionId;
       const running = creating.get(sessionKey);
       if (running !== undefined) return running;
+      newest = sessionKey;
       // Y1: every start is a fresh attempt; what an earlier live left behind (a failed health read, a failed
       // complete) says nothing about this one
       lastError = null;
@@ -739,11 +782,14 @@ export function createYoutubeService(deps: YoutubeServiceDeps): YoutubeService {
       try {
         await finish(id, streamId);
       } catch (e) {
-        lastError = e instanceof YoutubeError ? e.reason : 'network';
-        state = 'error';
+        // a broadcast of an earlier live that cannot be closed now says nothing about the one the status follows
+        if (broadcastId === id) {
+          lastError = e instanceof YoutubeError ? e.reason : 'network';
+          state = 'error';
+        }
         // Y8: not left for the next box start: tried again every minute, and at the next sign-in
         if (found !== undefined && role === 'box') {
-          found[1].ending = true;
+          markFailed(found[1]);
           persistOpen();
           scheduleCompleteRetry();
         }
@@ -772,14 +818,25 @@ export function createYoutubeService(deps: YoutubeServiceDeps): YoutubeService {
           adopt(newest.broadcastId, newest.streamId);
           return;
         }
-        if (!auth.signedIn()) return;
+        if (!auth.signedIn()) {
+          // V4: the sign-in could not be read: the records wait to be ended, tried every minute and at the next sign-in
+          for (const r of open.values()) r.ending = true;
+          persistOpen();
+          scheduleCompleteRetry();
+          return;
+        }
         for (const [k, r] of [...open]) {
+          // a record already waiting keeps the wait it had reached before the restart
+          if (r.ending === true && !dueNow(r)) {
+            scheduleCompleteRetry();
+            continue;
+          }
           try {
             await finish(r.broadcastId, r.streamId === '' ? null : r.streamId);
             open.delete(k);
           } catch {
-            // Y8: the record stays and is tried again every minute, not only at the next start
-            r.ending = true;
+            // Y8: the record stays and is tried again later (growing wait), not only at the next start
+            markFailed(r);
             scheduleCompleteRetry();
           }
         }
@@ -940,7 +997,7 @@ export function createYoutubeService(deps: YoutubeServiceDeps): YoutubeService {
     setSessionStore(store) {
       sessionStore = store;
     },
-    retryCompletes: () => retryCompletes(),
+    retryCompletes: () => retryCompletes(true),
 
     holdsGrant: () => auth.hasGrant(),
     proveGrant: () => auth.prove(),

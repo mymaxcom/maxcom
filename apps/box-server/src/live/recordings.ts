@@ -185,6 +185,11 @@ export class Recordings {
     this.dlLimiter = createRateLimiter({ windowMs: rate.windowMs, max: rate.max });
   }
 
+  /** A piece is being received or a recording joined now (a capability trial waits for it). */
+  busy(): boolean {
+    return this.joining.size > 0 || this.uploading.size > 0;
+  }
+
   /** Counts one failed download request (an unknown token) of [address]; not ok (with the wait) when it is over the rate. */
   dlHit(address: string): { ok: boolean; retryAfterSec: number } {
     return this.dlLimiter.hit(address);

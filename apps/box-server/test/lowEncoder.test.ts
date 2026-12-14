@@ -63,3 +63,17 @@ describe('probeLowEncoder', () => {
     expect(await probeLowEncoder('ffmpeg', boom, 'linux')).toBeNull();
   });
 });
+
+describe('probeHardwareEncoder (the capability facts)', () => {
+  it('tries the hardware encoders only, in order, and answers the first that works or null', async () => {
+    const { probeHardwareEncoder } = await import('../src/live/lowEncoder.ts');
+    const a = recorder((e) => (e === 'h264_mf' ? OK : NO));
+    expect(await probeHardwareEncoder('ffmpeg', a.run, 'win32')).toBe('h264_mf');
+    expect(a.calls.map((c) => c.enc)).toEqual(['h264_qsv', 'h264_mf']);
+    const b = recorder(() => OK);
+    expect(await probeHardwareEncoder('ffmpeg', b.run, 'linux')).toBe('h264_qsv');
+    const c = recorder((e) => (e === 'libx264' ? OK : NO));
+    expect(await probeHardwareEncoder('ffmpeg', c.run, 'win32')).toBeNull();
+    expect(c.calls.map((x) => x.enc)).not.toContain('libx264');
+  });
+});

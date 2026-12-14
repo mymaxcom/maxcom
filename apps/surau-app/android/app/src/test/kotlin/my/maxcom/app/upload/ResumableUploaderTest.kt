@@ -124,6 +124,35 @@ class ResumableUploaderTest {
     }
 
     @Test
+    fun aBrokenUplinkGivesUpAfterABoundedNumberOfFailuresInARow() {
+        // Audit 2 M10: the worker's dataSync service must not wait inside one run for ever (Android 15 ends it after
+        // 6 hours in 24): after this many failures in a row the run ends at the offset reached and WorkManager retries.
+        val total = 3 * mb8
+        val answers = mutableListOf<Any>(r308("bytes=0-${mb8 - 1}"))
+        repeat(ResumableProtocol.MAX_FAILS_IN_A_ROW) { answers.add(IOException("down")) }
+        val s = Script(answers)
+        val slept = ArrayList<Long>()
+        val out = uploader(s, slept).upload(uri, FakeSource(total))
+        assertEquals(UploadResult.Offset(mb8), out)
+        // no wait after the last failure: the run ends at once
+        assertEquals(ResumableProtocol.MAX_FAILS_IN_A_ROW - 1, slept.size)
+        assertEquals(1 + ResumableProtocol.MAX_FAILS_IN_A_ROW, s.seen.size)
+    }
+
+    @Test
+    fun theFailureCountStartsAgainAfterAnAnswer() {
+        val n = ResumableProtocol.MAX_FAILS_IN_A_ROW
+        val answers = mutableListOf<Any>()
+        repeat(n - 1) { answers.add(err(503)) }
+        answers.add(r308())
+        repeat(n - 1) { answers.add(err(503)) }
+        answers.add(r308())
+        answers.add(done("ok"))
+        val out = uploader(Script(answers)).upload(uri, FakeSource(100))
+        assertEquals(UploadResult.Complete("ok"), out)
+    }
+
+    @Test
     fun shouldStopEndsTheLoopAtTheOffsetReached() {
         val s = Script(mutableListOf(r308("bytes=0-${mb8 - 1}")))
         var calls = 0
