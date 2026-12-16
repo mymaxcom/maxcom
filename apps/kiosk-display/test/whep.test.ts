@@ -618,3 +618,18 @@ describe('F6: the page leaving frees the viewer row', () => {
     await s.close();
   });
 });
+
+describe('openWhep: the small picture (b9)', () => {
+  it('posts to ?picture=small, with maxHeight after it, and the main player stays on the plain address', async () => {
+    const { fn, calls } = whepFetch(created);
+    const a = fakeVideo();
+    const b = fakeVideo();
+    const c = fakeVideo();
+    openWhep(a.v, { audio: false, volume: 0, picture: 'small', fetchImpl: fn, RTCPeerConnectionImpl: PC });
+    openWhep(b.v, { audio: false, volume: 0, picture: 'small', maxHeight: 720, fetchImpl: fn, RTCPeerConnectionImpl: PC });
+    openWhep(c.v, { audio: true, volume: 50, fetchImpl: fn, RTCPeerConnectionImpl: PC });
+    await tick(20);
+    const urls = calls.filter((x) => x.init.method === 'POST').map((x) => x.url);
+    expect(urls).toEqual(['/api/kiosk/live/whep?picture=small', '/api/kiosk/live/whep?picture=small&maxHeight=720', '/api/kiosk/live/whep']);
+  });
+});

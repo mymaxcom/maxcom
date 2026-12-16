@@ -446,13 +446,13 @@ describe('A4: camera/source during a live, the camera-in-use flag, joining the s
     expect((await pic(owner, { swap: true, corner: 'tl', show: 'no' })).statusCode).toBe(400);
     expect((await pic(owner, { small: 's99999999' })).json().code).toBe('source_not_found');
     expect((await pic(owner, { small: null })).json().picture.small).toBeNull();
-    expect(chains[0]!.calls.filter((c) => c === 'start')).toHaveLength(1);
+    // b9: the TV lays the small picture on top itself; the Box's frame clock runs only with framing on (off here)
+    expect(chains.flatMap((c) => c.calls).filter((c) => c === 'start')).toHaveLength(0);
     const media = await loginAs(h.app, 'media');
     expect((await pic(media, { swap: true })).statusCode).toBe(403);
     // an unrelated device without live:control or no login at all gets nothing
     expect((await h.app.inject({ method: 'POST', url: '/api/live/picture', payload: { swap: true } })).statusCode).toBeGreaterThanOrEqual(401);
-    await call(h, 'POST', '/api/live/stop', owner.headers, {});
-    expect(chains[0]!.calls).toContain('stop');
+    expect((await call(h, 'POST', '/api/live/stop', owner.headers, {})).statusCode).toBe(200);
   });
 
   it('a second device joins the shared picture through the box while the camera is in use, one viewer per device; not during a phone-camera live', async () => {

@@ -12118,6 +12118,10 @@ class SMs extends S {
       'Tidak tersedia pada MAXCOM ini. Perlu tahap \"Dua gambar\", yang belum dicapai oleh Box ini.';
 
   @override
+  String get liveAutoFrameNoWeak =>
+      'Tidak tersedia pada MAXCOM ini. Box ini kurang kuat untuk membesarkan penceramah semasa siaran.';
+
+  @override
   String get liveAutoFrameChecking =>
       'Sedang menyemak. Pilihan ini berubah sendiri apabila semakan selesai.';
 
@@ -13197,4 +13201,38 @@ class SMs extends S {
 
   @override
   String get srcLegacyNone => 'Belum ada kamera disimpan';
+
+  @override
+  String get phoneTileName => 'Kamera telefon ini';
+
+  @override
+  String get phoneTileOffAir => 'Tidak disiarkan';
+
+  @override
+  String get phoneTileSmallOn => 'Gambar kecil, disiarkan';
+
+  @override
+  String get phoneTileMainOn => 'Gambar utama, disiarkan';
+
+  @override
+  String get phoneTileMake => 'Jadikan gambar kecil';
+
+  @override
+  String get phoneTileTakeOff => 'Keluarkan dari siaran';
+
+  @override
+  String get phoneTileSwitch => 'Tutup kamera telefon';
+
+  @override
+  String get phoneTileSwitchSave => 'Jimat bateri semasa tidak disiarkan.';
+
+  @override
+  String get phoneTileSwitchLocked => 'Keluarkan dari siaran dahulu.';
+
+  @override
+  String get phoneTileCameraOff => 'Kamera ditutup';
+
+  @override
+  String get phoneTileKeepScreen =>
+      'Biarkan skrin terbuka. Gambar berhenti jika telefon dikunci.';
 }

@@ -107,6 +107,7 @@ class _Pic {
   bool canPip = true;
   String? pipReason;
   bool preview = false;
+  bool phoneTrack = false;
 
   Map<String, Object?> json() => {
     'main': {'ref': main, 'name': _nameOf(main), 'state': 'received'},
@@ -122,6 +123,14 @@ class _Pic {
     'canPip': canPip,
     if (pipReason != null) 'pipReason': pipReason,
     'preview': preview,
+    if (phoneTrack) 'phoneTrack': true,
+    if (phoneTrack)
+      'phoneSrt': {
+        'host': '10.168.1.2',
+        'port': 8890,
+        'streamId': 'publish:surau-in:u1:p1',
+        'passphrase': 'phrase0123456789',
+      },
   };
 }
 
@@ -133,6 +142,9 @@ class _T {
   final List<Map<String, dynamic>> pictures = [];
   final _Pic pic = _Pic();
   bool liveRunning = false;
+
+  /// The publisher of the test (a [FakeAndroidPublisher] when the Android one was asked for).
+  late LivePublisher pub;
 
   /// false: the Box takes a swap but its status shows the old layout for now.
   bool applyPicture = true;
@@ -172,6 +184,7 @@ class _NoPicturePublisher implements LivePublisher {
 Future<_T> _open(
   WidgetTester tester, {
   bool canSendSecond = true,
+  bool android = false,
   bool pip = true,
   String? pipRefused,
   String savedMain = _laptop,
@@ -179,6 +192,9 @@ Future<_T> _open(
   AppLang? lang,
   LiveSmallStore? smallStore,
 }) async {
+  final LivePublisher pub = android
+      ? FakeAndroidPublisher()
+      : (canSendSecond ? FakePublisher() : _NoPicturePublisher());
   final h = await pumpShell(
     tester,
     roles: const ['live'],
@@ -199,9 +215,7 @@ Future<_T> _open(
         },
     },
     overrides: [
-      livePublisherProvider.overrideWithValue(
-        canSendSecond ? FakePublisher() : _NoPicturePublisher(),
-      ),
+      livePublisherProvider.overrideWithValue(pub),
       liveDeviceKindProvider.overrideWithValue('phone'),
       liveSourceStoreProvider.overrideWithValue(_MemStore()),
       liveMainRefStoreProvider.overrideWithValue(_MemMain(savedMain)),
@@ -210,7 +224,7 @@ Future<_T> _open(
         appLangStoreProvider.overrideWithValue(MemoryAppLangStore(lang)),
     ],
   );
-  final t = _T(h);
+  final t = _T(h)..pub = pub;
   t.pic.main = savedMain;
   t.pic.canPip = pip;
   tester.view.physicalSize = const Size(412, 3600) * goldenPixelRatio;
@@ -259,6 +273,15 @@ Future<_T> _open(
           'port': 8890,
           'streamId': 'x',
           'passphrase': 'y',
+        },
+        'picture': {
+          'path': 'surau-in',
+          'srt': {
+            'host': '10.168.1.2',
+            'port': 8890,
+            'streamId': 'publish:surau-in:s1:q1',
+            'passphrase': 'startphrase012345',
+          },
         },
       },
     });
@@ -1077,5 +1100,166 @@ void main() {
       await tester.pump(const Duration(seconds: 5));
       t.h.container.dispose();
     });
+  });
+
+  group('the phone camera as a small picture (Android, build 8)', () {
+    FakeAndroidPublisher androidPub(_T t) => t.pub as FakeAndroidPublisher;
+
+    testWidgets(
+      'the phone row is offered on Android when the Box pulls the picture, and hidden when the phone is the main picture',
+      (tester) async {
+        await _open(tester, android: true, savedMain: _laptop);
+        await _openSmall(tester);
+        expect(k('small-pick-phone'), findsOneWidget);
+        expect(k('small-pick-$_mimbar'), findsOneWidget);
+      },
+    );
+
+    testWidgets('the phone is the main picture: no phone row on Android', (
+      tester,
+    ) async {
+      await _open(tester, android: true, savedMain: 'phone');
+      await _openSmall(tester);
+      expect(k('small-pick-none'), findsOneWidget);
+      expect(k('small-pick-phone'), findsNothing);
+    });
+
+    testWidgets(
+      'a Box without two pictures: the one-picture live of build 7, no tile, no row, no camera opened',
+      (tester) async {
+        final t = await _open(
+          tester,
+          android: true,
+          pip: false,
+          pipRefused: 'android_no_encoder',
+        );
+        expect(k('small-pick-phone'), findsNothing);
+        await _start(tester, t);
+        expect(t.box.controlOnly, isTrue);
+        expect(k('phone-tile'), findsNothing);
+        expect(androidPub(t).phoneCameraCalls, isEmpty);
+        expect(androidPub(t).pictureOpens, 0);
+        t.h.container.dispose();
+      },
+    );
+
+    testWidgets(
+      'before the phone is a picture the tile shows the camera, "Tidak disiarkan" and the button; the button asks the Box for {small: phone}',
+      (tester) async {
+        final t = await _open(tester, android: true);
+        await _start(tester, t);
+        await tester.ensureVisible(k('phone-tile'));
+        expect(k('phone-tile'), findsOneWidget);
+        expect(find.text('Kamera telefon ini'), findsOneWidget);
+        expect(find.text('Tidak disiarkan'), findsOneWidget);
+        expect(find.text('Tutup kamera telefon'), findsOneWidget);
+        expect(
+          tester.widget<Switch>(k('phone-tile-switch')).value,
+          isFalse,
+          reason: 'the switch starts off: the tile shows the camera',
+        );
+        expect(androidPub(t).phoneCameraCalls, [true]);
+        await tester.ensureVisible(k('phone-tile-make'));
+        await tester.tap(k('phone-tile-make'));
+        await settle(tester);
+        expect(t.pictures.last, {'small': 'phone'});
+        t.h.container.dispose();
+      },
+    );
+
+    testWidgets('the switch lets the camera go and brings it back', (
+      tester,
+    ) async {
+      final t = await _open(tester, android: true);
+      await _start(tester, t);
+      await tester.ensureVisible(k('phone-tile-switch'));
+      await tester.tap(k('phone-tile-switch'));
+      await settle(tester);
+      expect(find.text('Kamera ditutup'), findsOneWidget);
+      expect(androidPub(t).phoneCameraCalls, [true, false]);
+      await tester.tap(k('phone-tile-switch'));
+      await settle(tester);
+      expect(androidPub(t).phoneCameraCalls, [true, false, true]);
+      t.h.container.dispose();
+    });
+
+    testWidgets(
+      'on air the tile wears the red badge, the switch is locked and the camera is left to the picture',
+      (tester) async {
+        final t = await _open(tester, android: true);
+        t.pic.small = 'phone';
+        t.pic.phoneTrack = true;
+        await _start(tester, t);
+        await tester.ensureVisible(k('phone-tile'));
+        expect(
+          find.descendant(
+            of: k('phone-tile-badge'),
+            matching: find.text('Gambar kecil, disiarkan'),
+          ),
+          findsOneWidget,
+        );
+        expect(tester.widget<Switch>(k('phone-tile-switch')).onChanged, isNull);
+        expect(k('phone-tile-takeoff'), findsOneWidget);
+        expect(
+          androidPub(t).phoneCameraCalls.contains(true),
+          isFalse,
+          reason: 'the picture track holds the camera, not the preview',
+        );
+        // after "Tukar tempat" the phone is the main picture
+        t.pic.main = 'phone';
+        t.pic.small = _laptop;
+        await _poll(tester, t);
+        expect(find.text('Gambar utama, disiarkan'), findsOneWidget);
+        t.h.container.dispose();
+      },
+    );
+
+    testWidgets(
+      'a status with phoneTrack opens the picture track in a Box-pulled live and closes it when the flag goes',
+      (tester) async {
+        final t = await _open(tester, android: true);
+        t.pic.small = 'phone';
+        t.pic.phoneTrack = true;
+        await _start(tester, t);
+        final pub = androidPub(t);
+        expect(t.box.controlOnly, isTrue);
+        expect(pub.pictureOpens, 1);
+        expect(pub.pictureTrackOpen, isTrue);
+        expect(
+          pub.pictureTargets.last,
+          contains('srt://10.168.1.2:8890'),
+          reason: 'the status target is used',
+        );
+        expect(pub.pictureTargets.last, contains('publish%3Asurau-in%3Au1%3Ap1'));
+        t.pic.phoneTrack = false;
+        t.pic.small = null;
+        await _poll(tester, t);
+        expect(pub.pictureCloses, 1);
+        expect(pub.pictureTrackOpen, isFalse);
+        t.h.container.dispose();
+      },
+    );
+
+    testWidgets(
+      'the start answer gives the picture target while the status has none yet',
+      (tester) async {
+        final t = await _open(tester, android: true);
+        t.pic.small = 'phone';
+        await _start(tester, t);
+        final pub = androidPub(t);
+        t.pic.phoneTrack = true;
+        // a status that carries the flag but not the target: the start answer's target is used
+        final status = t.h.handlers['GET /api/live/status']!;
+        t.h.handlers['GET /api/live/status'] = (r) async {
+          final res = await status(r);
+          final body = jsonDecode(res.body) as Map<String, dynamic>;
+          (body['picture'] as Map).remove('phoneSrt');
+          return jsonResponse(200, body);
+        };
+        await _poll(tester, t);
+        expect(pub.pictureTargets.last, contains('startphrase012345'));
+        t.h.container.dispose();
+      },
+    );
   });
 }

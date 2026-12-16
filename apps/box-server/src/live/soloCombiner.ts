@@ -6,7 +6,7 @@ import type { Readable } from 'node:stream';
 import { ADDED_AUDIO_IDS } from '@surau/core';
 import type { AddedAudioId } from '@surau/core';
 import { childEnv } from './childEnv.ts';
-import { LEVELLER_MISSING_RE, LIFT, LIMITER, MIX_PATHS, URL_LOGIN_RE, deviceNameOk, factor, intIn, rtspUrl, stdinLine, zmqMessage, zmqRequest } from './mixer.ts';
+import { INPUT_ENDED_GAP_MS, INPUT_ENDED_RE, LEVELLER_MISSING_RE, LIFT, LIMITER, MIX_PATHS, URL_LOGIN_RE, deviceNameOk, factor, intIn, rtspUrl, stdinLine, zmqMessage, zmqRequest } from './mixer.ts';
 import type { MixCommand, MixControl, MixPlatform, MixUnit, MixerOptions, MixerStartConfig, MixerStatus, VolumeTarget } from './mixer.ts';
 import { createRedactor } from './relay.ts';
 import type { MixerLike } from './sessions.ts';
@@ -161,9 +161,11 @@ interface Slot {
   timer: ReturnType<typeof setTimeout> | null;
   /** What the exit of the current child means: relaunch at once, or stay down. null = it was not asked to end. */
   planned: 'relaunch' | 'hold' | null;
+  /** The planned relaunch waits until every input path of the join is published (an ended join input). */
+  waitPaths: boolean;
 }
 
-const newSlot = (name: Slot['name']): Slot => ({ name, child: null, state: 'off', launches: 0, failures: [], startedAt: 0, tail: [], timer: null, planned: null });
+const newSlot = (name: Slot['name']): Slot => ({ name, child: null, state: 'off', launches: 0, failures: [], startedAt: 0, tail: [], timer: null, planned: null, waitPaths: false });
 const alive = (c: ChildProcess | null): c is ChildProcess => c !== null && c.exitCode === null && c.signalCode === null;
 
 /**
@@ -199,6 +201,7 @@ export class SoloCombiner implements MixerLike {
   private zmqNow: number | undefined;
   /** Bumped by every sound launch: an older wait for the path ends. */
   private soundRun = 0;
+  private lastInputEndAt: number | null = null;
   private watch: ReturnType<typeof setInterval> | null = null;
   private lastDataAt = 0;
   private rest: Buffer = Buffer.alloc(0);
@@ -499,6 +502,7 @@ export class SoloCombiner implements MixerLike {
         const shown = this.throttle(line);
         if (shown !== null) this.emit('stderr', `${slot.name}: ${shown}`);
         if (slot === this.snd) this.soundLine(line);
+        else if (slot === this.join && slot.child === proc) this.joinLine(line);
       }
     });
     let settled = false;
@@ -535,6 +539,17 @@ export class SoloCombiner implements MixerLike {
         /* a callback must not stop the live */
       }
     }
+  }
+
+  /** An input of the join ended (the frame clock restarted, a pushed source dropped): the join comes back once its paths are published. */
+  private joinLine(line: string): void {
+    if (this.stopped || this.join.planned !== null || !INPUT_ENDED_RE.test(line)) return;
+    const at = this.now();
+    if (this.lastInputEndAt !== null && at - this.lastInputEndAt < INPUT_ENDED_GAP_MS) return;
+    this.lastInputEndAt = at;
+    this.noteStall('join_input_ended');
+    this.join.waitPaths = true;
+    this.endChild(this.join, 'relaunch');
   }
 
   private launchSound(): void {
@@ -618,6 +633,8 @@ export class SoloCombiner implements MixerLike {
     const poll = this.o.pathPollMs ?? 250;
     const tries = Math.max(1, Math.ceil((this.o.pathWaitMs ?? 10_000) / poll));
     const paths: string[] = this.cfg?.yt === true ? [SOUND_PATHS.opus, SOUND_PATHS.aac] : [SOUND_PATHS.opus];
+    // two pictures: the frame clock's path must be published as well, or the join's first run is a 404
+    if (this.cfg?.picturePath !== undefined) paths.push(this.cfg.picturePath);
     for (let n = 0; n < tries; n++) {
       if (this.stopped || run !== this.soundRun || !alive(this.snd.child)) return;
       let ready = true;
@@ -722,10 +739,14 @@ export class SoloCombiner implements MixerLike {
     const planned = this.join.planned;
     this.join.planned = null;
     if (planned === 'relaunch') {
-      this.launchJoin();
+      const wait = this.join.waitPaths;
+      this.join.waitPaths = false;
+      if (wait && !this.stopped && alive(this.snd.child) && this.snd.planned === null) void this.joinWhenReady(this.soundRun);
+      else this.launchJoin();
       return;
     }
     if (planned === 'hold') {
+      this.join.waitPaths = false;
       this.join.state = 'off';
       // the sound came back while this join was still shutting down: it follows the current sound run
       if (!this.stopped && alive(this.snd.child) && this.snd.planned === null) void this.joinWhenReady(this.soundRun);

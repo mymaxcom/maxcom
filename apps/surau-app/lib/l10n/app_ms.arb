@@ -3985,6 +3985,7 @@
   "liveAutoFrameHint": "Gambar siaran dipotong supaya penceramah memenuhi skrin. Untuk TV, YouTube dan rakaman.",
   "liveAutoFrameNoAndroid": "Tidak tersedia pada MAXCOM ini. Box Android tidak boleh menyediakan gambar yang dipotong.",
   "liveAutoFrameNoLevel": "Tidak tersedia pada MAXCOM ini. Perlu tahap \"Dua gambar\", yang belum dicapai oleh Box ini.",
+  "liveAutoFrameNoWeak": "Tidak tersedia pada MAXCOM ini. Box ini kurang kuat untuk membesarkan penceramah semasa siaran.",
   "liveAutoFrameChecking": "Sedang menyemak. Pilihan ini berubah sendiri apabila semakan selesai.",
   "liveAutoFrameNoDetector": "Pengesan penceramah tidak bersedia pada Box ini.",
   "liveAutoFrameNo": "Tidak tersedia pada MAXCOM ini.",
@@ -4322,5 +4323,16 @@
   "srcLegacyUpdate": "Kemas kini MAXCOM",
   "srcLegacyOldBody": "MAXCOM ini belum boleh menyimpan beberapa sumber video. Kamera yang disimpan masih digunakan dalam siaran. Kemas kini MAXCOM untuk menambah atau menukar kamera.",
   "srcLegacyCloudBody": "Kamera ini ditukar apabila telefon berada pada Wi-Fi surau. Sambungan jauh hanya menunjukkannya.",
-  "srcLegacyNone": "Belum ada kamera disimpan"
+  "srcLegacyNone": "Belum ada kamera disimpan",
+  "phoneTileName": "Kamera telefon ini",
+  "phoneTileOffAir": "Tidak disiarkan",
+  "phoneTileSmallOn": "Gambar kecil, disiarkan",
+  "phoneTileMainOn": "Gambar utama, disiarkan",
+  "phoneTileMake": "Jadikan gambar kecil",
+  "phoneTileTakeOff": "Keluarkan dari siaran",
+  "phoneTileSwitch": "Tutup kamera telefon",
+  "phoneTileSwitchSave": "Jimat bateri semasa tidak disiarkan.",
+  "phoneTileSwitchLocked": "Keluarkan dari siaran dahulu.",
+  "phoneTileCameraOff": "Kamera ditutup",
+  "phoneTileKeepScreen": "Biarkan skrin terbuka. Gambar berhenti jika telefon dikunci."
 }

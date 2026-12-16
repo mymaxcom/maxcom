@@ -665,6 +665,14 @@ export interface KioskLive {
   noticeRev?: number;
   /** The live carries a small picture over the main one (2026.12.1); absent or false = one picture. Additive. */
   pip?: boolean;
+  /** 2026.12.1 b9: the small picture, laid on top BY THE TV. Present only while a small picture is on AND shown. */
+  small?: {
+    /** Changes whenever the small picture's source changes (another saved source, the phone, a restart): the TV reconnects its small player. */
+    key: string;
+    corner: 'tl' | 'tr' | 'bl' | 'br';
+    /** true: the small player's picture is shown LARGE and the main live picture small (the operator's "Tukar tempat"). */
+    swapped: boolean;
+  };
   /**
    * 2026.12.1 redesign (package N1), additive: the same `phase`, `parts` and `headline` as `LiveStatus`, so the TV can
    * word "Sedang bermula", "Siaran akan bersambung" and "Siaran telah tamat" from one source. Absent on an older box.

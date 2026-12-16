@@ -648,6 +648,7 @@ LivePictureDto? pictureKeepingNames(LivePictureDto? next, LivePictureDto? prev) 
     pipReason: next.pipReason,
     preview: next.preview,
     phoneTrack: next.phoneTrack,
+    phoneSrt: next.phoneSrt,
   );
 }
 
@@ -910,7 +911,7 @@ class LiveBoxNotifier extends Notifier<LiveBoxStatus> {
       }
       if (body['show'] is bool) show = body['show'] as bool;
       if (body['corner'] is String) corner = body['corner'] as String;
-      state = state.copyWith(picture: LivePictureDto(main: main, small: small, corner: corner, show: show, canPip: p.canPip, pipReason: p.pipReason, preview: p.preview, phoneTrack: p.phoneTrack));
+      state = state.copyWith(picture: LivePictureDto(main: main, small: small, corner: corner, show: show, canPip: p.canPip, pipReason: p.pipReason, preview: p.preview, phoneTrack: p.phoneTrack, phoneSrt: p.phoneSrt));
     }
     return const PictureChange.ok();
   }
@@ -1577,6 +1578,12 @@ class LiveController extends LiveBoxNotifier {
       }
     }
     _boxWarnings = d.warnings;
+    if (d.sessionId == null) {
+      _startPictureSrt = null;
+      _phoneSrt = null;
+    } else if (d.picture?.phoneSrt != null) {
+      _phoneSrt = d.picture!.phoneSrt;
+    }
     _syncPictureTrack(d.sessionId != null && d.picture?.phoneTrack == true);
     // the box's own choice for its next live (B5): the destinations follow it
     if (d.nextLiveOn != null) ref.read(liveDestinationsProvider.notifier).fromStatus(d.nextLiveOn);
@@ -1841,12 +1848,21 @@ class LiveController extends LiveBoxNotifier {
 
   bool _pictureTrackBusy = false;
 
+  /// Where the phone's picture goes in a live the Box pulls: the start answer's `ingest.picture.srt`, and the status'
+  /// `picture.phoneSrt` (fresher, so it wins). In memory only; forgotten when the session is gone.
+  LiveSrtTarget? _startPictureSrt;
+  LiveSrtTarget? _phoneSrt;
+
   /// Opens the second WHIP while the Box says the phone is the small picture and closes it when that goes. Only a publisher
   /// that can (the browser one) is asked; the sound stays on its own path. A failed open is tried again at the next status.
   void _syncPictureTrack(bool want) {
     final p = ref.read(livePublisherProvider);
     if (p is! LivePictureTrackControl) return;
     final ctl = p as LivePictureTrackControl;
+    if (p is LivePhoneCamera) {
+      // the Android picture-only engine sends to one SRT target; none is known after the session is gone
+      (p as LivePhoneCamera).setPictureTarget(want ? (_phoneSrt ?? _startPictureSrt)?.url : null);
+    }
     if (_pictureTrackBusy || ctl.pictureTrackOpen == want) return;
     _pictureTrackBusy = true;
     unawaited(
@@ -1983,6 +1999,7 @@ class LiveController extends LiveBoxNotifier {
     final ytRunning = t.running;
     final targets = t.targets;
     _targets = controller ? null : targets;
+    _startPictureSrt = result.pictureSrt;
     _mine = null;
     _put(
       state.copyWith(

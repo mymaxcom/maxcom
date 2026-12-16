@@ -12889,6 +12889,10 @@ class SAr extends S {
       'غير متاح على هذا MAXCOM. يحتاج إلى مستوى «صورتان»، ولم يبلغه هذا Box.';
 
   @override
+  String get liveAutoFrameNoWeak =>
+      'غير متاح على هذا MAXCOM. هذا Box ليس قويًا بما يكفي لتكبير المحاضر أثناء البث.';
+
+  @override
   String get liveAutoFrameChecking =>
       'جارٍ الفحص. يتغيّر هذا الخيار تلقائيًا عند اكتمال الفحص.';
 
@@ -13951,4 +13955,38 @@ class SAr extends S {
 
   @override
   String get srcLegacyNone => 'لا توجد كاميرا محفوظة بعد';
+
+  @override
+  String get phoneTileName => 'كاميرا هذا الهاتف';
+
+  @override
+  String get phoneTileOffAir => 'غير مبثوثة';
+
+  @override
+  String get phoneTileSmallOn => 'صورة صغيرة، على الهواء';
+
+  @override
+  String get phoneTileMainOn => 'الصورة الرئيسية، على الهواء';
+
+  @override
+  String get phoneTileMake => 'اجعلها الصورة الصغيرة';
+
+  @override
+  String get phoneTileTakeOff => 'أزلها من البث';
+
+  @override
+  String get phoneTileSwitch => 'أغلق كاميرا الهاتف';
+
+  @override
+  String get phoneTileSwitchSave => 'يوفر البطارية عند عدم البث.';
+
+  @override
+  String get phoneTileSwitchLocked => 'أزلها من البث أولًا.';
+
+  @override
+  String get phoneTileCameraOff => 'الكاميرا مغلقة';
+
+  @override
+  String get phoneTileKeepScreen =>
+      'أبقِ الشاشة مضاءة. تتوقف الصورة إذا قُفل الهاتف.';
 }

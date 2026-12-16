@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 import type { ChildProcess } from 'node:child_process';
 import { describe, expect, it, vi } from 'vitest';
-import { LIFT, LIMITER } from '../src/live/mixer.ts';
+import { INPUT_ENDED_RE, LIFT, LIMITER } from '../src/live/mixer.ts';
 import { SoloCombiner, joinArgs, soundArgs } from '../src/live/soloCombiner.ts';
 import type { MixerStartConfig } from '../src/live/mixer.ts';
 
@@ -208,7 +208,7 @@ describe('SoloCombiner', () => {
 
   it('two pictures: a start with picturePath joins from that path, and the sound process still reads the phone microphone', async () => {
     const { spawnFn, procs } = fakeSpawn();
-    const { api } = fakeApi();
+    const { api } = fakeApi(['surau-snd', 'surau-snd-aac', 'surau-pip']);
     const c = new SoloCombiner({ ...base, spawnFn, api });
     c.start(cfg({ picturePath: 'surau-pip' }));
     await until(() => procs.length === 2);
@@ -560,5 +560,90 @@ describe('SoloCombiner', () => {
     expect(c.status().state).toBe('off');
     await wait(20);
     expect(procs).toHaveLength(2);
+  });
+});
+
+describe('SoloCombiner join recovery (W-B)', () => {
+  const PIP_LINES = [
+    '[in#2/rtsp @ 0000024783265cc0] Failed reading RTSP data: End of file',
+    '[in#1/rtsp @ 000001f2a1b3c0d0] Error during demuxing: Connection reset by peer',
+    '[in#0/rtsp @ 0x7f12ab34cd00] Failed reading RTSP data: Connection timed out',
+  ];
+
+  it('INPUT_ENDED_RE matches the real ffmpeg 7/8 input-ended lines and not the start-up 404 or a warning', () => {
+    for (const l of PIP_LINES) expect(INPUT_ENDED_RE.test(l)).toBe(true);
+    expect(INPUT_ENDED_RE.test('[rtsp @ 0000024783265cc0] method DESCRIBE failed: 404 Not Found')).toBe(false);
+    expect(INPUT_ENDED_RE.test('[in#2/rtsp @ 0000024783265cc0] Error opening input: Server returned 404 Not Found')).toBe(false);
+    expect(INPUT_ENDED_RE.test('[out#0/rtsp @ 000001] Timestamps are unset in a packet for stream 0')).toBe(false);
+  });
+
+  it('two pictures: the first launch of the join waits for surau-pip as well (no 404 run)', async () => {
+    const { spawnFn, procs } = fakeSpawn();
+    const { ready, api } = fakeApi(['surau-snd']);
+    const c = new SoloCombiner({ ...base, spawnFn, api });
+    c.start(cfg({ picturePath: 'surau-pip' }));
+    await wait(40);
+    expect(kinds(procs)).toBe('snd');
+    ready.add('surau-pip');
+    await until(() => procs.length === 2);
+    expect(kinds(procs)).toBe('snd,join');
+    await c.stop();
+  });
+
+  it('an ended join input relaunches only the join after surau-pip is published again, counted as a join_input_ended stall', async () => {
+    const { spawnFn, procs } = fakeSpawn();
+    const { ready, api } = fakeApi(['surau-snd', 'surau-snd-aac', 'surau-pip']);
+    const c = new SoloCombiner({ ...base, spawnFn, api });
+    c.start(cfg({ picturePath: 'surau-pip', ytOutputPath: 'surau-yt' }));
+    await until(() => procs.length === 2);
+    ready.delete('surau-pip');
+    procs[1]!.stderr.write(`${PIP_LINES[0]}\n`);
+    await until(() => procs[1]!.exitCode !== null);
+    await wait(40);
+    expect(kinds(procs)).toBe('snd,join');
+    expect(c.status().state).toBe('retrying');
+    ready.add('surau-pip');
+    await until(() => procs.length === 3);
+    expect(kinds(procs)).toBe('snd,join,join');
+    expect(procs[0]!.exitCode).toBeNull();
+    const st = c.status();
+    expect(st.stalls).toBe(1);
+    expect(st.lastStall?.reason).toBe('join_input_ended');
+    expect(st.lastError).toBeNull();
+    expect(st.state).toBe('running');
+    await c.stop();
+  });
+
+  it('a relaunch whose paths never show still launches after the wait', async () => {
+    const { spawnFn, procs } = fakeSpawn();
+    const { ready, api } = fakeApi(['surau-snd', 'surau-pip']);
+    const c = new SoloCombiner({ ...base, spawnFn, api, pathWaitMs: 30 });
+    c.start(cfg({ picturePath: 'surau-pip' }));
+    await until(() => procs.length === 2);
+    ready.clear();
+    procs[1]!.stderr.write(`${PIP_LINES[1]}\n`);
+    await until(() => procs.length === 3);
+    await c.stop();
+  });
+
+  it('input-ended lines relaunch at most once per 5 s', async () => {
+    const { spawnFn, procs } = fakeSpawn();
+    const { api } = fakeApi(['surau-snd', 'surau-pip']);
+    let t = 1000;
+    const c = new SoloCombiner({ ...base, spawnFn, api, now: () => t });
+    c.start(cfg({ picturePath: 'surau-pip' }));
+    await until(() => procs.length === 2);
+    procs[1]!.stderr.write(`${PIP_LINES[0]}\n`);
+    await until(() => procs.length === 3);
+    t += 2000;
+    procs[2]!.stderr.write(`${PIP_LINES[0]}\n`);
+    await wait(60);
+    expect(procs).toHaveLength(3);
+    expect(c.status().stalls).toBe(1);
+    t += 4000;
+    procs[2]!.stderr.write(`${PIP_LINES[2]}\n`);
+    await until(() => procs.length === 4);
+    expect(c.status().stalls).toBe(2);
+    await c.stop();
   });
 });

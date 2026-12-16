@@ -99,7 +99,8 @@ describe('GET /api/health features', () => {
     const yes = await open(framing(true, null));
     const body = await yes.read();
     expect(body.features).toEqual([...SERVER_FEATURES, 'videoSources', 'videoPip', 'videoAutoFrame']);
-    expect(body.autoFrame).toEqual({ enabled: true, on: true, reason: null });
+    // b9: framing is off by default, even where the Box can do it
+    expect(body.autoFrame).toEqual({ enabled: true, on: false, reason: null });
     // the anonymous answer lists the feature and carries no row
     const anon = (await yes.h.app.inject({ method: 'GET', url: '/api/health' })).json() as { features: string[]; autoFrame?: unknown };
     expect(anon.features).toContain('videoAutoFrame');

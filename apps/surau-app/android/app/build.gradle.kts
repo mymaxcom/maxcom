@@ -119,6 +119,28 @@ kotlin {
     }
 }
 
+// Version codes (one rule for every output, 2026.12.1 b9 on): code = N * 10 + slot, N = the pubspec build number.
+// Sideload APK (flutter build apk --split-per-abi): armeabi-v7a 1, arm64-v8a 2, x86_64 4 (Flutter's ABI order 1..4; it
+// would give abi * 1000 + N, which sat BELOW an earlier Play code). Play bundle: slot 9, passed by scripts/build-app.ps1
+// as --build-number=N*10+9, so flutter.versionCode already is the finished bundle code. Example N=2612019: APKs
+// 26120191 / 26120192 / 26120194, bundle 26120199; the next build N+1 starts at 26120201, above every code of N, and
+// all of them are above the earlier 2620164 (Play 2026.11.16) and 2621018 (b8). Within one build Play stays above the APKs.
+// A plain flutter build apk (no split, no ABI filter) keeps flutter.versionCode: a developer run, never published.
+// Flutter's own per-ABI override (old variant API, runs after this hook) is switched off in gradle.properties
+// (force-version-code-ignoring-abi=true), so this value is the one the APKs carry. Proven by aapt on the built APKs.
+val abiSlots = mapOf("armeabi-v7a" to 1, "arm64-v8a" to 2, "x86_64" to 4)
+androidComponents {
+    onVariants { variant ->
+        variant.outputs.forEach { output ->
+            val abi = output.filters
+                .firstOrNull { it.filterType == com.android.build.api.variant.FilterConfiguration.FilterType.ABI }
+                ?.identifier
+            val slot = abiSlots[abi] ?: return@forEach
+            output.versionCode.set(flutter.versionCode * 10 + slot)
+        }
+    }
+}
+
 // rtsp-client-android 6.1.3 (RTSP over UDP exists from 6.1.0; releases from 5.6.5 on)
 // built against compileSdk 37 and so declares minCompileSdk 37 in its AAR metadata, but the Android Gradle Plugin in use
 // (9.1.0) tops out at compileSdk 36 and platform 37 is not installed. The library has minSdk 24 and runs on the device

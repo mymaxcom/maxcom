@@ -488,6 +488,11 @@ function childEnv(): NodeJS.ProcessEnv {
 /** ffmpeg's words for a filter this build does not have (only the two of the leveller count). */
 export const LEVELLER_MISSING_RE =/(?:no such filter|unknown filter)\W+(?:compand|alimiter)(?![a-z])/i;
 
+/** ffmpeg 7/8: one of the inputs of a run ended (its RTSP source went away). The start-up 404 of an input is not this. */
+export const INPUT_ENDED_RE = /\[in#\d+\/[^\]\s]*\s*@[^\]]*\][^\n]*(?:Failed reading RTSP data|Error during demuxing|Connection reset|Connection timed out|Broken pipe|Input\/output error|End of file)/i;
+/** A line that says an input ended relaunches a run at most once per this long. */
+export const INPUT_ENDED_GAP_MS = 5000;
+
 const MONITOR_CAP_BYTES = 1024 * 1024;
 /** A camera address with a login, whatever its host, never goes to a log. */
 export const URL_LOGIN_RE =/([a-z][a-z0-9+.-]*:\/\/)[^\s/@]*@/gi;
@@ -530,6 +535,8 @@ export class Mixer {
   /** B4: the wait the planned relaunch makes before it launches (0 = at once). */
   private plannedDelayMs = 0;
   private lastStall: { reason: string; atMs: number } | null = null;
+  /** The time of the last relaunch that an ended input line asked for (two pictures only). */
+  private lastInputEndAt: number | null = null;
   private watch: ReturnType<typeof setInterval> | null = null;
   private runs = 0;
   /** Monitor bytes of the current run and the time of the last chunk. */
@@ -909,6 +916,14 @@ export class Mixer {
         if (this.stderrTail.length > 12) this.stderrTail.shift();
         const shown = this.throttle(line);
         if (shown !== null) this.emit('stderr', shown);
+        if (proc === this.child && this.cfg?.picturePath !== undefined && this.planned === false && INPUT_ENDED_RE.test(line)) {
+          // two pictures: the picture input ended (the frame clock restarted); the run is not stuck on it, it is relaunched once
+          const at = this.now();
+          if (this.lastInputEndAt === null || at - this.lastInputEndAt >= INPUT_ENDED_GAP_MS) {
+            this.lastInputEndAt = at;
+            this.endRun('mixer_input_ended');
+          }
+        }
         if (this.levellerOn === true && LEVELLER_MISSING_RE.test(line)) {
           this.levellerOn = false;
           this.relaunchNoLeveller = true;

@@ -47,6 +47,7 @@ const MSG = {
   badOffer: 'Tawaran sambungan tidak sah',
   tooMany: 'Terlalu banyak paparan siaran',
   noStream: 'tiada siaran',
+  noSmall: 'tiada gambar kecil',
   unsupported: 'Jenis kandungan tidak disokong',
 } as const;
 
@@ -452,14 +453,27 @@ export function createWebrtcProxy(deps: WebrtcProxyDeps): WebrtcProxy {
         if (!deps.sessions.tvMayWatch(tvIdOf(request.auth))) throw new LiveError(403, 'tv_live_off', 'tv_live_off');
         prune();
         const tv = tvIdOf(request.auth) ?? NO_TV;
-        // a full table: a slot a dropped kiosk left behind (no DELETE) is freed, this TV's own oldest first, then any
-        // TV that holds more than one. When every slot is a different live TV the ninth viewer is refused with a code.
+        // b9: `?picture=small` reads the small picture's own path (the TV lays it on top); none on = 409 `no_small`,
+        // decided before any slot is freed so a refused ask never drops a viewer
+        const wantsSmall = (request.query as { picture?: unknown } | null | undefined)?.picture === 'small';
+        const mainPath = deps.sessions.kioskPath();
+        const readPath = wantsSmall ? deps.sessions.kioskSmallPath() : mainPath;
+        if (readPath === null) throw new LiveError(409, 'no_small', MSG.noSmall);
+        // a full table: a slot a dropped kiosk left behind (no DELETE) is freed: this TV's own oldest of the same
+        // picture first (a main never makes room for its own small one). Only a main request may then free another TV's
+        // small picture, or a row of a TV that holds more than one; a small request frees nothing but its own older
+        // small row (else each small ask would evict another TV's small row forever) and is refused instead.
+        // When every slot is a different live TV the ninth viewer is refused with a code.
+        const isSmall = (w: { path: string }) => w.path !== mainPath;
         while (whep.size >= MAX_WHEP_SESSIONS) {
           const perTv = new Map<string, number>();
           for (const w of whep.values()) perTv.set(w.tv, (perTv.get(w.tv) ?? 0) + 1);
           let oldest: string | undefined;
-          for (const [id, w] of whep) if (w.tv === tv) { oldest = id; break; }
-          if (oldest === undefined) for (const [id, w] of whep) if ((perTv.get(w.tv) ?? 0) > 1) { oldest = id; break; }
+          for (const [id, w] of whep) if (w.tv === tv && isSmall(w) === wantsSmall) { oldest = id; break; }
+          if (oldest === undefined && !wantsSmall) for (const [id, w] of whep) if (w.tv !== tv && isSmall(w)) { oldest = id; break; }
+          if (oldest === undefined && !wantsSmall) for (const [id, w] of whep) if (w.tv !== tv && (perTv.get(w.tv) ?? 0) > 1) { oldest = id; break; }
+          // last: a main picture may still take this TV's own small slot (the main matters more)
+          if (oldest === undefined && !wantsSmall) for (const [id, w] of whep) if (w.tv === tv) { oldest = id; break; }
           if (oldest === undefined) throw new LiveError(429, 'too_many_viewers', MSG.tooMany);
           const gone = whep.get(oldest);
           whep.delete(oldest);
@@ -470,7 +484,6 @@ export function createWebrtcProxy(deps: WebrtcProxyDeps): WebrtcProxy {
             void forwardToMediamtx({ port: port(), method: 'DELETE', path: `/${gone.path}/whep/${oldest}`, authorization: boxAuth() }).catch(() => undefined);
           }
         }
-        const readPath = deps.sessions.kioskPath();
         pending.set(tv, (pending.get(tv) ?? 0) + 1);
         let up: Upstream;
         try {

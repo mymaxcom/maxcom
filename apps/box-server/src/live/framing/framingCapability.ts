@@ -10,9 +10,12 @@ import type { StartCheckResult } from './personDetector.ts';
 
 export const AUTO_FRAME_FEATURE = 'videoAutoFrame';
 
+/** Fewest logical CPU threads for the framing; box 3 (4 cores) went to 94-100% CPU and the TV picture jerked. */
+export const MIN_THREADS = 8;
+
 export type FramingPlatform = 'windows' | 'android' | 'other';
 
-export type AutoFrameReason = 'android' | 'platform' | 'level' | 'not_checked' | 'detector_missing' | 'detector_slow' | 'detector_failed';
+export type AutoFrameReason = 'android' | 'platform' | 'level' | 'weak' | 'not_checked' | 'detector_missing' | 'detector_slow' | 'detector_failed';
 
 export interface AutoFrameFacts {
   platform: FramingPlatform;
@@ -20,6 +23,8 @@ export interface AutoFrameFacts {
   level: BoxLevel;
   /** The start check of the detector; null while it has not run. */
   check: StartCheckResult | null;
+  /** Logical CPU threads of the Box (`os.cpus().length`); fewer than 8 is too weak to crop a live. */
+  threads: number;
 }
 
 export interface AutoFrameDecision {
@@ -32,6 +37,7 @@ export function decideAutoFrame(f: AutoFrameFacts): AutoFrameDecision {
   if (f.platform === 'android') return no('android');
   if (f.platform !== 'windows') return no('platform');
   if (levelRank(f.level) < levelRank('pip')) return no('level');
+  if (f.threads < MIN_THREADS) return no('weak');
   if (f.check === null) return no('not_checked');
   if (f.check.ok) return { available: true, reason: null };
   switch (f.check.reason) {
@@ -62,12 +68,12 @@ export interface AutoFrameSwitch {
 }
 
 /**
- * The row of the gear page. `stored` is the admin's own choice (null: he has not chosen). On by default where the Box
- * passed the check, because the operator asked for no human step; grey with the reason elsewhere.
+ * The row of the gear page. `stored` is the admin's own choice (null: he has not chosen). Off by default on every Box
+ * (operator decision, b9); an admin who turned it on keeps it on where the Box may crop. Grey with the reason elsewhere.
  */
 export function autoFrameSwitch(d: AutoFrameDecision, stored: boolean | null): AutoFrameSwitch {
   if (!d.available) return { enabled: false, on: false, reason: d.reason };
-  return { enabled: true, on: stored ?? true, reason: null };
+  return { enabled: true, on: stored ?? false, reason: null };
 }
 
 /** Whether a live crops. A Box that cannot never does, whatever was stored. */

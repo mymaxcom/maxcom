@@ -542,5 +542,48 @@ void main() {
       });
       expect(d.picture!.phoneTrack, isTrue);
     });
+
+    test('the start answer and the status give the phone its SRT target for the picture', () {
+      final r = LiveStartResult.fromJson({
+        'session': {'id': 's1'},
+        'ingest': {
+          'path': 'surau-in',
+          'picture': {
+            'path': 'surau-in',
+            'srt': {'host': '10.168.1.2', 'port': 8890, 'streamId': 'publish:surau-in:u:p', 'passphrase': 'abc'},
+          },
+        },
+      });
+      expect(r.pictureSrt!.host, '10.168.1.2');
+      expect(r.pictureSrt!.port, 8890);
+      expect(r.pictureSrt!.streamId, 'publish:surau-in:u:p');
+      expect(r.toString(), isNot(contains('abc')));
+      expect(LiveStartResult.fromJson({'session': {'id': 's2'}, 'ingest': <String, Object?>{}}).pictureSrt, isNull);
+      expect(
+        LiveStartResult.fromJson({
+          'session': {'id': 's3'},
+          'ingest': {'picture': {'srt': {'host': 'h'}}},
+        }).pictureSrt,
+        isNull,
+        reason: 'no port: no target',
+      );
+      final d = LiveStatusDto.fromJson({
+        'picture': {
+          'main': {'ref': 'sabc12345', 'name': 'Kamera'},
+          'small': {'ref': 'phone', 'name': 'Telefon'},
+          'phoneTrack': true,
+          'phoneSrt': {'host': '10.0.0.7', 'port': 8891, 'streamId': 'sid', 'passphrase': 'pw'},
+        },
+      });
+      expect(d.picture!.phoneSrt!.host, '10.0.0.7');
+      expect(d.picture!.phoneSrt!.port, 8891);
+      expect(d.picture!.phoneSrt.toString(), isNot(contains('pw')));
+      expect(
+        LiveStatusDto.fromJson({
+          'picture': {'main': {'ref': 'phone', 'name': 'T'}},
+        }).picture!.phoneSrt,
+        isNull,
+      );
+    });
   });
 }

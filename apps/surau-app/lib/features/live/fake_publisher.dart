@@ -277,3 +277,25 @@ class _HallPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
+
+/// The Android app's publisher in tests: besides the second picture it can open the phone camera as a picture of a live the
+/// Box pulls ([LivePhoneCamera]); it records what the controller and the tile ask.
+class FakeAndroidPublisher extends FakePublisher implements LivePhoneCamera {
+  /// The phone camera as a picture (LivePhoneCamera): the targets the controller gave, and the camera switches.
+  final List<String?> pictureTargets = [];
+  final List<bool> phoneCameraCalls = [];
+  bool _phoneCamera = false;
+
+  @override
+  void setPictureTarget(String? srtUrl) => pictureTargets.add(srtUrl);
+
+  @override
+  bool get phoneCameraOn => _phoneCamera || _pictureOpen;
+
+  @override
+  Future<bool> setPhoneCamera(bool on) async {
+    phoneCameraCalls.add(on);
+    _phoneCamera = on;
+    return true;
+  }
+}

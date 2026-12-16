@@ -21,6 +21,8 @@
         exactly the ones of a normal -Apk build.
   Public -Apk: the APK and its package id are checked by scripts\check-public-apk.mjs BEFORE the copy to dist\android; a marker hit
         or a .ops package id stops the build. -Web scans build\web the same way before it is copied.
+  Version codes: N * 10 + slot (N = pubspec build number). APKs: armeabi-v7a N*10+1, arm64-v8a N*10+2, x86_64 N*10+4; Play bundle
+        N*10+9 (e.g. N=2612019: 26120191/26120192/26120194 and 26120199). Every code of a later build is above every earlier one.
   Version: versions.json key admin-client-android (bump with node scripts\set-version.mjs admin-client-android <YYYY.MM.N>).
   The build first runs set-version.mjs --check --key admin-client-android and stops when pubspec.yaml disagrees; the version is
   passed to the app as --dart-define=MAXCOM_VERSION=<version> (shown as "MAX Admin Client <versi>" in the Lagi tab).
@@ -226,13 +228,14 @@ if ($Apk) {
     if (Test-Path $bundlePath) { Remove-Item -LiteralPath $bundlePath -Force }
     Push-Location $appDir
     try {
-      # One bundle carries every ABI under ONE version code. It must be higher than the per-ABI codes of the sideload APKs
-      # (build number + 1000..4000), or a phone that has an APK could not move to the Play version: build number + 9000.
-      # The reverse does not hold: a phone that has taken the Play bundle cannot later take a sideload APK (its code is
-      # lower, Android refuses the downgrade), so that phone stays on Play.
+      # Version code rule: N * 10 + slot (N = pubspec build number). Sideload APKs get slot 1, 2, 4 (armeabi-v7a, arm64-v8a,
+      # x86_64; set per ABI in android\app\build.gradle.kts). The one bundle carries every ABI under slot 9: N * 10 + 9, above
+      # the APKs of the same build (a phone with an APK can move to Play) and below the next build's codes (N + 1 starts at
+      # (N + 1) * 10 + 1), so every code of a later build is higher than every code of an earlier one, on both lines.
+      # Example N=2612019: APKs 26120191 / 26120192 / 26120194, bundle 26120199.
       $pubLine = Select-String -LiteralPath (Join-Path $appDir 'pubspec.yaml') -Pattern '^version:\s*\S+\+(\d+)\s*$' | Select-Object -First 1
       if (-not $pubLine) { Fail 'pubspec.yaml tiada nombor binaan (version: x+N).' }
-      $playCode = [int]$pubLine.Matches[0].Groups[1].Value + 9000
+      $playCode = [int]$pubLine.Matches[0].Groups[1].Value * 10 + 9
       & $flutter build appbundle --release "--build-number=$playCode" $defineVersion
       if ($LASTEXITCODE -ne 0) { Fail 'flutter build appbundle gagal.' }
     } finally { Pop-Location }

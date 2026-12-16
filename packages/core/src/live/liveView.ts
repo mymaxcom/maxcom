@@ -224,6 +224,7 @@ export const LIVE_ERROR_CODES = {
   sources_full: 409,
   pip_unavailable: 409,
   picture_same: 409,
+  no_small: 409,
   auto_frame_unavailable: 409,
   youtube_live_not_enabled: 409,
   box_clock_wrong: 409,

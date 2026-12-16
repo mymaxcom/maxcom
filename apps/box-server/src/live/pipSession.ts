@@ -6,9 +6,11 @@ import type { PipCapability } from './pipProbe.ts';
 import type { SourceLookup } from './sourceSelect.ts';
 
 /**
- * The session's side of two pictures: which picture is in the small slot, where, shown or hidden, and the swap. The frame
- * clock itself is `pipCompositor.ts`; the sessions keep the join and the sound as they are and read the finished picture
- * from `surau-pip` while this is on. Corner, hide, show and swap are commands: none of them touches the join.
+ * The session's side of two pictures: which picture is in the small slot, where, shown or hidden, and the swap. 2026.12.1 b9:
+ * the Box never composes the small picture; the TV lays it on top itself (it reads the small picture's own path, see
+ * `smallPlayerPath`). The frame clock (`pipCompositor.ts`) runs only while preacher framing crops the main camera, and then
+ * with no small picture: the join reads its `surau-pip`. Without framing the join reads the main picture's own path.
+ * Corner, hide, show and swap are plain state here: none of them touches the join or a process.
  */
 
 /** The size of the finished picture. 720p is accepted for two-picture lives (decision 3); the box bench may raise it. */
@@ -23,7 +25,6 @@ export const PIP_OUT = { w: 1280, h: 720 } as const;
 export const PIP_EXTRA_DELAY_MS = 0;
 /** How long a swap is waited for before the answer goes out (the app's busy state ends at 4 s). */
 export const SWAP_WAIT_MS = 4000;
-const SWAP_POLL_MS = 50;
 
 /** The slice of `PipCompositor` this file uses (a fake satisfies it too). */
 export interface PipCompositorLike {
@@ -75,13 +76,16 @@ export class PipSession {
   /** What `surau-cam2` is pulling now (the small picture, or after a swap the main one). */
   private cam2: PictureRef | null = null;
   private swapped = false;
-  /** The media paths the two slots read now (a swap exchanges them); the small one is `surau-in` while the phone is the small picture. */
-  private mainPath: string | null = null;
-  private smallPath: string | null = null;
   private hidden = false;
   private corner: PipCorner = PIP_CORNER_DEFAULT;
-  /** A swap asked for and not yet seen in the status: the `swapMs` it started from. */
-  private swapWait: { from: number | null; at: number } | null = null;
+  /** The frame clock runs (preacher framing on the main camera); it never takes a small picture. */
+  private clock = false;
+  /** The path the TV's small player reads: `surau-cam2` or `surau-in`. A swap does not change it (the TV exchanges the two boxes). */
+  private playerPath: string | null = null;
+  /** Counts the times the small player's source was pointed somewhere (part of the TV's `small.key`). */
+  private gen = 0;
+  /** The small picture has no frames now (told by the session's own look at the path); the picture goes on. */
+  private lostNow = false;
 
   constructor(o: PipSessionOptions) {
     this.o = o;
@@ -98,35 +102,49 @@ export class PipSession {
     return this.on;
   }
 
-  /** `surau-pip` while two-picture mode is on, else null. */
+  /** `surau-pip` while the frame clock runs (preacher framing), else null: the join then reads the main picture's own path. */
   picturePath(): string | null {
-    return this.on ? PIP_PATHS.out : null;
+    return this.on && this.clock ? PIP_PATHS.out : null;
   }
 
   extraDelayMs(): number {
-    return this.on ? (this.o.extraDelayMs ?? PIP_EXTRA_DELAY_MS) : 0;
+    return this.on && this.clock ? (this.o.extraDelayMs ?? PIP_EXTRA_DELAY_MS) : 0;
   }
 
-  /** The path the small slot reads now (readiness of the small picture is asked of it); null while off or with no small picture. */
+  /** The frame clock runs (it crops the main camera). */
+  clockOn(): boolean {
+    return this.on && this.clock;
+  }
+
+  /** The path the TV's small player reads (readiness of the small picture is asked of it); null while off or with no small picture. */
   smallSlotPath(): string | null {
-    this.syncSwap();
-    return this.on ? this.smallPath : null;
+    return this.on && this.smallRef !== null ? this.playerPath : null;
+  }
+
+  /** The path of the picture the TV lays on top; null when no small picture is on. */
+  smallPlayerPath(): string | null {
+    return this.smallSlotPath();
+  }
+
+  /** What the TV is told of the small picture: only while it is on AND shown. `key` changes when its source changes. */
+  tvSmall(): { key: string; corner: PipCorner; swapped: boolean } | null {
+    if (!this.on || this.smallRef === null || this.hidden || this.playerPath === null) return null;
+    // the source behind the TV's second player: the small one, or after a swap the one that was main when it was swapped
+    const second = this.swapped ? this.main : this.smallRef;
+    return { key: `${second ?? ''}#${this.gen}`, corner: this.corner, swapped: this.swapped };
   }
 
   smallSourceId(): string | null {
-    this.syncSwap();
     return this.on ? this.smallRef : null;
   }
 
   /** The picture that shows large now (after a swap it is the former small one); null while off. */
   mainRef(): PictureRef | null {
-    this.syncSwap();
     return this.on ? this.main : null;
   }
 
-  /** True when main and small have changed places (the camera's path then holds the small picture). */
+  /** True when main and small have changed places (the TV shows the small player large). */
   isSwapped(): boolean {
-    this.syncSwap();
     return this.on && this.swapped;
   }
 
@@ -136,7 +154,12 @@ export class PipSession {
   }
 
   smallLost(): boolean {
-    return this.on && this.smallRef !== null && !this.hidden && this.o.compositor.status().smallLost;
+    return this.on && this.smallRef !== null && !this.hidden && this.lostNow;
+  }
+
+  /** The session saw the small path with or without frames. */
+  setSmallLost(lost: boolean): void {
+    this.lostNow = lost;
   }
 
   compositorStatus(): PipStatus {
@@ -155,21 +178,24 @@ export class PipSession {
       await this.fill(small);
     }
     this.main = main.ref;
-    this.mainPath = main.path;
-    this.smallPath = small === null ? null : this.slotPathOf(small);
+    this.playerPath = small === null ? null : this.slotPathOf(small);
     this.smallRef = small;
     this.corner = corner;
     this.hidden = false;
     this.swapped = false;
-    this.swapWait = null;
-    try {
-      this.o.compositor.start({ mainPath: main.path, smallPath: this.smallPath, corner, out: { ...(this.o.out ?? PIP_OUT) }, ...(framing !== undefined ? { framingModel: framing.framingModel } : {}) });
-    } catch {
-      this.main = null;
-      this.mainPath = null;
-      this.smallPath = null;
-      this.smallRef = null;
-      throw new PipRefusal('pip_unavailable');
+    this.lostNow = false;
+    this.clock = false;
+    // the frame clock only crops the main camera; the small picture is never in it
+    if (framing !== undefined) {
+      try {
+        this.o.compositor.start({ mainPath: main.path, smallPath: null, corner, out: { ...(this.o.out ?? PIP_OUT) }, framingModel: framing.framingModel });
+        this.clock = true;
+      } catch {
+        this.main = null;
+        this.playerPath = null;
+        this.smallRef = null;
+        throw new PipRefusal('pip_unavailable');
+      }
     }
     this.on = true;
   }
@@ -177,71 +203,70 @@ export class PipSession {
   /** The small picture, a swap, show or hide, or a corner. `small` while the chain runs is a command, never a relaunch. */
   async apply(req: LivePictureRequest, cur: { mainRef: PictureRef }): Promise<void> {
     if (!this.on) throw new PipRefusal('pip_unavailable');
-    this.syncSwap();
     const main = this.main ?? cur.mainRef;
     if (req.small !== undefined) {
       if (req.small === null) {
         if (this.smallRef !== null) {
-          // the small picture goes; the chain and the join stay to the end of the live
-          if (this.swapped) await this.settleSwapAway();
+          // the small picture goes; the session stays to the end of the live
+          if (this.swapped) this.doSwap();
           this.smallRef = null;
-          this.smallPath = null;
-          this.o.compositor.setSmall(null);
+          this.playerPath = null;
+          this.lostNow = false;
+          this.gen++;
           await this.releaseCam2();
         }
       } else {
         if (req.small === main) throw new PipRefusal('picture_same');
         if (req.small !== this.smallRef) {
-          if (this.swapped) await this.settleSwapAway();
+          if (this.swapped) this.doSwap();
           await this.fill(req.small);
           this.smallRef = req.small;
-          this.smallPath = this.slotPathOf(req.small);
-          this.o.compositor.setSmall(this.smallPath);
-          // a small picture chosen again after "none" shows at once unless it was hidden on purpose
-          if (this.hidden) this.o.compositor.hideSmall();
+          this.playerPath = this.slotPathOf(req.small);
+          this.lostNow = false;
+          this.gen++;
         }
       }
     }
     if (req.corner !== undefined) {
       this.corner = req.corner;
-      this.o.compositor.setCorner(req.corner);
     }
-    if (req.show !== undefined) {
-      this.hidden = !req.show;
-      if (req.show) this.o.compositor.showSmall();
-      else this.o.compositor.hideSmall();
-    }
-    if (req.swap === true) await this.doSwap();
+    if (req.show !== undefined) this.hidden = !req.show;
+    if (req.swap === true) this.doSwap();
   }
 
   /** The chain is off and the join reads the camera's own path again. Safe to call twice. */
   async end(): Promise<void> {
-    const wasOn = this.on;
+    const ran = this.on && this.clock;
     this.on = false;
-    this.swapWait = null;
+    this.clock = false;
     this.smallRef = null;
     this.main = null;
-    this.mainPath = null;
-    this.smallPath = null;
+    this.playerPath = null;
     this.swapped = false;
     this.hidden = false;
-    if (wasOn) await this.o.compositor.stop().catch(() => undefined);
+    this.lostNow = false;
+    if (ran) await this.o.compositor.stop().catch(() => undefined);
   }
 
-  /** The chain failed for good: the live goes on with one picture (the join goes back to the camera path). */
+  /**
+   * The frame clock failed for good: the join goes back to the main picture's own path (no framing). A small picture does not
+   * depend on the clock and stays on; with none, two-picture mode ends here.
+   */
   stepDown(): void {
-    this.on = false;
-    this.swapWait = null;
-    void this.o.compositor.stop().catch(() => undefined);
-    // the small camera is not wanted any more: `surau-cam2` stops pulling it
-    if (this.cam2 !== null) void this.releaseCam2();
+    const ran = this.clock;
+    this.clock = false;
+    if (ran) void this.o.compositor.stop().catch(() => undefined);
+    if (this.smallRef === null) {
+      this.on = false;
+      // the small camera is not wanted any more: `surau-cam2` stops pulling it
+      if (this.cam2 !== null) void this.releaseCam2();
+    }
   }
 
   /** What the status says of the small picture (the name of a ref comes from the caller). */
   status(smallName: (ref: PictureRef) => string): Pick<LivePictureStatus, 'small' | 'corner' | 'show'> {
-    this.syncSwap();
     if (!this.on || this.smallRef === null) return { small: null, corner: this.corner, show: false };
-    const lost = this.o.compositor.status().smallLost;
+    const lost = this.lostNow;
     return {
       small: { ref: this.smallRef, name: smallName(this.smallRef), state: this.hidden ? 'hidden' : lost ? 'lost' : 'received' },
       corner: this.corner,
@@ -260,6 +285,7 @@ export class PipSession {
   private async fill(ref: PictureRef): Promise<void> {
     if (ref !== 'phone') return this.pullSmall(ref);
     if (this.cam2 !== null) await this.releaseCam2();
+    this.gen++;
   }
 
   private async pullSmall(ref: PictureRef): Promise<void> {
@@ -278,6 +304,7 @@ export class PipSession {
       throw new PipRefusal('mediamtx_down');
     }
     this.cam2 = ref;
+    this.gen++;
   }
 
   /** MediaMTX forgot its paths (it was started again): `surau-cam2` is pointed at its source again. Never throws. */
@@ -292,7 +319,6 @@ export class PipSession {
    */
   async changeMain(ref: PictureRef): Promise<boolean> {
     if (!this.on) return false;
-    this.syncSwap();
     if (ref === this.smallRef) throw new PipRefusal('picture_same');
     if (!this.swapped) return false;
     // the large slot is the phone's own picture (on `surau-in`, not on `surau-cam2`): it cannot be pointed at a saved source
@@ -325,52 +351,20 @@ export class PipSession {
     }
   }
 
-  /** Main and small change places in the frame clock; answered once the status shows it, or after `SWAP_WAIT_MS`. */
-  private async doSwap(): Promise<void> {
+  /** Main and small change places: state only, the TV exchanges its two boxes at once (no process, no wait). */
+  private doSwap(): void {
     if (this.smallRef === null) throw new PipRefusal('bad_request');
-    // one swap at a time: a second tap while the first is still on its way changes nothing
-    if (this.swapWait !== null) return;
-    this.swapWait = { from: this.o.compositor.status().swapMs, at: this.o.now() };
-    this.o.compositor.swap();
-    const sleep = this.o.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
-    const t0 = this.o.now();
-    while (this.swapWait !== null && this.o.now() - t0 < SWAP_WAIT_MS) {
-      await sleep(SWAP_POLL_MS);
-      this.syncSwap();
-    }
-  }
-
-  /**
-   * The layout's own paths changed when the clock said `swapped` (its `swapMs` changes): the refs follow. Called on every
-   * read, so a swap that landed after the wait is still seen. A swap that never lands is dropped after 8 s (the clock gives up).
-   */
-  private syncSwap(): void {
-    const w = this.swapWait;
-    if (w === null) return;
-    const now = this.o.compositor.status().swapMs;
-    if (now !== w.from && now !== null) {
-      const m = this.main;
-      this.main = this.smallRef;
-      this.smallRef = m;
-      const mp = this.mainPath;
-      this.mainPath = this.smallPath;
-      this.smallPath = mp;
-      this.swapped = !this.swapped;
-      this.swapWait = null;
-    } else if (this.o.now() - w.at > 8000) {
-      this.swapWait = null;
-    }
-  }
-
-  /** Before the small picture is replaced or removed while swapped, put the layout back so the paths mean what they did. */
-  private async settleSwapAway(): Promise<void> {
-    await this.doSwap();
+    const m = this.main;
+    this.main = this.smallRef;
+    this.smallRef = m;
+    this.swapped = !this.swapped;
   }
 }
 
 /**
  * The answer of the trial of the chain, kept per ffmpeg path. A definite answer stays (`ok`, or `android`); one that said
- * `encoder` is tried again after `retryMs`. The trial runs the real chain for seconds, so it starts only when `canRun` says
+ * `encoder` is tried again soon (the short `steps`, 30 s, 60 s, 2 min: the first trial can run while the box is still busy
+ * starting), then every `retryMs`. The trial runs the real chain for seconds, so it starts only when `canRun` says
  * no live is open, and never twice at once.
  */
 export class PipCapabilityCache {
@@ -378,17 +372,20 @@ export class PipCapabilityCache {
   private known: PipCapability | null = null;
   private pending: Promise<void> | null = null;
   private retryAt = 0;
+  private fails = 0;
 
   private ac: AbortController | null = null;
 
   private readonly probe: (ffmpegPath: string, signal?: AbortSignal) => Promise<PipCapability>;
   private readonly now: () => number;
   private readonly retryMs: number;
+  private readonly steps: readonly number[];
 
-  constructor(probe: (ffmpegPath: string, signal?: AbortSignal) => Promise<PipCapability>, now: () => number, retryMs: number = 10 * 60_000) {
+  constructor(probe: (ffmpegPath: string, signal?: AbortSignal) => Promise<PipCapability>, now: () => number, retryMs: number = 10 * 60_000, steps: readonly number[] = [30_000, 60_000, 120_000]) {
     this.probe = probe;
     this.now = now;
     this.retryMs = retryMs;
+    this.steps = steps;
   }
 
   /** The answer known now (null while there is none); a trial still needed is started in the background. */
@@ -397,6 +394,7 @@ export class PipCapabilityCache {
       this.path = ffmpegPath;
       this.known = null;
       this.retryAt = 0;
+      this.fails = 0;
     }
     const k = this.known;
     const again = k !== null && !k.ok && k.reason === 'encoder' && this.now() >= this.retryAt;
@@ -411,7 +409,9 @@ export class PipCapabilityCache {
           // a trial that was stopped for a live says nothing: it is run again when no live is there
           if (this.path === path && !ac.signal.aborted) {
             this.known = r;
-            this.retryAt = this.now() + this.retryMs;
+            this.fails = !r.ok && r.reason === 'encoder' ? this.fails + 1 : 0;
+            const step = this.steps[this.fails - 1];
+            this.retryAt = this.now() + (step === undefined ? this.retryMs : Math.min(step, this.retryMs));
           }
           if (this.ac === ac) this.ac = null;
           this.pending = null;

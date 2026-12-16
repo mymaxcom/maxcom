@@ -104,7 +104,10 @@ class LiveChannel private constructor(
             "stop" -> {
                 // Off the main thread; answers when the recording is finished and its name is listed.
                 engine.stopAsync(StopPath.SCREEN) {
-                    try { LiveService.stop(activity.applicationContext) } catch (_: RuntimeException) {}
+                    // the service stays for the phone camera of a Box-pulled live while it holds the camera
+                    if (PictureTrack.peek()?.active != true) {
+                        try { LiveService.stop(activity.applicationContext) } catch (_: RuntimeException) {}
+                    }
                     keepScreenOn(false)
                     try { result.success(null) } catch (_: RuntimeException) {}
                 }
@@ -147,6 +150,14 @@ class LiveChannel private constructor(
             "pendingRecordings" -> result.success(engine.pendingRecordings())
             "claimRecordings" -> {
                 engine.claimRecordings(call.argument<String>("sessionId"))
+                result.success(null)
+            }
+            // The phone camera as a picture of a live the Box pulls (build 8): a second, picture-only engine that never
+            // touches the session above. The SRT target (stream id, passphrase) is used and kept in memory only.
+            "pictureCamera" -> pictureCamera(call, result)
+            "pictureOpen" -> pictureOpen(call, result)
+            "pictureClose" -> {
+                PictureTrack.get(activity.applicationContext).close()
                 result.success(null)
             }
             "switchCamera" -> { engine.switchCamera(); result.success(null) }
@@ -278,6 +289,64 @@ class LiveChannel private constructor(
             wanted += Manifest.permission.POST_NOTIFICATIONS
         }
         permissionLauncher.launch(wanted.toTypedArray())
+    }
+
+    /** The camera permission for the picture track (the microphone is never asked for it). */
+    private fun withCameraPermission(result: MethodChannel.Result, go: () -> Unit) {
+        val camera = Manifest.permission.CAMERA
+        val askNotify = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !askedNotifications &&
+            !granted(Manifest.permission.POST_NOTIFICATIONS)
+        if (granted(camera) && !askNotify) {
+            go()
+            return
+        }
+        if (permissionReply != null) {
+            result.error("busy", null, null)
+            return
+        }
+        permissionReply = { grants -> if (grants[camera] == true || granted(camera)) go() else result.error("permission_denied", null, null) }
+        val wanted = mutableListOf<String>()
+        if (!granted(camera)) wanted += camera
+        if (askNotify) {
+            askedNotifications = true
+            wanted += Manifest.permission.POST_NOTIFICATIONS
+        }
+        permissionLauncher.launch(wanted.toTypedArray())
+    }
+
+    private fun saveTexts(call: MethodCall) {
+        NotificationTexts.fromMap(call.argument<Map<String, Any?>>("notificationTexts"))?.let {
+            NotificationTextsStore.save(activity.applicationContext, it)
+        }
+    }
+
+    private fun pictureCamera(call: MethodCall, result: MethodChannel.Result) {
+        val on = call.argument<Boolean>("on") == true
+        val track = PictureTrack.get(activity.applicationContext)
+        if (!on) {
+            track.setCamera(false)
+            result.success(null)
+            return
+        }
+        withCameraPermission(result) {
+            saveTexts(call)
+            val err = track.setCamera(true)
+            if (err != null) result.error(err, null, null) else result.success(null)
+        }
+    }
+
+    private fun pictureOpen(call: MethodCall, result: MethodChannel.Result) {
+        val srt = PictureRules.srtOf(call.argument<Map<String, Any?>>("srt"))
+        if (srt == null) {
+            result.error("srt_target_invalid", null, null)
+            return
+        }
+        withCameraPermission(result) {
+            saveTexts(call)
+            val kbps = PictureRules.bitrateKbps((call.argument<Map<String, Any?>>("video")?.get("bitrateKbps")) as? Number)
+            val err = PictureTrack.get(activity.applicationContext).open(srt, kbps)
+            if (err != null) result.error(err, null, null) else result.success(null)
+        }
     }
 
     private fun prepare(call: MethodCall, result: MethodChannel.Result) {

@@ -2,7 +2,7 @@ name: surau_app
 description: "Aplikasi pentadbiran MAXCOM untuk AJK (Android dan web untuk iPad)."
 publish_to: 'none'
 
-version: 2026.12.1+2612017
+version: 2026.12.1+2612019
 
 environment:
   sdk: ^3.13.7

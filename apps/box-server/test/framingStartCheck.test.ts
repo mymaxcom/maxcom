@@ -236,6 +236,7 @@ describe('the framing service', () => {
       modelPath: 'M.onnx',
       platform: () => 'windows',
       level: () => level,
+      threads: () => 8,
       isLive: () => false,
       makeDetector: () => passing,
       verify: () => Promise.resolve('ok'),
@@ -254,6 +255,7 @@ describe('the framing service', () => {
       modelPath: 'M.onnx',
       platform: () => 'windows',
       level: () => 'pip',
+      threads: () => 8,
       isLive: () => false,
       makeDetector: () => {
         made++;
@@ -275,6 +277,7 @@ describe('the framing service', () => {
       modelPath: 'M.onnx',
       platform: () => 'windows',
       level: () => 'pip',
+      threads: () => 8,
       isLive: () => live,
       makeDetector: () => {
         made++;
@@ -300,9 +303,13 @@ describe('the framing service', () => {
     expect(made).toBe(1);
     expect(svc.decision().available).toBe(true);
 
-    const android = new FramingService({ modelPath: 'M.onnx', platform: () => 'android', level: () => 'pip', isLive: () => false, makeDetector: () => passing, verify: () => Promise.resolve('ok'), setTimer: () => () => {} });
+    const android = new FramingService({ modelPath: 'M.onnx', platform: () => 'android', level: () => 'pip', threads: () => 8, isLive: () => false, makeDetector: () => passing, verify: () => Promise.resolve('ok'), setTimer: () => () => {} });
     await android.runCheck();
     expect(android.decision()).toEqual({ available: false, reason: 'android' });
+
+    const weak = new FramingService({ modelPath: 'M.onnx', platform: () => 'windows', level: () => 'pip', threads: () => 4, isLive: () => false, makeDetector: () => passing, verify: () => Promise.resolve('ok'), setTimer: () => () => {} });
+    await weak.runCheck();
+    expect(weak.decision()).toEqual({ available: false, reason: 'weak' });
   });
 
   it('the fixture path of the model is the one the Box keeps it at', () => {
@@ -319,6 +326,7 @@ describe('the framing service keeps its check between Box starts', () => {
       modelPath: 'M.onnx',
       platform: () => 'windows',
       level: () => 'pip',
+      threads: () => 8,
       isLive: () => false,
       makeDetector: () => {
         made.n++;

@@ -85,6 +85,12 @@ const PATH_RE = /^[A-Za-z0-9_-]{1,64}$/;
 /** Keeps the frame clock's own memory down (its buffers are the bulk of it). */
 const PUMP_NODE_FLAGS = ['--max-semi-space-size=1', '--max-old-space-size=48'];
 const MAX_LINE = 64 * 1024;
+/** Frame clock events that go to the live log (and the `framing_` ones); `status` and `ack` come too often and say nothing new. */
+const LOGGED_EVENTS = new Set(['swapped', 'swap_given_up', 'small_lost', 'small_shown', 'small_feeder_ended', 'main_feeder_ended', 'feeder_silent', 'encoder_ended', 'failed', 'crop_set']);
+/** The same event name is logged at most once per this long. */
+const EVENT_LOG_GAP_MS = 5000;
+/** A field with one of these words in its name is never logged. */
+const SECRET_KEY_RE = /pass|user|login|secret|token|key|auth|url|addr/i;
 
 function framingOf(v: unknown): PipFramingStatus | null {
   if (typeof v !== 'object' || v === null) return null;
@@ -130,6 +136,8 @@ export class PipCompositor {
   private gapMs: number | null = null;
   private framing: PipFramingStatus | null = null;
   private outBuf = '';
+  private eventSeen = new Map<string, number>();
+  private eventLeftOut = new Map<string, number>();
 
   constructor(o: PipCompositorOptions) {
     this.o = o;
@@ -373,6 +381,7 @@ export class PipCompositor {
     } catch {
       return;
     }
+    this.logEvent(e);
     switch (e.ev) {
       case 'small_shown':
         this.shown = true;
@@ -407,6 +416,37 @@ export class PipCompositor {
       default:
         break;
     }
+  }
+
+  /** One state event of the frame clock as `pip: event <name> k=v ...`, once per name per 5 s (the live log shows what the clock did). */
+  private logEvent(e: Record<string, unknown>): void {
+    const name = e.ev;
+    if (typeof name !== 'string' || !/^[a-z_]{1,40}$/.test(name)) return;
+    if (!LOGGED_EVENTS.has(name) && !name.startsWith('framing_')) return;
+    const at = this.now();
+    const last = this.eventSeen.get(name);
+    if (last !== undefined && at - last < EVENT_LOG_GAP_MS) {
+      this.eventLeftOut.set(name, (this.eventLeftOut.get(name) ?? 0) + 1);
+      return;
+    }
+    this.eventSeen.set(name, at);
+    const n = this.eventLeftOut.get(name);
+    this.eventLeftOut.delete(name);
+    const pass = this.o.rtspPass ?? '';
+    const parts = [`pip: event ${name}`];
+    for (const [k, v] of Object.entries(e)) {
+      if (k === 'ev' || k === 'at' || !/^[A-Za-z_]{1,30}$/.test(k) || SECRET_KEY_RE.test(k)) continue;
+      let text: string;
+      if (typeof v === 'number' || typeof v === 'boolean') text = String(v);
+      else if (typeof v === 'string') {
+        // eslint-disable-next-line no-control-regex
+        text = v.replace(/[\u0000-\u001f]+/g, ' ').replace(URL_LOGIN_RE, '$1***@').slice(0, 80);
+        if (pass !== '') text = text.split(pass).join('***');
+      } else continue;
+      parts.push(`${k}=${text}`);
+    }
+    if (n) parts.push(`(${n} similar left out)`);
+    this.o.log(parts.join(' '));
   }
 
   /* ---------------------------------------------------------------- the small picture's return */

@@ -1,4 +1,5 @@
 import { chmodSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { cpus } from 'node:os';
 import { dirname } from 'node:path';
 import type { BoxLevel } from '@surau/core';
 import { RemotePersonDetector } from './detectorSupervisor.ts';
@@ -54,6 +55,8 @@ export interface FramingServiceOptions {
   platform: () => FramingPlatform;
   /** The level the Box measured, as far as this feature is concerned: `pip` when two pictures are offered, else below. */
   level: () => BoxLevel;
+  /** Logical CPU threads of the Box (default `os.cpus().length`); fewer than 8 is a weak Box and the row is grey. */
+  threads?: () => number;
   /** A live is open. */
   isLive: () => boolean;
   /** The detector the check runs (default: the detector process). */
@@ -100,7 +103,7 @@ export class FramingService {
   }
 
   decision(): AutoFrameDecision {
-    return decideAutoFrame({ platform: this.o.platform(), level: this.o.level(), check: this.result });
+    return decideAutoFrame({ platform: this.o.platform(), level: this.o.level(), threads: (this.o.threads ?? (() => cpus().length))(), check: this.result });
   }
 
   /** Takes the kept answer when it was made for this model, runtime and Box version. Never throws. */

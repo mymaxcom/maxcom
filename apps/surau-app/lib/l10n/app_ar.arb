@@ -3491,6 +3491,7 @@
   "liveAutoFrameHint": "تُقصّ صورة البث ليملأ الخطيب الشاشة. للتلفاز وYouTube والتسجيل.",
   "liveAutoFrameNoAndroid": "غير متاح على هذا MAXCOM. لا يستطيع جهاز Box بنظام Android تقديم الصورة المقصوصة.",
   "liveAutoFrameNoLevel": "غير متاح على هذا MAXCOM. يحتاج إلى مستوى «صورتان»، ولم يبلغه هذا Box.",
+  "liveAutoFrameNoWeak": "غير متاح على هذا MAXCOM. هذا Box ليس قويًا بما يكفي لتكبير المحاضر أثناء البث.",
   "liveAutoFrameChecking": "جارٍ الفحص. يتغيّر هذا الخيار تلقائيًا عند اكتمال الفحص.",
   "liveAutoFrameNoDetector": "كاشف الخطيب غير جاهز على هذا Box.",
   "liveAutoFrameNo": "غير متاح على هذا MAXCOM.",
@@ -3803,5 +3804,16 @@
   "srcLegacyUpdate": "حدّث MAXCOM",
   "srcLegacyOldBody": "لا يستطيع MAXCOM هذا حفظ عدة مصادر فيديو بعد. تبقى الكاميرا المحفوظة مستخدمة في البث. حدّث MAXCOM لإضافة كاميرا أو تغييرها.",
   "srcLegacyCloudBody": "تُغيَّر هذه الكاميرا عندما يكون الهاتف على شبكة المصلى. يعرضها الاتصال عن بُعد فقط.",
-  "srcLegacyNone": "لا توجد كاميرا محفوظة بعد"
+  "srcLegacyNone": "لا توجد كاميرا محفوظة بعد",
+  "phoneTileName": "كاميرا هذا الهاتف",
+  "phoneTileOffAir": "غير مبثوثة",
+  "phoneTileSmallOn": "صورة صغيرة، على الهواء",
+  "phoneTileMainOn": "الصورة الرئيسية، على الهواء",
+  "phoneTileMake": "اجعلها الصورة الصغيرة",
+  "phoneTileTakeOff": "أزلها من البث",
+  "phoneTileSwitch": "أغلق كاميرا الهاتف",
+  "phoneTileSwitchSave": "يوفر البطارية عند عدم البث.",
+  "phoneTileSwitchLocked": "أزلها من البث أولًا.",
+  "phoneTileCameraOff": "الكاميرا مغلقة",
+  "phoneTileKeepScreen": "أبقِ الشاشة مضاءة. تتوقف الصورة إذا قُفل الهاتف."
 }

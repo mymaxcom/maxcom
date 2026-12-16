@@ -324,6 +324,11 @@ export interface LivePictureStatus {
    * track (`POST /api/live/whip?track=picture`, the start answer's `ingest.picture`) beside its sound. Absent otherwise.
    */
   phoneTrack?: true;
+  /**
+   * An Android phone that controls a box-pulled live sends its own camera by SRT while `phoneTrack` is true. The SRT target is
+   * told only to the device that started the live (never to another device, never logged).
+   */
+  phoneSrt?: { host: string; port: number; streamId: string; passphrase: string };
 }
 
 const SOURCE_ID = /^s[a-z0-9]{8}$/;

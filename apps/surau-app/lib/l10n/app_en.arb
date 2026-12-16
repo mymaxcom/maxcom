@@ -3650,6 +3650,7 @@
   "liveAutoFrameHint": "The broadcast picture is cropped so that the preacher fills the screen. For the TV, YouTube and the recording.",
   "liveAutoFrameNoAndroid": "Not available on this MAXCOM. An Android Box cannot provide the cropped picture.",
   "liveAutoFrameNoLevel": "Not available on this MAXCOM. It needs the level \"Two pictures\", which this Box has not reached.",
+  "liveAutoFrameNoWeak": "Not available on this MAXCOM. This Box is not powerful enough to enlarge the preacher during a live.",
   "liveAutoFrameChecking": "Checking. This changes by itself when the check is done.",
   "liveAutoFrameNoDetector": "The preacher detector is not ready on this Box.",
   "liveAutoFrameNo": "Not available on this MAXCOM.",
@@ -3962,5 +3963,16 @@
   "srcLegacyUpdate": "Update MAXCOM",
   "srcLegacyOldBody": "This MAXCOM cannot keep several video sources yet. The saved camera is still used in a broadcast. Update MAXCOM to add or change a camera.",
   "srcLegacyCloudBody": "This camera is changed when the phone is on the musalla Wi-Fi. A remote connection only shows it.",
-  "srcLegacyNone": "No camera saved yet"
+  "srcLegacyNone": "No camera saved yet",
+  "phoneTileName": "This phone's camera",
+  "phoneTileOffAir": "Not on air",
+  "phoneTileSmallOn": "Small picture, on air",
+  "phoneTileMainOn": "Main picture, on air",
+  "phoneTileMake": "Make it the small picture",
+  "phoneTileTakeOff": "Take off air",
+  "phoneTileSwitch": "Turn off the phone camera",
+  "phoneTileSwitchSave": "Saves battery while not on air.",
+  "phoneTileSwitchLocked": "Take it off air first.",
+  "phoneTileCameraOff": "Camera off",
+  "phoneTileKeepScreen": "Keep the screen on. The picture stops if the phone is locked."
 }

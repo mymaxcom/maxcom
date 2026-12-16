@@ -228,6 +228,8 @@ class LiveService : Service() {
     private fun stopFromNotification() {
         Diag.log("service_stop_action")
         val engine = LiveEngine.get(applicationContext)
+        // The phone camera as a picture of a live the Box pulls ends with the notification too.
+        PictureTrack.peek()?.closeAll()
         if (!engine.live) {
             // A notification left over with no live behind it: just go.
             stopSelf()

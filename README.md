@@ -15,12 +15,15 @@ under its licence (CC BY-NC-SA 4.0, see "Licence" below). Downloads: [mymaxcom.m
 
 ### Kemas kini 2026.12.1 / Update 2026.12.1
 
-- **Two pictures in one live.** A small picture over the main picture, for example slides from a laptop with the
-  speaker in the corner. The corner is chosen before the live and remembered; during the live the pictures can be
-  swapped, the small one hidden, shown or moved. A phone or iPad in the web app can be the small picture over a saved
-  camera. It needs a main Box on a suitable Windows computer; an Android Box shows one picture only.
+- **Two pictures in one live, laid together by the TV.** A small picture over the main picture, for example slides
+  from a laptop with the speaker in the corner. Each TV plays the main picture and lays the small one on top itself,
+  so the Box stays light. The corner is chosen before the live and remembered; during the live the pictures can be
+  swapped, the small one hidden, shown or moved, and the TV follows at once. An Android phone's camera, or a phone or
+  iPad in the web app, can be the small picture over a saved camera. YouTube gets the main picture only in this
+  version. It needs a main Box on a suitable Windows computer; an Android Box shows one picture only.
 - **Automatic framing of the preacher.** A Windows Box crops the camera picture so that the preacher fills most of
-  it, by itself, with one switch on the live gear page. It runs on the Box with no internet.
+  it, by itself, with one switch on the live gear page. It runs on the Box with no internet. The switch is off at
+  first, and it is offered only on a Box with at least 8 processor threads.
 - **Live setup redesigned.** A Live broadcast group in Settings with a Sound sources page, one camera form that
   starts with a search of the musalla network, the Sound card as one choice, two buttons (Sound too early, Sound too
   late) instead of the clap test, a Box measurement of the sound delay, and one warning message on the live screen.
@@ -43,8 +46,8 @@ under its licence (CC BY-NC-SA 4.0, see "Licence" below). Downloads: [mymaxcom.m
   installer carries the parts that automatic framing needs (with their licences in the third-party notices).
 - **Security and reliability improvements**, including the bundled Node.js 24.24.0 and MediaMTX 1.22.1.
 
-*Kemas kini 2026.12.1: dua gambar dalam satu siaran (gambar kecil di atas gambar utama, perlu MAXCOM utama pada
-Windows); penceramah dibesarkan secara automatik oleh Box Windows; persediaan siaran langsung disusun semula; sumber
+*Kemas kini 2026.12.1: dua gambar dalam satu siaran (TV meletakkan gambar kecil di atas gambar utama, perlu MAXCOM utama pada
+Windows); penceramah boleh dibesarkan secara automatik oleh Box Windows yang kuat (dimatikan pada mulanya); persediaan siaran langsung disusun semula; sumber
 video yang disimpan (sehingga lapan) dan pilihan gambar utama sebelum atau semasa siaran; kawalan kamera mengikut apa yang kamera boleh buat; skrin Siaran langsung yang lebih jelas; siaran memenuhi
 skrin TV pada kesemua lapan tema; kewangan tanpa sekatan; Al-Quran dan hadis dalam bahasa TV tanpa internet;
 keupayaan Box; perubahan dari luar surau ditandatangani telefon; pembetulan pemasang Windows; penambahbaikan

@@ -83,18 +83,38 @@ describe('PipSession', () => {
     expect(rig().pip.canPip()).toEqual({ ok: true });
   });
 
-  it('begin pulls the small source to surau-cam2, starts the chain over surau-cam at 720p, and hands the log the secrets', async () => {
+  it('b9 begin pulls the small source to surau-cam2 and starts NO frame clock: the join keeps the main picture path, and the secrets reach the log', async () => {
     const { pip, compositor, patches, secrets } = rig();
     expect(pip.picturePath()).toBeNull();
     expect(pip.extraDelayMs()).toBe(0);
     await pip.begin({ path: 'surau-cam', ref: A }, B, 'tr');
     expect(patches).toEqual([{ name: 'surau-cam2', patch: { source: `${URL_B}#${B}`, sourceOnDemand: false, rtspTransport: 'tcp' } }]);
-    expect(compositor.started).toEqual({ mainPath: 'surau-cam', smallPath: PIP_PATHS.small, corner: 'tr', out: { ...PIP_OUT } });
+    expect(compositor.calls).toEqual([]);
     expect(secrets).toContain('Cam-Pa55word9');
-    expect(pip.picturePath()).toBe('surau-pip');
-    expect(pip.extraDelayMs()).toBe(PIP_EXTRA_DELAY_MS);
+    expect(pip.active()).toBe(true);
+    expect(pip.picturePath()).toBeNull();
+    expect(pip.clockOn()).toBe(false);
+    expect(pip.extraDelayMs()).toBe(0);
     expect(pip.smallSourceId()).toBe(B);
     expect(pip.mainRef()).toBe(A);
+    expect(pip.smallPlayerPath()).toBe(PIP_PATHS.small);
+    expect(pip.tvSmall()).toEqual({ key: expect.stringContaining(B), corner: 'tr', swapped: false });
+  });
+
+  it('b9 begin with preacher framing starts the frame clock over the main camera with NO small picture; the join reads surau-pip', async () => {
+    const { pip, compositor } = rig();
+    await pip.begin({ path: 'surau-cam', ref: A }, B, 'tr', { framingModel: 'p.onnx' });
+    expect(compositor.started).toEqual({ mainPath: 'surau-cam', smallPath: null, corner: 'tr', out: { ...PIP_OUT }, framingModel: 'p.onnx' });
+    expect(pip.picturePath()).toBe('surau-pip');
+    expect(pip.extraDelayMs()).toBe(PIP_EXTRA_DELAY_MS);
+    expect(pip.clockOn()).toBe(true);
+    // the small picture is still there for the TV
+    expect(pip.tvSmall()).toMatchObject({ corner: 'tr', swapped: false });
+    await pip.apply({ small: null }, { mainRef: A });
+    await pip.apply({ small: B }, { mainRef: A });
+    await pip.apply({ corner: 'tl', show: false }, { mainRef: A });
+    await pip.apply({ show: true }, { mainRef: A });
+    expect(compositor.calls).toEqual(['start']);
   });
 
   it('begin refuses before anything starts: same picture, unknown or hidden source, a box that cannot', async () => {
@@ -108,67 +128,56 @@ describe('PipSession', () => {
     expect(r.pip.picturePath()).toBeNull();
   });
 
-  it('corner, hide and show are commands: the chain is not started again and the join path stays', async () => {
+  it('b9 corner, hide and show are state only: no command to a frame clock; the TV is told only while the small picture is shown', async () => {
     const { pip, compositor } = rig();
     await pip.begin({ path: 'surau-cam', ref: A }, B, 'br');
     await pip.apply({ corner: 'tl' }, { mainRef: A });
     await pip.apply({ show: false }, { mainRef: A });
     expect(pip.status((r) => r)).toMatchObject({ corner: 'tl', show: false, small: { ref: B, state: 'hidden' } });
+    expect(pip.tvSmall()).toBeNull();
     await pip.apply({ show: true }, { mainRef: A });
-    expect(compositor.calls).toEqual(['start', 'corner tl', 'hide', 'show']);
-    expect(pip.picturePath()).toBe('surau-pip');
+    expect(compositor.calls).toEqual([]);
     expect(pip.status((r) => r)).toMatchObject({ corner: 'tl', show: true, small: { ref: B, state: 'received' } });
+    expect(pip.tvSmall()).toMatchObject({ corner: 'tl', swapped: false });
   });
 
-  it('a hidden small picture does not raise the lost state; a lost one shows as lost while it is shown', async () => {
-    const { pip, compositor } = rig();
+  it('a hidden small picture does not raise the lost state; a lost one (told by the session) shows as lost while it is shown', async () => {
+    const { pip } = rig();
     await pip.begin({ path: 'surau-cam', ref: A }, B, 'br');
-    compositor.st = { ...compositor.st, smallLost: true };
+    pip.setSmallLost(true);
     expect(pip.smallLost()).toBe(true);
     expect(pip.status((r) => r).small).toMatchObject({ state: 'lost' });
     await pip.apply({ show: false }, { mainRef: A });
     expect(pip.smallLost()).toBe(false);
     expect(pip.status((r) => r).small).toMatchObject({ state: 'hidden' });
-    compositor.st = { ...compositor.st, smallLost: false };
+    pip.setSmallLost(false);
     await pip.apply({ show: true }, { mainRef: A });
     expect(pip.smallLost()).toBe(false);
   });
 
-  it('swap sends one command, waits for the status to show it, then main and small change places; the chain is not started again', async () => {
-    const { pip, compositor, patches, setSleepHook } = rig();
+  it('b9 swap is immediate state: main and small change places at once, no command, no wait, surau-cam2 untouched, a second swap swaps back', async () => {
+    const { pip, compositor, patches } = rig();
     await pip.begin({ path: 'surau-cam', ref: A }, B, 'br');
     patches.length = 0;
-    // the frame clock reports the swap on its second look
-    let looks = 0;
-    setSleepHook(() => {
-      if (++looks === 2) compositor.st = { ...compositor.st, swapMs: 120 };
-    });
+    const key = pip.tvSmall()!.key;
     await pip.apply({ swap: true }, { mainRef: A });
-    expect(compositor.calls).toEqual(['start', 'swap']);
+    expect(compositor.calls).toEqual([]);
     expect(pip.mainRef()).toBe(B);
     expect(pip.smallSourceId()).toBe(A);
+    expect(pip.isSwapped()).toBe(true);
     expect(pip.status((r) => r).small).toMatchObject({ ref: A });
-    // the camera's own path and the sound plan are never touched: no patch of surau-cam
+    expect(pip.tvSmall()).toEqual({ key, corner: 'br', swapped: true });
+    // the picture the TV's second player reads is the same after a swap
+    expect(pip.smallPlayerPath()).toBe(PIP_PATHS.small);
     expect(patches).toEqual([]);
-    expect(pip.picturePath()).toBe('surau-pip');
-  });
-
-  it('a swap that does not show in 4 s is answered anyway; the layout stays, and a late swap is taken when the status shows it', async () => {
-    const { pip, compositor, tick } = rig();
-    await pip.begin({ path: 'surau-cam', ref: A }, B, 'br');
+    expect(pip.picturePath()).toBeNull();
     await pip.apply({ swap: true }, { mainRef: A });
     expect(pip.mainRef()).toBe(A);
-    // a second tap while the first is still on its way changes nothing
-    await pip.apply({ swap: true }, { mainRef: A });
-    expect(compositor.calls.filter((c) => c === 'swap')).toHaveLength(1);
-    compositor.st = { ...compositor.st, swapMs: 300 };
-    expect(pip.mainRef()).toBe(B);
-    expect(pip.status((r) => r).small).toMatchObject({ ref: A });
-    expect(pip.isSwapped()).toBe(true);
-    void tick;
+    expect(pip.isSwapped()).toBe(false);
+    expect(pip.tvSmall()!.swapped).toBe(false);
   });
 
-  it('a small picture chosen again: surau-cam2 is pointed at it and the chain is told; the same as main is picture_same', async () => {
+  it('a small picture chosen again: surau-cam2 is pointed at it, the TV key changes; the same as main is picture_same', async () => {
     const { pip, compositor, patches } = rig();
     await pip.begin({ path: 'surau-cam', ref: A }, B, 'br');
     patches.length = 0;
@@ -180,55 +189,80 @@ describe('PipSession', () => {
     const r = rig({ lookup: () => ({ ...lookup, offered: () => true }) });
     await r.pip.begin({ path: 'surau-cam', ref: A }, B, 'br');
     r.patches.length = 0;
+    const before = r.pip.tvSmall()!.key;
     await r.pip.apply({ small: C }, { mainRef: A });
     expect(r.patches.map((p) => p.name)).toEqual(['surau-cam2']);
-    expect(r.compositor.calls).toEqual(['start', `small ${PIP_PATHS.small}`]);
+    expect(r.compositor.calls).toEqual([]);
     expect(r.pip.smallSourceId()).toBe(C);
-    expect(compositor.calls).toEqual(['start']);
+    expect(r.pip.tvSmall()!.key).not.toBe(before);
+    expect(compositor.calls).toEqual([]);
   });
 
-  it('small null takes the small picture away: the feeder stops, surau-cam2 is freed, the chain and the join path stay', async () => {
+  it('small null takes the small picture away: surau-cam2 is freed, the TV is told nothing, a small picture again goes in by state', async () => {
     const { pip, compositor, patches } = rig();
     await pip.begin({ path: 'surau-cam', ref: A }, B, 'br');
     patches.length = 0;
     await pip.apply({ small: null }, { mainRef: A });
-    expect(compositor.calls).toEqual(['start', 'small off']);
+    expect(compositor.calls).toEqual([]);
     expect(patches).toEqual([{ name: 'surau-cam2', patch: { source: 'publisher' } }]);
-    expect(pip.picturePath()).toBe('surau-pip');
     expect(pip.smallSourceId()).toBeNull();
+    expect(pip.smallPlayerPath()).toBeNull();
+    expect(pip.tvSmall()).toBeNull();
     expect(pip.status((r) => r)).toMatchObject({ small: null, show: false });
-    // a small picture again goes in by command
     await pip.apply({ small: B }, { mainRef: A });
-    expect(compositor.calls.at(-1)).toBe(`small ${PIP_PATHS.small}`);
-    expect(compositor.calls.filter((c) => c === 'start')).toHaveLength(1);
+    expect(pip.tvSmall()).toMatchObject({ swapped: false });
+    expect(compositor.calls).toEqual([]);
   });
 
-  it('a start with no small picture runs the chain for the main picture alone, and apply on a chain that is off is refused', async () => {
+  it('a small picture taken away or replaced while swapped puts the swap back first', async () => {
+    const { pip } = rig({ lookup: () => ({ ...lookup, offered: () => true }) });
+    await pip.begin({ path: 'surau-cam', ref: A }, B, 'br');
+    await pip.apply({ swap: true }, { mainRef: A });
+    await pip.apply({ small: C }, { mainRef: A });
+    expect(pip.isSwapped()).toBe(false);
+    expect(pip.mainRef()).toBe(A);
+    expect(pip.smallSourceId()).toBe(C);
+    await pip.apply({ swap: true }, { mainRef: A });
+    await pip.apply({ small: null }, { mainRef: A });
+    expect(pip.isSwapped()).toBe(false);
+    expect(pip.mainRef()).toBe(A);
+  });
+
+  it('a start with framing and no small picture runs the clock for the main picture alone; apply on a session that is off is refused', async () => {
     const { pip, compositor } = rig();
     await expect(pip.apply({ corner: 'tl' }, { mainRef: A })).rejects.toMatchObject({ code: 'pip_unavailable' });
-    await pip.begin({ path: 'surau-cam', ref: A }, null, 'br');
+    await pip.begin({ path: 'surau-cam', ref: A }, null, 'br', { framingModel: 'p.onnx' });
     expect(compositor.started?.smallPath).toBeNull();
     expect(pip.status((r) => r).small).toBeNull();
+    expect(pip.tvSmall()).toBeNull();
     await expect(pip.apply({ swap: true }, { mainRef: A })).rejects.toMatchObject({ code: 'bad_request' });
   });
 
-  it('end stops the chain once, switches the join path off and is safe twice; stepDown does the same without waiting', async () => {
+  it('end stops the frame clock once (when there was one), switches the join path off and is safe twice; stepDown drops only the clock', async () => {
     const { pip, compositor } = rig();
-    await pip.begin({ path: 'surau-cam', ref: A }, B, 'br');
+    await pip.begin({ path: 'surau-cam', ref: A }, B, 'br', { framingModel: 'p.onnx' });
     await pip.end();
     await pip.end();
     expect(compositor.calls.filter((c) => c === 'stop')).toHaveLength(1);
     expect(pip.picturePath()).toBeNull();
     expect(pip.extraDelayMs()).toBe(0);
     expect(pip.active()).toBe(false);
+    // no clock: nothing to stop
+    const n = rig();
+    await n.pip.begin({ path: 'surau-cam', ref: A }, B, 'br');
+    await n.pip.end();
+    expect(n.compositor.calls).toEqual([]);
+    // the clock failed: the join goes back to the main path; the small picture stays on for the TV
     const r = rig();
-    await r.pip.begin({ path: 'surau-cam', ref: A }, B, 'br');
+    await r.pip.begin({ path: 'surau-cam', ref: A }, B, 'br', { framingModel: 'p.onnx' });
     r.pip.stepDown();
     expect(r.pip.picturePath()).toBeNull();
     expect(r.compositor.calls).toContain('stop');
+    expect(r.pip.active()).toBe(true);
+    expect(r.pip.tvSmall()).toMatchObject({ corner: 'br' });
   });
 
-  it('a new main camera tells the chain to read its picture size again (gate fix M1); the same one does not', async () => {
+  it('a new main camera tells the frame clock to read its picture size again (gate fix M1); the same one does not', async () => {
     const { pip, compositor } = rig({ lookup: () => ({ ...lookup, offered: () => true }) });
     await pip.begin({ path: 'surau-cam', ref: A }, B, 'br', { framingModel: 'p.onnx' });
     pip.noteMain(A);
@@ -237,17 +271,17 @@ describe('PipSession', () => {
     expect(compositor.calls.filter((c) => c === 'reframe')).toHaveLength(1);
   });
 
-  it('stepDown lets surau-cam2 go of the small camera (gate fix M5)', async () => {
+  it('stepDown of a clock with no small picture ends the session and lets surau-cam2 go (gate fix M5)', async () => {
     const r = rig({ lookup: () => ({ ...lookup, offered: () => true }) });
-    await r.pip.begin({ path: 'surau-cam', ref: A }, B, 'br');
-    expect(r.patches.at(-1)!.name).toBe('surau-cam2');
+    await r.pip.begin({ path: 'surau-cam', ref: A }, B, 'br', { framingModel: 'p.onnx' });
+    await r.pip.apply({ small: null }, { mainRef: A });
+    r.patches.length = 0;
     r.pip.stepDown();
-    await Promise.resolve();
-    expect(r.patches.at(-1)).toEqual({ name: 'surau-cam2', patch: { source: 'publisher' } });
+    expect(r.pip.active()).toBe(false);
   });
 
   it('changeMain: not swapped it is for the caller to patch surau-cam; swapped it patches surau-cam2; the small picture is refused', async () => {
-    const { pip, compositor, patches, setSleepHook } = rig({ lookup: () => ({ ...lookup, offered: () => true }) });
+    const { pip, patches } = rig({ lookup: () => ({ ...lookup, offered: () => true }) });
     await pip.begin({ path: 'surau-cam', ref: A }, B, 'br');
     patches.length = 0;
     await expect(pip.changeMain(B)).rejects.toMatchObject({ code: 'picture_same' });
@@ -255,14 +289,24 @@ describe('PipSession', () => {
     pip.noteMain(C);
     expect(pip.mainRef()).toBe(C);
     expect(patches).toEqual([]);
-    setSleepHook(() => {
-      compositor.st = { ...compositor.st, swapMs: 90 };
-    });
     await pip.apply({ swap: true }, { mainRef: C });
     expect(pip.mainRef()).toBe(B);
+    const key = pip.tvSmall()!.key;
     expect(await pip.changeMain(A)).toBe(true);
     expect(patches.map((p) => p.name)).toEqual(['surau-cam2']);
     expect(pip.mainRef()).toBe(A);
+    // the second player's source changed: the TV reconnects it
+    expect(pip.tvSmall()!.key).not.toBe(key);
+  });
+
+  it('the phone as the small picture: the TV reads surau-in and the key differs from a saved source', async () => {
+    const a = rig();
+    await a.pip.begin({ path: 'surau-cam', ref: A }, 'phone', 'br');
+    expect(a.patches).toEqual([]);
+    expect(a.pip.smallPlayerPath()).toBe('surau-in');
+    const b = rig();
+    await b.pip.begin({ path: 'surau-cam', ref: A }, B, 'br');
+    expect(a.pip.tvSmall()!.key).not.toBe(b.pip.tvSmall()!.key);
   });
 });
 
@@ -334,5 +378,71 @@ describe('PipCapabilityCache', () => {
     await new Promise((r) => setTimeout(r, 5));
     t += 100;
     expect(android.peek('ff', () => true)).toEqual({ ok: false, reason: 'android' });
+  });
+
+  it('after an encoder answer it retries at 30 s, 60 s, 2 min, then every retryMs; never two trials at once', async () => {
+    let t = 0;
+    let asked = 0;
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const cache = new PipCapabilityCache(
+      async () => {
+        asked++;
+        inFlight++;
+        maxInFlight = Math.max(maxInFlight, inFlight);
+        await new Promise((r) => setTimeout(r, 2));
+        inFlight--;
+        return { ok: false, reason: 'encoder' };
+      },
+      () => t,
+    );
+    const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 10));
+    const ask = async (): Promise<void> => {
+      cache.peek('ff', () => true);
+      cache.peek('ff', () => true);
+      await settle();
+    };
+    await ask();
+    expect(asked).toBe(1);
+    t += 29_999;
+    await ask();
+    expect(asked).toBe(1);
+    t += 1;
+    await ask();
+    expect(asked).toBe(2);
+    t += 59_999;
+    await ask();
+    expect(asked).toBe(2);
+    t += 1;
+    await ask();
+    expect(asked).toBe(3);
+    t += 119_999;
+    await ask();
+    expect(asked).toBe(3);
+    t += 1;
+    await ask();
+    expect(asked).toBe(4);
+    t += 599_999;
+    await ask();
+    expect(asked).toBe(4);
+    t += 1;
+    await ask();
+    expect(asked).toBe(5);
+    expect(maxInFlight).toBe(1);
+  });
+
+  it('the short steps are a constructor option; a pass after a failed trial stays for good', async () => {
+    let t = 0;
+    let asked = 0;
+    const cache = new PipCapabilityCache(async () => (asked++, asked === 1 ? { ok: false, reason: 'encoder' } : { ok: true }), () => t, 600_000, [5_000]);
+    cache.peek('ff', () => true);
+    await new Promise((r) => setTimeout(r, 5));
+    t += 5_000;
+    cache.peek('ff', () => true);
+    await new Promise((r) => setTimeout(r, 5));
+    expect(cache.peek('ff', () => true)).toEqual({ ok: true });
+    t += 10_000_000;
+    expect(cache.peek('ff', () => true)).toEqual({ ok: true });
+    expect(asked).toBe(2);
   });
 });

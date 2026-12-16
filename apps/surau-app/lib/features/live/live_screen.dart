@@ -54,6 +54,7 @@ import 'live_notice.dart';
 import 'live_notice_box.dart';
 import 'live_notice_sheet.dart';
 import 'live_picture_card.dart';
+import 'phone_camera_tile.dart';
 import 'live_source.dart';
 import 'live_source_widgets.dart';
 import 'live_widgets.dart';
@@ -67,6 +68,11 @@ export 'live_controller.dart';
 export 'live_fold.dart';
 
 // ---- the kuliah ----
+
+/// The phone as a small picture: a publisher that can send a second picture; on Android (the picture-only engine) only
+/// for a live the Box pulls, where the phone is not the main picture.
+bool _phoneAsSmall(LivePublisher p, {required bool boxPulled}) =>
+    p is LivePictureTrackControl && (p is! LivePhoneCamera || boxPulled);
 
 class LiveKuliah {
   const LiveKuliah({
@@ -2743,6 +2749,30 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
             boxCameraGone: boxCameraGone,
           )
         : const SizedBox.shrink();
+    // The phone's own camera as a picture of a live the Box pulls (build 8, Option A): only on the phone that started the
+    // live, only on a Box that reports two pictures (`videoPip`), and only while the live can hold two. Otherwise the
+    // live screen is the one-picture live of build 7, with no tile and no camera opened.
+    final phoneBox = box.sessionId != null ? box.picture : null;
+    final phonePub = _publisher;
+    final Widget? phoneTile =
+        control &&
+            !readOnly &&
+            ref.watch(videoPipSupportedProvider) &&
+            phoneBox != null &&
+            phoneBox.canPip &&
+            !box.stopping &&
+            phonePub is LivePhoneCamera
+        ? Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: PhoneCameraTile(
+              publisher: phonePub,
+              camera: phonePub as LivePhoneCamera,
+              smallOnAir: phoneBox.small?.ref == phoneRef,
+              mainOnAir: phoneBox.main.ref == phoneRef,
+              onChange: ref.read(liveBoxProvider.notifier).changePicture,
+            ),
+          )
+        : null;
     final monitor = <Widget>[
       if (messageInMonitor)
         Padding(padding: const EdgeInsets.only(bottom: 12), child: liveMessage)
@@ -2788,9 +2818,7 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
             ],
           ),
         ),
-      if (boxPulledLive)
-        controlCard
-      else if (!boxPullIdle) ...[
+      if (boxPulledLive) ...[controlCard, ?phoneTile] else if (!boxPullIdle) ...[
         LivePreviewFrame(
           picture: picture,
           state: shown,
@@ -3194,8 +3222,10 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
             readOnly: busy,
             onPick: sourceNotifier.selectSmall,
             onCorner: sourceNotifier.selectCorner,
-            phoneAllowed:
-                ref.watch(livePublisherProvider) is LivePictureTrackControl,
+            phoneAllowed: _phoneAsSmall(
+              ref.watch(livePublisherProvider),
+              boxPulled: source.boxPull,
+            ),
           ),
         )
       else if (source.sourcesUi)
@@ -3331,10 +3361,14 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
                     _openSmallSheet(
                       pic.main.ref,
                       pic.small?.ref,
+                      // the phone that started a live the Box pulls (Android) can be the small picture too
                       phoneAllowed:
-                          phoneAllowedMain &&
-                          ref.read(livePublisherProvider)
-                              is LivePictureTrackControl,
+                          !readOnly &&
+                          (!control || _publisher is LivePhoneCamera) &&
+                          _phoneAsSmall(
+                            ref.read(livePublisherProvider),
+                            boxPulled: control,
+                          ),
                     ),
                   )
                 : null,

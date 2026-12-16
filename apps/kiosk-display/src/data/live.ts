@@ -11,8 +11,30 @@ import { PREVIEW_POLL_MS, isPreview, kioskFetch } from './preview.ts';
 export type LiveView = KioskLive & {
   /** Which box path the kiosk should receive: 'surau' or 'surau-kiosk'. A change reconnects the player. */
   path?: string;
+  /** 2026.12.1 b9: the small picture this TV lays on top itself, in a second player. Absent = none. */
+  small?: SmallPicture;
   playable: boolean;
 };
+
+/** The small picture the Box announces (b9 contract); `key` changes whenever its source changes. */
+export interface SmallPicture {
+  key: string;
+  corner: 'tl' | 'tr' | 'bl' | 'br';
+  swapped: boolean;
+}
+
+const SMALL_CORNERS = ['tl', 'tr', 'bl', 'br'] as const;
+const MAX_SMALL_KEY = 200;
+
+/** The `small` object when it has its shape; undefined for absent or anything malformed (the TV then shows one picture). */
+function parseSmall(v: unknown): SmallPicture | undefined {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return undefined;
+  const o = v as Record<string, unknown>;
+  if (typeof o.key !== 'string' || o.key === '' || o.key.length > MAX_SMALL_KEY) return undefined;
+  if (typeof o.corner !== 'string' || !(SMALL_CORNERS as readonly string[]).includes(o.corner)) return undefined;
+  if (o.swapped !== undefined && typeof o.swapped !== 'boolean') return undefined;
+  return { key: o.key, corner: o.corner as SmallPicture['corner'], swapped: o.swapped === true };
+}
 
 const NOT_LIVE: KioskLive = { live: false, since: null, kuliah: null, audio: false, volume: 50 };
 const FETCH_TIMEOUT_MS = 8000;
@@ -25,7 +47,7 @@ function text(v: unknown): string | null {
 }
 
 /** The box's KioskLive when the value has its shape; null for anything malformed (the caller ignores it). */
-export function parseKioskLive(v: unknown): (KioskLive & { path?: string }) | null {
+export function parseKioskLive(v: unknown): (KioskLive & { path?: string; small?: SmallPicture }) | null {
   if (typeof v !== 'object' || v === null || Array.isArray(v)) return null;
   const o = v as Record<string, unknown>;
   if (typeof o.live !== 'boolean') return null;
@@ -47,6 +69,7 @@ export function parseKioskLive(v: unknown): (KioskLive & { path?: string }) | nu
   const parts = typeof o.parts === 'object' && o.parts !== null ? (o.parts as Record<string, unknown>) : null;
   const picture = parts !== null && typeof parts.picture === 'object' && parts.picture !== null ? (parts.picture as Record<string, unknown>) : null;
   const pictureLost = o.live === true && picture !== null && picture.state === 'lost';
+  const small = parseSmall(o.small);
   return {
     live: o.live,
     since: typeof o.since === 'string' ? o.since : null,
@@ -57,6 +80,7 @@ export function parseKioskLive(v: unknown): (KioskLive & { path?: string }) | nu
     ...(phase !== null ? { phase } : {}),
     ...(o.path === 'surau' || o.path === 'surau-kiosk' ? { path: o.path } : {}),
     ...(o.pip === true ? { pip: true } : {}),
+    ...(small !== undefined ? { small } : {}),
   };
 }
 

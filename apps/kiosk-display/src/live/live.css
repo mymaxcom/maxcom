@@ -335,6 +335,57 @@
 .stage[data-kind][data-live-layout='full'] .screen--live.live--pip .live-strip__who { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .stage[data-kind][data-live-layout='full'] .screen--live.live--pip .live-strip__topic { -webkit-line-clamp: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
+/* ---- The small picture, laid on top by the TV itself (b9; KioskLive.small) -----------------------------------------
+   A second player over the main video, 26% of the video stage wide, 16:9, margins as the Box composite had them on a
+   1920x1080 stage (x 32/1920, top 310/1080, bottom 170/1080), the picture whole on black (an upright phone is
+   pillar-boxed). Only on the clear live: the blurred one under a prayer screen shows the main picture alone. The strip,
+   brand and chip are later in the page and sit above. `data-swapped` exchanges the two boxes by CSS only. */
+.live__small { display: none; }
+/* its own stacking context: the two pictures' z-index values never rise above the brand, clock, chip and strip */
+.live--clear[data-small] { isolation: isolate; }
+.live--clear[data-small] .live__small {
+  display: block;
+  position: absolute;
+  z-index: 2;
+  width: 26%;
+  height: 26%;
+  object-fit: contain;
+  background: #000;
+  opacity: 0;
+  transition: opacity 400ms ease;
+}
+@supports (aspect-ratio: 16 / 9) {
+  .live--clear[data-small] .live__small { height: auto; aspect-ratio: 16 / 9; }
+}
+.live--clear[data-small] .live__small[data-on='true'] { opacity: 1; }
+.live--clear[data-small='tl'] .live__small, .live--clear[data-small='tr'] .live__small { top: 28.7037%; }
+.live--clear[data-small='bl'] .live__small, .live--clear[data-small='br'] .live__small { bottom: 15.7407%; }
+.live--clear[data-small='tl'] .live__small, .live--clear[data-small='bl'] .live__small { left: 1.6667%; }
+.live--clear[data-small='tr'] .live__small, .live--clear[data-small='br'] .live__small { right: 1.6667%; }
+/* swapped: the small player's picture is the large one, the main picture takes the small box */
+.live--clear[data-swapped='true'] .live__small {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  z-index: 0;
+}
+.live--clear[data-swapped='true'] .live__video {
+  inset: auto;
+  width: 26%;
+  height: 26%;
+  z-index: 2;
+  object-fit: contain;
+  background: #000;
+}
+@supports (aspect-ratio: 16 / 9) {
+  .live--clear[data-swapped='true'] .live__video { height: auto; aspect-ratio: 16 / 9; }
+}
+.live--clear[data-swapped='true'][data-small='tl'] .live__video, .live--clear[data-swapped='true'][data-small='tr'] .live__video { top: 28.7037%; }
+.live--clear[data-swapped='true'][data-small='bl'] .live__video, .live--clear[data-swapped='true'][data-small='br'] .live__video { bottom: 15.7407%; }
+.live--clear[data-swapped='true'][data-small='tl'] .live__video, .live--clear[data-swapped='true'][data-small='bl'] .live__video { left: 1.6667%; }
+.live--clear[data-swapped='true'][data-small='tr'] .live__video, .live--clear[data-swapped='true'][data-small='br'] .live__video { right: 1.6667%; }
+
 /* ---- The kuliah strip --------------------------------------------------------------------------------------
    Under a framed video, or along the foot of a full-screen one: the red tally block, then the penceramah large and the kuliah label and topic
    under it. Read from 3 m across the hall: nothing under about 28px at 1080p (1rem = 19.2px there). */

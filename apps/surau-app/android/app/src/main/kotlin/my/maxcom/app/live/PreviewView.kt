@@ -16,14 +16,18 @@ class PreviewFactory : PlatformViewFactory(StandardMessageCodec.INSTANCE) {
 class PreviewView(context: Context) : PlatformView {
     private val texture = TextureView(context)
     private val engine = LiveEngine.get(context)
+    // the phone camera as a picture of a Box-pulled live draws into the same view while it holds the camera
+    private val track = PictureTrack.get(context)
 
     init {
         engine.attachPreview(texture)
+        track.attachPreview(texture)
     }
 
     override fun getView(): View = texture
 
     override fun dispose() {
+        track.detachPreview(texture)
         engine.detachPreview(texture)
     }
 }

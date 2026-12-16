@@ -115,6 +115,7 @@ void main() {
       'android': 'Tidak tersedia pada MAXCOM ini. Box Android tidak boleh menyediakan gambar yang dipotong.',
       'platform': 'Tidak tersedia pada MAXCOM ini. Box Android tidak boleh menyediakan gambar yang dipotong.',
       'level': 'Tidak tersedia pada MAXCOM ini. Perlu tahap "Dua gambar", yang belum dicapai oleh Box ini.',
+      'weak': 'Tidak tersedia pada MAXCOM ini. Box ini kurang kuat untuk membesarkan penceramah semasa siaran.',
       'not_checked': 'Sedang menyemak. Pilihan ini berubah sendiri apabila semakan selesai.',
       'detector_missing': 'Pengesan penceramah tidak bersedia pada Box ini.',
       'detector_slow': 'Pengesan penceramah tidak bersedia pada Box ini.',

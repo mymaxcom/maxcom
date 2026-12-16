@@ -35,6 +35,8 @@ export interface WhepOpts {
    * as `?maxHeight=` on the offer; left out (or not a positive whole number) the box sends its usual picture.
    */
   maxHeight?: number;
+  /** b9: 'small' plays the Box's small picture (`?picture=small`); left out = the main live. */
+  picture?: 'small';
   fetchImpl?: typeof fetch;
   RTCPeerConnectionImpl?: typeof RTCPeerConnection;
 }
@@ -62,8 +64,11 @@ const BACKOFF_START_MS = 1000;
 const BACKOFF_MAX_MS = 15000;
 
 /** The offer's address: with `?maxHeight=` only for a positive whole height (O31). */
-function whepPostUrl(maxHeight: number | undefined): string {
-  return typeof maxHeight === 'number' && Number.isInteger(maxHeight) && maxHeight > 0 ? `${WHEP_URL}?maxHeight=${maxHeight}` : WHEP_URL;
+function whepPostUrl(maxHeight: number | undefined, picture?: 'small'): string {
+  const q: string[] = [];
+  if (picture === 'small') q.push('picture=small');
+  if (typeof maxHeight === 'number' && Number.isInteger(maxHeight) && maxHeight > 0) q.push(`maxHeight=${maxHeight}`);
+  return q.length > 0 ? `${WHEP_URL}?${q.join('&')}` : WHEP_URL;
 }
 
 class NoStream extends Error {}
@@ -349,7 +354,7 @@ export function openWhep(video: HTMLVideoElement, opts: WhepOpts): WhepSession {
       const timer = setTimeout(() => ctrl.abort(), POST_TIMEOUT_MS);
       let res: Response;
       try {
-        res = await fetchImpl(whepPostUrl(opts.maxHeight), {
+        res = await fetchImpl(whepPostUrl(opts.maxHeight, opts.picture), {
           method: 'POST',
           credentials: 'same-origin',
           headers: { 'Content-Type': 'application/sdp' },

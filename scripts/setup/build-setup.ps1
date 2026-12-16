@@ -300,7 +300,11 @@ if (@($names | Where-Object { $_ -match '^apps/box-server/src/live/framing/' }).
     'node_modules/onnxruntime-node/bin/napi-v6/win32/x64/onnxruntime.dll', 'node_modules/onnxruntime-node/bin/napi-v6/win32/x64/onnxruntime_binding.node') {
     if ($names -notcontains $need) { Fail "$archiveName tiada $need (pengecaman penceramah)" }
   }
-  $extra = @($names | Where-Object { $_ -match '^node_modules/onnxruntime-node/bin/napi-v6/' -and $_ -notmatch '/$' -and $_ -notmatch '^node_modules/onnxruntime-node/bin/napi-v6/win32/x64/(onnxruntime\.dll|onnxruntime_binding\.node)$' })
+  # the Visual C++ runtime beside the binding (build-release.ps1 copies it with its SHA-256 checked)
+  foreach ($dll in 'msvcp140.dll', 'msvcp140_1.dll', 'msvcp140_atomic_wait.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') {
+    if ($names -notcontains "node_modules/onnxruntime-node/bin/napi-v6/win32/x64/$dll") { Fail "$archiveName tiada node_modules/onnxruntime-node/bin/napi-v6/win32/x64/$dll (pengecaman penceramah)" }
+  }
+  $extra = @($names | Where-Object { $_ -match '^node_modules/onnxruntime-node/bin/napi-v6/' -and $_ -notmatch '/$' -and $_ -notmatch '^node_modules/onnxruntime-node/bin/napi-v6/win32/x64/(onnxruntime\.dll|onnxruntime_binding\.node|msvcp140\.dll|msvcp140_1\.dll|msvcp140_atomic_wait\.dll|vcruntime140\.dll|vcruntime140_1\.dll)$' })
   if ($extra.Count -gt 0) { Fail "$archiveName membawa fail runtime yang tidak diperlukan: $($extra[0])" }
   # the dependencies of onnxruntime-node that only its removed wrapper and install script used
   foreach ($gone in 'adm-zip', 'global-agent', 'onnxruntime-common', 'serialize-error', 'matcher', 'globalthis') {

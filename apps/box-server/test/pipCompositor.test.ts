@@ -361,6 +361,55 @@ describe('PipCompositor', () => {
     expect(r.logs.join('\n')).not.toContain(PASS);
   });
 
+  it('W-B: the frame clock state events go to the log as `pip: event <name> k=v`, each name at most once per 5 s with a count of those left out; status and ack stay out', async () => {
+    const r = rig();
+    r.c.start(LAYOUT);
+    const say = (o: Record<string, unknown>): void => r.pump().say(o);
+    say({ ev: 'swapped', ms: 42, main: 'surau-cam2', small: 'surau-cam' });
+    say({ ev: 'small_lost', why: 'no frame', lastFrameAt: 123 });
+    say({ ev: 'small_shown' });
+    say({ ev: 'small_feeder_ended' });
+    say({ ev: 'main_feeder_ended' });
+    say({ ev: 'feeder_silent', role: 'main' });
+    say({ ev: 'encoder_ended', code: 1 });
+    say({ ev: 'swap_given_up' });
+    say({ ev: 'crop_set', crop: true });
+    say({ ev: 'framing_on', src: '1920x1080' });
+    say({ ev: 'framing_detector_failed' });
+    say({ ev: 'failed', why: 'encoder' });
+    say({ ev: 'status', fps: 25, encoderLaunches: 1 });
+    say({ ev: 'ack', cmd: 'corner tl' });
+    say({ ev: 'small_first_frame', startedAt: 1 });
+    const lines = r.logs.filter((l) => l.startsWith('pip: event '));
+    expect(lines).toContain('pip: event swapped ms=42 main=surau-cam2 small=surau-cam');
+    expect(lines).toContain('pip: event small_lost why=no frame lastFrameAt=123');
+    expect(lines).toContain('pip: event encoder_ended code=1');
+    expect(lines).toContain('pip: event feeder_silent role=main');
+    expect(lines).toContain('pip: event small_shown');
+    expect(lines).toContain('pip: event framing_on src=1920x1080');
+    expect(lines).toContain('pip: event failed why=encoder');
+    for (const n of ['small_feeder_ended', 'main_feeder_ended', 'swap_given_up', 'crop_set', 'framing_detector_failed']) expect(lines.some((l) => l.startsWith(`pip: event ${n}`))).toBe(true);
+    expect(r.logs.join('\n')).not.toMatch(/event (status|ack|small_first_frame)/);
+    // the same name again inside 5 s is left out, and counted on the next line
+    const before = r.logs.length;
+    say({ ev: 'swapped', ms: 50, main: 'surau-cam', small: 'surau-cam2' });
+    say({ ev: 'swapped', ms: 51, main: 'surau-cam2', small: 'surau-cam' });
+    expect(r.logs).toHaveLength(before);
+    await vi.advanceTimersByTimeAsync(5_100);
+    say({ ev: 'swapped', ms: 60, main: 'surau-cam', small: 'surau-cam2' });
+    expect(r.logs.at(-1)).toBe('pip: event swapped ms=60 main=surau-cam small=surau-cam2 (2 similar left out)');
+  });
+
+  it('W-B: an event line never carries a login or an address', () => {
+    const r = rig();
+    r.c.start(LAYOUT);
+    r.pump().say({ ev: 'small_lost', why: `rtsp://box:${PASS}@127.0.0.1:8554/surau-cam2 gone`, user: 'box', pass: PASS });
+    const text = r.logs.join('\n');
+    expect(text).toContain('pip: event small_lost');
+    expect(text).not.toContain(PASS);
+    expect(text).not.toContain('pass=');
+  });
+
   it('no address, key or password in any argument', () => {
     const r = rig();
     r.c.start(LAYOUT);

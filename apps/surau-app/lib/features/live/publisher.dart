@@ -479,6 +479,23 @@ abstract interface class LivePictureTrackControl {
   bool get pictureTrackOpen;
 }
 
+/// The phone's own camera as a picture of a live the Box pulls (2026.12.1 build 8, Android). It is a second, picture-only
+/// engine: the back camera, H.264 to one SRT target, no microphone, no YouTube, no recording; it never touches the
+/// session the main engine reports. The same publisher is also a [LivePictureTrackControl]. A publisher that cannot does
+/// not implement this.
+abstract interface class LivePhoneCamera {
+  /// Where the picture goes (`ingest.picture.srt` of the start answer, or `picture.phoneSrt` of the status): a full
+  /// `srt://` address with the credentials, held in memory only, never logged. Null forgets it.
+  void setPictureTarget(String? srtUrl);
+
+  /// The camera is held for the tile's preview or for the picture.
+  bool get phoneCameraOn;
+
+  /// Opens (or lets go of) the camera for the tile's preview. While the picture is being sent the camera stays on
+  /// whatever is asked. False when the camera could not be opened.
+  Future<bool> setPhoneCamera(bool on);
+}
+
 /// Local recording switched on or off DURING a live (Rakam in "Destinasi siaran"). Off ends the running piece and
 /// keeps the file so far; on starts a new piece. A publisher that cannot do it does not implement this.
 abstract interface class LiveRecordingControl {

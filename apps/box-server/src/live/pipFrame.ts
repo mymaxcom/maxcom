@@ -9,8 +9,10 @@ import type { PipCorner } from '@surau/core';
  * test keeps the two equal.
  */
 
-/** No small frame for this long and the small picture is left out (the longest normal gap seen was 170 ms). */
+/** A gap between small frames longer than this restarts the count of steady frames (a Wi-Fi source has gaps of 0.7 to 2 s). */
 export const SMALL_STALL_MS = 700;
+/** The small picture keeps its last good frame through a gap up to this long; after that it is left out. */
+export const SMALL_HOLD_MS = 3000;
 /** The small picture is shown again after frames flowed steadily for this long. */
 export const SMALL_BACK_STABLE_MS = 1000;
 /** After GUARD_LOSSES losses inside GUARD_WINDOW_MS the steady time is this long, until a quiet window has passed. */
@@ -53,6 +55,105 @@ export function copyNv12(dst: Uint8Array, dw: number, dh: number, src: Uint8Arra
   const du = dw * dh;
   const su = sw * sh;
   for (let r = 0; r < sh / 2; r++) dst.set(src.subarray(su + r * sw, su + (r + 1) * sw), du + (y / 2 + r) * dw + x);
+}
+
+interface PlaneScale {
+  /** Samples of a row (pixels for the luma plane, pixel pairs for the chroma plane) of the output and the bytes of one sample. */
+  dw: number;
+  chan: number;
+  /** For each output column the first and the middle source column of its box, for each output row the same for the rows. */
+  xa: Int32Array;
+  xb: Int32Array;
+  ya: Int32Array;
+  yb: Int32Array;
+}
+
+/** First and middle sample of the box of source samples that falls on each output sample (a box is never empty). */
+function boxTaps(src: number, dst: number): { a: Int32Array; b: Int32Array } {
+  const a = new Int32Array(dst);
+  const b = new Int32Array(dst);
+  for (let i = 0; i < dst; i++) {
+    const lo = Math.floor((i * src) / dst);
+    const hi = Math.min(src, Math.max(lo + 1, Math.floor(((i + 1) * src) / dst)));
+    a[i] = lo;
+    b[i] = lo + ((hi - lo) >> 1);
+  }
+  return { a, b };
+}
+
+function planeScale(sw: number, sh: number, dw: number, dh: number, chan: number): PlaneScale {
+  const x = boxTaps(sw, dw);
+  const y = boxTaps(sh, dh);
+  return { dw, chan, xa: x.a, xb: x.b, ya: y.a, yb: y.b };
+}
+
+/** The tables for one pair of sizes; made once, used for every frame. */
+class Nv12Scaler {
+  private readonly dw: number;
+  private readonly dh: number;
+  private readonly sw: number;
+  private readonly sh: number;
+  private readonly luma: PlaneScale;
+  private readonly chroma: PlaneScale;
+
+  constructor(dw: number, dh: number, sw: number, sh: number) {
+    this.dw = dw;
+    this.dh = dh;
+    this.sw = sw;
+    this.sh = sh;
+    this.luma = planeScale(sw, sh, dw, dh, 1);
+    this.chroma = planeScale(sw / 2, sh / 2, dw / 2, dh / 2, 2);
+  }
+
+  run(dst: Uint8Array, src: Uint8Array): void {
+    this.plane(dst, 0, this.dw, src, 0, this.sw, this.dh, this.luma);
+    this.plane(dst, this.dw * this.dh, this.dw, src, this.sw * this.sh, this.sw, this.dh / 2, this.chroma);
+  }
+
+  /** `dh` output rows; `dstep` and `sstep` are the bytes of a row in the two buffers. */
+  private plane(dst: Uint8Array, dOff: number, dstep: number, src: Uint8Array, sOff: number, sstep: number, dh: number, p: PlaneScale): void {
+    const { xa, xb, ya, yb, chan, dw } = p;
+    for (let dy = 0; dy < dh; dy++) {
+      const r1 = sOff + ya[dy]! * sstep;
+      const r2 = sOff + yb[dy]! * sstep;
+      const out = dOff + dy * dstep;
+      if (chan === 1) {
+        for (let dx = 0; dx < dw; dx++) {
+          const a = xa[dx]!;
+          const b = xb[dx]!;
+          dst[out + dx] = (src[r1 + a]! + src[r1 + b]! + src[r2 + a]! + src[r2 + b]! + 2) >> 2;
+        }
+      } else {
+        for (let dx = 0; dx < dw; dx++) {
+          const a = xa[dx]! * 2;
+          const b = xb[dx]! * 2;
+          dst[out + dx * 2] = (src[r1 + a]! + src[r1 + b]! + src[r2 + a]! + src[r2 + b]! + 2) >> 2;
+          dst[out + dx * 2 + 1] = (src[r1 + a + 1]! + src[r1 + b + 1]! + src[r2 + a + 1]! + src[r2 + b + 1]! + 2) >> 2;
+        }
+      }
+    }
+  }
+}
+
+const scalers = new Map<string, Nv12Scaler>();
+
+/**
+ * Writes the NV12 picture `src` (sw x sh) scaled down into `dst` (dw x dh), all numbers even: every output sample is the
+ * average of four samples of the box it covers (two columns by two rows, spread over the box; luma and the interleaved
+ * chroma pair), so a small picture on a TV is clean and not a picked pixel. The tables of a pair of sizes are made once; nothing is allocated for a frame.
+ */
+export function scaleNv12Into(dst: Uint8Array, dw: number, dh: number, src: Uint8Array, sw: number, sh: number): void {
+  for (const v of [dw, dh, sw, sh]) if (!Number.isInteger(v) || v < 2 || v % 2 !== 0) throw new RangeError('nv12: even whole numbers only');
+  if (dst.length !== nv12Size(dw, dh) || src.length !== nv12Size(sw, sh)) throw new RangeError('nv12: wrong buffer size');
+  const key = `${sw}x${sh}>${dw}x${dh}`;
+  let sc = scalers.get(key);
+  if (!sc) {
+    // a few pairs are ever used; the table is cleared rather than grown
+    if (scalers.size >= 8) scalers.clear();
+    sc = new Nv12Scaler(dw, dh, sw, sh);
+    scalers.set(key, sc);
+  }
+  sc.run(dst, src);
 }
 
 /** A black NV12 picture (limited range). */
@@ -152,7 +253,8 @@ export class MainQueue {
 
 /**
  * Whether the small picture is shown. Times in ms, given by the caller. `frame` for each small frame, `down` when its
- * feeder ends, `update` once a tick.
+ * feeder ends, `update` once a tick. A shown picture stays shown through a gap of up to SMALL_HOLD_MS (the caller keeps
+ * showing the last good frame); a hidden one comes back after steady frames.
  */
 export class SmallGate {
   shown = false;
@@ -193,11 +295,12 @@ export class SmallGate {
   /** Returns 'lost', 'shown' or null. */
   update(t: number): 'lost' | 'shown' | null {
     if (this.lastFrame === null) return null;
-    if (t - this.lastFrame > SMALL_STALL_MS) {
+    if (t - this.lastFrame > SMALL_HOLD_MS) {
       this.steadySince = null;
       return this.lose(t);
     }
-    if (!this.shown && this.steadySince !== null && t - this.steadySince >= this.need(t)) {
+    // it comes back only on frames that are steady and fresh
+    if (!this.shown && this.steadySince !== null && t - this.lastFrame <= SMALL_STALL_MS && t - this.steadySince >= this.need(t)) {
       this.shown = true;
       return 'shown';
     }

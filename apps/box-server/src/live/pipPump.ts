@@ -9,14 +9,17 @@ import { FramingRig } from './framing/framingRig.ts';
 import { probeVideoSize } from './framing/probeSize.ts';
 import type { CommandSink } from './framing/cropFeeder.ts';
 import type { CropRect, PictureSize } from './framing/framingTypes.ts';
-import { CORNERS, FrameReader, MainQueue, SMALL_STALL_MS, SmallGate, blackNv12, copyNv12, cornerRect, nv12Size } from './pipFrame.ts';
+import { PHONE_PICTURE_PATH } from './pipSession.ts';
+import { CORNERS, FrameReader, MainQueue, SMALL_HOLD_MS, SmallGate, blackNv12, copyNv12, cornerRect, nv12Size, scaleNv12Into } from './pipFrame.ts';
 
 /**
  * The frame clock of the two-picture live. It runs as a process of its own (started by the Box server with the Node the Box
- * runs on) and owns three ffmpeg children: one feeder for each picture (one input each, plain NV12 frames on the pipe) and
- * one encoder (one raw input, picture only). Every 1/fps second it writes ONE finished frame to the encoder: the newest main
- * frame with the newest small frame copied into its corner. Nothing in the chain waits for the small picture, so a corner
- * change, hide, show, a lost small picture or its return is a change of a number here and never starts the encoder again.
+ * runs on) and owns three ffmpeg children: one feeder for each picture (one input each, plain NV12 frames of the MAIN size on
+ * the pipe) and one encoder (one raw input, picture only). Every 1/fps second it writes ONE finished frame to the encoder: the
+ * newest main frame with the newest small frame, scaled down by the clock itself, copied into its corner. Because both feeders
+ * deliver the main size, a swap is an exchange of the two roles on one tick: no process starts, the pictures always swap, the
+ * same way for every kind of source. Nothing in the chain waits for the small picture, so a corner change, hide, show, a
+ * lost small picture or its return is a change of a number here and never starts the encoder again.
  *
  * Standard input, one command a line: `corner tl|tr|bl|br`, `hide`, `show`, `swap`, `small <path>`, `small off`, `status`,
  * `quit`. Standard output: one JSON line per event ({ev, at, ...}) and a `status` line twice a second. The RTSP login of
@@ -31,7 +34,6 @@ const FEEDER_DEAD_MS = 8000;
 const FEEDER_RETRY_MS = 500;
 /** Queued main frames, one being written into, one being shown: none of these is overwritten. */
 const MAIN_BUFFERS = 5;
-const SWAP_GIVE_UP_MS = 8000;
 /** Frame slots that may be written late (10 s at 25 fps); more than that are given up. */
 const MAX_OWED = 250;
 /** Output buffers: the only queue between the clock and the encoder, so memory cannot grow when its pipe stalls. */
@@ -91,7 +93,8 @@ function loopbackUrl(i: RtspLogin, path: string): string {
 }
 
 /**
- * One input, plain NV12 limited-range BT.709 frames of `size` on stdout. `decode`:
+ * One input, plain NV12 limited-range BT.709 frames of `size` on stdout (a picture of another shape is fitted inside it
+ * with black bars, never stretched). `decode`:
  *   'qsv'      graphics-chip decode and conversion (the design's feeder);
  *   'system'   graphics-chip decode into system memory, no conversion session (less memory);
  *   'software' no graphics chip at all (much less memory, more processor).
@@ -107,11 +110,12 @@ export function feederArgs(i: FeederInput): string[] {
     system: [...hw, '-c:v', 'h264_qsv', '-async_depth', '1'],
     software: ['-threads', '1'],
   }[decode];
-  // vpp_qsv, not scale_qsv: scale_qsv leaves a full-range picture full range
+  // vpp_qsv, not scale_qsv: scale_qsv leaves a full-range picture full range. It does not keep the aspect ratio: it is only
+  // used for a camera (16:9); the phone's picture (`surau-in`) and the lean pictures go through the scale and pad below.
   const vf =
     decode === 'qsv'
       ? `vpp_qsv=w=${w}:h=${h}:format=nv12:out_range=tv:out_color_matrix=bt709:out_color_primaries=bt709:out_color_transfer=bt709,hwdownload,format=nv12`
-      : `scale=${w}:${h}:out_range=tv:out_color_matrix=bt709,format=nv12`;
+      : `scale=${w}:${h}:force_original_aspect_ratio=decrease:force_divisible_by=2:out_range=tv:out_color_matrix=bt709,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,format=nv12`;
   return [
     '-hide_banner', '-loglevel', 'error', '-nostdin', ...dec,
     // the software decoder must not show the broken frames before its first key frame
@@ -162,7 +166,7 @@ export interface PumpConfig {
   height: number;
   fps: 25 | 30;
   corner: PipCorner;
-  /** `lean`: in the layout it starts in, the main picture is decoded into system memory (1080p only) and the small one in software. */
+  /** `lean`: the picture that starts as the main one is decoded into system memory (1080p only), the one that starts as the small one (and any later small path) in software, whatever place it has later. */
   feeders: 'lean' | 'qsv';
   /** The person model: the main picture is cropped to the preacher (the detector is started by the clock). */
   framingModel?: string;
@@ -186,6 +190,7 @@ export interface PipPumpOptions extends Omit<PumpConfig, 'rtsp' | 'framingModel'
   killAfterMs?: number;
   /** The probe replaces the argument lists (generated pictures, no network). */
   args?: {
+    /** `size` is the main size for both roles: the clock makes the small picture itself. */
     feeder?: (i: { role: 'main' | 'small'; path: string; size: { w: number; h: number }; decode: FeederDecode }) => string[];
     encoder?: (i: { size: { w: number; h: number }; fps: number }) => string[];
   };
@@ -197,16 +202,19 @@ interface Tracked {
 }
 
 interface Feeder extends Tracked {
+  /** The place of this picture now; a swap exchanges the roles of the two feeders. */
   role: 'main' | 'small';
   path: string;
   reader: FrameReader;
-  queue: MainQueue | null;
+  /** Every feeder has one, so either may be the main picture at once. */
+  queue: MainQueue;
   startedAt: number;
   lastAt: number;
   dead: boolean;
   retryAt: number;
   /** This feeder crops (it was started with the crop arguments) and the window it started with. */
   cropStart: CropRect | null;
+  cropRig: FramingRig | null;
   cropSink: CommandSink | null;
   /** Started with the graphics-chip filters (decode 'qsv', no crop): the kind that may be found unusable. */
   qsv: boolean;
@@ -239,6 +247,13 @@ export class PipPump {
   private readonly spawn: PumpSpawn;
   private readonly env: NodeJS.ProcessEnv;
   private readonly black: Buffer;
+  /** The newest small frame scaled into the corner size, and which frame of which feeder that was. */
+  private readonly scaled: Buffer;
+  private scaledOf: { f: Feeder; frames: number } | null = null;
+  /** The main picture kept at a swap: its feeder carries on as the small picture and overwrites its own buffers. */
+  private held: Buffer | null = null;
+  /** The paths that started (or were later set) as the small picture: decoded in software wherever they are shown. */
+  private readonly smallPaths = new Set<string>();
 
   private readonly gate = new SmallGate();
   private readonly live = new Set<Tracked>();
@@ -252,7 +267,8 @@ export class PipPump {
   private cancelTick: (() => void) | null = null;
   private onEmpty: (() => void) | null = null;
 
-  private swapState: { at: number; main: Feeder; small: Feeder } | null = null;
+  /** The time `swap` was called; the clock exchanges the two pictures on its next tick. */
+  private swapAt: number | null = null;
   private swapMs: number | null = null;
   /** A graphics-chip feeder ended without one whole frame: its filters do not work on this machine, so every feeder is 'system'. */
   private qsvUnusable = false;
@@ -302,6 +318,8 @@ export class PipPump {
     this.spawn = o.spawn ?? (((cmd, args, opts) => realSpawn(cmd, args, opts)) as PumpSpawn);
     this.env = childEnv();
     this.black = blackNv12(this.W, this.H);
+    this.scaled = Buffer.alloc(nv12Size(this.SW, this.SH));
+    if (o.paths.small !== null) this.smallPaths.add(o.paths.small);
     this.paths = { main: o.paths.main, small: o.paths.small };
     this.corner = o.corner;
   }
@@ -358,18 +376,21 @@ export class PipPump {
 
   /* ---------------------------------------------------------------- feeders */
 
-  private decodeFor(role: 'main' | 'small', path: string): FeederDecode {
-    if (this.o.feeders === 'lean' && role === 'small' && path === this.o.paths.small) return 'software';
-    if (this.o.feeders === 'lean' && role === 'main' && path === this.o.paths.main && this.W === 1920) return 'system';
-    return this.qsvUnusable ? 'system' : 'qsv';
+  /** By the path, not by the place: a feeder is never started again because of a swap. */
+  private decodeFor(path: string): FeederDecode {
+    if (this.o.feeders === 'lean' && this.smallPaths.has(path)) return 'software';
+    if (this.o.feeders === 'lean' && path === this.o.paths.main && this.W === 1920) return 'system';
+    // vpp_qsv stretches: fine for a camera (16:9), never for the phone's picture (it may be upright); that one is padded.
+    if (this.qsvUnusable || path === PHONE_PICTURE_PATH) return 'system';
+    return 'qsv';
   }
 
-  /** role: 'main' or 'small' (fixes the size). The role of a feeder never changes. */
+  /** `role` is the place the picture has now; every feeder delivers frames of the main size. */
   private startFeeder(role: 'main' | 'small', path: string): Feeder {
-    const size = role === 'main' ? { w: this.W, h: this.H } : { w: this.SW, h: this.SH };
-    const decode = this.decodeFor(role, path);
+    const size = { w: this.W, h: this.H };
+    const decode = this.decodeFor(path);
     const crop = this.crop;
-    const cropStart = role === 'main' && crop !== undefined && !this.o.args?.feeder && crop.paths.includes(path) ? crop.rig.startRect() : null;
+    const cropStart = crop !== undefined && !this.o.args?.feeder && crop.paths.includes(path) ? crop.rig.startRect() : null;
     const login = { rtspPort: this.o.rtsp?.port, rtspUser: this.o.rtsp?.user, rtspPass: this.o.rtsp?.pass };
     const args = this.o.args?.feeder
       ? this.o.args.feeder({ role, path, size, decode })
@@ -380,13 +401,14 @@ export class PipPump {
     const f = Object.assign(tr, {
       role,
       path,
-      reader: new FrameReader(nv12Size(size.w, size.h), role === 'main' ? MAIN_BUFFERS : 2),
-      queue: role === 'main' ? new MainQueue() : null,
+      reader: new FrameReader(nv12Size(size.w, size.h), MAIN_BUFFERS),
+      queue: new MainQueue(),
       startedAt: this.now(),
       lastAt: 0,
       dead: false,
       retryAt: 0,
       cropStart,
+      cropRig: cropStart !== null && crop !== undefined ? crop.rig : null,
       cropSink: null,
       qsv: decode === 'qsv' && cropStart === null && !this.o.args?.feeder,
       qsvFailed: false,
@@ -412,7 +434,7 @@ export class PipPump {
   private onFeederData(f: Feeder, d: Buffer): void {
     if (f.dead) return;
     const first = f.reader.frames === 0;
-    if (!f.reader.push(d, f.queue ? (frame) => f.queue!.push(frame) : undefined)) return;
+    if (!f.reader.push(d, (frame) => f.queue.push(frame))) return;
     f.lastAt = this.now();
     if (this.feeders[f.role] !== f) return;
     if (f.role === 'main') {
@@ -426,7 +448,7 @@ export class PipPump {
     }
   }
 
-  /** A feeder that is no longer wanted (a swap done or given up, a changed source): no event, no retry. */
+  /** A feeder that is no longer wanted (a changed source): no event, no retry. */
   private retire(f: Feeder): void {
     f.dead = true;
     this.killTracked(f);
@@ -457,11 +479,9 @@ export class PipPump {
     }
   }
 
-  /** The feeder `f` is started again in the same place (wanted picture or a swap under way), now without the graphics-chip filters. */
+  /** The feeder `f` is started again in the same place, now without the graphics-chip filters. */
   private restartPlain(f: Feeder): void {
-    const s = this.swapState;
     if (this.feeders[f.role] === f) this.feeders[f.role] = this.startFeeder(f.role, f.path);
-    else if (s !== null && s[f.role] === f) s[f.role] = this.startFeeder(f.role, f.path);
   }
 
   private superviseMain(t: number): void {
@@ -492,30 +512,46 @@ export class PipPump {
     }
   }
 
-  private superviseSwap(t: number): void {
-    const s = this.swapState;
-    if (!s) return;
-    if (s.main.reader.latest && s.small.reader.latest) {
-      const old = [this.feeders.main, this.feeders.small];
-      this.skippedBefore += this.feeders.main?.queue?.skipped ?? 0;
-      s.main.queue?.keep(2);
-      this.feeders.main = s.main;
-      this.feeders.small = s.small;
-      this.paths = { main: s.main.path, small: s.small.path };
-      this.mainCount++;
-      this.mainLastAt = t;
-      this.smallLastAt = s.small.lastAt;
-      this.gate.force(t);
-      this.swapMs = Math.round(t - s.at);
-      this.swapState = null;
-      for (const f of old) if (f) this.retire(f);
-      this.emit('swapped', { ms: this.swapMs, main: this.paths.main, small: this.paths.small });
-    } else if (t - s.at > SWAP_GIVE_UP_MS) {
-      this.retire(s.main);
-      this.retire(s.small);
-      this.swapState = null;
-      this.emit('swap_given_up');
+  /**
+   * The swap `swap()` asked for: the two feeders exchange their places on this tick. Both deliver frames of the main size,
+   * so nothing is started and nothing waits for a key frame; the new small picture is shown at once when it is delivering.
+   */
+  private applySwap(t: number): void {
+    const at = this.swapAt;
+    this.swapAt = null;
+    const main = this.feeders.main;
+    const small = this.feeders.small;
+    if (at === null || !main || !small || this.paths.small === null) return;
+    // the frames that waited for the main picture are counted for the old main; the new main starts with its newest two
+    this.skippedBefore += main.queue.skipped;
+    main.queue.skipped = 0;
+    small.queue.keep(2);
+    small.queue.skipped = 0;
+    // the shown main picture is kept here: its feeder goes on writing into the buffer it came from
+    if (this.mainPicture) {
+      this.held ??= Buffer.alloc(nv12Size(this.W, this.H));
+      this.held.set(this.mainPicture);
+      this.mainPicture = this.held;
     }
+    // a cropping camera that leaves the main place keeps the window it has now, so the crop can take it over again
+    if (main.cropStart !== null && main.cropRig !== null && this.crop?.rig === main.cropRig) main.cropStart = main.cropRig.startRect();
+    this.feeders.main = small;
+    this.feeders.small = main;
+    small.role = 'main';
+    main.role = 'small';
+    this.paths = { main: small.path, small: main.path };
+    this.mainCount++;
+    this.mainLastAt = small.lastAt > 0 ? small.lastAt : t;
+    this.smallLastAt = main.lastAt;
+    // the new small picture is shown at once when its feeder delivers; if it has been silent it comes back by the usual rule
+    if (!main.dead && main.lastAt > 0 && t - main.lastAt <= SMALL_HOLD_MS) this.gate.force(t);
+    else this.gate.reset();
+    this.swapMs = Math.round(t - at);
+    this.emit('swapped', { ms: this.swapMs, main: this.paths.main, small: this.paths.small });
+    // a feeder that crops (or must now crop) in a way that does not fit its new place is ended: the clock starts it again
+    const c = this.crop;
+    const wants = c !== undefined && !this.o.args?.feeder && c.paths.includes(small.path);
+    if (!small.dead && ((small.cropStart !== null) !== wants || (wants && small.cropRig !== c?.rig))) this.end(small);
   }
 
   /* ---------------------------------------------------------------- encoder */
@@ -556,7 +592,7 @@ export class PipPump {
   private writeFrame(): boolean {
     const enc = this.enc;
     const main = this.feeders.main;
-    if (!enc || enc.gone || enc.ended || !main?.queue || !enc.child?.stdin?.writable) return false;
+    if (!enc || enc.gone || enc.ended || !main || !enc.child?.stdin?.writable) return false;
     const buf = enc.pool.pop();
     if (!buf) return false;
     const next = main.queue.take();
@@ -567,10 +603,15 @@ export class PipPump {
       if (this.now() - this.mainLastAt > 1.5 * this.period) this.lateMain++;
     }
     buf.set(this.mainPicture ?? this.black);
-    const small = this.feeders.small?.reader.latest;
-    if (this.gate.shown && !this.hidden && small) {
+    const sf = this.feeders.small;
+    if (this.gate.shown && !this.hidden && sf?.reader.latest) {
+      // the small picture is the last good frame of its feeder, scaled once per new frame
+      if (this.scaledOf === null || this.scaledOf.f !== sf || this.scaledOf.frames !== sf.reader.frames) {
+        scaleNv12Into(this.scaled, this.SW, this.SH, sf.reader.latest, this.W, this.H);
+        this.scaledOf = { f: sf, frames: sf.reader.frames };
+      }
       const r = cornerRect(this.corner, this.W, this.H);
-      copyNv12(buf, this.W, this.H, small, this.SW, this.SH, r.x, r.y);
+      copyNv12(buf, this.W, this.H, this.scaled, this.SW, this.SH, r.x, r.y);
     }
     const t = this.now();
     if (this.lastWriteAt > 0) this.maxGapMs = Math.max(this.maxGapMs, t - this.lastWriteAt);
@@ -595,17 +636,17 @@ export class PipPump {
   tick(): void {
     if (this.stopping || this.failed || !this.started) return;
     const t = this.now();
+    if (this.swapAt !== null) this.applySwap(t);
     this.superviseMain(t);
     this.superviseSmall(t);
-    this.superviseSwap(t);
     if (this.crop !== undefined) {
       this.syncCrop();
       this.crop.rig.tick();
     }
     const g = this.gate.update(t);
     if (g === 'lost') {
+      // the feeder is left running: only 8 s of real silence (superviseSmall) or its exit ends it
       this.emit('small_lost', { why: 'no frame', lastFrameAt: Math.round(this.smallLastAt) });
-      if (this.feeders.small) this.end(this.feeders.small);
     } else if (g === 'shown') {
       this.emit('small_shown');
     }
@@ -645,15 +686,10 @@ export class PipPump {
     this.hidden = false;
   }
 
-  /** Starts two new feeders with the sizes exchanged; the change is made on one tick when both deliver. */
+  /** The two pictures exchange their places on the next tick. No process starts. Without a small picture it does nothing. */
   swap(): void {
-    const small = this.feeders.small;
-    if (this.swapState || !small || this.paths.small === null || this.stopping) return;
-    this.swapState = {
-      at: this.now(),
-      main: this.startFeeder('main', this.paths.small),
-      small: this.startFeeder('small', this.paths.main),
-    };
+    if (this.swapAt !== null || !this.feeders.small || this.paths.small === null || this.stopping) return;
+    this.swapAt = this.now();
   }
 
   /** `null`: stop feeder B and show no small picture. A path: start feeder B on it (it returns after steady frames). */
@@ -662,11 +698,17 @@ export class PipPump {
     if (this.stopping) return;
     const cur = this.feeders.small;
     if (path !== null && cur && !cur.dead && this.paths.small === path) return;
+    // a swap that was waiting for the tick is dropped: the small picture it would have moved is not the one that is wanted
+    this.swapAt = null;
     if (cur) this.retire(cur);
     this.feeders.small = null;
     this.paths.small = path;
     this.gate.reset();
-    if (path !== null) this.feeders.small = this.startFeeder('small', path);
+    this.scaledOf = null;
+    if (path !== null) {
+      this.smallPaths.add(path);
+      this.feeders.small = this.startFeeder('small', path);
+    }
   }
 
   /**
@@ -743,7 +785,7 @@ export class PipPump {
       fps: this.o.fps,
       swapMs: this.swapMs,
       paths: { ...this.paths },
-      stallMs: SMALL_STALL_MS,
+      stallMs: SMALL_HOLD_MS,
       framing: this.crop?.rig.status() ?? null,
       pids: {
         feederMain: alive(this.feeders.main),

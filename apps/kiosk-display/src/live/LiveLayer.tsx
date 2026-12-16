@@ -11,6 +11,7 @@ import type { Lang } from '../i18n.ts';
 import { tl } from '../i18n-box.ts';
 import { speakerStepClass } from '../ui/nameStep.ts';
 import type { LiveDisplayMode } from './liveMode.ts';
+import { useSmallPlayer } from './smallPicture.ts';
 import './live.css';
 
 /** No new video frame for this long: the picture counts as gone and the kiosk falls back to its normal screens. */
@@ -148,6 +149,12 @@ export function LiveVideo({ live, settings, mode, onAir, silent }: LiveVideoProp
 
   const showVideo = live.playable && videoOk;
 
+  // b9: the small picture is laid on top by this TV, in a second player of its own (never disturbs the main one).
+  const smallRef = useRef<HTMLVideoElement>(null);
+  const small = showVideo ? live.small : undefined;
+  // only the clear live shows it (live.css), so no other mode opens a second stream for nothing
+  const smallOn = useSmallPlayer(live, showVideo && mode === 'clear', smallRef);
+
   // Frame watch: requestVideoFrameCallback (Chrome 83+) where it exists, else `timeupdate` (about 4 per second).
   useEffect(() => {
     if (!showVideo) return undefined;
@@ -249,7 +256,15 @@ export function LiveVideo({ live, settings, mode, onAir, silent }: LiveVideoProp
         {tl('liveTooManyViewers', lang)}
       </div>
     ) : null}
-    <div class={`live live--${mode}`} data-mode={mode} data-playing={shown ? 'true' : 'false'} aria-hidden="true">
+    <div
+      class={`live live--${mode}`}
+      data-mode={mode}
+      data-playing={shown ? 'true' : 'false'}
+      data-small={small ? small.corner : undefined}
+      data-small-on={small && smallOn ? 'true' : undefined}
+      data-swapped={small && smallOn && small.swapped ? 'true' : undefined}
+      aria-hidden="true"
+    >
       <video
         ref={videoRef}
         class="live__video"
@@ -268,6 +283,18 @@ export function LiveVideo({ live, settings, mode, onAir, silent }: LiveVideoProp
         onLoadedMetadata={readOrientation}
         onResize={readOrientation}
       />
+      {small ? (
+        <video
+          ref={smallRef}
+          class="live__small"
+          data-testid="live-small"
+          data-on={smallOn ? 'true' : 'false'}
+          muted
+          autoplay
+          playsInline
+          disablePictureInPicture
+        />
+      ) : null}
       {/* Only in the blurred mode: the template's own field over the blurred picture, so the prayer screen on top
           reads exactly as it does on its normal background. */}
       <div class="live__veil" />

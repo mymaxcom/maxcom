@@ -51,6 +51,7 @@ final autoFrameProvider = NotifierProvider<AutoFrameNotifier, AutoFrameState>(Au
 String autoFrameReasonText(S s, String? reason) => switch (reason) {
   'android' || 'platform' => s.liveAutoFrameNoAndroid,
   'level' => s.liveAutoFrameNoLevel,
+  'weak' => s.liveAutoFrameNoWeak,
   'not_checked' => s.liveAutoFrameChecking,
   'detector_missing' || 'detector_slow' || 'detector_failed' => s.liveAutoFrameNoDetector,
   _ => s.liveAutoFrameNo,

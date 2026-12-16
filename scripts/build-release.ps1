@@ -344,6 +344,21 @@ try {
       foreach ($need in 'onnxruntime.dll', 'onnxruntime_binding.node') {
         if (-not (Test-Path -LiteralPath (Join-Path $x64 $need) -PathType Leaf)) { Fail "onnxruntime-node: $need tiada dalam bin\napi-v6\win32\x64." }
       }
+      # The Visual C++ runtime beside the binding (app-local, Microsoft redistributable files 14.44.35211.0): a Windows box can
+      # carry only the 2015 runtime, and then the binding does not load. Each file is checked against a fixed SHA-256.
+      $msvc = [ordered]@{
+        'msvcp140.dll'             = '0f885b509a685d2bbfa652fed26b5fb31d88fbdab0a978c641d1c7b8aa460aa9'
+        'msvcp140_1.dll'           = 'bfad5aef4c63a669e3c140655cdfdf395b6c979b400a447bd5dcb65ed8826c3d'
+        'msvcp140_atomic_wait.dll' = '640b2aefced484d0368eea5bdd06addd0658a3a70a49256e560d6923b404a479'
+        'vcruntime140.dll'         = 'd5e4d9a3e835fa679450145d6a7d94e36573a509317111904d9b3712c30d9066'
+        'vcruntime140_1.dll'       = '1f2d41c4aa5db0bc33ebf7b66d72943a817d7ce6cbe880502a9403823633093f'
+      }
+      foreach ($name in $msvc.Keys) {
+        $msvcSrc = Join-Path $repo ('apps\box-server\vendor\msvc-x64\' + $name)
+        if (-not (Test-Path -LiteralPath $msvcSrc -PathType Leaf)) { Fail "msvc-x64: $name tiada atau SHA-256 tidak sama." }
+        if ((Get-FileHash -Algorithm SHA256 -LiteralPath $msvcSrc).Hash.ToLowerInvariant() -ne $msvc[$name]) { Fail "msvc-x64: $name tiada atau SHA-256 tidak sama." }
+        Copy-One $msvcSrc (Join-Path $x64 $name)
+      }
       foreach ($d in @(Get-ChildItem -LiteralPath (Join-Path $ort 'bin\napi-v6') -Directory -Force)) {
         if ($d.Name -ne 'win32') { Remove-TreeSafe $d.FullName }
       }

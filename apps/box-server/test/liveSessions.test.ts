@@ -983,7 +983,8 @@ describe('Task 9: any saved source as the main picture', () => {
     setDelay = async (): Promise<void> => undefined;
     setVolume = async (): Promise<void> => undefined;
     stop = async (): Promise<void> => undefined;
-    kick = noop;
+    kicks: string[] = [];
+    kick = (reason: string): void => void this.kicks.push(reason);
     drops = (): number => 0;
     monitor = new PassThrough();
     status = () => ({ state: 'running', restarts: 0, lastError: null, stderrTail: [], unit: 'camera', channels: ['unit'], missing: [], commandsSent: 0, lastCommandError: null, stalls: 0, lastStall: null });
@@ -1015,9 +1016,10 @@ describe('Task 9: any saved source as the main picture', () => {
     url: string;
     enabled?: boolean;
     control?: { enabled: boolean; applyOnLive: boolean; wakeOnLive: boolean };
+    lastTest?: unknown;
   }
   const fakeLookup = (list: Record<string, Fake>): SourceLookup => ({
-    camera: (id) => (list[id] === undefined ? null : { get: () => ({ url: list[id]!.url, ...(list[id]!.control !== undefined ? { control: list[id]!.control } : {}) }) as never, lastTest: GOOD }),
+    camera: (id) => (list[id] === undefined ? null : { get: () => ({ url: list[id]!.url, ...(list[id]!.control !== undefined ? { control: list[id]!.control } : {}) }) as never, lastTest: (list[id]!.lastTest ?? GOOD) as never }),
     pull: (id, transport) => (list[id] === undefined ? null : { patch: { source: list[id]!.url, sourceOnDemand: false, rtspTransport: transport }, secrets: [] }),
     name: (id) => list[id]?.name ?? '',
     offered: (id) => list[id]?.enabled !== false && list[id] !== undefined,
@@ -1029,12 +1031,13 @@ describe('Task 9: any saved source as the main picture', () => {
     putFeature(h.app.surau.db, 'liveOnKiosk', { enabled: true }, 'test', undefined, 'sdm');
     const ready = new Set<string>();
     const bytes = new Map<string, number>();
+    const readers = new Map<string, number>();
     const patches: Array<{ name: string; patch: Record<string, unknown> }> = [];
     const api = {
       authUserAdd: async () => undefined,
       authUserRemove: async () => undefined,
       pathsPatch: async (name: string, patch: Record<string, unknown>) => void patches.push({ name, patch }),
-      pathGet: async (name: string) => ({ ready: ready.has(name), source: ready.has(name) ? { type: 'rtspSource', id: '' } : null, readers: 0, bytesReceived: bytes.get(name) ?? 0, tracks: ready.has(name) ? ['H264', 'MPEG-4 Audio'] : [] }),
+      pathGet: async (name: string) => ({ ready: ready.has(name), source: ready.has(name) ? { type: 'rtspSource', id: '' } : null, readers: readers.get(name) ?? 0, bytesReceived: bytes.get(name) ?? 0, tracks: ready.has(name) ? ['H264', 'MPEG-4 Audio'] : [] }),
       kickPublisher: async () => undefined,
       basicAuthHeader: () => 'Basic x',
     };
@@ -1059,7 +1062,7 @@ describe('Task 9: any saved source as the main picture', () => {
       s.start({ kuliahId: h.kuliahId, source: 'web', outputs: { kiosk: true, youtube: false }, youtubeVia: 'box', video: 'external', ...over } as never, 'user:starter', 'dev-ipad', '10.168.1.5');
     const camPatches = (): Array<Record<string, unknown>> => patches.filter((p) => p.name === 'surau-cam').map((p) => p.patch);
     extraSessions.push(s);
-    return { h, s, start, patches, camPatches, ready, bytes, secrets };
+    return { h, s, start, patches, camPatches, ready, bytes, readers, secrets };
   }
   const two = { [A]: { name: 'Dewan', url: 'rtsp://10.168.1.61:554/a' }, [B]: { name: 'Pintu', url: 'rtsp://10.168.1.62:554/b' } };
 
@@ -1262,13 +1265,17 @@ describe('Task 9: any saved source as the main picture', () => {
     const three = { ...two, [PUSH]: { name: 'Lorong', url: 'rtsp://10.168.1.63:554/c' } };
     const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 5));
 
-    async function pipRig(o: { probe?: () => Promise<{ ok: true } | { ok: false; reason: 'android' | 'encoder' }>; extra?: Partial<ConstructorParameters<typeof LiveSessions>[0]>; lookup?: Record<string, Fake>; framing?: { decision: () => { available: boolean; reason: string | null }; model: () => string } | null } = {}) {
+    async function pipRig(o: { probe?: () => Promise<{ ok: true } | { ok: false; reason: 'android' | 'encoder' }>; extra?: Partial<ConstructorParameters<typeof LiveSessions>[0]>; lookup?: Record<string, Fake>; framing?: { decision: () => { available: boolean; reason: string | null }; model: () => string } | null; /** The framing switch is turned on by the admin (default: yes, where the Box offers it; the switch itself is off until then). */ autoFrame?: boolean } = {}) {
       const chains: FakeChain[] = [];
       const combiners: Array<Record<string, unknown>> = [];
-      const stub = (opts: unknown) =>
-        Object.assign(new MixStub(opts), {
+      const stubs: MixStub[] = [];
+      const stub = (opts: unknown) => {
+        const m = Object.assign(new MixStub(opts), {
           start: (cfg: Record<string, unknown>): void => void combiners.push(cfg),
-        }) as never;
+        });
+        stubs.push(m);
+        return m as never;
+      };
       const r = await rig(fakeLookup(o.lookup ?? three), {
         pip: {
           probe: o.probe ?? (async () => ({ ok: true })),
@@ -1290,10 +1297,13 @@ describe('Task 9: any saved source as the main picture', () => {
       });
       r.s.warmEncoderProbe();
       await settle();
+      if (o.framing != null && o.framing.decision().available && o.autoFrame !== false) r.s.setAutoFrame(true, 'user:admin');
       /** The camera and the output come up and the monitor sees them: the combiner is built. */
       const up = async (): Promise<void> => {
         r.ready.add('surau-cam');
         r.ready.add('surau');
+        // b9: the small picture's own path has frames (else it is told as lost after 3 s)
+        r.ready.add('surau-cam2');
         r.bytes.set('surau-cam', 500_000);
         r.h.clock.t += 3_000;
         await r.s.tick();
@@ -1301,52 +1311,90 @@ describe('Task 9: any saved source as the main picture', () => {
         await r.s.tick();
       };
       const cam2 = (): Array<Record<string, unknown>> => r.patches.filter((p) => p.name === 'surau-cam2').map((p) => p.patch);
-      return { ...r, chains, combiners, up, cam2 };
+      /** The frame clocks that really started (b9: only a framed live starts one, and never with a small picture). */
+      const clocks = (): FakeChain[] => chains.filter((c) => c.started !== null);
+      return { ...r, chains, combiners, stubs, up, cam2, clocks };
     }
 
-    it('a start with a small source patches surau-cam2, starts the chain and joins from surau-pip', async () => {
-      const { s, start, chains, combiners, up, cam2, camPatches, secrets } = await pipRig();
+    it('b9: a start with a small source patches surau-cam2, starts NO frame clock, joins the main picture path and tells the TV the small picture', async () => {
+      const { s, start, clocks, combiners, up, cam2, camPatches, secrets } = await pipRig();
       const started = await start({ sourceId: A, small: { ref: B, corner: 'tl' } });
       expect(cam2()).toEqual([{ source: 'rtsp://10.168.1.62:554/b', sourceOnDemand: false, rtspTransport: 'tcp' }]);
       expect(camPatches().at(-1)).toMatchObject({ source: 'rtsp://10.168.1.61:554/a' });
-      expect(chains).toHaveLength(1);
-      expect(chains[0]!.started).toMatchObject({ mainPath: 'surau-cam', smallPath: 'surau-cam2', corner: 'tl' });
-      // the chain reads and publishes with the combiner's own loopback login, never a camera address
-      expect(chains[0]!.o).toMatchObject({ rtspUser: expect.stringMatching(/^mix-/) });
-      expect(JSON.stringify(chains[0]!.o)).not.toContain('192.168');
+      expect(clocks()).toHaveLength(0);
       await up();
-      expect(combiners.at(-1)).toMatchObject({ picturePath: 'surau-pip', extraDelayMs: 0 });
+      expect(combiners.at(-1)).not.toHaveProperty('picturePath');
       expect(s.status().picture).toMatchObject({ main: { ref: A }, small: { ref: B, name: 'Pintu', state: 'received' }, corner: 'tl', show: true, canPip: true });
       expect(s.kioskLive().pip).toBe(true);
+      expect(s.kioskLive().small).toEqual({ key: expect.stringContaining(B), corner: 'tl', swapped: false });
+      expect(s.kioskSmallPath()).toBe('surau-cam2');
       expect(started.kiosk.pip).toBeUndefined();
       expect(secrets.list()).not.toContain('10.168.1.62');
       await s.stop(s.current()!.id, 'user:starter');
     });
 
-    it('Task 14: the phone as the main picture: the chain reads surau-in, the small source is pulled, the join reads surau-pip', async () => {
-      const { s, start, chains, combiners, up, cam2, camPatches, secrets, ready, bytes, h } = await pipRig();
+    it('b9: an H.265 camera is refused as the small picture, like the main one', async () => {
+      const H265 = { code: 'ok', ok: true, at: '2026-11-05T11:00:00.000Z', hasAudio: true, codecs: ['H265'], transport: 'tcp' };
+      const { s, start } = await pipRig({ lookup: { ...three, [B]: { name: 'Pintu', url: 'rtsp://10.168.1.62:554/b', lastTest: H265 } } });
+      await expect(start({ sourceId: A, small: { ref: B } })).rejects.toMatchObject({ status: 409, code: 'camera_h265' });
+      expect(s.current()).toBeNull();
+      // and a live already started refuses it too
+      await start({ sourceId: A });
+      await expect(s.applyPicture({ small: B })).rejects.toMatchObject({ status: 409, code: 'camera_h265' });
+      await s.stop(s.current()!.id, 'user:starter');
+    });
+
+    it('W-B: surau-pip ready with no reader for 10 s while the combiner runs kicks it once (pip_unread); readers, a young run and the kick gap hold it back (the frame clock runs with framing)', async () => {
+      const { s, start, up, ready, readers, bytes, stubs, h } = await pipRig({ framing: { decision: () => ({ available: true, reason: null }), model: () => 'M:/box/models/yolox_nano.onnx' } });
+      await start({ sourceId: A, small: { ref: B, corner: 'tl' } });
+      await up();
+      // the output keeps growing: only the unread picture can kick
+      const tick = async (ms: number): Promise<void> => {
+        h.clock.t += ms;
+        bytes.set('surau', (bytes.get('surau') ?? 0) + 40_000);
+        await s.tick();
+      };
+      const kicks = (): string[] => stubs.at(-1)!.kicks;
+      ready.add('surau-pip');
+      readers.set('surau-pip', 1);
+      for (let i = 0; i < 20; i++) await tick(5_000);
+      expect(kicks()).toEqual([]); // a reader: nothing to do
+      readers.set('surau-pip', 0);
+      await tick(5_000);
+      await tick(5_000);
+      expect(kicks()).toEqual([]); // 5 s unread
+      await tick(6_000);
+      expect(kicks()).toEqual(['pip_unread']);
+      await tick(12_000);
+      expect(kicks()).toEqual(['pip_unread']); // inside the kick gap
+      await s.stop(s.current()!.id, 'user:starter');
+    });
+
+    it('b9 Task 14: the phone as the main picture: the small source is pulled, no frame clock, the join reads the phone path', async () => {
+      const { s, start, clocks, combiners, up, cam2, camPatches, secrets, ready, bytes, h } = await pipRig();
       const started = await start({ video: 'phone', small: { ref: B, corner: 'tl' } });
       // the phone publishes to the Box's own input path, never straight to the output
       expect(started.ingest.path).toBe('surau-in');
-      expect(chains).toHaveLength(1);
-      expect(chains[0]!.started).toMatchObject({ mainPath: 'surau-in', smallPath: 'surau-cam2', corner: 'tl' });
+      expect(clocks()).toHaveLength(0);
       expect(cam2()).toEqual([{ source: 'rtsp://10.168.1.62:554/b', sourceOnDemand: false, rtspTransport: 'tcp' }]);
       // no saved camera is pulled as the main picture
       expect(camPatches().some((p) => String(p.source ?? '').includes('10.168.1.61'))).toBe(false);
-      expect(JSON.stringify(chains[0]!.o)).not.toContain('192.168');
       ready.add('surau-in');
       ready.add('surau');
+      ready.add('surau-cam2');
       bytes.set('surau-in', 500_000);
       h.clock.t += 3_000;
       await s.tick();
       h.clock.t += 3_000;
       await s.tick();
       void up;
-      expect(combiners.at(-1)).toMatchObject({ unit: 'ingest', picturePath: 'surau-pip', extraDelayMs: 0 });
+      expect(combiners.at(-1)).toMatchObject({ unit: 'ingest' });
+      expect(combiners.at(-1)).not.toHaveProperty('picturePath');
       expect(s.status().picture).toMatchObject({ main: { ref: 'phone', name: 'Telefon' }, small: { ref: B, state: 'received' }, corner: 'tl', show: true });
       expect(s.kioskLive().pip).toBe(true);
+      expect(s.kioskLive().small).toMatchObject({ corner: 'tl', swapped: false });
       expect(secrets.list()).not.toContain('10.168.1.62');
-      // a swap puts the phone in the small slot and back again: the session only commands the frame clock
+      // a swap puts the phone in the small slot and back again: state only
       await s.applyPicture({ swap: true });
       expect(s.status().picture).toMatchObject({ main: { ref: B }, small: { ref: 'phone' } });
       await s.applyPicture({ swap: true });
@@ -1373,13 +1421,16 @@ describe('Task 9: any saved source as the main picture', () => {
       return { added, kicked };
     }
 
-    it('Task 14: the phone as the small picture over a saved main: the chain reads surau-in as the small picture, the phone gets a second publish track', async () => {
-      const { s, start, chains, cam2, camPatches, ready, secrets } = await pipRig();
+    it('b9 Task 14: the phone as the small picture over a saved main: the TV reads surau-in as the small picture, the phone gets a second publish track', async () => {
+      const { s, start, clocks, cam2, camPatches, ready, secrets, up } = await pipRig();
       const spy = spyApi(s as never);
       const started = await start({ sourceId: A, small: { ref: 'phone', corner: 'br' } });
+      await up();
       // the main picture is pulled as always; the small picture is the phone's own, on the Box's input path (nothing pulled to surau-cam2)
-      expect(chains).toHaveLength(1);
-      expect(chains[0]!.started).toMatchObject({ mainPath: 'surau-cam', smallPath: 'surau-in', corner: 'br' });
+      expect(clocks()).toHaveLength(0);
+      expect(s.kioskSmallPath()).toBe('surau-in');
+      const phoneKey = s.kioskLive().small!.key;
+      expect(s.kioskLive().small).toMatchObject({ corner: 'br', swapped: false });
       expect(cam2()).toEqual([]);
       expect(camPatches().at(-1)).toMatchObject({ source: 'rtsp://10.168.1.61:554/a' });
       // the sound stays on its own path; the picture goes on a second track the answer names
@@ -1390,7 +1441,6 @@ describe('Task 9: any saved source as the main picture', () => {
       const pub = spy.added.find((u) => u.user.startsWith('pub-'));
       void pub;
       expect(s.status().picture).toMatchObject({ main: { ref: A }, small: { ref: 'phone', name: 'Telefon' }, corner: 'br', phoneTrack: true });
-      expect(JSON.stringify(chains[0]!.o)).not.toContain('192.168');
       void ready;
       void secrets;
       // a swap: the phone is large, the saved camera small; the main picture cannot be changed to another source then (the large slot is the phone)
@@ -1406,10 +1456,11 @@ describe('Task 9: any saved source as the main picture', () => {
       expect(spy.added.at(-1)!.permissions.map((p) => p.path)).not.toContain('surau-in');
       // and back again, then a saved source takes its place
       await s.applyPicture({ small: 'phone' });
-      expect(chains[0]!.calls).toContain('small surau-in');
+      expect(s.kioskSmallPath()).toBe('surau-in');
       expect(s.status().picture).toMatchObject({ small: { ref: 'phone' }, phoneTrack: true });
       await s.applyPicture({ small: B });
-      expect(chains[0]!.calls).toContain('small surau-cam2');
+      expect(s.kioskSmallPath()).toBe('surau-cam2');
+      expect(s.kioskLive().small!.key).not.toBe(phoneKey);
       expect(s.status().picture).toMatchObject({ small: { ref: B } });
       expect(s.status().picture!.phoneTrack).toBeUndefined();
       expect(cam2().at(-1)).toMatchObject({ source: 'rtsp://10.168.1.62:554/b' });
@@ -1431,8 +1482,113 @@ describe('Task 9: any saved source as the main picture', () => {
       await s.stop(s.current()!.id, 'user:starter');
     });
 
+    describe('B8: an Android phone controlling a box-pulled live sends its own camera as the small picture (SRT)', () => {
+      const android = (over: Record<string, unknown> = {}) => ({ source: 'android', youtubeVia: 'device', video: 'external', videoPath: 'box', sourceId: A, ...over });
+      const srtOf = (picture: { srt?: unknown } | undefined) => picture?.srt as { host: string; port: number; streamId: string; passphrase: string };
+      const surauIn = (patches: Array<{ name: string; patch: Record<string, unknown> }>) => patches.filter((p) => p.name === 'surau-in').map((p) => p.patch.srtPublishPassphrase);
+
+      it('a start with small phone is accepted, answers ingest.picture.srt for surau-in and sets the passphrase and permission', async () => {
+        const { s, start, patches, clocks } = await pipRig();
+        const spy = spyApi(s as never);
+        const started = await start(android({ small: { ref: 'phone' } }));
+        expect(clocks()).toHaveLength(0);
+        expect(s.kioskSmallPath()).toBe('surau-in');
+        expect(started.ingest.picture!.whip).toBeUndefined();
+        expect(started.ingest.picture!.path).toBe('surau-in');
+        const srt = srtOf(started.ingest.picture);
+        expect(srt).toMatchObject({ host: '10.168.1.5', port: 8890, streamId: expect.stringMatching(/^publish:surau-in:pub-[^:]+:[A-Za-z0-9]+$/), passphrase: started.ingest.srt!.passphrase });
+        expect(Object.keys(srt).sort()).toEqual(['host', 'passphrase', 'port', 'streamId']);
+        expect(surauIn(patches)).toEqual([started.ingest.srt!.passphrase]);
+        const pub = spy.added.filter((u) => u.user.startsWith('pub-')).at(-1)!;
+        expect(pub.permissions).toEqual(expect.arrayContaining([{ action: 'publish', path: 'surau-mic' }, { action: 'publish', path: 'surau-in' }]));
+        expect(s.status('dev-ipad').picture).toMatchObject({ small: { ref: 'phone' }, phoneTrack: true, phoneSrt: srt });
+        // whip stays refused for Android
+        expect(() => s.publisherFor('dev-ipad', 'picture')).toThrow();
+        await s.stop(s.current()!.id, 'user:starter');
+        expect(surauIn(patches)).toEqual([started.ingest.srt!.passphrase, '']);
+      });
+
+      it('POST picture small phone later is accepted; taking it away clears the passphrase and the permission; the SRT values never reach another device', async () => {
+        const { s, start, patches, ready } = await pipRig();
+        const spy = spyApi(s as never);
+        const started = await start(android());
+        // a plain one-picture live: the starter already gets the target, nothing is set on surau-in yet
+        const srt = srtOf(started.ingest.picture);
+        expect(srt.streamId).toMatch(/^publish:surau-in:/);
+        expect(surauIn(patches)).toEqual([]);
+        expect(s.status('dev-ipad').picture!.phoneSrt).toBeUndefined();
+        await s.applyPicture({ small: 'phone' });
+        expect(surauIn(patches)).toEqual([started.ingest.srt!.passphrase]);
+        expect(s.status('dev-ipad').picture).toMatchObject({ phoneTrack: true, phoneSrt: srt });
+        const others = [JSON.stringify(s.status('dev-other')), JSON.stringify(s.status(null)), JSON.stringify(s.status())];
+        for (const o of others) {
+          expect(o).not.toContain(srt.passphrase);
+          expect(o).not.toContain('phoneSrt');
+          expect(o).toContain('phoneTrack');
+        }
+        expect(spy.added.filter((u) => u.user.startsWith('pub-')).at(-1)!.permissions.map((p) => p.path)).toContain('surau-in');
+        ready.add('surau-in');
+        await s.applyPicture({ small: null });
+        expect(surauIn(patches)).toEqual([started.ingest.srt!.passphrase, '']);
+        expect(spy.added.filter((u) => u.user.startsWith('pub-')).at(-1)!.permissions.map((p) => p.path)).toEqual(['surau-mic']);
+        expect(spy.kicked.length).toBeGreaterThan(0);
+        expect(s.status('dev-ipad').picture!.phoneSrt).toBeUndefined();
+        expect(s.status('dev-ipad').picture!.phoneTrack).toBeUndefined();
+        await s.stop(s.current()!.id, 'user:starter');
+        // already cleared: stop does not patch it again
+        expect(surauIn(patches)).toEqual([started.ingest.srt!.passphrase, '']);
+      });
+
+      it('the passphrase is cleared when the live stops with the phone still the small picture; the session values are in the live log redaction', async () => {
+        const { s, start, patches, secrets } = await pipRig();
+        const started = await start(android({ small: { ref: 'phone' } }));
+        expect(secrets.list()).toEqual(expect.arrayContaining([started.ingest.srt!.passphrase]));
+        await s.stop(s.current()!.id, 'user:starter');
+        expect(surauIn(patches).at(-1)).toBe('');
+      });
+
+      it('a publisher appearing on surau-in changes nothing but the small picture', async () => {
+        const { s, start, ready, bytes, h, up } = await pipRig();
+        await start(android({ small: { ref: 'phone' } }));
+        await up();
+        // the phone's own small picture has no frames yet: that warning is the one thing that may clear
+        const view = () => JSON.stringify({ main: s.status().picture!.main, video: s.status().video, warnings: (s.status().warnings ?? []).filter((w) => w !== 'small_lost') });
+        const before = view();
+        ready.add('surau-in');
+        bytes.set('surau-in', 400_000);
+        h.clock.t += 3_000;
+        await s.tick();
+        h.clock.t += 3_000;
+        await s.tick();
+        expect(view()).toBe(before);
+        await s.stop(s.current()!.id, 'user:starter');
+      });
+
+      it('an Android phone as the main picture with a small one stays refused, and so does a device-path Android live', async () => {
+        const { s, start } = await pipRig();
+        await expect(start({ source: 'android', youtubeVia: 'device', video: 'phone', small: { ref: 'phone' } })).rejects.toMatchObject({ code: 'picture_same' });
+        await expect(start(android({ videoPath: 'device', small: { ref: 'phone' } }))).rejects.toMatchObject({ code: 'pip_unavailable' });
+        await start({ source: 'android', youtubeVia: 'device', video: 'phone' });
+        await expect(s.applyPicture({ small: B })).rejects.toMatchObject({ code: 'pip_unavailable' });
+        await s.stop(s.current()!.id, 'user:starter');
+      });
+
+      it('capability first: a box that cannot carry two pictures refuses small phone and answers no ingest.picture, no passphrase on surau-in', async () => {
+        const { s, start, patches, h } = await pipRig({ probe: async () => ({ ok: false, reason: 'encoder' }) });
+        void h;
+        await expect(start(android({ small: { ref: 'phone' } }))).rejects.toMatchObject({ status: 409, code: 'pip_unavailable' });
+        const started = await start(android());
+        expect(started.ingest.picture).toBeUndefined();
+        await expect(s.applyPicture({ small: 'phone' })).rejects.toMatchObject({ code: 'pip_unavailable' });
+        expect(JSON.stringify(s.status('dev-ipad'))).not.toContain('phoneSrt');
+        expect(surauIn(patches)).toEqual([]);
+        await s.stop(s.current()!.id, 'user:starter');
+        expect(surauIn(patches)).toEqual([]);
+      });
+    });
+
     it('Task 14: a small picture added to a phone live that began with one picture: one planned move of the phone to surau-in, then the chain and the join', async () => {
-      const { s, start, chains, ready, combiners, bytes, h } = await pipRig();
+      const { s, start, clocks, ready, combiners, bytes, h } = await pipRig();
       const spy = spyApi(s as never);
       const started = await start({ video: 'phone' });
       // one picture: the phone publishes straight to the output
@@ -1440,8 +1596,8 @@ describe('Task 9: any saved source as the main picture', () => {
       expect(() => s.publisherFor('dev-ipad', 'picture')).toThrow();
       ready.add('surau');
       await s.applyPicture({ small: B });
-      expect(chains).toHaveLength(1);
-      expect(chains[0]!.started).toMatchObject({ mainPath: 'surau-in', smallPath: 'surau-cam2' });
+      expect(clocks()).toHaveLength(0);
+      expect(s.kioskSmallPath()).toBe('surau-cam2');
       // the phone now publishes to the Box's input path and the old publisher is let go
       expect(s.publisherFor('dev-ipad').path).toBe('surau-in');
       expect(spy.kicked.length).toBeGreaterThan(0);
@@ -1454,7 +1610,8 @@ describe('Task 9: any saved source as the main picture', () => {
       await s.tick();
       h.clock.t += 3_000;
       await s.tick();
-      expect(combiners.at(-1)).toMatchObject({ unit: 'ingest', picturePath: 'surau-pip' });
+      expect(combiners.at(-1)).toMatchObject({ unit: 'ingest' });
+      expect(combiners.at(-1)).not.toHaveProperty('picturePath');
       await s.stop(s.current()!.id, 'user:starter');
     });
 
@@ -1543,7 +1700,7 @@ describe('Task 9: any saved source as the main picture', () => {
       await s.stop(s.current()!.id, 'user:starter');
     });
 
-    it('swap sends one command: the join is not relaunched, surau-cam and the sound plan are untouched', async () => {
+    it('b9 swap is state only: no process, the join is not relaunched, surau-cam and the sound plan are untouched, the TV is told swapped', async () => {
       const { s, start, up, chains, combiners, camPatches } = await pipRig();
       await start({ sourceId: A, small: { ref: B } });
       await up();
@@ -1551,8 +1708,10 @@ describe('Task 9: any saved source as the main picture', () => {
       const camBefore = camPatches().length;
       const soundBefore = (s as unknown as { session: { soundSourceId: string; plan: unknown } }).session;
       const planBefore = JSON.stringify(soundBefore.plan);
+      const key = s.kioskLive().small!.key;
       await s.applyPicture({ swap: true });
-      expect(chains[0]!.calls).toEqual(['start', 'swap']);
+      expect(chains.flatMap((c) => c.calls)).toEqual([]);
+      expect(s.kioskLive().small).toEqual({ key, corner: 'br', swapped: true });
       expect(combiners).toHaveLength(builtBefore);
       expect(camPatches()).toHaveLength(camBefore);
       expect(soundBefore.soundSourceId).toBe(A);
@@ -1561,7 +1720,7 @@ describe('Task 9: any saved source as the main picture', () => {
       await s.stop(s.current()!.id, 'user:starter');
     });
 
-    it('show false, show true and a corner are commands; no picture command during a two-picture live relaunches the join', async () => {
+    it('b9 show false, show true and a corner are state only (the TV is told); no picture change during a two-picture live relaunches the join or starts a process', async () => {
       const { s, start, up, chains, combiners } = await pipRig();
       await start({ sourceId: A, small: { ref: B } });
       await up();
@@ -1569,39 +1728,44 @@ describe('Task 9: any saved source as the main picture', () => {
       await s.applyPicture({ show: false });
       expect(s.status().picture).toMatchObject({ show: false, small: { state: 'hidden' } });
       expect(s.kioskLive().pip).toBeUndefined();
+      expect(s.kioskLive().small).toBeUndefined();
       expect(s.status().warnings).not.toContain('small_lost');
       await s.applyPicture({ show: true });
+      expect(s.kioskLive().small).toMatchObject({ corner: 'br' });
       await s.applyPicture({ corner: 'bl' });
+      expect(s.kioskLive().small).toMatchObject({ corner: 'bl' });
       await s.applyPicture({ small: PUSH });
       await s.applyPicture({ small: null });
+      expect(s.kioskLive().small).toBeUndefined();
       await s.applyPicture({ small: B, corner: 'tr' });
-      expect(chains[0]!.calls).toEqual(['start', 'hide', 'show', 'corner bl', 'small surau-cam2', 'small off', 'small surau-cam2', 'corner tr']);
+      expect(chains.flatMap((c) => c.calls)).toEqual([]);
+      expect(s.kioskLive().small).toMatchObject({ corner: 'tr', swapped: false });
       expect(s.status().picture).toMatchObject({ corner: 'tr', show: true, small: { ref: B } });
       expect(combiners).toHaveLength(built);
       await s.stop(s.current()!.id, 'user:starter');
     });
 
-    it('a small picture added to a live that began with one starts the chain with one planned join relaunch; small null keeps it and the join', async () => {
+    it('b9 a small picture added to a live that began with one changes nothing of the join (no relaunch, no process); small null and back are state', async () => {
       const { s, start, up, chains, combiners, cam2 } = await pipRig();
       await start({ sourceId: A });
       await up();
       expect(combiners).toHaveLength(1);
       expect(combiners[0]).not.toHaveProperty('picturePath');
       await s.applyPicture({ small: B, corner: 'bl' });
-      expect(chains).toHaveLength(1);
-      expect(chains[0]!.started).toMatchObject({ corner: 'bl', smallPath: 'surau-cam2' });
+      expect(chains.flatMap((c) => c.calls)).toEqual([]);
+      expect(s.kioskLive().small).toMatchObject({ corner: 'bl', swapped: false });
       expect(cam2()).toHaveLength(1);
-      expect(combiners).toHaveLength(2);
-      expect(combiners[1]).toMatchObject({ picturePath: 'surau-pip' });
+      expect(combiners).toHaveLength(1);
       await s.applyPicture({ small: null });
-      expect(combiners).toHaveLength(2);
+      expect(combiners).toHaveLength(1);
       expect(s.status().picture!.small).toBeNull();
       expect(s.kioskLive().pip).toBeUndefined();
-      expect(chains[0]!.calls).toContain('small off');
+      expect(s.kioskLive().small).toBeUndefined();
       expect(cam2().at(-1)).toEqual({ source: 'publisher' });
       await s.applyPicture({ small: B });
-      expect(combiners).toHaveLength(2);
+      expect(combiners).toHaveLength(1);
       expect(s.kioskLive().pip).toBe(true);
+      expect(s.kioskLive().small).toBeDefined();
       await s.stop(s.current()!.id, 'user:starter');
     });
 
@@ -1624,14 +1788,19 @@ describe('Task 9: any saved source as the main picture', () => {
     });
 
     it('small lost: status small.state lost, warning small_lost, the live stays ready, no gap, the kiosk is unchanged except pip; back clears the warning', async () => {
-      const { h, s, start, up, chains } = await pipRig();
+      const { h, s, start, up, ready } = await pipRig();
       await start({ sourceId: A, small: { ref: B } });
+      ready.add('surau-cam2');
       await up();
       // N1: phase, parts and headline say the small picture is lost; every older field stays as it was
       const old = (k: KioskLive): Omit<KioskLive, 'phase' | 'parts' | 'headline'> => { const { phase: _a, parts: _b, headline: _c, ...rest } = k; return rest; };
       const kiosk = old(s.kioskLive());
       expect(s.status().warnings).not.toContain('small_lost');
-      chains[0]!.st.smallLost = true;
+      // the small picture's own path has no frames: lost only after 3 s without them
+      ready.delete('surau-cam2');
+      h.clock.t += 1_000;
+      await s.tick();
+      expect(s.status().warnings).not.toContain('small_lost');
       h.clock.t += 3_000;
       await s.tick();
       const st = s.status();
@@ -1642,7 +1811,9 @@ describe('Task 9: any saved source as the main picture', () => {
       expect(old(s.kioskLive())).toEqual(kiosk);
       expect(s.kioskLive()).toMatchObject({ phase: 'attention', headline: 'small_lost', parts: { small: { state: 'lost' } } });
       expect(s.kioskLive().live).toBe(true);
-      chains[0]!.st.smallLost = false;
+      ready.add('surau-cam2');
+      h.clock.t += 1_000;
+      await s.tick();
       expect(s.status().warnings).not.toContain('small_lost');
       expect(s.status().picture!.small).toMatchObject({ state: 'received' });
       await s.stop(s.current()!.id, 'user:starter');
@@ -1668,9 +1839,9 @@ describe('Task 9: any saved source as the main picture', () => {
       await s.stop(s.current()!.id, 'user:starter');
     });
 
-    it('stop, an orphan end and a shutdown all end the chain and free surau-cam2', async () => {
+    it('stop, an orphan end and a shutdown all end the frame clock (when framing runs one) and free surau-cam2', async () => {
       for (const reason of ['stopped', 'controller_lost', 'shutdown']) {
-        const { s, start, chains, cam2 } = await pipRig();
+        const { s, start, chains, cam2 } = await pipRig({ framing: { decision: () => ({ available: true, reason: null }), model: () => 'M:/box/models/yolox_nano.onnx' } });
         await start({ sourceId: A, small: { ref: B } });
         await s.stop(s.current()!.id, 'system', reason);
         expect(chains[0]!.calls.filter((c) => c === 'stop')).toHaveLength(1);
@@ -1680,7 +1851,7 @@ describe('Task 9: any saved source as the main picture', () => {
     });
 
     it('a start that fails after the chain began ends the chain too', async () => {
-      const { s, start, chains, cam2 } = await pipRig();
+      const { s, start, chains, cam2 } = await pipRig({ framing: { decision: () => ({ available: true, reason: null }), model: () => 'M:/box/models/yolox_nano.onnx' } });
       const orig = (s as unknown as { startRelay: (...a: unknown[]) => void }).startRelay;
       (s as unknown as { startRelay: () => void }).startRelay = () => {
         throw new Error('boom');
@@ -1725,19 +1896,20 @@ describe('Task 9: any saved source as the main picture', () => {
       await s.stop(s.current()!.id, 'user:starter');
     });
 
-    it('the chain failed for good: the live goes on with one picture and a warning, the join reads the camera again', async () => {
-      const { h, s, start, up, chains, combiners } = await pipRig();
+    it('b9 the frame clock failed for good: the framing is lost, the join reads the camera again, the small picture stays on the TV', async () => {
+      const { h, s, start, up, chains, combiners } = await pipRig({ framing: { decision: () => ({ available: true, reason: null }), model: () => 'M:/box/models/yolox_nano.onnx' } });
       await start({ sourceId: A, small: { ref: B } });
       await up();
-      expect(combiners.at(-1)).toHaveProperty('picturePath');
+      expect(combiners.at(-1)).toHaveProperty('picturePath', 'surau-pip');
+      expect(s.kioskLive().small).toBeDefined();
       chains[0]!.o.onFailed!();
       await settle();
       expect(chains[0]!.calls).toContain('stop');
       expect(combiners.at(-1)).not.toHaveProperty('picturePath');
-      expect(s.status().warnings).toContain('pip_stepped_down');
-      expect(s.status().picture!.small).toBeNull();
-      expect(s.kioskLive()).toMatchObject({ live: true });
-      expect(s.kioskLive().pip).toBeUndefined();
+      expect(s.status().warnings).not.toContain('pip_stepped_down');
+      expect(s.status().picture!.small).toMatchObject({ ref: B });
+      expect(s.kioskLive()).toMatchObject({ live: true, pip: true });
+      expect(s.kioskLive().small).toBeDefined();
       h.clock.t += 3_000;
       await s.tick();
       expect(s.current()).not.toBeNull();
@@ -1799,6 +1971,36 @@ describe('Task 9: any saved source as the main picture', () => {
         expect(chains[0]!.calls).toContain('stop');
       });
 
+      it('b9: framing on AND a small picture: the frame clock runs with NO small, the join reads surau-pip, the TV is told the small picture; swap and hide touch no process', async () => {
+        const { s, start, chains, combiners, up } = await pipRig({ framing: yes });
+        await start({ sourceId: A, small: { ref: B, corner: 'tl' } });
+        expect(chains).toHaveLength(1);
+        expect(chains[0]!.started).toMatchObject({ mainPath: 'surau-cam', smallPath: null, framingModel: 'M:/box/models/yolox_nano.onnx' });
+        await up();
+        expect(combiners.at(-1)).toMatchObject({ picturePath: 'surau-pip' });
+        expect(s.kioskLive().small).toEqual({ key: expect.stringContaining(B), corner: 'tl', swapped: false });
+        expect(s.kioskSmallPath()).toBe('surau-cam2');
+        await s.applyPicture({ swap: true });
+        await s.applyPicture({ show: false });
+        // hidden: the TV is told of no small picture and cannot pull it either
+        expect(s.kioskLive().small).toBeUndefined();
+        expect(s.kioskSmallPath()).toBeNull();
+        await s.applyPicture({ show: true });
+        expect(s.kioskSmallPath()).not.toBeNull();
+        await s.applyPicture({ corner: 'br' });
+        expect(chains[0]!.calls).toEqual(['start']);
+        expect(s.kioskLive().small).toMatchObject({ corner: 'br', swapped: true });
+        await s.stop(s.current()!.id, 'user:starter');
+        expect(chains[0]!.calls).toContain('stop');
+      });
+
+      it('b9: a small picture with no framing and a box that cannot show two pictures is refused as before (capability first)', async () => {
+        const { s, start, chains } = await pipRig({ probe: async () => ({ ok: false, reason: 'encoder' }) });
+        await expect(start({ sourceId: A, small: { ref: B } })).rejects.toMatchObject({ code: 'pip_unavailable' });
+        expect(chains).toHaveLength(0);
+        expect(s.kioskSmallPath()).toBeNull();
+      });
+
       it('with the switch off, or a Box that cannot, the live stays a plain copy exactly as before (no chain)', async () => {
         const off = await pipRig({ framing: yes });
         off.s.setAutoFrame(false, 'user:admin');
@@ -1822,7 +2024,9 @@ describe('Task 9: any saved source as the main picture', () => {
         await phone.s.stop(phone.s.current()!.id, 'user:starter');
         const two = await pipRig({ framing: yes });
         await two.start({ sourceId: A, small: { ref: B, corner: 'tl' } });
-        expect(two.chains[0]!.started).toMatchObject({ smallPath: 'surau-cam2', framingModel: 'M:/box/models/yolox_nano.onnx' });
+        // b9: the frame clock only crops the main camera, the small picture is never in it
+        expect(two.chains[0]!.started).toMatchObject({ smallPath: null, framingModel: 'M:/box/models/yolox_nano.onnx' });
+        expect(two.s.kioskSmallPath()).toBe('surau-cam2');
         await two.s.stop(two.s.current()!.id, 'user:starter');
       });
 
@@ -1843,10 +2047,12 @@ describe('Task 9: any saved source as the main picture', () => {
         await r.s.stop(r.s.current()!.id, 'user:starter');
       });
 
-      it('the switch: on by default where offered, grey with the reason elsewhere, 409 when set on a Box that cannot, remembered', async () => {
-        const r = await pipRig({ framing: yes });
-        expect(r.s.autoFrameSwitch()).toEqual({ enabled: true, on: true, reason: null });
+      it('the switch: off until chosen where offered, grey with the reason elsewhere, 409 when set on a Box that cannot, remembered', async () => {
+        const r = await pipRig({ framing: yes, autoFrame: false });
+        // off until the admin turns it on (b9), wherever the Box offers it
+        expect(r.s.autoFrameSwitch()).toEqual({ enabled: true, on: false, reason: null });
         expect(r.s.autoFrameOffered()).toBe(true);
+        expect(r.s.setAutoFrame(true, 'user:admin')).toEqual({ enabled: true, on: true, reason: null });
         expect(r.s.setAutoFrame(false, 'user:admin')).toEqual({ enabled: true, on: false, reason: null });
         expect(r.s.autoFrameSwitch().on).toBe(false);
         const g = await pipRig({ framing: no('detector_slow') });
@@ -1888,8 +2094,10 @@ describe('Task 9: any saved source as the main picture', () => {
         await expect(s.applyPicture({ small: B })).rejects.toBeTruthy();
         expect(Object.fromEntries(keys.map((k) => [k, live[k]]))).toEqual(before);
         expect(live.publishPath).toBe('surau');
-        // the chain made for it is ended again
-        expect(chains[0]!.calls).toContain('stop');
+        // the small picture made for it is let go again
+        expect(chains.flatMap((c) => c.calls)).toEqual([]);
+        expect(s.kioskSmallPath()).toBeNull();
+        expect(s.status().picture!.small).toBeNull();
         expect(s.current()).not.toBeNull();
         await s.stop(s.current()!.id, 'user:starter');
       });
@@ -1916,7 +2124,7 @@ describe('Task 9: any saved source as the main picture', () => {
         await s.stop(s.current()!.id, 'user:starter');
       });
 
-      it('M3: a chain of one picture that fails says nothing of two pictures; two pictures that fail say so', async () => {
+      it('M3 (b9): a frame clock that fails says nothing of two pictures, with or without a small picture; the small picture stays', async () => {
         const one = await pipRig({ framing: yesF });
         await one.start({ sourceId: A });
         await one.up();
@@ -1930,7 +2138,9 @@ describe('Task 9: any saved source as the main picture', () => {
         await two.up();
         two.chains[0]!.o.onFailed!();
         await settle();
-        expect(two.s.status().warnings ?? []).toContain('pip_stepped_down');
+        expect(two.s.status().warnings ?? []).not.toContain('pip_stepped_down');
+        expect(two.s.status().picture!.small).toMatchObject({ ref: B });
+        expect(two.combiners.at(-1)).not.toHaveProperty('picturePath');
         await two.s.stop(two.s.current()!.id, 'user:starter');
       });
 
@@ -1952,14 +2162,15 @@ describe('Task 9: any saved source as the main picture', () => {
         await s.stop(s.current()!.id, 'user:starter');
       });
 
-      it('M5: when the chain steps down surau-cam2 stops pulling the small camera', async () => {
-        const { s, start, up, chains, cam2 } = await pipRig();
+      it('M5 (b9): when the frame clock steps down surau-cam2 keeps pulling the small camera for the TV', async () => {
+        const { s, start, up, chains, cam2 } = await pipRig({ framing: yesF });
         await start({ sourceId: A, small: { ref: B } });
         await up();
         expect(cam2().at(-1)).toMatchObject({ source: 'rtsp://10.168.1.62:554/b' });
         chains[0]!.o.onFailed!();
         await settle();
-        expect(cam2().at(-1)).toEqual({ source: 'publisher' });
+        expect(cam2().at(-1)).toMatchObject({ source: 'rtsp://10.168.1.62:554/b' });
+        expect(s.kioskSmallPath()).toBe('surau-cam2');
         await s.stop(s.current()!.id, 'user:starter');
       });
 
@@ -1980,7 +2191,7 @@ describe('Task 9: any saved source as the main picture', () => {
       });
 
       it('S7: the switch of the automatic framing is written to the change log with who changed it', async () => {
-        const r = await pipRig({ framing: yesF });
+        const r = await pipRig({ framing: yesF, autoFrame: false });
         r.s.setAutoFrame(false, 'user:admin');
         const row = r.h.app.surau.db.prepare("SELECT actor, before_json, after_json FROM change_log WHERE entity = 'autoFrame' ORDER BY id DESC LIMIT 1").get() as { actor: string; before_json: string | null; after_json: string };
         expect(row.actor).toBe('user:admin');

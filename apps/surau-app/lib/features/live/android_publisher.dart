@@ -61,7 +61,7 @@ class _MetricsWatcher with WidgetsBindingObserver {
 }
 
 class AndroidPublisher
-    implements LivePublisher, LiveSourceControl, LiveMicControl, LiveLiftControl, LiveSessionHolder, LivePreparedRelease, LiveBrightnessControl, LiveLostCardControl, LiveScreenKeep, LiveRecordingClaims {
+    implements LivePublisher, LiveSourceControl, LiveMicControl, LiveLiftControl, LiveSessionHolder, LivePreparedRelease, LiveBrightnessControl, LiveLostCardControl, LiveScreenKeep, LiveRecordingClaims, LivePictureTrackControl, LivePhoneCamera {
   AndroidPublisher({
     this.segmentMinutes = 15,
     this.videoBitrateKbps = 3500,
@@ -236,6 +236,74 @@ class AndroidPublisher
       );
     } on PlatformException {
       _emit(_state.copyWith(phase: PublisherPhase.error));
+    }
+  }
+
+  // ---- the phone camera as a picture of a live the Box pulls (2026.12.1 build 8) ----
+  //
+  // A second, picture-only engine in the plugin (`PictureTrack`): the back camera, H.264 to one SRT target, no
+  // microphone, no YouTube, no recording. Channel methods `pictureCamera {on}` (the tile's preview), `pictureOpen {srt,
+  // video, notificationTexts}` (the picture is sent) and `pictureClose` (it stops; the camera stays while the preview
+  // wants it). It never emits an event and never changes `status`, so the live the app thinks the engine runs is
+  // untouched. The SRT address holds the credentials: it is kept here in memory only and crosses the channel in
+  // `pictureOpen`; nothing logs it.
+
+  String? _pictureUrl;
+  bool _pictureOpen = false;
+  bool _cameraWanted = false;
+
+  @override
+  void setPictureTarget(String? srtUrl) => _pictureUrl = srtUrl;
+
+  @override
+  bool get pictureTrackOpen => _pictureOpen;
+
+  @override
+  bool get phoneCameraOn => _cameraWanted || _pictureOpen;
+
+  @override
+  Future<bool> openPictureTrack() async {
+    final srt = _srtTarget(_pictureUrl);
+    if (srt == null) return false;
+    try {
+      await methodChannel.invokeMethod<void>('pictureOpen', {
+        'srt': srt,
+        'video': {'bitrateKbps': 2500, 'fps': 30},
+        if (notificationTexts != null) 'notificationTexts': notificationTexts!(),
+      });
+      _pictureOpen = true;
+      return true;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
+  @override
+  Future<void> closePictureTrack() async {
+    _pictureOpen = false;
+    try {
+      await methodChannel.invokeMethod<void>('pictureClose');
+    } on PlatformException {
+      // the engine ends it with the live or at the next close
+    } on MissingPluginException {
+      // an engine without the method sends no picture
+    }
+  }
+
+  @override
+  Future<bool> setPhoneCamera(bool on) async {
+    _cameraWanted = on;
+    try {
+      await methodChannel.invokeMethod<void>('pictureCamera', {'on': on, if (notificationTexts != null) 'notificationTexts': notificationTexts!()});
+      return true;
+    } on PlatformException {
+      _cameraWanted = false;
+      return false;
+    } on MissingPluginException {
+      _cameraWanted = false;
+      return false;
     }
   }
 

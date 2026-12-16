@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { cleanup, render, waitFor } from '@testing-library/preact';
 import { LINK_STRINGS, tl } from '../src/i18n-box.ts';
 import type { BoxLang } from '../src/i18n-box.ts';
@@ -220,6 +220,10 @@ describe('the unlink and the store move', () => {
 
 describe('the countdown follows the box clock', () => {
   it('counts against the server offset, not the TV clock alone', () => {
+    // The clock stands still: a slow render under load must not tick a second off the countdown.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.parse('2026-11-22T10:00:00.000Z'));
+    onTestFinished(() => { vi.useRealTimers(); });
     const expiresAt = new Date(Date.now() + 300_000).toISOString();
     // The box is two minutes ahead of this TV: three minutes are left, not five.
     const a = render(<LinkQr payload={QR.payload} expiresAt={expiresAt} offsetMs={120_000} rem={30} lang="ms" />);

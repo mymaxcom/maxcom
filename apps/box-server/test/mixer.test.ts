@@ -8,7 +8,7 @@ import type { Server } from 'node:net';
 import { PassThrough } from 'node:stream';
 import type { ChildProcess } from 'node:child_process';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { LEVELLER, LIFT, LIMITER, Mixer, delayCommand, demuxMonitor, mixArgs, monitorChannels, stdinLine, volumeCommand, zmqMessage, zmqRequest } from '../src/live/mixer.ts';
+import { INPUT_ENDED_RE, LEVELLER, LIFT, LIMITER, Mixer, delayCommand, demuxMonitor, mixArgs, monitorChannels, stdinLine, volumeCommand, zmqMessage, zmqRequest } from '../src/live/mixer.ts';
 import type { MixArgsInput } from '../src/live/mixer.ts';
 
 const base: MixArgsInput = {
@@ -922,6 +922,33 @@ describe('Mixer monitor watchdog and kick', () => {
     expect(procs).toHaveLength(2);
     expect(m.status().stalls).toBe(1);
     await m.stop();
+  });
+
+  it('W-B: with a picture path an ended input line relaunches the run once (stall join input), at most once per 5 s; without one it is ignored', async () => {
+    const line = '[in#2/rtsp @ 0000024783265cc0] Failed reading RTSP data: End of file';
+    expect(INPUT_ENDED_RE.test(line)).toBe(true);
+    const { m, procs, clock } = mk({ stallMs: 100_000, startGraceMs: 100_000 });
+    m.start({ ...cfg, picturePath: 'surau-pip' });
+    procs[0]!.stderr.write(`${line}\n`);
+    await wait(30);
+    expect(procs).toHaveLength(2);
+    expect(m.status().stalls).toBe(1);
+    expect(m.status().lastStall?.reason).toBe('mixer_input_ended');
+    clock.t += 2000;
+    procs[1]!.stderr.write(`${line}\n`);
+    await wait(30);
+    expect(procs).toHaveLength(2);
+    clock.t += 4000;
+    procs[1]!.stderr.write(`${line}\n`);
+    await wait(30);
+    expect(procs).toHaveLength(3);
+    await m.stop();
+    const plain = mk({ stallMs: 100_000, startGraceMs: 100_000 });
+    plain.m.start(cfg);
+    plain.procs[0]!.stderr.write(`${line}\n`);
+    await wait(30);
+    expect(plain.procs).toHaveLength(1);
+    await plain.m.stop();
   });
 
   it('kick is a no-op before start and after stop', async () => {

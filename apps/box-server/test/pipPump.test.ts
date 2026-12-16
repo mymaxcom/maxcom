@@ -1,9 +1,10 @@
 import { EventEmitter } from 'node:events';
 import { describe, expect, it } from 'vitest';
 import type { PipCorner } from '@surau/core';
-import { cornerRect, nv12Size } from '../src/live/pipFrame.ts';
+import { cornerRect, nv12Size, scaleNv12Into } from '../src/live/pipFrame.ts';
 import { PipPump, QSV_FILTER_FAILED, encoderArgs, feederArgs, parsePumpArgs } from '../src/live/pipPump.ts';
 import type { PumpChild, PumpEvent, PumpSpawn } from '../src/live/pipPump.ts';
+import { FramingRig } from '../src/live/framing/framingRig.ts';
 
 const W = 192;
 const H = 108;
@@ -94,11 +95,8 @@ function rig(over: Record<string, unknown> = {}) {
     b.fill(v, 0, W * H);
     return b;
   };
-  const smallFrame = (v: number): Buffer => {
-    const b = Buffer.alloc(nv12Size(SMALL.w, SMALL.h), 128);
-    b.fill(v, 0, SMALL.w * SMALL.h);
-    return b;
-  };
+  // every feeder delivers frames of the main size; the clock makes the small picture itself
+  const smallFrame = bigFrame;
   const r = {
     now,
     kids,
@@ -200,23 +198,80 @@ describe('the frame clock', () => {
     expect(lumaAt(r.lastOut(), 'tl')).toBe(10);
   });
 
-  it('no small frame for SMALL_STALL_MS leaves the small picture out, the encoder is not started again', () => {
+  it('a gap in the small frames keeps the last good frame in the corner: no blink, the feeder is not ended', () => {
     const r = withSmallShown();
     const cam2 = r.feeders('surau-cam2')[0]!.c;
-    r.run(640, { main: 10 });
+    r.run(2500, { main: 10 });
     expect(r.evs('small_lost')).toHaveLength(0);
     expect(lumaAt(r.lastOut(), 'br')).toBe(200);
-    r.run(160, { main: 10 });
+    expect(r.pump.status().smallShown).toBe(true);
+    expect(cam2.killed).toBe(false);
+    // frames come back: nothing was hidden, nothing to wait for
+    r.run(80, { main: 10, small: 180 });
+    expect(lumaAt(r.lastOut(), 'br')).toBe(180);
+    expect(r.evs('small_lost')).toHaveLength(0);
+    expect(r.evs('small_shown')).toHaveLength(1);
+  });
+
+  it('3 s without a small frame hides the picture and says small_lost; the feeder is still not ended', () => {
+    const r = withSmallShown();
+    const cam2 = r.feeders('surau-cam2')[0]!.c;
+    r.run(3120, { main: 10 });
     expect(r.evs('small_lost')).toHaveLength(1);
+    expect(r.evs('small_lost')[0]!.why).toBe('no frame');
     expect(lumaAt(r.lastOut(), 'br')).toBe(10);
     expect(r.pump.status().smallShown).toBe(false);
-    // the silent feeder is ended and not started again by the clock: the Box decides when it comes back
+    expect(cam2.killed).toBe(false);
+    expect(r.evs('small_feeder_ended')).toHaveLength(0);
+    expect(r.feeders('surau-cam2')).toHaveLength(1);
+    expect(r.encoders()).toHaveLength(1);
+    // 1 s of steady frames and it is shown again
+    r.run(960, { main: 10, small: 150 });
+    expect(lumaAt(r.lastOut(), 'br')).toBe(10);
+    r.run(120, { main: 10, small: 150 });
+    expect(r.evs('small_shown')).toHaveLength(2);
+    expect(lumaAt(r.lastOut(), 'br')).toBe(150);
+    expect(r.pump.status().encoderLaunches).toBe(1);
+  });
+
+  it('8 s without any small frame ends the small feeder (small_feeder_ended) and the clock does not start it again', () => {
+    const r = withSmallShown();
+    const cam2 = r.feeders('surau-cam2')[0]!.c;
+    r.run(7800, { main: 10 });
+    expect(cam2.killed).toBe(false);
+    r.run(600, { main: 10 });
     expect(cam2.killed).toBe(true);
+    expect(r.evs('small_feeder_ended')).toHaveLength(1);
+    expect(r.evs('small_lost')).toHaveLength(1);
     r.run(3000, { main: 10 });
     expect(r.feeders('surau-cam2')).toHaveLength(1);
     expect(r.encoders()).toHaveLength(1);
     expect(r.pump.status().encoderLaunches).toBe(1);
-    expect(r.evs('small_feeder_ended').length).toBeGreaterThan(0);
+  });
+
+  it('the small corner is the downscale of the small feeder frame (clean, not a picked pixel)', () => {
+    const r = started();
+    const pattern = Buffer.alloc(nv12Size(W, H));
+    for (let i = 0; i < pattern.length; i++) pattern[i] = (i * 7 + (i >> 4)) & 255;
+    const cam2 = r.feeders('surau-cam2')[0]!.c;
+    for (let t = 0; t < 1200; t += 40) {
+      r.main(10);
+      cam2.stdout.emit('data', pattern);
+      r.step(40);
+    }
+    const expected = Buffer.alloc(nv12Size(SMALL.w, SMALL.h));
+    scaleNv12Into(expected, SMALL.w, SMALL.h, pattern, W, H);
+    const out = r.lastOut();
+    for (let y = 0; y < SMALL.h; y++) {
+      expect(out.subarray((SMALL.y + y) * W + SMALL.x, (SMALL.y + y) * W + SMALL.x + SMALL.w).equals(expected.subarray(y * SMALL.w, (y + 1) * SMALL.w))).toBe(true);
+    }
+    for (let y = 0; y < SMALL.h / 2; y++) {
+      const o = W * H + (SMALL.y / 2 + y) * W + SMALL.x;
+      const e = SMALL.w * SMALL.h + y * SMALL.w;
+      expect(out.subarray(o, o + SMALL.w).equals(expected.subarray(e, e + SMALL.w))).toBe(true);
+    }
+    // outside the corner it is the main picture
+    expect(OUTSIDE(out)).toBe(10);
   });
 
   it('feeder B exit does the same', () => {
@@ -339,74 +394,172 @@ describe('the frame clock', () => {
   });
 
   describe('swap', () => {
-    it('starts two new feeders, changes on one tick when both deliver, then ends the old pair', () => {
+    const PAIRS: Array<[string, string]> = [
+      ['surau-cam', 'surau-cam2'],
+      ['surau-cam', 'surau-in'],
+      ['surau-in', 'surau-cam2'],
+    ];
+
+    for (const [pm, ps] of PAIRS) {
+      it(`${pm} / ${ps}: swaps places both ways at once, without a new process`, () => {
+        const r = rig({ paths: { main: pm, small: ps, out: 'surau-pip' } });
+        r.pump.start();
+        const m = r.feeders(pm)[0]!.c;
+        const s = r.feeders(ps)[0]!.c;
+        const feed = (): void => {
+          r.main(10, m);
+          r.main(200, s);
+        };
+        for (let t = 0; t < 1200; t += 40) {
+          feed();
+          r.step();
+        }
+        expect(r.evs('small_shown')).toHaveLength(1);
+        expect(OUTSIDE(r.lastOut())).toBe(10);
+        expect(lumaAt(r.lastOut(), 'br')).toBe(200);
+        const spawned = r.kids.length;
+        r.pump.swap();
+        feed();
+        r.step();
+        expect(r.kids.length).toBe(spawned);
+        expect(r.evs('swapped')).toHaveLength(1);
+        expect(r.evs('swapped')[0]).toMatchObject({ main: ps, small: pm });
+        expect(OUTSIDE(r.lastOut())).toBe(200);
+        expect(lumaAt(r.lastOut(), 'br')).toBe(10);
+        expect(r.pump.status().paths).toEqual({ main: ps, small: pm });
+        expect(r.pump.status().swapMs).not.toBeNull();
+        expect(m.killed || s.killed).toBe(false);
+        expect(r.evs('small_lost')).toHaveLength(0);
+        // and back
+        r.pump.swap();
+        feed();
+        r.step();
+        expect(r.kids.length).toBe(spawned);
+        expect(r.evs('swapped')).toHaveLength(2);
+        expect(r.evs('swapped')[1]).toMatchObject({ main: pm, small: ps });
+        expect(OUTSIDE(r.lastOut())).toBe(10);
+        expect(lumaAt(r.lastOut(), 'br')).toBe(200);
+        expect(r.pump.status().paths).toEqual({ main: pm, small: ps });
+        expect(r.pump.status().encoderLaunches).toBe(1);
+        for (let t = 0; t < 400; t += 40) {
+          feed();
+          r.step();
+        }
+        expect(OUTSIDE(r.lastOut())).toBe(10);
+        expect(lumaAt(r.lastOut(), 'br')).toBe(200);
+      });
+    }
+
+    it('the corner after a swap is the downscale of the former main picture', () => {
       const r = withSmallShown();
-      const oldMain = r.feeders('surau-cam')[0]!.c;
-      const oldSmall = r.feeders('surau-cam2')[0]!.c;
+      const m = r.feeders('surau-cam')[0]!.c;
+      const s = r.feeders('surau-cam2')[0]!.c;
+      const pattern = Buffer.alloc(nv12Size(W, H));
+      for (let i = 0; i < pattern.length; i++) pattern[i] = (i * 5 + (i >> 3)) & 255;
       r.pump.swap();
-      // the new pair: the old small source as main at full size, the old main source as small
-      const newMain = r.feeders('surau-cam2')[1]!.c;
-      const newSmall = r.feeders('surau-cam')[1]!.c;
-      expect(r.encoders()).toHaveLength(1);
-      const feed = (): void => {
-        r.main(10, oldMain);
-        r.smallOf(200, oldSmall);
-      };
-      feed();
-      r.step();
-      expect(oldMain.killed || oldSmall.killed).toBe(false);
-      r.main(77, newMain);
-      r.main(77, newMain);
-      feed();
-      r.step();
-      // only one of the two new feeders delivers: nothing changes
-      expect(lumaAt(r.lastOut(), 'br')).toBe(200);
-      expect(OUTSIDE(r.lastOut())).toBe(10);
-      expect(r.evs('swapped')).toHaveLength(0);
-      r.smallOf(88, newSmall);
-      r.main(77, newMain);
-      feed();
-      r.step();
+      for (let i = 0; i < 6; i++) {
+        m.stdout.emit('data', pattern);
+        r.main(77, s);
+        r.step();
+      }
+      const expected = Buffer.alloc(nv12Size(SMALL.w, SMALL.h));
+      scaleNv12Into(expected, SMALL.w, SMALL.h, pattern, W, H);
+      const out = r.lastOut();
+      for (let y = 0; y < SMALL.h; y++) {
+        expect(out.subarray((SMALL.y + y) * W + SMALL.x, (SMALL.y + y) * W + SMALL.x + SMALL.w).equals(expected.subarray(y * SMALL.w, (y + 1) * SMALL.w))).toBe(true);
+      }
+      expect(OUTSIDE(out)).toBe(77);
+    });
+
+    it('swaps even when the small feeder has not delivered a frame yet', () => {
+      const r = started();
+      const spawned = r.kids.length;
+      r.pump.swap();
+      r.run(80, { main: 10 });
+      expect(r.kids.length).toBe(spawned);
       expect(r.evs('swapped')).toHaveLength(1);
-      expect(OUTSIDE(r.lastOut())).toBe(77);
-      expect(lumaAt(r.lastOut(), 'br')).toBe(88);
-      expect(oldMain.killed).toBe(true);
-      expect(oldSmall.killed).toBe(true);
-      expect(newMain.killed).toBe(false);
-      expect(newSmall.killed).toBe(false);
-      expect(r.pump.status().swapMs).not.toBeNull();
       expect(r.pump.status().paths).toEqual({ main: 'surau-cam2', small: 'surau-cam' });
-      expect(r.encoders()).toHaveLength(1);
-      expect(r.pump.status().encoderLaunches).toBe(1);
+      // the new main (the old small feeder) starts to deliver: its picture takes over
+      const cam2 = r.feeders('surau-cam2')[0]!.c;
+      for (let t = 0; t < 400; t += 40) {
+        r.main(10);
+        r.main(77, cam2);
+        r.step();
+      }
+      expect(OUTSIDE(r.lastOut())).toBe(77);
+      expect(lumaAt(r.lastOut(), 'br')).toBe(10);
     });
 
-    it('a swap whose new feeder never delivers is given up after 8 s and the old layout stays', () => {
-      const r = withSmallShown();
+    it('does nothing while there is no small picture', () => {
+      const r = started({ paths: { main: 'surau-cam', small: null, out: 'surau-pip' } });
+      const spawned = r.kids.length;
       r.pump.swap();
-      const newMain = r.feeders('surau-cam2')[1]!.c;
-      const newSmall = r.feeders('surau-cam')[1]!.c;
-      r.main(77, newMain);
-      r.main(77, newMain);
-      r.run(7800, { main: 10, small: 200 });
-      expect(r.evs('swap_given_up')).toHaveLength(0);
-      r.run(400, { main: 10, small: 200 });
-      expect(r.evs('swap_given_up')).toHaveLength(1);
-      expect(newMain.killed).toBe(true);
-      expect(newSmall.killed).toBe(true);
-      expect(r.feeders('surau-cam')[0]!.c.killed).toBe(false);
-      expect(OUTSIDE(r.lastOut())).toBe(10);
-      expect(lumaAt(r.lastOut(), 'br')).toBe(200);
-      expect(r.pump.status().paths).toEqual({ main: 'surau-cam', small: 'surau-cam2' });
+      r.run(80, { main: 10 });
+      expect(r.kids.length).toBe(spawned);
       expect(r.evs('swapped')).toHaveLength(0);
+      expect(r.pump.status().paths).toEqual({ main: 'surau-cam', small: null });
     });
 
-    it('a second swap while one is going is ignored', () => {
+    it('a second swap before the tick is ignored', () => {
       const r = withSmallShown();
-      r.pump.swap();
       const n = r.kids.length;
       r.pump.swap();
+      r.pump.swap();
+      r.run(80, { main: 10, small: 200 });
       expect(r.kids.length).toBe(n);
+      expect(r.evs('swapped')).toHaveLength(1);
     });
+
+    it('the new main feeder that ends after a swap is started again on its own path', () => {
+      const r = withSmallShown();
+      r.pump.swap();
+      r.run(80, { main: 10, small: 200 });
+      const cam2 = r.feeders('surau-cam2')[0]!.c;
+      cam2.die();
+      r.run(200, { main: 10 });
+      expect(r.evs('main_feeder_ended')).toHaveLength(1);
+      expect(r.feeders('surau-cam2')).toHaveLength(1);
+      r.run(600, { main: 10 });
+      expect(r.feeders('surau-cam2')).toHaveLength(2);
+      expect(r.feeders('surau-cam')).toHaveLength(1);
+      // the restarted one is the former small path, so it is decoded in software, as before the swap
+      expect(r.feeders('surau-cam2')[1]!.args).not.toContain('h264_qsv');
+      const again = r.feeders('surau-cam2')[1]!.c;
+      r.main(99, again);
+      r.main(99, again);
+      r.run(120, { main: 10 });
+      expect(OUTSIDE(r.lastOut())).toBe(99);
+      expect(r.encoders()).toHaveLength(1);
+    });
+
+    it('a feeder is decoded by its path, not by its role: the same arguments before and after a swap', () => {
+      const r = withSmallShown();
+      const before = r.kids.filter((k) => k.kind === 'feeder').map((k) => [k.path, k.args.includes('h264_qsv')]);
+      r.pump.swap();
+      r.run(80, { main: 10, small: 200 });
+      expect(r.kids.filter((k) => k.kind === 'feeder').map((k) => [k.path, k.args.includes('h264_qsv')])).toEqual(before);
+      expect(before).toEqual([['surau-cam', true], ['surau-cam2', false]]);
+    });
+
+    it('the crop follows the cropping camera: let go while it is the small picture, attached again when it is main', () => {
+      const frames: Buffer[] = [];
+      const fr = new FramingRig({ src: { w: 1920, h: 1080 }, now: () => 0, link: { sendFrame: (f) => { frames.push(Buffer.from(f)); return true; }, stop: () => {} } });
+      const r = withSmallShown({ crop: { rig: fr, paths: ['surau-cam'] } });
+      const cam = r.feeders('surau-cam')[0]!;
+      expect(cam.args.join(' ')).toContain('crop@frame');
+      expect(fr.status().crop).toBe(true);
+      const spawned = r.kids.length;
+      r.pump.swap();
+      r.run(80, { main: 10, small: 200 });
+      expect(r.kids.length).toBe(spawned);
+      expect(fr.status().crop).toBe(false);
+      r.pump.swap();
+      r.run(80, { main: 10, small: 200 });
+      expect(r.kids.length).toBe(spawned);
+      expect(fr.status().crop).toBe(true);
+      expect(cam.c.killed).toBe(false);
+    });
+
   });
 
   it('main lost repeats the last frame and restarts feeder A', () => {
@@ -444,6 +597,16 @@ describe('the frame clock', () => {
 
     const qsvErr = (k: Spawned): void => void k.c.stderr.emit('data', Buffer.from('[Parsed_scale_qsv_0 @ 0000] Could not create the texture (80070057)\n'));
 
+    it("the phone's picture never goes through the graphics-chip scaler (it stretches); a camera still does", () => {
+      for (const paths of [{ main: 'surau-cam', small: 'surau-in', out: 'surau-pip' }, { main: 'surau-in', small: 'surau-cam2', out: 'surau-pip' }]) {
+        const r = rig({ feeders: 'qsv', paths });
+        r.pump.start();
+        expect(plain(r.feeders('surau-in')[0]!)).toBe(true);
+        const cam = paths.main === 'surau-in' ? 'surau-cam2' : 'surau-cam';
+        expect(r.feeders(cam)[0]!.args.some((x) => x.includes('vpp_qsv'))).toBe(true);
+      }
+    });
+
     it('a graphics-chip feeder that ends with no whole frame is started again at once without the filters, and so is every later one', () => {
       const r = rig({ feeders: 'qsv' });
       r.pump.start();
@@ -461,15 +624,17 @@ describe('the frame clock', () => {
       expect(r.feeders('surau-cam2')).toHaveLength(2);
       expect(plain(r.feeders('surau-cam2')[1]!)).toBe(true);
       expect(r.evs('feeder_qsv_fallback')).toHaveLength(1);
-      // frames from the new pair, then a swap: its new feeders are plain too
+      // frames from the new pair, then a swap: no process is started, the plain feeders stay
       for (let i = 0; i < 40; i++) {
         r.main(10, r.feeders('surau-cam')[1]!.c);
         r.smallOf(200, r.feeders('surau-cam2')[1]!.c);
         r.step();
       }
+      const n = r.kids.length;
       r.pump.swap();
-      expect(plain(r.feeders('surau-cam2')[2]!)).toBe(true);
-      expect(plain(r.feeders('surau-cam')[2]!)).toBe(true);
+      r.run(80, {});
+      expect(r.kids.length).toBe(n);
+      expect(r.evs('swapped')).toHaveLength(1);
       expect(r.evs('feeder_qsv_fallback')).toHaveLength(1);
     });
 
@@ -526,6 +691,7 @@ describe('the frame clock', () => {
   it('no address, key or password in any argument except the loopback box login', () => {
     const r = withSmallShown();
     r.pump.swap();
+    r.run(80, { main: 10, small: 200 });
     for (const k of r.kids) {
       for (const a of k.args) {
         if (a.includes('://')) expect(a).toMatch(/^rtsp:\/\/box:Passw0rd12@127\.0\.0\.1:8554\/[A-Za-z0-9_-]+$/);
@@ -588,8 +754,9 @@ describe('the frame clock', () => {
   it('stop ends all processes within the limit', async () => {
     const r = withSmallShown();
     r.pump.swap();
+    r.run(80, { main: 10, small: 200 });
     const n = r.kids.length;
-    expect(n).toBe(5);
+    expect(n).toBe(3);
     await r.pump.stop();
     expect(r.kids.every((k) => k.c.killed)).toBe(true);
     r.step(40);
@@ -668,9 +835,25 @@ describe('argument lists', () => {
       expect(a.includes('h264_qsv')).toBe(decode !== 'software');
     }
   });
-  it('feederArgs at the small size uses that size', () => {
+  it('feederArgs at another size uses that size', () => {
     const a = feederArgs({ path: 'surau-cam2', size: { w: 498, h: 280 }, decode: 'software', ...login });
     expect(a.join(' ')).toContain('scale=498:280');
+  });
+  it('feederArgs keeps the aspect ratio of the source and pads with black, for system and software decode', () => {
+    for (const decode of ['system', 'software'] as const) {
+      const vf = feederArgs({ path: 'surau-in', size: { w: 1280, h: 720 }, decode, ...login });
+      const f = vf[vf.indexOf('-vf') + 1]!;
+      expect(f).toBe(
+        'scale=1280:720:force_original_aspect_ratio=decrease:force_divisible_by=2:out_range=tv:out_color_matrix=bt709,pad=1280:720:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,format=nv12',
+      );
+      // the scale comes first, the pad after it, and the frame leaves as NV12 at the full size
+      expect(f.indexOf('scale=')).toBeLessThan(f.indexOf('pad='));
+      expect(f.endsWith('format=nv12')).toBe(true);
+    }
+  });
+  it('feederArgs with the graphics-chip filters still scales to the full size (it is for 16:9 cameras)', () => {
+    const a = feederArgs({ path: 'surau-cam', size: { w: 1280, h: 720 }, decode: 'qsv', ...login });
+    expect(a[a.indexOf('-vf') + 1]).toContain('vpp_qsv=w=1280:h=720');
   });
   it('feederArgs and encoderArgs refuse a bad path, port, user, password or size', () => {
     const ok = { path: 'surau-cam', size: { w: 498, h: 280 }, ...login };

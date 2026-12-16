@@ -190,6 +190,11 @@ const CAM_LEVEL_FLOOR_KBPS = 150;
 const OUTPUT_STALL_MS = 15_000;
 const COMBINER_MIN_AGE_MS = 35_000;
 const KICK_MIN_GAP_MS = 35_000;
+/** b9: the small picture's own path has had no frames this long: it is told as lost (the TV hides its small box at 3 s too). */
+const SMALL_LOST_MS = 3000;
+
+/** Two pictures: `surau-pip` is published and nobody reads it for this long while the combiner runs: the combiner is kicked. */
+const PIP_UNREAD_MS = 10_000;
 /** A8: two stalls inside this window bench the box microphone for `BENCH_MS`. */
 const STALL_WINDOW_MS = 120_000;
 const BENCH_MS = 60_000;
@@ -576,6 +581,10 @@ interface Session {
   ownCamera: boolean;
   /** Task 14: the phone is one of two pictures but not the main one, so it publishes its picture on `surau-in` as a second track (its sound stays on its own path). */
   phonePicture: boolean;
+  /** The LAN address the starting device reached the box on (the SRT target of an Android phone's picture is told in the status too). */
+  lanHost: string;
+  /** The SRT passphrase of `surau-in` is set in MediaMTX (an Android phone's picture is the small one). */
+  picturePassSet: boolean;
   /** Offset (ms) of the added microphone sent in a mix change while a camera without sound is mixed by hand; null = the saved setting. */
   offsetMs: number | null;
   /** Levels of the running combiner's sources (dBFS), measured on its monitor. */
@@ -638,6 +647,11 @@ interface Session {
   outOkAtMs: number;
   lastKickAtMs: number;
   outBytes: number;
+  /** Two pictures: the last read of `surau-pip` and since when it is published with no reader (null = it has a reader or is not published). */
+  pipInfo: { ready: boolean; readers: number; bytes: number } | null;
+  pipUnreadSinceMs: number | null;
+  /** b9: since when the small picture's own path had no frames (null = it has, or none is on). */
+  smallUnreadySinceMs: number | null;
   /** A8: stalls of the current combiner already counted, stall times in the window, and the box microphone's bench end. */
   stallsSeen: number;
   stallTimes: number[];
@@ -709,7 +723,7 @@ export interface StartResult {
     /** The MediaMTX path the device publishes to: `surau`, or `surau-mic` / `surau-in` when the box combines. */
     path?: string;
     /** Task 14: the phone is a small picture: its picture goes on this second track (`path`), its sound on `path` above. */
-    picture?: { whip: string; path: string };
+    picture?: { whip?: string; path: string; srt?: { host: string; port: number; streamId: string; passphrase: string } };
     srt: { host: string; port: number; streamId: string; passphrase: string } | null;
   };
   /** `state: 'starting'` (additive): the broadcast is still being created; the box relay starts by itself when it is ready. */
@@ -955,6 +969,29 @@ export class LiveSessions {
     return [{ action: 'publish', path: s.publishPath }, ...(s.phonePicture && s.publishPath !== IN_PATH ? [{ action: 'publish' as const, path: IN_PATH }] : [])];
   }
 
+  /** An Android phone that only controls a box-pulled live: its own camera may be the small picture, sent by SRT to `surau-in`. */
+  private androidPicture(s: Session): boolean {
+    return s.source === 'android' && s.pulled && !s.ownCamera && s.video === 'external' && s.passphrase !== null;
+  }
+
+  /** The SRT target of that picture, only where the box may carry two pictures; null otherwise. Never logged: its values are session secrets. */
+  private phonePictureSrt(s: Session): { host: string; port: number; streamId: string; passphrase: string } | null {
+    if (!this.androidPicture(s) || s.passphrase === null || !this.canPipNow()) return null;
+    return { host: s.lanHost, port: 8890, streamId: `publish:${IN_PATH}:${s.pubUser}:${s.pubPass}`, passphrase: s.passphrase };
+  }
+
+  /** Sets the SRT passphrase of `surau-in` while an Android phone's picture is the small one, and takes it away again. */
+  private async syncPicturePassphrase(s: Session, api: NonNullable<LiveRuntime['api']>): Promise<void> {
+    const want = s.phonePicture && this.androidPicture(s);
+    if (want === s.picturePassSet) return;
+    try {
+      await api.pathsPatch(IN_PATH, { srtPublishPassphrase: want ? (s.passphrase ?? '') : '' });
+      s.picturePassSet = want;
+    } catch {
+      /* the next change of the picture tries again; the release clears it */
+    }
+  }
+
   /** Sets the session's publisher user and SRT passphrase in MediaMTX. */
   private async provision(s: Session, api: NonNullable<LiveRuntime['api']>): Promise<void> {
     // a live stopped meanwhile gets nothing more: its clean-up may already have removed what was set before
@@ -965,6 +1002,10 @@ export class LiveSessions {
     await api.authUserAdd({ user: s.pubUser, pass: s.pubPass, permissions: this.pubPermissions(s) });
     open();
     await api.pathsPatch(s.publishPath, { srtPublishPassphrase: s.passphrase ?? '' });
+    open();
+    // MediaMTX was started again (or this is the start): an Android phone's picture on `surau-in` gets its passphrase back
+    s.picturePassSet = false;
+    await this.syncPicturePassphrase(s, api);
     open();
     if (s.combined) {
       await this.provisionMixUser(s, api);
@@ -1105,8 +1146,9 @@ export class LiveSessions {
   /** The state the kiosk shows. Computed on every call from the cached ingest state and the live settings. */
   kioskLive(tvId?: string | null): KioskLive {
     const base = this.kioskLiveBase();
-    // two pictures on air: the TV draws its panels solid over the finished picture
-    const withPip = base.live && this.session?.pip?.twoOnAir() === true ? { ...base, pip: true } : base;
+    // two pictures on air: the TV draws its panels solid, and (b9) lays the small picture on top itself from `small`
+    const tvSmall = base.live ? (this.session?.pip?.tvSmall() ?? null) : null;
+    const withPip = base.live && this.session?.pip?.twoOnAir() === true ? { ...base, pip: true, ...(tvSmall !== null ? { small: tvSmall } : {}) } : base;
     // N1: the phase, the parts and the headline, the same as the status says
     const v = this.liveView(base);
     const k: KioskLive = { ...withPip, phase: v.phase, parts: v.parts, headline: v.headline };
@@ -1585,7 +1627,7 @@ export class LiveSessions {
         tools: { mediamtx: rt?.tools.mediamtx != null, ffmpeg: rt?.tools.ffmpeg != null },
       },
       warnings: this.warnings(),
-      ...(s !== null ? { video: s.video, viewers: this.viewers(), picture: this.pictureOf(s) } : {}),
+      ...(s !== null ? { video: s.video, viewers: this.viewers(), picture: this.pictureOf(s, deviceId) } : {}),
       ...this.statusView(),
       nextLive: this.nextLive(),
       ...((): { audioMeasure?: AudioMeasureStatus } => {
@@ -2212,6 +2254,15 @@ export class LiveSessions {
     return leg.status().state === 'running' ? KIOSK_AUDIO_PATH : PATH;
   }
 
+  /**
+   * b9: the MediaMTX path of the small picture the TV lays on top (`surau-cam2` or `surau-in`); null when none is on
+   * or the operator hid it (exactly when the TV is told of no small picture), so a hidden picture cannot be pulled.
+   */
+  kioskSmallPath(): string | null {
+    const s = this.session;
+    return s?.pip?.active() === true && s.pip.tvSmall() !== null ? s.pip.smallPlayerPath() : null;
+  }
+
   /** Starts or ends the kiosk audio leg so it matches the live settings and the open session. */
   private syncAudioLeg(): void {
     const s = this.session;
@@ -2462,6 +2513,8 @@ export class LiveSessions {
       previewIds: new Set(),
       ownCamera: false,
       phonePicture: pipSmall?.ref === 'phone' && mixing.video === 'external',
+      lanHost,
+      picturePassSet: false,
       offsetMs: null,
       meter: null,
       meterOff: null,
@@ -2497,6 +2550,9 @@ export class LiveSessions {
       outOkAtMs: nowMs,
       lastKickAtMs: 0,
       outBytes: 0,
+      pipInfo: null,
+      pipUnreadSinceMs: null,
+      smallUnreadySinceMs: null,
       stallsSeen: 0,
       stallTimes: [],
       boxInputBenchedUntilMs: 0,
@@ -2743,7 +2799,11 @@ export class LiveSessions {
       ingest: {
         whip: '/api/live/whip',
         path: s.publishPath,
-        ...(s.phonePicture ? { picture: { path: IN_PATH, whip: '/api/live/whip?track=picture' } } : {}),
+        ...(s.phonePicture && s.source === 'web'
+          ? { picture: { path: IN_PATH, whip: '/api/live/whip?track=picture' } }
+          : this.phonePictureSrt(s) !== null
+            ? { picture: { path: IN_PATH, srt: this.phonePictureSrt(s)! } }
+            : {}),
         srt:
           s.passphrase === null
             ? null
@@ -2954,6 +3014,14 @@ export class LiveSessions {
       }
     }
     await this.frames.sweepStale().catch(() => 0);
+    if (s.picturePassSet && !(superseded() && this.session?.picturePassSet === true)) {
+      try {
+        await api.pathsPatch(IN_PATH, { srtPublishPassphrase: '' });
+        s.picturePassSet = false;
+      } catch {
+        /* the user is gone, so the passphrase alone opens nothing */
+      }
+    }
     if (s.passphrase !== null && !(superseded() && this.session?.publishPath === s.publishPath)) {
       try {
         await api.pathsPatch(s.publishPath, { srtPublishPassphrase: '' });
@@ -3074,8 +3142,12 @@ export class LiveSessions {
         if (this.session !== s) return;
         this.noteBoxMic(s, nowMs);
         this.watchOutput(s, ready, nowMs);
+        await this.watchPip(s, nowMs);
+        if (this.session !== s) return;
         if (s.pulled) s.noCamera = !s.ownCamera && !s.unitReady && nowMs - s.unitLastReadyAtMs >= this.noVideoMs();
       }
+      await this.watchSmall(s);
+      if (this.session !== s) return;
       // A3: the notice is all a forgotten box-pulled live gets: it never ends by itself
       const quiet = s.pulled && this.controllerQuietMsOf(s) >= this.quietMs;
       if (quiet !== s.quietLogged) {
@@ -3254,6 +3326,71 @@ export class LiveSessions {
     if (id === 'boxInput') s.boxInputBenchedUntilMs = 0;
     else s.deviceMicBenchedUntilMs = 0;
     return false;
+  }
+
+  /** Two pictures: the small picture's own path has frames or not (the status says `lost`, the warning `small_lost`); the picture goes on. */
+  private async watchSmall(s: Session): Promise<void> {
+    const pip = s.pip;
+    const path = pip?.active() === true ? pip.smallPlayerPath() : null;
+    if (pip == null || path === null) {
+      if (s.smallUnreadySinceMs !== null) s.smallUnreadySinceMs = null;
+      return;
+    }
+    let ready: boolean;
+    try {
+      const p = await this.d.runtime?.api?.pathGet(path);
+      if (p === undefined) return;
+      ready = p.ready === true;
+    } catch {
+      return; // a failed read is not an answer
+    }
+    if (this.session !== s) return;
+    const nowMs = this.d.now().getTime();
+    if (ready) s.smallUnreadySinceMs = null;
+    else s.smallUnreadySinceMs ??= nowMs;
+    // the TV hides its small box after 3 s with no frame; the status says the same
+    pip.setSmallLost(s.smallUnreadySinceMs !== null && nowMs - s.smallUnreadySinceMs >= SMALL_LOST_MS);
+  }
+
+  /**
+   * Two pictures, a backstop for the join: `surau-pip` is published (the frame clock runs) and has no reader for 10 s while the combiner
+   * is running past its grace. The join has stopped reading the picture, whatever the reason: the combiner is kicked (same gap as A7).
+   */
+  private async watchPip(s: Session, nowMs: number): Promise<void> {
+    const mixer = s.mixer;
+    const path = s.pip?.active() === true ? s.pip.picturePath() : null;
+    if (mixer === null || path === null) {
+      s.pipInfo = null;
+      s.pipUnreadSinceMs = null;
+      return;
+    }
+    let p: MediamtxPath | null;
+    try {
+      p = (await this.d.runtime?.api?.pathGet(path)) ?? null;
+    } catch {
+      return; // a failed read is not an answer: keep what the last good read said
+    }
+    if (this.session !== s) return;
+    s.pipInfo = { ready: p?.ready === true, readers: p?.readers ?? 0, bytes: p?.bytesReceived ?? 0 };
+    if (!s.pipInfo.ready || s.pipInfo.readers > 0) {
+      s.pipUnreadSinceMs = null;
+      return;
+    }
+    s.pipUnreadSinceMs ??= nowMs;
+    if (nowMs - s.pipUnreadSinceMs < PIP_UNREAD_MS) return;
+    if (mixer.status().state !== 'running') return;
+    if (nowMs - s.runStartAtMs < COMBINER_MIN_AGE_MS) return;
+    if (nowMs - s.lastKickAtMs < KICK_MIN_GAP_MS) return;
+    s.lastKickAtMs = nowMs;
+    s.pipUnreadSinceMs = nowMs; // the next run gets its own 10 s
+    s.outOkAtMs = nowMs;
+    s.runStartAtMs = nowMs;
+    this.ev('combiner_kick', { reason: 'pip_unread', pipPath: path, pipReaders: s.pipInfo.readers, pipBytes: s.pipInfo.bytes });
+    try {
+      mixer.kick('pip_unread');
+    } catch {
+      /* the combiner restarts by itself when it exits */
+    }
   }
 
   /** A7: the box output has not moved for 15 s while the combiner and the camera are up and the run is 35 s old: the combiner is kicked (at most once per 35 s). */
@@ -3970,7 +4107,7 @@ export class LiveSessions {
   }
 
   /** The picture block of the status: the main picture and, while two pictures run, the small one. */
-  private pictureOf(s: Session): LivePictureStatus {
+  private pictureOf(s: Session, deviceId?: string | null): LivePictureStatus {
     const phone = s.video === 'phone';
     const received = s.unit !== null ? s.unitReady : s.ready;
     const pip = s.pip !== null && s.pip.active() ? s.pip : null;
@@ -3991,6 +4128,11 @@ export class LiveSessions {
       })(),
       preview: false,
       ...(s.phonePicture ? { phoneTrack: true as const } : {}),
+      // the Android phone that started the live finds its SRT target again after the app was reopened; no other device sees it
+      ...((): { phoneSrt?: NonNullable<LivePictureStatus['phoneSrt']> } => {
+        const srt = s.phonePicture && deviceId != null && s.deviceId === deviceId ? this.phonePictureSrt(s) : null;
+        return srt === null ? {} : { phoneSrt: srt };
+      })(),
     };
   }
 
@@ -4230,7 +4372,8 @@ export class LiveSessions {
     const mainIsPhone = mixing.video === 'phone';
     if (!(mainIsPhone || (mixing.video === 'external' && mixing.pulled))) throw new LiveError(409, 'pip_unavailable', LIVE_MSG.pipUnavailable);
     if (small.ref === (mainIsPhone ? 'phone' : mixing.sourceId)) throw new LiveError(409, 'picture_same', LIVE_MSG.pictureSame);
-    if (small.ref === 'phone' && source !== 'web') throw new LiveError(409, 'pip_unavailable', LIVE_MSG.pipUnavailable);
+    // an Android phone that only controls a box-pulled live may send its own camera by SRT; any other non-web phone is refused
+    if (small.ref === 'phone' && source !== 'web' && !(source === 'android' && mixing.video === 'external' && mixing.pulled)) throw new LiveError(409, 'pip_unavailable', LIVE_MSG.pipUnavailable);
     if (small.ref !== 'phone') this.checkSmallSource(small.ref);
     return { ref: small.ref, corner: small.corner ?? PIP_CORNER_DEFAULT };
   }
@@ -4239,6 +4382,11 @@ export class LiveSessions {
     const camera = this.cameraOf(ref);
     if (camera === null) throw new LiveError(404, 'source_not_found', LIVE_MSG.sourceNotFound);
     if (this.sources?.offered(ref) !== true && !(ref === CAMERA_ID && this.camera !== null)) throw new LiveError(409, 'camera_off', LIVE_MSG.cameraOff);
+    // b9: the TV plays the small picture itself over WebRTC, which cannot carry H.265: the same refusal as the main one
+    const test = camera.lastTest;
+    if (test !== null && (test.code === 'codec' || (test.codecs.some(isH265) && !test.codecs.some(isH264)))) {
+      throw new LiveError(409, 'camera_h265', LIVE_MSG.cameraH265Box);
+    }
   }
 
   /** The sources as the chain needs them: the old single camera and the saved ones through one lookup. */
@@ -4352,6 +4500,13 @@ export class LiveSessions {
     this.ev('phone_moved_to_join', {});
   }
 
+  /** A phone as the main picture or as the small one needs the web app (WHIP), or an Android phone controlling a box-pulled live (SRT, small only). */
+  private phoneSmallAllowed(s: Session, phoneMain: boolean, small: PictureRef): boolean {
+    if (!phoneMain && small !== 'phone') return true;
+    if (s.source === 'web') return true;
+    return !phoneMain && small === 'phone' && this.androidPicture(s);
+  }
+
   /** The phone's picture track follows the chain: allowed (and told in the status) while the phone is one of two pictures but not the main one. */
   private async syncPhonePicture(s: Session, api: NonNullable<LiveRuntime['api']>): Promise<void> {
     const want = s.video !== 'phone' && s.pip !== null && s.pip.active() && s.pip.holds('phone');
@@ -4366,22 +4521,18 @@ export class LiveSessions {
     } catch {
       /* the next change of the picture tries again; the release removes the user */
     }
+    // an Android phone's picture comes by SRT: its passphrase on `surau-in` lives only while the phone is one of the two pictures
+    await this.syncPicturePassphrase(s, api);
   }
 
   /** The chain failed for good: the live goes on with one picture (the join reads the camera path again) and a warning. */
   private pipFailed(s: Session): void {
     if (this.session !== s || s.pip === null) return;
-    // two pictures were on air: they are given up and said so; a chain of one picture (the framing) only loses the framing
-    const twoPictures = s.pip.smallSourceId() !== null;
+    // b9: the small picture does not depend on the frame clock: only the framing is lost, the two pictures stay on the TV
     s.pip.stepDown();
     const api = this.d.runtime?.api;
     if (api != null) void this.syncPhonePicture(s, api);
-    if (twoPictures) {
-      s.pipDown = true;
-      this.ev('pip_stepped_down', {});
-    } else {
-      this.ev('framing_off', { why: 'chain_failed' });
-    }
+    this.ev('framing_off', { why: 'chain_failed' });
     this.publishKiosk();
     void this.reconcile(s, this.d.now().getTime()).catch(() => undefined);
   }
@@ -4435,6 +4586,7 @@ export class LiveSessions {
     const before = s.pip?.picturePath() ?? null;
     try {
       if (s.pip !== null && s.pip.active()) {
+        if (typeof req.small === 'string' && !this.phoneSmallAllowed(s, s.video === 'phone', req.small)) throw new PipRefusal('pip_unavailable');
         await s.pip.apply(req, { mainRef: this.mainRefOf(s) });
       } else {
         // no chain yet: only a small picture can start it
@@ -4443,7 +4595,7 @@ export class LiveSessions {
         // a phone live (the phone is the main picture) or a live the Box pulls; an Android phone's own picture goes by SRT: refused
         const phoneMain = s.video === 'phone';
         const pullsMain = s.pulled && !s.ownCamera && s.video === 'external';
-        if (api == null || !(phoneMain || pullsMain) || ((phoneMain || req.small === 'phone') && s.source !== 'web')) throw new PipRefusal('pip_unavailable');
+        if (api == null || !(phoneMain || pullsMain) || !this.phoneSmallAllowed(s, phoneMain, req.small)) throw new PipRefusal('pip_unavailable');
         if (req.small === this.mainRefOf(s)) throw new PipRefusal('picture_same');
         if (req.small !== 'phone') this.checkSmallSource(req.small);
         await this.beginPip(s, api, req.small, req.corner ?? PIP_CORNER_DEFAULT, this.autoFrameForLive({ video: s.video, pulled: s.pulled && !s.ownCamera }));

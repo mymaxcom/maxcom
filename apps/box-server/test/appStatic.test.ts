@@ -187,6 +187,20 @@ describe('scripts/build-app.ps1 (static checks)', () => {
     expect(tagAt).toBeLessThan(text.indexOf('MAX-Admin-Client-$apkVersion$buildTag'));
   });
 
+  it('version codes: Play bundle N*10+9 (no more +9000), APK slots 1/2/4 in build.gradle.kts, all above earlier Play codes', () => {
+    expect(text).toContain('* 10 + 9');
+    expect(text).not.toContain('+ 9000');
+    const gradle = readFileSync(fileURLToPath(new URL('../../surau-app/android/app/build.gradle.kts', import.meta.url)), 'utf8');
+    expect(gradle).toContain('mapOf("armeabi-v7a" to 1, "arm64-v8a" to 2, "x86_64" to 4)');
+    expect(gradle).toContain('flutter.versionCode * 10 + slot');
+    const N = 2612019;
+    const codes = [N * 10 + 1, N * 10 + 2, N * 10 + 4, N * 10 + 9];
+    expect(codes).toEqual([26120191, 26120192, 26120194, 26120199]);
+    for (const old of [2620164, 2621018]) expect(Math.min(...codes)).toBeGreaterThan(old);
+    // the next build starts above every code of this one
+    expect((N + 1) * 10 + 1).toBeGreaterThan(Math.max(...codes));
+  });
+
   it('holds no password or keystore secret', () => {
     expect(text).not.toMatch(/(storePassword|keyPassword)\s*=\s*['"]?\w/i);
     expect(text).not.toMatch(/-storepass|-keypass/i);

@@ -550,7 +550,7 @@ class AutoFetchDto {
 }
 
 /// `autoFrame` of the health answer: `enabled` (the row is usable), `on` (the switch) and, when it is not usable, the code
-/// of the one reason (`android`, `platform`, `level`, `not_checked`, `detector_missing`, `detector_slow`, `detector_failed`).
+/// of the one reason (`android`, `platform`, `level`, `weak`, `not_checked`, `detector_missing`, `detector_slow`, `detector_failed`).
 /// A reason this app does not know is kept as sent and has only the general words.
 class AutoFrameDto {
   const AutoFrameDto({required this.enabled, required this.on, this.reason});
@@ -1090,6 +1090,16 @@ class LiveSrtTarget {
   String toString() => 'LiveSrtTarget($host:$port)';
 }
 
+/// An SRT target from a `{host, port, streamId, passphrase}` map; null when the map does not hold one.
+LiveSrtTarget? _srtOf(Map<String, dynamic> srt) => srt['host'] is String && srt['port'] is int
+    ? LiveSrtTarget(
+        host: srt['host'] as String,
+        port: srt['port'] as int,
+        streamId: (srt['streamId'] as String?) ?? '',
+        passphrase: (srt['passphrase'] as String?) ?? '',
+      )
+    : null;
+
 /// The YouTube leg of the start answer. `via` is `device` (the phone pushes
 /// RTMPS with [key]) or `box` (the box relays; no key reaches the app).
 class LiveYoutubeTarget {
@@ -1141,6 +1151,7 @@ class LiveStartResult {
     this.youtube,
     this.warnings = const [],
     this.pictureWhip,
+    this.pictureSrt,
   });
 
   factory LiveStartResult.fromJson(Map<String, dynamic> j) {
@@ -1168,8 +1179,13 @@ class LiveStartResult {
           : null,
       warnings: _strings(j['warnings']),
       pictureWhip: _str(_map(ingest['picture'])['whip']),
+      pictureSrt: _srtOf(_map(_map(ingest['picture'])['srt'])),
     );
   }
+
+  /// The SRT target of the picture of a phone that is the small picture of a box-pulled live
+  /// (`ingest.picture.srt`); null when the Box gave none. The passphrase never leaves memory.
+  final LiveSrtTarget? pictureSrt;
 
   /// The second WHIP of a phone that is the small picture (`ingest.picture.whip`); null when the Box gave none.
   final String? pictureWhip;
@@ -1208,7 +1224,7 @@ class LivePictureRefDto {
 /// `picture` of the live status (2026.12.1): the main picture, and the facts of two pictures (read by Task 15b). Null
 /// on a box that does not send it.
 class LivePictureDto {
-  const LivePictureDto({required this.main, this.small, this.corner = 'br', this.show = false, this.canPip = false, this.pipReason, this.preview = false, this.phoneTrack = false});
+  const LivePictureDto({required this.main, this.small, this.corner = 'br', this.show = false, this.canPip = false, this.pipReason, this.preview = false, this.phoneTrack = false, this.phoneSrt});
 
   static LivePictureDto? maybe(Object? j) {
     if (j is! Map) return null;
@@ -1223,8 +1239,13 @@ class LivePictureDto {
       pipReason: j['pipReason'] is String ? j['pipReason'] as String : null,
       preview: j['preview'] == true,
       phoneTrack: j['phoneTrack'] == true,
+      phoneSrt: j['phoneSrt'] is Map ? _srtOf(_map(j['phoneSrt'])) : null,
     );
   }
+
+  /// Where the phone sends its picture while it is one of the two pictures of a box-pulled live (`picture.phoneSrt`, the
+  /// starting device only). Never printed.
+  final LiveSrtTarget? phoneSrt;
 
   /// The phone is the small picture and must publish its picture on a second WHIP (`status.picture.phoneTrack`).
   final bool phoneTrack;

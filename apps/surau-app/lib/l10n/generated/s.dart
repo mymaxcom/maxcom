@@ -20692,6 +20692,12 @@ abstract class S {
   /// **'Tidak tersedia pada MAXCOM ini. Perlu tahap \"Dua gambar\", yang belum dicapai oleh Box ini.'**
   String get liveAutoFrameNoLevel;
 
+  /// No description provided for @liveAutoFrameNoWeak.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tidak tersedia pada MAXCOM ini. Box ini kurang kuat untuk membesarkan penceramah semasa siaran.'**
+  String get liveAutoFrameNoWeak;
+
   /// No description provided for @liveAutoFrameChecking.
   ///
   /// In ms, this message translates to:
@@ -22569,6 +22575,72 @@ abstract class S {
   /// In ms, this message translates to:
   /// **'Belum ada kamera disimpan'**
   String get srcLegacyNone;
+
+  /// No description provided for @phoneTileName.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kamera telefon ini'**
+  String get phoneTileName;
+
+  /// No description provided for @phoneTileOffAir.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tidak disiarkan'**
+  String get phoneTileOffAir;
+
+  /// No description provided for @phoneTileSmallOn.
+  ///
+  /// In ms, this message translates to:
+  /// **'Gambar kecil, disiarkan'**
+  String get phoneTileSmallOn;
+
+  /// No description provided for @phoneTileMainOn.
+  ///
+  /// In ms, this message translates to:
+  /// **'Gambar utama, disiarkan'**
+  String get phoneTileMainOn;
+
+  /// No description provided for @phoneTileMake.
+  ///
+  /// In ms, this message translates to:
+  /// **'Jadikan gambar kecil'**
+  String get phoneTileMake;
+
+  /// No description provided for @phoneTileTakeOff.
+  ///
+  /// In ms, this message translates to:
+  /// **'Keluarkan dari siaran'**
+  String get phoneTileTakeOff;
+
+  /// No description provided for @phoneTileSwitch.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tutup kamera telefon'**
+  String get phoneTileSwitch;
+
+  /// No description provided for @phoneTileSwitchSave.
+  ///
+  /// In ms, this message translates to:
+  /// **'Jimat bateri semasa tidak disiarkan.'**
+  String get phoneTileSwitchSave;
+
+  /// No description provided for @phoneTileSwitchLocked.
+  ///
+  /// In ms, this message translates to:
+  /// **'Keluarkan dari siaran dahulu.'**
+  String get phoneTileSwitchLocked;
+
+  /// No description provided for @phoneTileCameraOff.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kamera ditutup'**
+  String get phoneTileCameraOff;
+
+  /// No description provided for @phoneTileKeepScreen.
+  ///
+  /// In ms, this message translates to:
+  /// **'Biarkan skrin terbuka. Gambar berhenti jika telefon dikunci.'**
+  String get phoneTileKeepScreen;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

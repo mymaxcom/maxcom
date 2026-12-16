@@ -12708,6 +12708,10 @@ class SEn extends S {
       'Not available on this MAXCOM. It needs the level \"Two pictures\", which this Box has not reached.';
 
   @override
+  String get liveAutoFrameNoWeak =>
+      'Not available on this MAXCOM. This Box is not powerful enough to enlarge the preacher during a live.';
+
+  @override
   String get liveAutoFrameChecking =>
       'Checking. This changes by itself when the check is done.';
 
@@ -13789,4 +13793,38 @@ class SEn extends S {
 
   @override
   String get srcLegacyNone => 'No camera saved yet';
+
+  @override
+  String get phoneTileName => 'This phone\'s camera';
+
+  @override
+  String get phoneTileOffAir => 'Not on air';
+
+  @override
+  String get phoneTileSmallOn => 'Small picture, on air';
+
+  @override
+  String get phoneTileMainOn => 'Main picture, on air';
+
+  @override
+  String get phoneTileMake => 'Make it the small picture';
+
+  @override
+  String get phoneTileTakeOff => 'Take off air';
+
+  @override
+  String get phoneTileSwitch => 'Turn off the phone camera';
+
+  @override
+  String get phoneTileSwitchSave => 'Saves battery while not on air.';
+
+  @override
+  String get phoneTileSwitchLocked => 'Take it off air first.';
+
+  @override
+  String get phoneTileCameraOff => 'Camera off';
+
+  @override
+  String get phoneTileKeepScreen =>
+      'Keep the screen on. The picture stops if the phone is locked.';
 }

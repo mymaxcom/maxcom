@@ -141,7 +141,10 @@ export function forwardWhep(d: WhepDeps): Whep {
         const offer = typeof request.body === 'string' ? request.body : await readRaw(request, MAX_SDP_BYTES);
         if (offer === null || offer.length > MAX_SDP_BYTES) return refuse(reply, 413, 'too_large');
         if (offer.trim() === '') return refuse(reply, 400, 'bad_offer');
-        const up = await upstream('POST', WHEP_PATH, offer);
+        // b9: the TV's second player asks for the small picture with `?picture=small` (beside `maxHeight=`): only that
+        // one fixed parameter is forwarded, nothing else of the query
+        const small = new URLSearchParams(String(request.raw?.url ?? request.url ?? '').split('?')[1] ?? '').get('picture') === 'small';
+        const up = await upstream('POST', small ? `${WHEP_PATH}?picture=small` : WHEP_PATH, offer);
         return up === null ? refuse(reply, 502, 'master_unreachable') : relay(reply, up);
       }
       const id = path.slice(WHEP_PATH.length + 1);
