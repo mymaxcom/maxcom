@@ -124,7 +124,7 @@ html[dir=rtl] ol, html[dir=rtl] ul { padding-left: 0; padding-right: 1.6rem; }
 <h2>2. Muat turun</h2>
 <p>Fail <code>.exe</code> ialah cara yang disyorkan. Fail <code>.zip</code> untuk keadaan apabila <code>.exe</code> disekat (lihat hujung bahagian 3).</p>
 <ol class="steps">
-<li>Muat turun fail <code>MAX-Kiosk-Server-Setup-&lt;versi&gt;-windows.exe</code> dari laman MAXCOM (mymaxcom.my). Fail <code>.sha256</code> dengan nama yang sama ada di sebelahnya. Untuk keluaran ini (versi <code>2026.12.1</code>), <code>&lt;versi&gt;</code> ialah versi itu diikuti nombor build, seperti yang tertulis pada nama fail di laman itu (bagi keluaran terdahulu, contohnya <code>2026.11.16-b6</code>).</li>
+<li>Muat turun fail <code>MAX-Kiosk-Server-Setup-&lt;versi&gt;-windows.exe</code> dari laman MAXCOM (mymaxcom.my). Fail <code>.sha256</code> dengan nama yang sama ada di sebelahnya. Untuk keluaran ini, <code>&lt;versi&gt;</code> ialah <code>2026.12.1</code> sahaja, seperti yang tertulis pada nama fail di laman itu. Nombor build ditunjukkan pada halaman pertama pemasang. (Sesetengah keluaran terdahulu turut meletakkan nombor build pada nama fail, contohnya <code>2026.11.16-b6</code>.)</li>
 <li>Semak fail itu tidak rosak atau diubah. Buka PowerShell di folder Downloads dan jalankan:
 <pre><code>Get-FileHash .\MAX-Kiosk-Server-Setup-&lt;versi&gt;-windows.exe -Algorithm SHA256</code></pre>
 Bandingkan kod <code>Hash</code> yang keluar dengan kod dalam fail <code>.sha256</code> atau yang disiarkan di laman itu. Kedua-duanya mesti sama. Jika berbeza, jangan jalankan fail itu dan muat turun semula.</li>

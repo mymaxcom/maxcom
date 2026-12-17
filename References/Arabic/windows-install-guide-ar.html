@@ -127,7 +127,7 @@ html[dir=rtl] ol, html[dir=rtl] ul { padding-left: 0; padding-right: 1.6rem; }
 <h2>2. التنزيل</h2>
 <p>ملف <code>.exe</code> هو الطريقة الموصى بها. أما ملف <code>.zip</code> فللحالة التي يكون فيها ملف <code>.exe</code> محظورًا (انظروا آخر القسم 3).</p>
 <ol class="steps">
-<li>نزّلوا الملف <code>MAX-Kiosk-Server-Setup-&lt;version&gt;-windows.exe</code> من موقع <bdi dir="ltr">MAXCOM</bdi> (<bdi dir="ltr">mymaxcom.my</bdi>). وبجانبه ملف <code>.sha256</code> يحمل الاسم نفسه. في هذا الإصدار (<bdi dir="ltr">2026.12.1</bdi>) تكون <code>&lt;version&gt;</code> هي الإصدار نفسه يليه رقم البناء، كما هو مكتوب في اسم الملف على الموقع (وفي إصدار سابق مثلًا <code>2026.11.16-b6</code>).</li>
+<li>نزّلوا الملف <code>MAX-Kiosk-Server-Setup-&lt;version&gt;-windows.exe</code> من موقع <bdi dir="ltr">MAXCOM</bdi> (<bdi dir="ltr">mymaxcom.my</bdi>). وبجانبه ملف <code>.sha256</code> يحمل الاسم نفسه. في هذا الإصدار تكون <code>&lt;version&gt;</code> هي <bdi dir="ltr">2026.12.1</bdi> فقط، كما هو مكتوب في اسم الملف على الموقع. ويظهر رقم البناء في الصفحة الأولى من برنامج التثبيت. (وكانت بعض الإصدارات السابقة تضع رقم البناء في اسم الملف أيضًا، مثلًا <code>2026.11.16-b6</code>.)</li>
 <li>تحققوا من أن الملف غير تالف وغير معدَّل. افتحوا <bdi dir="ltr">PowerShell</bdi> في مجلد <bdi dir="ltr">Downloads</bdi> وشغّلوا:
 <pre><code>Get-FileHash .\MAX-Kiosk-Server-Setup-&lt;version&gt;-windows.exe -Algorithm SHA256</code></pre>
 قارنوا رمز <code>Hash</code> الذي يظهر بالرمز الموجود في ملف <code>.sha256</code> أو بالرمز المنشور في الموقع. يجب أن يكون الرمزان متطابقين. وإذا اختلفا، فلا تشغّلوا الملف وأعيدوا تنزيله.</li>

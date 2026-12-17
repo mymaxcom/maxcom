@@ -125,7 +125,7 @@ html[dir=rtl] ol, html[dir=rtl] ul { padding-left: 0; padding-right: 1.6rem; }
 <h2>2. Download</h2>
 <p>The <code>.exe</code> file is the recommended way. The <code>.zip</code> file is for when the <code>.exe</code> is blocked (see the end of section 3).</p>
 <ol class="steps">
-<li>Download <code>MAX-Kiosk-Server-Setup-&lt;version&gt;-windows.exe</code> from the MAXCOM site (mymaxcom.my). A <code>.sha256</code> file with the same name sits beside it. For this release (version <code>2026.12.1</code>), <code>&lt;version&gt;</code> is that version followed by the build number, as written in the file name on the site (for an earlier release, for example <code>2026.11.16-b6</code>).</li>
+<li>Download <code>MAX-Kiosk-Server-Setup-&lt;version&gt;-windows.exe</code> from the MAXCOM site (mymaxcom.my). A <code>.sha256</code> file with the same name sits beside it. For this release, <code>&lt;version&gt;</code> is simply <code>2026.12.1</code>, as written in the file name on the site. The build number shows on the first page of the installer. (Some earlier releases also put the build number in the file name, for example <code>2026.11.16-b6</code>.)</li>
 <li>Check that the file is not damaged or changed. Open PowerShell in the Downloads folder and run:
 <pre><code>Get-FileHash .\MAX-Kiosk-Server-Setup-&lt;version&gt;-windows.exe -Algorithm SHA256</code></pre>
 Compare the <code>Hash</code> code it prints with the code in the <code>.sha256</code> file or the one published on the site. The two must be the same. If they differ, do not run the file; download it again.</li>
