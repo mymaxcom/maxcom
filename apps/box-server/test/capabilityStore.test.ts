@@ -27,7 +27,7 @@ afterEach(() => {
 });
 
 const FACTS: BoxFacts = { platform: 'win32', logicalProcessors: 4, memoryBytes: 4 * 1024 ** 3, ffmpeg: true, libx264: true, hardwareEncoder: 'h264_qsv' };
-const FP: CapabilityFingerprint = { app: '2026.12.1', ffmpeg: '123-456', encoders: 'libx264,h264_qsv', cpu: 'Intel Atom x5-Z8350', memoryMb: 4096, graphics: '20.19.15.5126', trial: 2 };
+const FP: CapabilityFingerprint = { app: '2026.12.1', ffmpeg: '123-456', encoders: 'libx264,h264_qsv', cpu: 'Intel Atom x5-Z8350', memoryMb: 4096, graphics: '20.19.15.5126', trial: 3 };
 
 function record(over: Partial<CapabilityRecord> = {}): CapabilityRecord {
   return {
@@ -41,6 +41,7 @@ function record(over: Partial<CapabilityRecord> = {}): CapabilityRecord {
     stepDowns: [],
     unreliable: false,
     adminLimit: null,
+    youtubePreset: null,
     ...over,
   };
 }
@@ -80,6 +81,42 @@ describe('the stored result', () => {
     expect(sameFingerprint(got!.fingerprint, FP)).toBe(false);
     writeFileSync(capabilityPath(d), JSON.stringify({ ...record(), fingerprint: { ...FP, trial: 'x' } }));
     expect(readCapability(d)).toBeNull();
+  });
+
+  it('keeps the chosen x264 preset with the trial; a preset outside the fixed set reads as none', () => {
+    const d = dataDir();
+    const rec = record({ youtubePreset: 'ultrafast' });
+    expect(writeCapability(d, rec)).toBe(true);
+    expect(readCapability(d)?.youtubePreset).toBe('ultrafast');
+    expect(readCapability(d)).toEqual(rec);
+    writeFileSync(capabilityPath(d), JSON.stringify({ ...rec, youtubePreset: 'fast' }));
+    expect(readCapability(d)).toBeNull();
+  });
+
+  it('a version 1 file is read to be measured again: the old numbers are dropped and the admin limit is kept', () => {
+    const d = dataDir();
+    mkdirSync(join(d, 'state'), { recursive: true });
+    const trial = {
+      outcome: 'done' as const,
+      encoder: 'h264_qsv',
+      seconds: 25,
+      framesIn: 625,
+      framesOut: 625,
+      longestGapMs: 40,
+      loopDelayP99Ms: 10,
+      healthWorstMs: 15,
+      freeMemoryMinBytes: 2 ** 31,
+      elapsedMs: 25_000,
+    };
+    const { youtubePreset: _p, ...old } = record({
+      version: 1 as never,
+      trials: { reencode: { ...trial, encoder: 'libx264', seconds: 10, framesIn: 250, framesOut: 250 }, pip: trial },
+      level: 'pip',
+      refused: [],
+      adminLimit: 'reencode',
+    });
+    writeFileSync(capabilityPath(d), JSON.stringify(old));
+    expect(readCapability(d)).toMatchObject({ version: CAPABILITY_FILE_VERSION, adminLimit: 'reencode', trials: null, measuredAt: null, youtubePreset: null });
   });
 
   it('a write that cannot happen answers false and throws nothing', () => {

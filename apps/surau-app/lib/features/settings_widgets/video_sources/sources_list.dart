@@ -1,6 +1,8 @@
 // Mockups 1A (the list), 1B (nothing saved yet) and the full list: name, kind and protocol, and the state of each
 // source; tapping a row opens it. "Tambah sumber" is off at eight sources and says why.
 
+import 'dart:async' show Timer, unawaited;
+
 import 'package:flutter/material.dart';
 
 import '../../../app/app_lang.dart';
@@ -12,15 +14,47 @@ import '../../labels_src.dart';
 import '../../shell/video_sources_gateway.dart';
 import 'source_widgets.dart';
 
-class SourcesListView extends StatelessWidget {
-  const SourcesListView({super.key, required this.list, required this.onOpen, required this.onAdd});
+class SourcesListView extends StatefulWidget {
+  const SourcesListView({super.key, required this.list, required this.onOpen, required this.onAdd, required this.onRefresh});
 
   final VideoSourceList list;
   final void Function(VideoSource source) onOpen;
   final VoidCallback onAdd;
 
+  /// Asked every 10 seconds while the list is the page in front and the app is in the foreground: a source may start
+  /// or stop sending at any time, and nothing tells the page.
+  final Future<void> Function() onRefresh;
+
+  @override
+  State<SourcesListView> createState() => _SourcesListViewState();
+}
+
+class _SourcesListViewState extends State<SourcesListView> {
+  Timer? _look;
+
+  @override
+  void initState() {
+    super.initState();
+    _look = Timer.periodic(const Duration(seconds: 10), (_) {
+      final app = WidgetsBinding.instance.lifecycleState;
+      if (!mounted || (app != null && app != AppLifecycleState.resumed)) return;
+      // a page or dialog is open over the list (a source being added or edited)
+      if (ModalRoute.of(context)?.isCurrent == false) return;
+      unawaited(widget.onRefresh());
+    });
+  }
+
+  @override
+  void dispose() {
+    _look?.cancel();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final list = widget.list;
+    final onOpen = widget.onOpen;
+    final onAdd = widget.onAdd;
     final l = appLangOf(context);
     final text = Theme.of(context).textTheme;
     final sources = list.sources;

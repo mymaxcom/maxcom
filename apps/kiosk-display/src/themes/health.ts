@@ -273,7 +273,14 @@ function boxUiHit(hit: Element, rootPx: number): boolean {
 /** The element at a point, seeing every element, even one a pack made click-through (pointer-events: none), for the moment it takes. */
 function hitTest(x: number, y: number): Element | null {
   const style = document.createElement('style');
-  style.textContent = '.stage[data-pack] * { pointer-events: auto !important; }';
+  // The box's own dim layer lies over the whole stage and is fully transparent unless the stage is dimmed: it covers nothing
+  // then. In Creative it stands above the content and hid every protected part. Its real opacity is read, so a theme that
+  // made the layer visible is still caught.
+  const dim = document.querySelector('.stage[data-pack] .bg__dim');
+  const clear = dim !== null && parseFloat(getComputedStyle(dim).opacity) < 0.05;
+  style.textContent =
+    '.stage[data-pack] * { pointer-events: auto !important; }' +
+    (clear ? '.stage[data-pack] .bg__dim { pointer-events: none !important; }' : '');
   document.head.appendChild(style);
   try {
     return document.elementFromPoint(x, y);
@@ -563,6 +570,12 @@ export const realMeasure: Measure = (el) => {
 /** The video card has no prayer strip (the shell leaves it out), so like the poster it needs the clock and the next chip only. */
 const NO_STRIP_ROLES: readonly ProtectedEl[] = ['clock', 'next'];
 
+/**
+ * Two pictures side by side: the box itself sizes the logo to the column under the small picture (live.css, above any
+ * pack's rule), smaller than on the base theme's own live screen. The theme only has to keep it on the screen.
+ */
+export const SIDE_LOGO_MIN_REM = 0.7;
+
 /** The elements the screen must still show: the catalog's list (the phases without an entry need the clock and the prayer times), plus the logo when the surau has one. */
 export function requiredRoles(screen: StageScreenId, logoSet: boolean, clockHidden = false): ProtectedEl[] {
   const own = Object.prototype.hasOwnProperty.call(PROTECTED, screen)
@@ -630,9 +643,12 @@ export function checkScreenHealth(
   opts: { logoSet: boolean; base: KioskTemplateId; viewport: { width: number; height: number }; measure?: Measure; clockHidden?: boolean },
 ): HealthResult {
   const measure = opts.measure ?? realMeasure;
+  // The information switch is off: the box draws nothing over the live, so no theme can be blamed for a missing clock.
+  if (screen === 'live' && stage.getAttribute('data-live-bare') === 'true') return { ok: true, failed: [] };
+  const sideBySide = screen === 'live' && stage.hasAttribute('data-live-side');
   const failed: ProtectedEl[] = [];
   for (const role of requiredRoles(screen, opts.logoSet, opts.clockHidden === true)) {
-    const need = minSizeOf(opts.base, screen, role);
+    const need = sideBySide && role === 'logo' ? SIDE_LOGO_MIN_REM : minSizeOf(opts.base, screen, role);
     const candidates = [...stage.querySelectorAll(`[data-role="${role}"]`)].filter((e) => e.parentElement?.closest("[aria-hidden='true']") == null);
     let ok = false;
     for (const el of candidates) {

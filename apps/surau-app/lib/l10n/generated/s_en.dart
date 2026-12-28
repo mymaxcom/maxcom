@@ -1791,6 +1791,18 @@ class SEn extends S {
   String get settingsBackgroundsUpload => 'Upload a background image';
 
   @override
+  String settingsBackgroundsShowOthers(int n) {
+    return 'Show other pictures ($n)';
+  }
+
+  @override
+  String get settingsBackgroundsHideOthers => 'Hide other pictures';
+
+  @override
+  String get settingsBackgroundsOthersHint =>
+      'Pictures of speakers, posters and other content, and pictures that do not fit the shape of the TV screen. They can still be chosen as a background.';
+
+  @override
   String get settingsBackgroundUploaded =>
       'Background image saved, will upload';
 
@@ -4085,6 +4097,23 @@ class SEn extends S {
 
   @override
   String get netCloudNone => 'Not linked to the cloud';
+
+  @override
+  String get netWayChecking => 'Checking the connection to the MAXCOM cloud';
+
+  @override
+  String get netWayDirect => 'This device can reach the MAXCOM cloud directly';
+
+  @override
+  String get netWayBox =>
+      'This device reaches the MAXCOM cloud through the Box';
+
+  @override
+  String get netWayNone => 'This device cannot reach the MAXCOM cloud directly';
+
+  @override
+  String get netWayUntested =>
+      'This account cannot test the connection through the Box';
 
   @override
   String netLastSync(String when) {
@@ -6833,6 +6862,18 @@ class SEn extends S {
   String get valWhatHttps => 'an https:// address';
 
   @override
+  String get valWhatWebsite =>
+      'a public website address starting with https://, without the characters _ * ~';
+
+  @override
+  String get websiteHint =>
+      'Example: https://www.contoh.my/siaran-langsung. Leave empty if there is none.';
+
+  @override
+  String get websiteHelper =>
+      'Sent with the YouTube link in the live stream notice.';
+
+  @override
   String get valWhatValid => 'valid';
 
   @override
@@ -7038,6 +7079,11 @@ class SEn extends S {
       'Too many attempts to start a broadcast. Try again in a moment.';
 
   @override
+  String liveRateUntil(String time) {
+    return 'Too many broadcasts were started. Try again at $time.';
+  }
+
+  @override
   String get liveWarnYoutubeNotSignedIn =>
       'YouTube is not signed in on MAXCOM. The broadcast to the musalla TV is running.';
 
@@ -7147,7 +7193,7 @@ class SEn extends S {
 
   @override
   String get liveExtCameraNoAudioAlone =>
-      'This camera has no sound. Press \'Add sound\' to choose a microphone. Otherwise the broadcast has no sound.';
+      'This camera has no sound. Choose a microphone from the list. Otherwise the broadcast has no sound.';
 
   @override
   String get liveExtAllMuted =>
@@ -9092,14 +9138,25 @@ class SEn extends S {
   String get videoWaitUpload => 'Wait for the upload to finish before saving.';
 
   @override
-  String get videoEstimate => 'Estimated length (minutes)';
+  String get videoEstimate => 'Maximum playing time (minutes)';
 
   @override
   String get videoEstimateHint =>
-      'YouTube does not tell us the length. Give a rough length (1 to 10 minutes); the screen moves on as soon as the video ends.';
+      'The video stops at this time at the latest (1 to 120 minutes). If it ends earlier, the TV moves on at once.';
 
   @override
-  String get videoEstimateBad => 'Enter a number from 1 to 10.';
+  String get videoEstimateBad => 'Enter a number from 1 to 120.';
+
+  @override
+  String get videoEstimateHintClip =>
+      'The video stops at this time at the latest (1 to 10 minutes). If it ends earlier, the TV moves on at once.';
+
+  @override
+  String get videoEstimatePrayer =>
+      'A video starts only if its whole maximum time fits before the next prayer.';
+
+  @override
+  String get videoEstimateBadClip => 'Enter a number from 1 to 10.';
 
   @override
   String get videoCloudReadOnly =>
@@ -9159,13 +9216,20 @@ class SEn extends S {
       'A live broadcast is running on the TV screen.';
 
   @override
-  String get errcPlayPrayerPhase => 'It cannot be played during prayer time.';
+  String get errcPlayPrayerPhase =>
+      'It cannot play while the TV shows the prayer, syuruk, isyraq or dhuha screen.';
 
   @override
   String get videoPlayNow => 'Play now';
 
   @override
   String get videoPlayNowDone => 'The video is playing on the TV now.';
+
+  @override
+  String get videoStop => 'Stop';
+
+  @override
+  String get videoPlayingOnTv => 'Playing on the TV';
 
   @override
   String get dashBoxName => 'MAXCOM name';
@@ -11515,6 +11579,14 @@ class SEn extends S {
   String get liveCtlDuration => 'Broadcast time';
 
   @override
+  String get liveStartMicNotIncluded =>
+      'The MAXCOM microphone is not detected. This broadcast does not have the sound of the MAXCOM microphone.';
+
+  @override
+  String get liveStartMicToolsMissing =>
+      'This MAXCOM cannot use the MAXCOM microphone for this broadcast yet, so the broadcast did not start. Choose another sound.';
+
+  @override
   String get liveMicLostBoxTitle => 'The MAXCOM microphone is not detected';
 
   @override
@@ -12723,6 +12795,41 @@ class SEn extends S {
   String get liveAutoFrameNo => 'Not available on this MAXCOM.';
 
   @override
+  String get liveYoutubePipTitle => 'Small picture on YouTube';
+
+  @override
+  String get liveYoutubePipOff => 'YouTube shows the main picture only.';
+
+  @override
+  String get liveYoutubePipOn => 'Both pictures are sent to YouTube.';
+
+  @override
+  String get liveYoutubePipNote =>
+      'MAXCOM works harder. If it gets too busy, YouTube goes back to the main picture and the TV is not affected.';
+
+  @override
+  String get liveYoutubePipNo =>
+      'This MAXCOM is not powerful enough to combine two pictures.';
+
+  @override
+  String get liveYoutubePipPhone =>
+      'The phone sends the picture straight to YouTube in this broadcast.';
+
+  @override
+  String get liveYoutubePipDownTitle => 'YouTube is back to the main picture';
+
+  @override
+  String get liveYoutubePipDownBody =>
+      'MAXCOM could not keep combining the two pictures. The broadcast goes on and the TV is not affected.';
+
+  @override
+  String get liveYoutubePipLoad =>
+      'Turn off the live display on the main Box to reduce its load.';
+
+  @override
+  String get liveYoutubePipLoadOpen => 'Open display setting';
+
+  @override
   String get liveMeasureButton => 'Let MAXCOM measure';
 
   @override
@@ -12998,7 +13105,7 @@ class SEn extends S {
 
   @override
   String get liveAudioNoCameraNoneAdded =>
-      'This camera has no sound. Press Add sound to choose a microphone. Otherwise the broadcast has no sound.';
+      'This camera has no sound. Choose a microphone from the list. Otherwise the broadcast has no sound.';
 
   @override
   String liveAudioSourceLostAudible(String source) {
@@ -13707,6 +13814,12 @@ class SEn extends S {
   String get picCornerBr => 'Bottom right';
 
   @override
+  String get picSideRight => 'Side by side, small on the right';
+
+  @override
+  String get picSideLeft => 'Side by side, small on the left';
+
+  @override
   String get picSwap => 'Swap places';
 
   @override
@@ -13827,4 +13940,451 @@ class SEn extends S {
   @override
   String get phoneTileKeepScreen =>
       'Keep the screen on. The picture stops if the phone is locked.';
+
+  @override
+  String get webTitle => 'WEB API';
+
+  @override
+  String get webIntro =>
+      'Turn on what you want to show on a website. Each one has its own API and embed code.';
+
+  @override
+  String get webItemSolatToday => 'Today\'s prayer times';
+
+  @override
+  String get webItemSolatMonth => 'This month\'s prayer times';
+
+  @override
+  String get webItemKuliahToday => 'Today\'s lectures';
+
+  @override
+  String get webItemKuliahMonth => 'This month\'s lecture timetable';
+
+  @override
+  String get webItemLive => 'Live broadcast now';
+
+  @override
+  String get webPublic => 'Public';
+
+  @override
+  String get webNotShared => 'Not shared';
+
+  @override
+  String get webCopyApi => 'Copy API';
+
+  @override
+  String get webCopyEmbed => 'Copy embed code';
+
+  @override
+  String webCopiedApi(String item) {
+    return 'API for $item copied.';
+  }
+
+  @override
+  String webCopiedEmbed(String item) {
+    return 'Embed code for $item copied.';
+  }
+
+  @override
+  String webOnTitle(String item) {
+    return 'Turn on $item?';
+  }
+
+  @override
+  String get webOnBody => 'Anyone who has the address can read it.';
+
+  @override
+  String get webOnNames => 'Speakers\' names and pictures become public.';
+
+  @override
+  String get webLiveNote =>
+      'Only Public lives show the video, and Private lives are not shown.';
+
+  @override
+  String get webWaiting => 'Waiting to be sent';
+
+  @override
+  String get webNotArrived =>
+      'It has not reached the website yet. MAXCOM will try again.';
+
+  @override
+  String get webTurnOn => 'Turn on';
+
+  @override
+  String webOffTitle(String item) {
+    return 'Turn off $item?';
+  }
+
+  @override
+  String get webOffBody =>
+      'Websites using it stop receiving it. The other items are not affected.';
+
+  @override
+  String get webOffBodyToday =>
+      'Websites using it stop receiving it. Today at the surau uses it too and will stop. The other items are not affected.';
+
+  @override
+  String get webTurnOff => 'Turn off';
+
+  @override
+  String get webPinBody =>
+      'Your PIN is needed to change what is shared on the website.';
+
+  @override
+  String get webPinOpen => 'Your PIN is needed to open the MAXCOM cloud.';
+
+  @override
+  String get webApi => 'API';
+
+  @override
+  String get webEmbed => 'Embed code';
+
+  @override
+  String get webView => 'View';
+
+  @override
+  String get webViewTable => 'Table';
+
+  @override
+  String get webViewCalendar => 'Calendar';
+
+  @override
+  String get webLanguage => 'Language';
+
+  @override
+  String get webLook => 'Look';
+
+  @override
+  String get webLight => 'Light';
+
+  @override
+  String get webDark => 'Dark';
+
+  @override
+  String get webItemHariIni => 'Today at the surau';
+
+  @override
+  String get webHariIniHint =>
+      'Embed code. Uses today\'s prayer times and today\'s lectures. Both must be turned on.';
+
+  @override
+  String webHariIniTurnOn(String item) {
+    return 'Turn on $item first.';
+  }
+
+  @override
+  String webHariIniNoAddress(String item) {
+    return 'The address of $item cannot be shown. Change its address.';
+  }
+
+  @override
+  String get webHariIniMismatch =>
+      'The two addresses do not match. Change both to get new ones.';
+
+  @override
+  String get webViewList => 'List';
+
+  @override
+  String get webViewBox => 'Green box';
+
+  @override
+  String get webViewNext => 'Next';
+
+  @override
+  String get webPreview => 'Preview';
+
+  @override
+  String get webPreviewFailed => 'The browser could not be opened.';
+
+  @override
+  String get webSites => 'Allowed websites';
+
+  @override
+  String get webSitesAll => 'All websites';
+
+  @override
+  String get webSitesHint =>
+      'One website name on each line, for example www.contoh.my. Leave it empty to allow all websites.';
+
+  @override
+  String get webSitesNote =>
+      'This limits where the card can be shown. It does not stop people copying public information and does not protect the API.';
+
+  @override
+  String get webSitesBad =>
+      'The website address was not accepted. Type a website name such as www.contoh.my.';
+
+  @override
+  String webSitesNotSecure(String line) {
+    return 'A website must start with https: $line';
+  }
+
+  @override
+  String webSitesUnclear(String line) {
+    return 'This address is not understood: $line. Type a website name such as www.contoh.my.';
+  }
+
+  @override
+  String get webSitesTooMany => '10 websites at most.';
+
+  @override
+  String get webRotate => 'Change address';
+
+  @override
+  String get webRotateHint => 'For this item only';
+
+  @override
+  String webRotateTitle(String item) {
+    return 'Change the address of $item?';
+  }
+
+  @override
+  String get webRotateBody =>
+      'The old address stops working. Copy the new code to your website. The other items are not affected.';
+
+  @override
+  String get webRotateBodyToday =>
+      'The old address stops working. Copy the new code to your website. Today at the surau uses this address too, so copy its code again. The other items are not affected.';
+
+  @override
+  String get webOffItem => 'This item is not turned on yet.';
+
+  @override
+  String get webNoAddress =>
+      'The address cannot be shown. Change the address to get a new one.';
+
+  @override
+  String get webNoCloudBody =>
+      'The surau website needs the MAXCOM cloud. Link the surau in the cloud settings first.';
+
+  @override
+  String get webOfflineBody =>
+      'This page needs the internet. Check the connection and try again. Nothing was changed.';
+
+  @override
+  String get webOldTitle => 'The MAXCOM cloud needs an update';
+
+  @override
+  String get webOldBody =>
+      'This surau\'s cloud does not support the surau website yet. Try again after the cloud is updated.';
+
+  @override
+  String get webOldRelayBody =>
+      'This page reaches the MAXCOM cloud through the Box, and this surau\'s cloud does not support that yet. Use the MAXCOM Android app for now.';
+
+  @override
+  String get webBlockedTitle => 'The MAXCOM cloud cannot be reached from here';
+
+  @override
+  String get webBlockedBody =>
+      'This device cannot reach the MAXCOM cloud directly. Use the MAXCOM Android app for now.';
+
+  @override
+  String get webRefusedTitle => 'The MAXCOM cloud did not accept this request';
+
+  @override
+  String get webRefusedBody =>
+      'Check your role and the date and time of the Box, then try again. Nothing was changed.';
+
+  @override
+  String get webUnreachable => 'The MAXCOM cloud cannot be reached. Try again.';
+
+  @override
+  String get webAlreadyOff => 'This item has already been turned off.';
+
+  @override
+  String get webUnavailable =>
+      'Website sharing is not available on the MAXCOM cloud yet. Try again later.';
+
+  @override
+  String get webAsleep =>
+      'This surau\'s Box now follows another main Box, so its website items cannot be changed here.';
+
+  @override
+  String get webTooManyChanges =>
+      'Too many website changes. Try again later. You can still take things off the website.';
+
+  @override
+  String get webFailed => 'The change was not saved. Try again.';
+
+  @override
+  String get liveAudioBoxMicNone => 'No microphone found on MAXCOM';
+
+  @override
+  String get liveAudioBoxMicUnchecked => 'MAXCOM could not be checked just now';
+
+  @override
+  String get liveAudioCheckAgain => 'Check again';
+
+  @override
+  String get liveChoiceNotSaved => 'This choice could not be saved on MAXCOM.';
+
+  @override
+  String get liveVideoByOnlyIp => 'For an IP camera only.';
+
+  @override
+  String get liveVideoByWaiting =>
+      'MAXCOM has not answered yet. Your last choice is kept.';
+
+  @override
+  String get liveVideoByLive => 'Cannot be changed during a live.';
+
+  @override
+  String get liveVideoByOther => 'Taken by another device.';
+
+  @override
+  String get liveAudioBoxMicBeforeStart => 'Choose it before the live starts.';
+
+  @override
+  String get liveAudioPhoneMicNotSent =>
+      'Not sent while MAXCOM takes the video';
+
+  @override
+  String get liveYoutubePipDirectNote =>
+      'No effect when the main picture is a phone camera that sends straight to YouTube.';
+
+  @override
+  String get webItemHebahan => 'Surau announcements';
+
+  @override
+  String webPublicShown(int count) {
+    return 'Public, $count current and upcoming';
+  }
+
+  @override
+  String get webOfflineRow => 'Needs the internet to reach the MAXCOM cloud.';
+
+  @override
+  String get postWebShow => 'Show on the website';
+
+  @override
+  String get postWebYes => 'Yes';
+
+  @override
+  String get postWebNo => 'No';
+
+  @override
+  String get postWebHelp =>
+      'Yes: anyone can see its title, text, dates and picture on the surau website. Check them first for phone and bank account numbers.';
+
+  @override
+  String get postWebEdits =>
+      'Changes to this post also appear on the website, a few minutes after they reach the MAXCOM cloud.';
+
+  @override
+  String get postWebItemOff =>
+      'It appears after Surau announcements is turned on in WEB API.';
+
+  @override
+  String get postWebPictureFailed =>
+      'This picture cannot be put on the website. Try a smaller JPG or PNG.';
+
+  @override
+  String get postWebPosterHidden =>
+      'A poster without its picture does not appear on the website.';
+
+  @override
+  String get postWebFull =>
+      'There are already 30 current and upcoming posts for the website. Choose No on one of them first.';
+
+  @override
+  String get postWebWaiting =>
+      'Saved. The website choice is still being sent. Keep this app open for a few minutes until it is confirmed.';
+
+  @override
+  String get postWebNotYet =>
+      'Saved, but it is not on the website yet. Open this post again, choose Yes and save.';
+
+  @override
+  String postWebNotChanged(String reason) {
+    return 'Saved, but it is not on the website yet. $reason';
+  }
+
+  @override
+  String postWebStillShown(String reason) {
+    return 'Saved, but it is still on the website. $reason';
+  }
+
+  @override
+  String get postWebItemOffAsk =>
+      'It appears after an Admin turns on Surau announcements in WEB API.';
+
+  @override
+  String get postWebLate =>
+      'The website has not taken the latest change yet. MAXCOM keeps trying.';
+
+  @override
+  String get postWebWaitingRow =>
+      'Waiting for the MAXCOM cloud to confirm. Keep this app open for a few minutes.';
+
+  @override
+  String get postWebSession =>
+      'The MAXCOM cloud session ended before it was done. Open this post again and try once more.';
+
+  @override
+  String get postWebOpenAgain => 'Open this post again and try once more.';
+
+  @override
+  String get postWebUnknown =>
+      'Saved, but we cannot tell whether the website has changed. Open this post again in a while to check.';
+
+  @override
+  String get postWebDeletedShown =>
+      'Deleted, but it stays on the website until the MAXCOM cloud hears of the deletion.';
+
+  @override
+  String get postWebDeletedUnknown =>
+      'Deleted, but we cannot tell whether it is off the website yet. It is removed once the MAXCOM cloud hears of the deletion.';
+
+  @override
+  String get postWebWaitingNo =>
+      'Saved. This post is still being taken off the website. Keep this app open for a few minutes until it is confirmed.';
+
+  @override
+  String get postWebWaitingDeleted =>
+      'Deleted. This post is still being taken off the website. Keep this app open for a few minutes until it is confirmed.';
+
+  @override
+  String get postWebSending =>
+      'Sending the website choice to the MAXCOM cloud.';
+
+  @override
+  String get postWebRemoving => 'Taking this post off the website.';
+
+  @override
+  String get postWebOnNow => 'This post is now marked for the website.';
+
+  @override
+  String get postWebOffNow => 'This post is no longer shown on the website.';
+
+  @override
+  String get postWebStillOn => 'This post is still on the website.';
+
+  @override
+  String get postWebMaybeOn =>
+      'We cannot tell whether this post is still on the website.';
+
+  @override
+  String get postWebKeptTitle => 'Still on the website';
+
+  @override
+  String get postWebKeptBody =>
+      'This post has not been taken off the website yet. If you save now, your changes may appear there.';
+
+  @override
+  String get postWebSaveAnyway => 'Save anyway';
+
+  @override
+  String get contentSessionChanged =>
+      'Your session changed before it was done. Sign in again and try once more.';
+
+  @override
+  String contentNotSaved(String kind, String reason) {
+    return '$kind was not saved. $reason';
+  }
+
+  @override
+  String contentNotDeleted(String kind, String reason) {
+    return '$kind was not deleted. $reason';
+  }
 }

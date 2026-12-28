@@ -21,6 +21,13 @@ export interface SmallPicture {
   key: string;
   corner: 'tl' | 'tr' | 'bl' | 'br';
   swapped: boolean;
+  /** Swapped and hidden: only the second player's picture is shown. */
+  alone?: boolean;
+  /** Over the large picture, or beside it (`corner` then names the side). An older box sends none: `corner`. */
+  layout?: 'corner' | 'side';
+  /** What the main and the small player show (before any swap). Unknown = camera. */
+  mainKind?: 'camera' | 'screen';
+  smallKind?: 'camera' | 'screen';
 }
 
 const SMALL_CORNERS = ['tl', 'tr', 'bl', 'br'] as const;
@@ -33,7 +40,17 @@ function parseSmall(v: unknown): SmallPicture | undefined {
   if (typeof o.key !== 'string' || o.key === '' || o.key.length > MAX_SMALL_KEY) return undefined;
   if (typeof o.corner !== 'string' || !(SMALL_CORNERS as readonly string[]).includes(o.corner)) return undefined;
   if (o.swapped !== undefined && typeof o.swapped !== 'boolean') return undefined;
-  return { key: o.key, corner: o.corner as SmallPicture['corner'], swapped: o.swapped === true };
+  return {
+    key: o.key,
+    corner: o.corner as SmallPicture['corner'],
+    swapped: o.swapped === true,
+    // swapped and hidden: the second player's picture is the only one shown
+    ...(o.alone === true ? { alone: true } : {}),
+    // a newer box's unknown word reads as today's picture; the small picture is never thrown away for it
+    layout: o.layout === 'side' ? 'side' : 'corner',
+    mainKind: o.mainKind === 'screen' ? 'screen' : 'camera',
+    smallKind: o.smallKind === 'screen' ? 'screen' : 'camera',
+  };
 }
 
 const NOT_LIVE: KioskLive = { live: false, since: null, kuliah: null, audio: false, volume: 50 };

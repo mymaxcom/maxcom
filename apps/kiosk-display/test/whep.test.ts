@@ -246,27 +246,37 @@ describe('openWhep', () => {
     await s.close();
   });
 
-  it('a 404 (tiada siaran) is reported and retried with the same backoff, then plays', async () => {
+  it('a 404 (tiada siaran) is retried every 1.5 s for the first minute, then every 5 s, until a picture plays', async () => {
     let n = 0;
-    const { fn, calls } = whepFetch(() =>
-      ++n <= 2 ? new Response('{"errors":["tiada siaran"]}', { status: 404 }) : created(),
-    );
+    let away = true;
+    const { fn, calls } = whepFetch(() => (away && ++n > 0 ? new Response('{"errors":["tiada siaran"]}', { status: 404 }) : created()));
     const { v } = fakeVideo();
     const states: WhepState[] = [];
     const s = openWhep(v, { audio: false, volume: 50, fetchImpl: fn, RTCPeerConnectionImpl: PC, onState: (x) => states.push(x) });
     await tick();
     expect(states).toContain('nostream');
-    expect(states.at(-1)).toBe('retrying');
-    expect(FakePC.instances[0]!.closed).toBe(true);
-    await vi.advanceTimersByTimeAsync(1000);
-    await tick();
-    expect(calls.filter((c) => c.init.method === 'POST').length).toBe(2);
-    await vi.advanceTimersByTimeAsync(1999);
-    await tick();
-    expect(calls.filter((c) => c.init.method === 'POST').length).toBe(2);
-    await vi.advanceTimersByTimeAsync(1);
-    await tick();
-    expect(calls.filter((c) => c.init.method === 'POST').length).toBe(3);
+    const posts = () => calls.filter((c) => c.init.method === 'POST').length;
+    const next = async (after: number) => {
+      const had = posts();
+      await vi.advanceTimersByTimeAsync(after - 1);
+      await tick();
+      expect(posts()).toBe(had);
+      await vi.advanceTimersByTimeAsync(1);
+      await tick();
+      expect(posts()).toBe(had + 1);
+    };
+    for (let i = 0; i < 40; i++) await next(1500);
+    for (let i = 0; i < 4; i++) await next(5000);
+    away = false;
+    await next(5000);
+    // a picture played: the next spell starts fast again
+    FakePC.instances.at(-1)!.setConnection('connected');
+    away = true;
+    FakePC.instances.at(-1)!.setConnection('failed');
+    await next(1000);
+    await next(1500);
+    away = false;
+    await next(1500);
     FakePC.instances.at(-1)!.setConnection('connected');
     expect(states.at(-1)).toBe('playing');
     await s.close();

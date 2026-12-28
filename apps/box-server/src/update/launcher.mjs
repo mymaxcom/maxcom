@@ -1,14 +1,17 @@
 import { spawn, spawnSync } from 'node:child_process';
 import {
   appendFileSync,
-  createWriteStream,
+  closeSync,
+  fstatSync,
   existsSync,
   mkdirSync,
+  openSync,
   readFileSync,
   renameSync,
   rmSync,
   statSync,
   writeFileSync,
+  writeSync,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -111,6 +114,9 @@ export function rotateLog(path, maxBytes, keep) {
     return;
   }
   if (size <= maxBytes) return;
+  // the running log first: while another program holds it, the older ones stay as they are
+  const aside = `${path}.0`;
+  renameSync(path, aside);
   rmSync(`${path}.${keep}`, { force: true });
   for (let i = keep - 1; i >= 1; i--) {
     const src = `${path}.${i}`;
@@ -119,7 +125,52 @@ export function rotateLog(path, maxBytes, keep) {
       renameSync(src, dst);
     }
   }
-  renameSync(path, `${path}.1`);
+  renameSync(aside, `${path}.1`);
+}
+
+/** The log of a running box: rotated as it grows, not only when the box restarts. Never throws while writing. */
+export function createRotatingLog(path, maxBytes, keep) {
+  let fd = null;
+  let size = 0;
+  let ended = false;
+  let tryAt = 0;
+  const close = () => {
+    if (fd !== null) closeSync(fd);
+    fd = null;
+  };
+  const open = () => {
+    fd = openSync(path, 'a');
+    size = fstatSync(fd).size;
+  };
+  return {
+    write(text) {
+      if (ended) return;
+      try {
+        if (fd === null) open();
+        if (size > maxBytes && Date.now() >= tryAt) {
+          close();
+          try {
+            rotateLog(path, maxBytes, keep);
+          } catch {
+            // another program holds the file: keep appending, tried again in a minute
+            tryAt = Date.now() + 60_000;
+          }
+          open();
+        }
+        size += writeSync(fd, text);
+      } catch {
+        // a full disk or a locked file must not stop the box
+      }
+    },
+    end() {
+      ended = true;
+      try {
+        close();
+      } catch {
+        // nothing left to do with it
+      }
+    },
+  };
 }
 
 /** 'dead' (no such process), 'alive', or 'unknown' (EPERM: it exists but may not be signalled). */
@@ -309,8 +360,8 @@ async function runLoop() {
   process.on('SIGTERM', shutdown);
 
   while (!stopping) {
-    rotateLog(logPath, 5 * 1024 * 1024, 3);
-    const logStream = createWriteStream(logPath, { flags: 'a' });
+    // it rotates by itself; a log held by another program must never keep the box from starting
+    const logStream = createRotatingLog(logPath, 5 * 1024 * 1024, 3);
     const outPrefix = makeLinePrefixer((line) => logStream.write(line));
     const errPrefix = makeLinePrefixer((line) => logStream.write(line));
 
@@ -354,7 +405,7 @@ async function runLoop() {
 
     outPrefix.flush();
     errPrefix.flush();
-    await new Promise((resolve) => logStream.end(resolve));
+    logStream.end();
     child = null;
     rmSync(pidFile, { force: true });
 

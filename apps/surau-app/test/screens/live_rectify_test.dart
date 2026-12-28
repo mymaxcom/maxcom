@@ -19,6 +19,7 @@ import 'package:surau_app/features/live/live_source_widgets.dart' show FoldSecti
 import 'package:surau_app/features/live/live_widgets.dart' show outputStatus;
 import 'package:surau_app/l10n/generated/s.dart';
 import 'package:surau_app/features/live/publisher.dart';
+import 'package:surau_app/l10n/s_lookup.dart' show sBm;
 import 'package:surau_app/features/shell/live_camera_gateway.dart';
 
 
@@ -346,6 +347,48 @@ void main() {
   });
 
   group('stop by another person', () {
+    testWidgets('the stop questions close by themselves once that live is over', (tester) async {
+      for (final mine in [false, true]) {
+        final stops = <Object?>[];
+        var status = _session(mine: mine, warnings: ['controller_quiet'], quiet: 720);
+        late final _T t;
+        if (mine) {
+          t = await _control(tester, () => status);
+          t.h.handlers['POST /api/live/stop'] = (r) async {
+            stops.add(r.body);
+            return jsonResponse(200, {'ok': true});
+          };
+          await tester.ensureVisible(k('live-quiet-stop'));
+          await tester.tap(k('live-quiet-stop'));
+        } else {
+          t = await _open(tester, realController: true);
+          t.h.handlers['GET /api/live/status'] = (r) async => jsonResponse(200, status);
+          t.h.handlers['POST /api/live/stop'] = (r) async {
+            stops.add(r.body);
+            return jsonResponse(200, {'ok': true});
+          };
+          await (t.box as LiveController).pollOnce();
+          await settle(tester);
+          await tester.tap(k('live-stop-other'));
+        }
+        await settle(tester);
+        final asked = k(mine ? 'live-stop-dialog' : 'live-stop-other-sheet');
+        expect(asked, findsOneWidget);
+        await (t.box as LiveController).pollOnce();
+        await settle(tester);
+        expect(asked, findsOneWidget, reason: 'the same live: still asking');
+        status = {...status, 'session': null};
+        await (t.box as LiveController).pollOnce();
+        await settle(tester);
+        expect(asked, findsNothing, reason: '$mine');
+        expect(stops, isEmpty);
+        expect(k('live-control-card'), findsNothing);
+        t.h.container.dispose();
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(seconds: 30));
+      }
+    });
+
     testWidgets('a non-starter with live control sees the control card and a sheet naming the starter', (tester) async {
       final stops = <Map<String, dynamic>>[];
       final t = await _open(tester, realController: true);
@@ -1032,6 +1075,77 @@ void main() {
       await (t.box as LiveController).pollOnce();
       await settle(tester);
       expect(k('live-warn-reencode-stepped-down'), findsNothing);
+      t.h.container.dispose();
+    });
+
+    testWidgets('2026.12.2: youtube_pip_stepped_down says YouTube has the main picture alone and the TV is as before, once', (tester) async {
+      var warn = true;
+      final t = await _control(tester, () => _session(warnings: warn ? ['youtube_pip_stepped_down'] : const []));
+      expect(k('live-warn-youtube-pip-stepped-down'), findsOneWidget);
+      expect(find.text('YouTube kembali kepada gambar utama'), findsOneWidget);
+      expect(textHas('MAXCOM tidak dapat terus menggabungkan dua gambar. Siaran diteruskan dan TV tidak terjejas.'), findsOneWidget);
+      warn = false;
+      await (t.box as LiveController).pollOnce();
+      await settle(tester);
+      expect(k('live-warn-youtube-pip-stepped-down'), findsNothing);
+      t.h.container.dispose();
+    });
+
+    const load = 'Matikan paparan siaran pada Box utama untuk mengurangkan beban.';
+    Map<String, Object?> pipDown() => _session(warnings: const ['youtube_pip_stepped_down']);
+
+    testWidgets('box load: with the main Box\'s own display on, the warning says to turn it off and opens that setting', (tester) async {
+      final t = await _control(tester, pipDown);
+      expect(textHas(load), findsOneWidget);
+      await tester.ensureVisible(k('live-pip-load-open'));
+      await tester.tap(k('live-pip-load-open'));
+      await settle(tester);
+      expect(k('live-tv-show-self'), findsOneWidget);
+      t.h.container.dispose();
+    });
+
+    testWidgets('box load: with that display already off, nothing is added', (tester) async {
+      final t = await _control(tester, pipDown);
+      t.h.settings['tvProfiles'] = {
+        'tvs': {
+          'self': {
+            'live': {'show': false},
+          },
+        },
+      };
+      t.h.container.invalidate(settingsProvider);
+      await settle(tester);
+      expect(k('live-warn-youtube-pip-stepped-down'), findsOneWidget);
+      expect(textHas(load), findsNothing);
+      expect(k('live-pip-load-open'), findsNothing);
+      t.h.container.dispose();
+    });
+
+    Future<_T> refusedStart(WidgetTester tester, Map<String, String> headers) async {
+      final t = await _open(tester, realController: true);
+      await tester.tap(find.text('MAXCOM Kiosk Box'));
+      await settle(tester);
+      t.h.handlers['POST /api/live/start'] = (r) async => jsonResponse(429, {'errors': <String>['x'], 'code': 'live_rate'}, headers: headers);
+      await tester.tap(k('live-start'));
+      await settle(tester);
+      return t;
+    }
+
+    testWidgets('start limit: with Retry-After the time is said, directly above Mula siaran and only there', (tester) async {
+      final t = await refusedStart(tester, {'retry-after': '600'});
+      final said = find.textContaining(RegExp(r'^Terlalu banyak siaran dimulakan\. Cuba lagi pada .*\d{1,2}[:.]\d{2}.*\.$'));
+      expect(said, findsOneWidget);
+      expect(find.textContaining('Terlalu banyak cubaan'), findsNothing);
+      final gap = tester.getTopLeft(k('live-start')).dy - tester.getBottomLeft(said).dy;
+      expect(gap, inInclusiveRange(0, 24));
+      t.h.container.dispose();
+    });
+
+    testWidgets('start limit: without the header the old text stays, above Mula siaran', (tester) async {
+      final t = await refusedStart(tester, const {});
+      final said = find.text(sBm.liveRateText);
+      expect(said, findsOneWidget);
+      expect(tester.getTopLeft(k('live-start')).dy - tester.getBottomLeft(said).dy, inInclusiveRange(0, 24));
       t.h.container.dispose();
     });
 

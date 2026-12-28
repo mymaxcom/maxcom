@@ -41,6 +41,7 @@ const List<String> kLiveMessageOrder = [
   'camera_bitrate_high',
   'quality_lowered',
   'reencode_stepped_down',
+  'youtube_pip_stepped_down',
   'reencode_unsupported',
   'ingest_wrong_key',
 ];

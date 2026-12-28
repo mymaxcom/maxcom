@@ -1808,6 +1808,18 @@ class SAr extends S {
   String get settingsBackgroundsUpload => 'رفع صورة خلفية';
 
   @override
+  String settingsBackgroundsShowOthers(int n) {
+    return 'عرض الصور الأخرى ($n)';
+  }
+
+  @override
+  String get settingsBackgroundsHideOthers => 'إخفاء الصور الأخرى';
+
+  @override
+  String get settingsBackgroundsOthersHint =>
+      'صور المحاضرين والملصقات والمحتويات الأخرى، والصور التي لا تناسب شكل شاشة التلفاز. ما زال يمكن اختيارها خلفية.';
+
+  @override
   String get settingsBackgroundUploaded => 'تم حفظ صورة الخلفية، وسيتم رفعها';
 
   @override
@@ -4122,6 +4134,22 @@ class SAr extends S {
 
   @override
   String get netCloudNone => 'غير مرتبط بالسحابة';
+
+  @override
+  String get netWayChecking => 'جارٍ فحص الاتصال بسحابة MAXCOM';
+
+  @override
+  String get netWayDirect => 'يستطيع هذا الجهاز الاتصال بسحابة MAXCOM مباشرة';
+
+  @override
+  String get netWayBox => 'يتصل هذا الجهاز بسحابة MAXCOM عبر Box المصلى';
+
+  @override
+  String get netWayNone => 'لا يستطيع هذا الجهاز الاتصال بسحابة MAXCOM مباشرة';
+
+  @override
+  String get netWayUntested =>
+      'لا يمكن لهذا الحساب اختبار الاتصال عبر Box المصلى';
 
   @override
   String netLastSync(String when) {
@@ -6985,6 +7013,17 @@ class SAr extends S {
   String get valWhatHttps => 'عنوان https://';
 
   @override
+  String get valWhatWebsite =>
+      'عنوان موقع عام يبدأ بـ https:// وخالٍ من الرموز _ * ~';
+
+  @override
+  String get websiteHint =>
+      'مثال: https://www.contoh.my/siaran-langsung. اتركه فارغًا إن لم يوجد.';
+
+  @override
+  String get websiteHelper => 'يُرسل مع رابط يوتيوب في إشعار البث المباشر.';
+
+  @override
   String get valWhatValid => 'صالحًا';
 
   @override
@@ -7171,6 +7210,11 @@ class SAr extends S {
       'محاولات كثيرة جدًا لبدء البث. أعد المحاولة بعد قليل.';
 
   @override
+  String liveRateUntil(String time) {
+    return 'بدأ البث مرات كثيرة جدًا. أعد المحاولة الساعة $time.';
+  }
+
+  @override
   String get liveWarnYoutubeNotSignedIn =>
       'لم يُسجَّل الدخول إلى YouTube في MAXCOM. البث إلى تلفاز المصلى يعمل.';
 
@@ -7280,7 +7324,7 @@ class SAr extends S {
 
   @override
   String get liveExtCameraNoAudioAlone =>
-      'هذه الكاميرا بلا صوت. اضغط «إضافة صوت» لاختيار ميكروفون، وإلا فلن يكون للبث صوت.';
+      'هذه الكاميرا بلا صوت. اختر ميكروفونًا من القائمة، وإلا فلن يكون للبث صوت.';
 
   @override
   String get liveExtAllMuted => 'جميع مصادر الصوت مكتومة. لا يوجد صوت في البث.';
@@ -9252,14 +9296,25 @@ class SAr extends S {
   String get videoWaitUpload => 'انتظر اكتمال الرفع قبل الحفظ.';
 
   @override
-  String get videoEstimate => 'المدة التقريبية (بالدقائق)';
+  String get videoEstimate => 'أقصى مدة للتشغيل (بالدقائق)';
 
   @override
   String get videoEstimateHint =>
-      'لا يخبرنا YouTube بمدة الفيديو. أدخل مدة تقريبية (من 1 إلى 10 دقائق)؛ تنتقل الشاشة فور انتهاء الفيديو.';
+      'يتوقف الفيديو عند هذه المدة على أبعد تقدير (من 1 إلى 120 دقيقة). وإذا انتهى قبل ذلك ينتقل التلفاز فورًا.';
 
   @override
-  String get videoEstimateBad => 'أدخل رقمًا من 1 إلى 10.';
+  String get videoEstimateBad => 'أدخل رقمًا من 1 إلى 120.';
+
+  @override
+  String get videoEstimateHintClip =>
+      'يتوقف الفيديو عند هذه المدة على أبعد تقدير (من 1 إلى 10 دقائق). وإذا انتهى قبل ذلك ينتقل التلفاز فورًا.';
+
+  @override
+  String get videoEstimatePrayer =>
+      'لا يبدأ الفيديو إلا إذا اتسع الوقت قبل الصلاة التالية لمدته القصوى كاملة.';
+
+  @override
+  String get videoEstimateBadClip => 'أدخل رقمًا من 1 إلى 10.';
 
   @override
   String get videoCloudReadOnly =>
@@ -9318,13 +9373,20 @@ class SAr extends S {
   String get errcPlayLiveRunning => 'يجري بث مباشر الآن على شاشة التلفاز.';
 
   @override
-  String get errcPlayPrayerPhase => 'لا يمكن تشغيله أثناء وقت الصلاة.';
+  String get errcPlayPrayerPhase =>
+      'لا يمكن التشغيل أثناء عرض شاشة الصلاة أو الشروق أو الإشراق أو الضحى.';
 
   @override
   String get videoPlayNow => 'تشغيل الآن';
 
   @override
   String get videoPlayNowDone => 'الفيديو يعمل الآن على شاشة التلفاز.';
+
+  @override
+  String get videoStop => 'إيقاف';
+
+  @override
+  String get videoPlayingOnTv => 'يُعرض الآن على التلفاز';
 
   @override
   String get dashBoxName => 'اسم MAXCOM';
@@ -11680,6 +11742,14 @@ class SAr extends S {
   String get liveCtlDuration => 'مدة البث';
 
   @override
+  String get liveStartMicNotIncluded =>
+      'لم يُكتشف ميكروفون MAXCOM. هذا البث لا يتضمن صوت ميكروفون MAXCOM.';
+
+  @override
+  String get liveStartMicToolsMissing =>
+      'لا يستطيع هذا الـ MAXCOM استخدام ميكروفون MAXCOM في هذا البث بعد، لذلك لم يبدأ البث. اختر صوتًا آخر.';
+
+  @override
   String get liveMicLostBoxTitle => 'لم يُكتشف ميكروفون MAXCOM';
 
   @override
@@ -12903,6 +12973,40 @@ class SAr extends S {
   String get liveAutoFrameNo => 'غير متاح على هذا MAXCOM.';
 
   @override
+  String get liveYoutubePipTitle => 'الصورة الصغيرة على YouTube';
+
+  @override
+  String get liveYoutubePipOff => 'يعرض YouTube الصورة الرئيسية فقط.';
+
+  @override
+  String get liveYoutubePipOn => 'تُرسَل الصورتان إلى YouTube.';
+
+  @override
+  String get liveYoutubePipNote =>
+      'يعمل MAXCOM بجهد أكبر. إذا زاد انشغاله، يعود YouTube إلى الصورة الرئيسية ولا يتأثر التلفاز.';
+
+  @override
+  String get liveYoutubePipNo => 'هذا MAXCOM ليس قويًا بما يكفي لدمج الصورتين.';
+
+  @override
+  String get liveYoutubePipPhone =>
+      'يرسل الهاتف الصورة مباشرة إلى YouTube في هذا البث.';
+
+  @override
+  String get liveYoutubePipDownTitle => 'عاد YouTube إلى الصورة الرئيسية';
+
+  @override
+  String get liveYoutubePipDownBody =>
+      'لم يتمكن MAXCOM من مواصلة دمج الصورتين. البث مستمر ولا يتأثر التلفاز.';
+
+  @override
+  String get liveYoutubePipLoad =>
+      'أوقف عرض البث المباشر على Box الرئيسي لتخفيف الحمل عليه.';
+
+  @override
+  String get liveYoutubePipLoadOpen => 'فتح إعداد العرض';
+
+  @override
   String get liveMeasureButton => 'دع MAXCOM يقيس';
 
   @override
@@ -13175,7 +13279,7 @@ class SAr extends S {
 
   @override
   String get liveAudioNoCameraNoneAdded =>
-      'هذه الكاميرا بلا صوت. اضغط «إضافة صوت» لاختيار ميكروفون، وإلا فلن يكون للبث صوت.';
+      'هذه الكاميرا بلا صوت. اختر ميكروفونًا من القائمة، وإلا فلن يكون للبث صوت.';
 
   @override
   String liveAudioSourceLostAudible(String source) {
@@ -13871,6 +13975,12 @@ class SAr extends S {
   String get picCornerBr => 'أسفل اليمين';
 
   @override
+  String get picSideRight => 'جنبًا إلى جنب، الصغيرة على اليمين';
+
+  @override
+  String get picSideLeft => 'جنبًا إلى جنب، الصغيرة على اليسار';
+
+  @override
   String get picSwap => 'تبديل الموضعين';
 
   @override
@@ -13989,4 +14099,444 @@ class SAr extends S {
   @override
   String get phoneTileKeepScreen =>
       'أبقِ الشاشة مضاءة. تتوقف الصورة إذا قُفل الهاتف.';
+
+  @override
+  String get webTitle => 'WEB API';
+
+  @override
+  String get webIntro =>
+      'شغّل المعلومات التي تريد عرضها في الموقع. لكل منها واجهة برمجية ورمز تضمين خاص بها.';
+
+  @override
+  String get webItemSolatToday => 'أوقات الصلاة اليوم';
+
+  @override
+  String get webItemSolatMonth => 'جدول أوقات الصلاة لهذا الشهر';
+
+  @override
+  String get webItemKuliahToday => 'محاضرات اليوم';
+
+  @override
+  String get webItemKuliahMonth => 'جدول محاضرات هذا الشهر';
+
+  @override
+  String get webItemLive => 'البث المباشر الآن';
+
+  @override
+  String get webPublic => 'عام';
+
+  @override
+  String get webNotShared => 'غير منشور';
+
+  @override
+  String get webCopyApi => 'نسخ الواجهة البرمجية';
+
+  @override
+  String get webCopyEmbed => 'نسخ رمز التضمين';
+
+  @override
+  String webCopiedApi(String item) {
+    return 'تم نسخ الواجهة البرمجية: $item.';
+  }
+
+  @override
+  String webCopiedEmbed(String item) {
+    return 'تم نسخ رمز التضمين: $item.';
+  }
+
+  @override
+  String webOnTitle(String item) {
+    return 'تشغيل $item؟';
+  }
+
+  @override
+  String get webOnBody => 'يمكن لأي شخص لديه العنوان أن يقرأها.';
+
+  @override
+  String get webOnNames => 'تصبح أسماء المحاضرين وصورهم عامة.';
+
+  @override
+  String get webLiveNote => 'يظهر الفيديو للبث العام فقط، ولا يظهر البث الخاص.';
+
+  @override
+  String get webWaiting => 'بانتظار الإرسال';
+
+  @override
+  String get webNotArrived =>
+      'لم تصل المعلومات إلى الموقع بعد. ستعيد MAXCOM المحاولة.';
+
+  @override
+  String get webTurnOn => 'تشغيل';
+
+  @override
+  String webOffTitle(String item) {
+    return 'إيقاف $item؟';
+  }
+
+  @override
+  String get webOffBody =>
+      'تتوقف المواقع التي تستخدم هذه المعلومات عن استقبالها. ولا تتأثر المعلومات الأخرى.';
+
+  @override
+  String get webOffBodyToday =>
+      'تتوقف المواقع التي تستخدم هذه المعلومات عن استقبالها. وتستخدمها أيضًا بطاقة «اليوم في المصلى» فتتوقف كذلك. ولا تتأثر المعلومات الأخرى.';
+
+  @override
+  String get webTurnOff => 'إيقاف';
+
+  @override
+  String get webPinBody => 'يلزم رقمك السري لتغيير ما يُنشر على الموقع.';
+
+  @override
+  String get webPinOpen => 'يلزم رقمك السري لفتح سحابة MAXCOM.';
+
+  @override
+  String get webApi => 'الواجهة البرمجية';
+
+  @override
+  String get webEmbed => 'رمز التضمين';
+
+  @override
+  String get webView => 'طريقة العرض';
+
+  @override
+  String get webViewTable => 'جدول';
+
+  @override
+  String get webViewCalendar => 'تقويم';
+
+  @override
+  String get webLanguage => 'اللغة';
+
+  @override
+  String get webLook => 'المظهر';
+
+  @override
+  String get webLight => 'فاتح';
+
+  @override
+  String get webDark => 'داكن';
+
+  @override
+  String get webItemHariIni => 'اليوم في المصلى';
+
+  @override
+  String get webHariIniHint =>
+      'رمز تضمين. يستخدم أوقات الصلاة اليوم ومحاضرات اليوم، ويجب تشغيلهما معًا.';
+
+  @override
+  String webHariIniTurnOn(String item) {
+    return 'شغّل $item أولًا.';
+  }
+
+  @override
+  String webHariIniNoAddress(String item) {
+    return 'تعذر عرض عنوان $item. غيّر عنوانه.';
+  }
+
+  @override
+  String get webHariIniMismatch =>
+      'العنوانان غير متطابقين. غيّرهما للحصول على عنوانين جديدين.';
+
+  @override
+  String get webViewList => 'قائمة';
+
+  @override
+  String get webViewBox => 'صندوق أخضر';
+
+  @override
+  String get webViewNext => 'القادمة';
+
+  @override
+  String get webPreview => 'معاينة';
+
+  @override
+  String get webPreviewFailed => 'تعذر فتح المتصفح.';
+
+  @override
+  String get webSites => 'المواقع المسموح بها';
+
+  @override
+  String get webSitesAll => 'جميع المواقع';
+
+  @override
+  String get webSitesHint =>
+      'اسم موقع واحد في كل سطر، مثل www.contoh.my. اتركه فارغًا للسماح بجميع المواقع.';
+
+  @override
+  String get webSitesNote =>
+      'يحدد هذا أماكن ظهور البطاقة، لكنه لا يمنع نسخ المعلومات العامة ولا يحمي الواجهة البرمجية.';
+
+  @override
+  String get webSitesBad =>
+      'لم يُقبل عنوان الموقع. اكتب اسم الموقع مثل www.contoh.my.';
+
+  @override
+  String webSitesNotSecure(String line) {
+    return 'يجب أن يبدأ الموقع بـ https: $line';
+  }
+
+  @override
+  String webSitesUnclear(String line) {
+    return 'هذا العنوان غير مفهوم: $line. اكتب اسم الموقع مثل www.contoh.my.';
+  }
+
+  @override
+  String get webSitesTooMany => '10 مواقع كحد أقصى.';
+
+  @override
+  String get webRotate => 'تغيير العنوان';
+
+  @override
+  String get webRotateHint => 'لهذه المعلومات فقط';
+
+  @override
+  String webRotateTitle(String item) {
+    return 'تغيير عنوان $item؟';
+  }
+
+  @override
+  String get webRotateBody =>
+      'يتوقف العنوان القديم عن العمل. انسخ الرمز الجديد إلى موقعك. ولا تتأثر المعلومات الأخرى.';
+
+  @override
+  String get webRotateBodyToday =>
+      'يتوقف العنوان القديم عن العمل. انسخ الرمز الجديد إلى موقعك. وتستخدم بطاقة «اليوم في المصلى» هذا العنوان أيضًا، فانسخ رمزها من جديد. ولا تتأثر المعلومات الأخرى.';
+
+  @override
+  String get webOffItem => 'لم تُشغّل هذه المعلومات بعد.';
+
+  @override
+  String get webNoAddress =>
+      'تعذر عرض العنوان. غيّر العنوان للحصول على عنوان جديد.';
+
+  @override
+  String get webNoCloudBody =>
+      'يحتاج موقع المصلى إلى سحابة MAXCOM. اربط المصلى في إعدادات السحابة أولًا.';
+
+  @override
+  String get webOfflineBody =>
+      'تحتاج هذه الصفحة إلى الإنترنت. تحقق من الاتصال وحاول مرة أخرى. لم يتغير شيء.';
+
+  @override
+  String get webOldTitle => 'تحتاج سحابة MAXCOM إلى تحديث';
+
+  @override
+  String get webOldBody =>
+      'سحابة هذا المصلى لا تدعم موقع المصلى بعد. حاول مرة أخرى بعد تحديث السحابة.';
+
+  @override
+  String get webOldRelayBody =>
+      'تتصل هذه الصفحة بسحابة MAXCOM عبر Box المصلى، وسحابة هذا المصلى لا تدعم ذلك بعد. استخدم تطبيق MAXCOM على أندرويد مؤقتًا.';
+
+  @override
+  String get webBlockedTitle => 'تعذّر الوصول إلى سحابة MAXCOM من هنا';
+
+  @override
+  String get webBlockedBody =>
+      'لا يستطيع هذا الجهاز الاتصال بسحابة MAXCOM مباشرة. استخدم تطبيق MAXCOM على أندرويد مؤقتًا.';
+
+  @override
+  String get webRefusedTitle => 'لم تقبل سحابة MAXCOM هذا الطلب';
+
+  @override
+  String get webRefusedBody =>
+      'تحقق من دورك ومن التاريخ والوقت في Box المصلى، ثم حاول مرة أخرى. لم يتغير شيء.';
+
+  @override
+  String get webUnreachable => 'تعذر الوصول إلى سحابة MAXCOM. حاول مرة أخرى.';
+
+  @override
+  String get webAlreadyOff => 'هذه المعلومات متوقفة بالفعل.';
+
+  @override
+  String get webUnavailable =>
+      'النشر على الموقع غير متاح بعد في سحابة MAXCOM. حاول مرة أخرى لاحقًا.';
+
+  @override
+  String get webAsleep =>
+      'يتبع Box هذا المصلى الآن Box رئيسيًا آخر، لذلك لا يمكن تغيير معلومات الموقع هنا.';
+
+  @override
+  String get webTooManyChanges =>
+      'تغييرات كثيرة في الموقع. حاول مرة أخرى لاحقًا. ما زال بإمكانك إزالة ما يظهر في الموقع.';
+
+  @override
+  String get webFailed => 'لم يُحفظ التغيير. حاول مرة أخرى.';
+
+  @override
+  String get liveAudioBoxMicNone => 'لم يُكتشف أي ميكروفون في MAXCOM';
+
+  @override
+  String get liveAudioBoxMicUnchecked => 'تعذّر التحقق من MAXCOM حاليًا';
+
+  @override
+  String get liveAudioCheckAgain => 'تحقّق مجددًا';
+
+  @override
+  String get liveChoiceNotSaved => 'تعذّر حفظ هذا الاختيار في MAXCOM.';
+
+  @override
+  String get liveVideoByOnlyIp => 'لكاميرا IP فقط.';
+
+  @override
+  String get liveVideoByWaiting => 'في انتظار رد MAXCOM. اختيارك الأخير محفوظ.';
+
+  @override
+  String get liveVideoByLive => 'لا يمكن تغييره أثناء البث.';
+
+  @override
+  String get liveVideoByOther => 'يأخذه جهاز آخر.';
+
+  @override
+  String get liveAudioBoxMicBeforeStart => 'اختره قبل بدء البث.';
+
+  @override
+  String get liveAudioPhoneMicNotSent => 'لا يُرسل عندما يأخذ MAXCOM الفيديو';
+
+  @override
+  String get liveYoutubePipDirectNote =>
+      'لا أثر له عندما تكون الصورة الرئيسية من كاميرا هاتف ترسل مباشرة إلى YouTube.';
+
+  @override
+  String get webItemHebahan => 'إعلانات المصلى';
+
+  @override
+  String webPublicShown(int count) {
+    return 'عام، الحالية والقادمة: $count';
+  }
+
+  @override
+  String get webOfflineRow => 'يلزم الإنترنت للوصول إلى سحابة MAXCOM.';
+
+  @override
+  String get postWebShow => 'العرض في الموقع';
+
+  @override
+  String get postWebYes => 'نعم';
+
+  @override
+  String get postWebNo => 'لا';
+
+  @override
+  String get postWebHelp =>
+      'نعم: يمكن لأي شخص رؤية العنوان والنص والتواريخ والصورة في موقع المصلى. تحقق منها أولًا من أرقام الهواتف والحسابات المصرفية.';
+
+  @override
+  String get postWebEdits =>
+      'تظهر تعديلات هذا المنشور في الموقع أيضًا بعد دقائق من وصولها إلى سحابة MAXCOM.';
+
+  @override
+  String get postWebItemOff => 'سيظهر بعد تشغيل إعلانات المصلى في WEB API.';
+
+  @override
+  String get postWebPictureFailed =>
+      'لا يمكن وضع هذه الصورة في الموقع. جرّب صورة JPG أو PNG أصغر.';
+
+  @override
+  String get postWebPosterHidden => 'الملصق بدون صورته لا يظهر في الموقع.';
+
+  @override
+  String get postWebFull =>
+      'يوجد 30 منشورًا حاليًا وقادمًا للموقع بالفعل. اختر لا في أحدها أولًا.';
+
+  @override
+  String get postWebWaiting =>
+      'تم الحفظ. ما زال اختيارك للموقع قيد الإرسال. أبقِ التطبيق مفتوحًا بضع دقائق حتى يصل التأكيد.';
+
+  @override
+  String get postWebNotYet =>
+      'تم الحفظ، لكنه لم يظهر في الموقع بعد. افتح المنشور مرة أخرى واختر نعم ثم احفظ.';
+
+  @override
+  String postWebNotChanged(String reason) {
+    return 'تم الحفظ، لكنه لم يظهر في الموقع بعد. $reason';
+  }
+
+  @override
+  String postWebStillShown(String reason) {
+    return 'تم الحفظ، لكنه ما زال ظاهرًا في الموقع. $reason';
+  }
+
+  @override
+  String get postWebItemOffAsk =>
+      'سيظهر بعد أن يشغّل المسؤول إعلانات المصلى في WEB API.';
+
+  @override
+  String get postWebLate =>
+      'لم يستلم الموقع آخر تعديل بعد. يواصل MAXCOM المحاولة.';
+
+  @override
+  String get postWebWaitingRow =>
+      'في انتظار تأكيد سحابة MAXCOM. أبقِ التطبيق مفتوحًا بضع دقائق.';
+
+  @override
+  String get postWebSession =>
+      'انتهت جلسة سحابة MAXCOM قبل أن يكتمل ذلك. افتح المنشور مرة أخرى وأعد المحاولة.';
+
+  @override
+  String get postWebOpenAgain => 'افتح المنشور مرة أخرى وأعد المحاولة.';
+
+  @override
+  String get postWebUnknown =>
+      'تم الحفظ، لكن لا يمكن التأكد من تغيّر الموقع. افتح المنشور مرة أخرى بعد قليل للتحقق.';
+
+  @override
+  String get postWebDeletedShown =>
+      'تم الحذف، لكنه سيبقى ظاهرًا في الموقع حتى يصل الحذف إلى سحابة MAXCOM.';
+
+  @override
+  String get postWebDeletedUnknown =>
+      'تم الحذف، لكن لا يمكن التأكد من إزالته من الموقع. سيُزال عندما يصل الحذف إلى سحابة MAXCOM.';
+
+  @override
+  String get postWebWaitingNo =>
+      'تم الحفظ. ما زالت إزالة هذا المنشور من الموقع جارية. أبقِ التطبيق مفتوحًا بضع دقائق حتى يصل التأكيد.';
+
+  @override
+  String get postWebWaitingDeleted =>
+      'تم الحذف. ما زالت إزالة هذا المنشور من الموقع جارية. أبقِ التطبيق مفتوحًا بضع دقائق حتى يصل التأكيد.';
+
+  @override
+  String get postWebSending => 'جارٍ إرسال اختيار الموقع إلى سحابة MAXCOM.';
+
+  @override
+  String get postWebRemoving => 'جارٍ إزالة هذا المنشور من الموقع.';
+
+  @override
+  String get postWebOnNow => 'تم اختيار هذا المنشور للموقع.';
+
+  @override
+  String get postWebOffNow => 'لم يعد هذا المنشور ظاهرًا في الموقع.';
+
+  @override
+  String get postWebStillOn => 'ما زال هذا المنشور ظاهرًا في الموقع.';
+
+  @override
+  String get postWebMaybeOn =>
+      'لا يمكن التأكد مما إذا كان هذا المنشور ما زال ظاهرًا في الموقع.';
+
+  @override
+  String get postWebKeptTitle => 'ما زال في الموقع';
+
+  @override
+  String get postWebKeptBody =>
+      'لم يُزَل هذا المنشور من الموقع بعد. إذا حفظت الآن فقد تظهر تعديلاتك هناك.';
+
+  @override
+  String get postWebSaveAnyway => 'احفظ على أي حال';
+
+  @override
+  String get contentSessionChanged =>
+      'تغيّرت جلستك قبل أن يكتمل ذلك. سجّل الدخول مرة أخرى وأعد المحاولة.';
+
+  @override
+  String contentNotSaved(String kind, String reason) {
+    return 'لم يتم حفظ $kind. $reason';
+  }
+
+  @override
+  String contentNotDeleted(String kind, String reason) {
+    return 'لم يتم حذف $kind. $reason';
+  }
 }

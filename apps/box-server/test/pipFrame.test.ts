@@ -11,6 +11,7 @@ import {
   blackNv12,
   copyNv12,
   cornerRect,
+  cropNv12Into,
   nv12Size,
   scaleNv12Into,
 } from '../src/live/pipFrame.ts';
@@ -78,6 +79,40 @@ describe('copyNv12', () => {
   it('black is limited-range black', () => {
     const b = blackNv12(4, 2);
     expect([...b]).toEqual([16, 16, 16, 16, 16, 16, 16, 16, 128, 128, 128, 128]);
+  });
+});
+
+describe('cropNv12Into', () => {
+  const SW = 32;
+  const SH = 16;
+  const src = Buffer.from(Array.from({ length: nv12Size(SW, SH) }, (_, i) => i % 251));
+
+  it('puts a window of the source at its place, luma and chroma, and touches nothing else', () => {
+    const dst = Buffer.alloc(nv12Size(24, 20), 255);
+    cropNv12Into(dst, 24, 20, src, SW, SH, 6, 4, 10, 8, 12, 2);
+    for (let y = 0; y < 20; y++) {
+      for (let x = 0; x < 24; x++) expect(dst[y * 24 + x]).toBe(x >= 12 && x < 22 && y >= 2 && y < 10 ? src[(y + 2) * SW + x - 6] : 255);
+    }
+    for (let y = 0; y < 10; y++) {
+      for (let x = 0; x < 24; x++) expect(dst[24 * 20 + y * 24 + x]).toBe(x >= 12 && x < 22 && y >= 1 && y < 5 ? src[SW * SH + (y + 1) * SW + x - 6] : 255);
+    }
+  });
+
+  it('a whole picture is copied as it is', () => {
+    const dst = Buffer.alloc(nv12Size(SW, SH));
+    cropNv12Into(dst, SW, SH, src, SW, SH, 0, 0, SW, SH, 0, 0);
+    expect(dst.equals(src)).toBe(true);
+  });
+
+  it('refuses odd numbers, wrong buffers and windows that leave either picture', () => {
+    const dst = Buffer.alloc(nv12Size(24, 20), 7);
+    const bad: Array<[number, number, number, number, number, number]> = [
+      [1, 0, 10, 8, 0, 0], [0, 0, 9, 8, 0, 0], [0, 0, 10, 8, 0, 3], [-2, 0, 10, 8, 0, 0], [24, 0, 10, 8, 0, 0], [0, 10, 10, 8, 0, 0], [0, 0, 10, 8, 16, 0], [0, 0, 10, 8, 0, 14],
+    ];
+    for (const [sx, sy, w, h, x, y] of bad) expect(() => cropNv12Into(dst, 24, 20, src, SW, SH, sx, sy, w, h, x, y)).toThrow(RangeError);
+    expect(() => cropNv12Into(Buffer.alloc(9), 24, 20, src, SW, SH, 0, 0, 10, 8, 0, 0)).toThrow(RangeError);
+    expect(() => cropNv12Into(dst, 24, 20, Buffer.alloc(9), SW, SH, 0, 0, 10, 8, 0, 0)).toThrow(RangeError);
+    expect(dst.every((v) => v === 7)).toBe(true);
   });
 });
 

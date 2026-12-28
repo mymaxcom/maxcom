@@ -7,7 +7,8 @@ import { join } from 'node:path';
 import type { HardwareEncoder, TrialNumbers } from '@surau/core';
 import { childEnv } from './childEnv.ts';
 import { startLoopDelayWindow } from './loopDelay.ts';
-import { cornerRect } from './pipFrame.ts';
+import type { X264Preset } from './pipPump.ts';
+import { ytLayout } from './ytLayout.ts';
 
 /*
  * The capability trial (design-box-capability.md): the shipped ffmpeg encodes generated pictures (lavfi test sources:
@@ -19,11 +20,9 @@ import { cornerRect } from './pipFrame.ts';
 export type TrialKind = 'reencode' | 'pip';
 export type TrialEncoder = 'libx264' | HardwareEncoder;
 
-export interface TrialSpec {
-  kind: TrialKind;
-  encoder: TrialEncoder;
-  seconds: number;
-}
+export type TrialSpec =
+  | { kind: 'reencode'; encoder: TrialEncoder; seconds: number }
+  | { kind: 'pip'; encoder: 'libx264'; preset: X264Preset; seconds: number };
 
 const RATE = 25;
 const PICTURE = `testsrc2=size=1920x1080:rate=${RATE}`;
@@ -31,10 +30,11 @@ const PICTURE = `testsrc2=size=1920x1080:rate=${RATE}`;
 const LABEL = 'setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709';
 /** The size of the live's finished two-picture frame (PIP_OUT in pipSession.ts). */
 const OUT = { w: 1280, h: 720 };
-/** The small picture's size and place at the default corner (bottom right) of that frame, by the compositor's own rule. */
-const SMALL = cornerRect('br', OUT.w, OUT.h);
+/** The side layout at the default corner (bottom right): large 960x720 left, small 320x180 top right, column under it. */
+const SIDE = ytLayout({ layout: 'side', corner: 'br', bare: false, mainKind: 'camera', smallKind: 'camera' });
 /** The live's own YouTube bitrate (sessions.ts relayMaxKbps) for reencode; the compositor's for two pictures. */
 const REENCODE_KBPS = 3500;
+const PICTURE_KBPS = 3300;
 const ENCODERS: ReadonlySet<string> = new Set(['libx264', 'h264_qsv', 'h264_mf']);
 
 /** The ffmpeg arguments of one trial. Throws on anything outside the fixed set. */
@@ -55,20 +55,38 @@ export function trialArgs(spec: TrialSpec): string[] {
         : ['-c:v', spec.encoder, '-b:v', `${k}k`, '-maxrate', `${k}k`, '-bufsize', `${k * 2}k`, '-g', '50', '-pix_fmt', 'nv12'];
     return [...head, ...input, ...t, ...enc, ...out];
   }
-  // the chain the live really runs (pipPump.ts): both pictures scaled in software to the live's size, overlaid in software,
-  // then the hardware encoder with the compositor's own options. The graphics-chip filters are not used (some chips fail them).
-  const graph = `[0:v]scale=${OUT.w}:${OUT.h},${LABEL}[m];[1:v]scale=${SMALL.w}:${SMALL.h},${LABEL}[s];[m][s]overlay=x=${SMALL.x}:y=${SMALL.y},format=nv12[v]`;
-  const enc =
-    spec.encoder === 'h264_qsv'
-      ? ['-c:v', 'h264_qsv', '-b:v', '5M', '-maxrate', '5M', '-g', String(RATE), '-bf', '0', '-async_depth', '1']
-      : ['-c:v', spec.encoder, '-b:v', '5M', '-maxrate', '5M', '-g', String(RATE)];
-  return [...head, ...input, ...input, '-filter_complex', graph, '-map', '[v]', ...t, ...enc, ...out];
+  if (spec.encoder !== 'libx264') throw new Error('trial: unknown encoder');
+  if (spec.preset !== 'superfast' && spec.preset !== 'ultrafast') throw new Error('trial: unknown preset');
+  // the new chain the live runs (pipPump.ts): both pictures scaled once to their finished sizes with fast_bilinear, put side
+  // by side on a 1280x720 picture (the column stays plain black), then libx264 in software. Without -re the run measures
+  // how many times faster than real time the chain encodes. No graphics-chip filter or encoder is used.
+  const graph = [
+    `color=c=black:s=${OUT.w}x${OUT.h}:r=${RATE}[bg]`,
+    `[0:v]scale=${SIDE.large.w}:${SIDE.large.h}:flags=fast_bilinear,${LABEL}[m]`,
+    `[1:v]scale=${SIDE.small.w}:${SIDE.small.h}:flags=fast_bilinear,${LABEL}[s]`,
+    `[bg][m]overlay=x=${SIDE.large.x}:y=${SIDE.large.y}[b]`,
+    `[b][s]overlay=x=${SIDE.small.x}:y=${SIDE.small.y},format=nv12[v]`,
+  ].join(';');
+  const enc = [
+    '-c:v', 'libx264', '-preset', spec.preset, '-tune', 'zerolatency',
+    '-b:v', `${PICTURE_KBPS}k`, '-maxrate', `${PICTURE_KBPS}k`, '-bufsize', `${PICTURE_KBPS}k`,
+    '-g', String(RATE), '-bf', '0',
+  ];
+  const liveInput = ['-f', 'lavfi', '-i', PICTURE];
+  return [...head, ...liveInput, ...liveInput, '-filter_complex', graph, '-map', '[v]', ...t, ...enc, ...out];
+}
+
+/** How many times faster than real time a trial ran (output seconds of picture per wall second). */
+export function trialSpeed(n: TrialNumbers): number {
+  return n.elapsedMs > 0 ? (n.framesOut / RATE) / (n.elapsedMs / 1000) : 0;
 }
 
 /** Counts the frame lines of ffmpeg's framecrc output as they arrive and keeps the longest gap between two. */
 export class FrameClock {
   frames = 0;
   private partial = '';
+  /** When the first frame line arrived; null before it. */
+  firstMs: number | null = null;
   private last: number | null = null;
   private gap: number | null = null;
 
@@ -78,6 +96,7 @@ export class FrameClock {
     for (const l of lines) {
       if (l === '' || l.startsWith('#')) continue;
       this.frames++;
+      this.firstMs ??= atMs;
       if (this.last !== null) this.gap = Math.max(this.gap ?? 0, atMs - this.last);
       this.last = atMs;
     }
@@ -178,6 +197,8 @@ export function createTrialRunner(deps: TrialRunnerDeps = {}): TrialRunner {
     let memMin: number | null = null;
     const pendingHealth = new Set<Promise<void>>();
     const t0 = Date.now();
+    const startedAt = performance.now();
+    let endedAt: number | null = null;
     let child: ChildProcess | null = null;
     let outcome: TrialNumbers['outcome'] = 'error';
     let aborted = false;
@@ -189,6 +210,7 @@ export function createTrialRunner(deps: TrialRunnerDeps = {}): TrialRunner {
         const settle = (o: TrialNumbers['outcome']): void => {
           if (settled) return;
           settled = true;
+          endedAt = performance.now();
           resolve(o);
         };
         const kill = (why: 'timeout' | 'abort'): void => {
@@ -282,7 +304,8 @@ export function createTrialRunner(deps: TrialRunnerDeps = {}): TrialRunner {
       loopDelayP99Ms: delay.p99Ms,
       healthWorstMs: healthWorst,
       freeMemoryMinBytes: memMin,
-      elapsedMs: Date.now() - t0,
+      // the unpaced pip run is timed from its first frame to its end: its speed is read from this, without ffmpeg's start
+      elapsedMs: spec.kind === 'pip' ? Math.max(1, Math.round((endedAt ?? performance.now()) - (clock.firstMs ?? startedAt))) : Date.now() - t0,
     };
   };
 }

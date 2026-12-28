@@ -19,6 +19,8 @@ import '../app/theme.dart';
 import '../box/box_client.dart';
 import '../features/labels.dart';
 import '../features/live/relay_capability.dart';
+import '../features/live_setup/youtube_pip_row.dart';
+import '../features/public_items/post_marks.dart' show personOf;
 import '../features/registry.g.dart';
 import '../features/settings_form.dart';
 import '../features/settings_widgets/video_sources/legacy_camera_page.dart';
@@ -202,10 +204,14 @@ class SettingsFeatureScreen extends ConsumerWidget {
 /// page's rebuilds.
 final Map<String, GlobalKey<_FeatureFormState>> _formKeys = {};
 
+/// For `onExit` of the feature routes: false keeps the person on a form whose unsaved changes they want to keep.
+FutureOr<bool> settingsFeatureMayLeave(String? featureKey) => _formKeys[featureKey]?.currentState?.mayLeave() ?? true;
+
 /// Settings added after the first box release, by feature: a box that does not send one does not know it,
 /// so the form neither draws it nor sends it (an older box answers 400 to an unknown field).
 const Map<String, Set<String>> _newerSettings = {
   'videos': {'volume'},
+  'surauInfo': {'website'},
 };
 
 /// The newer settings of [feature] that the box's own answer [box] lacks.
@@ -275,7 +281,24 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
   late Map<String, dynamic> _edited =
       copyJson(widget.original) as Map<String, dynamic>;
   String? _error;
-  bool _busy = false;
+
+  /// A failed save's message stays visible through the re-read it caused.
+  bool _keepError = false;
+
+  bool _busyNow = false;
+  bool get _busy => _busyNow;
+  set _busy(bool value) {
+    _busyNow = value;
+    if (!value) _done();
+  }
+
+  /// Completed when the save or reset under way has ended.
+  Completer<void>? _idle;
+
+  void _done() {
+    _idle?.complete();
+    _idle = null;
+  }
 
   /// The box's values changed under unsaved edits: the edits are kept and
   /// this says so, because saving them replaces what the other device set.
@@ -292,9 +315,66 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
 
   final GlobalKey _lanjutanKey = GlobalKey();
 
+  /// Who the edits are by, and for which surau.
+  String? _who;
+
+  /// The values of the last save that went through; the Box's answer may still be on its way.
+  Map<String, dynamic>? _saved;
+
+  /// Counts the new values of the Box that reached this page.
+  int _originals = 0;
+
+  Future<bool>? _asking;
+
+  bool get _unsaved {
+    if (widget.readOnly || _patch.isEmpty) return false;
+    final saved = _saved;
+    return saved == null || diffPatch(saved, _edited).isNotEmpty || diffPatch(_edited, saved).isNotEmpty;
+  }
+
+  /// The edits are not this person's to keep any more: signed out, a lost session, another surau or role.
+  bool get _notTheirs =>
+      personOf(ProviderScope.containerOf(context, listen: false)) != _who ||
+      !canWriteSettingsFeature(ref.read(rolesProvider), widget.feature.key);
+
+  /// Asked before the page is thrown away. Who may not keep the edits never waits.
+  FutureOr<bool> mayLeave() {
+    if (_notTheirs || (!_busy && !_unsaved)) return true;
+    return _asking ??= _decide().whenComplete(() => _asking = null);
+  }
+
+  Future<bool> _decide() async {
+    // values on their way to the Box are not asked about: how the save ends decides
+    if (_busy) {
+      await (_idle ??= Completer<void>()).future;
+      // gone or signed out meanwhile: the newer navigation stands
+      if (!mounted || _notTheirs) return false;
+      if (!_unsaved) return true;
+    }
+    return _askDiscard();
+  }
+
+  Future<bool> _askDiscard() async {
+    final s = S.of(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(s.themeDiscardTitle),
+        actions: [
+          TextButton(key: const ValueKey('discard-keep'), onPressed: () => Navigator.pop(context, false), child: Text(s.themeKeepEditing)),
+          FilledButton(key: const ValueKey('discard-yes'), onPressed: () => Navigator.pop(context, true), child: Text(s.themeDiscard)),
+        ],
+      ),
+    );
+    if (ok != true) return false;
+    if (mounted) _edited = copyJson(widget.original) as Map<String, dynamic>;
+    return true;
+  }
+
   @override
   void initState() {
     super.initState();
+    _who = personOf(ProviderScope.containerOf(context, listen: false));
     if (widget.scrollToLanjutan) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         final target = _lanjutanKey.currentContext;
@@ -306,18 +386,27 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
   }
 
   @override
+  void dispose() {
+    _done();
+    super.dispose();
+  }
+
+  @override
   void didUpdateWidget(covariant _FeatureForm old) {
     super.didUpdateWidget(old);
     if (diffPatch(old.original, widget.original).isEmpty &&
         diffPatch(widget.original, old.original).isEmpty) {
       return;
     }
+    // other values than the save was made from: it says nothing about what is unsaved now
+    _originals++;
+    _saved = null;
     // What this person changed on top of the values they started from.
     final mine = diffPatch(old.original, _edited);
     final next = copyJson(widget.original) as Map<String, dynamic>;
     _applyPatch(next, mine);
     _edited = next;
-    _error = null;
+    if (!_keepError) _error = null;
     // Their own save landing leaves nothing to warn about.
     _changedElsewhere = diffPatch(widget.original, _edited).isNotEmpty;
     if (_ownWrite) {
@@ -334,6 +423,7 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
       _changedElsewhere = false;
       _changedNow = false;
       _error = null;
+      _keepError = false;
     });
     ref.invalidate(settingsProvider);
   }
@@ -362,12 +452,23 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
     }
   }
 
-  Map<String, dynamic> get _patch => diffPatch(widget.original, _edited);
+  Map<String, dynamic> get _patch {
+    final site = _edited['website'];
+    // `www.contoh.my` typed without https is checked and saved with it
+    return diffPatch(widget.original, site is String ? {..._edited, 'website': normalizeWebsite(site)} : _edited);
+  }
 
   void _set(String key, Object? value) => setState(() {
     _edited[key] = value;
     _error = null;
+    _keepError = false;
   });
+
+  /// The switch goes back to the value the Box has; the other edits stay.
+  void _revertSwitch() {
+    final enabled = widget.original['enabled'];
+    if (enabled != null) _edited['enabled'] = enabled;
+  }
 
   /// The box's 400 as `<path> <reason>` (core: `esolat.url must start
   /// with https://`): when the path names a setting of this feature the
@@ -388,14 +489,16 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
   }
 
   Future<void> _run(
-    Future<void> Function(SettingsRepository repo) action,
-  ) async {
+    Future<void> Function(SettingsRepository repo) action, {
+    bool revertSwitch = false,
+  }) async {
     final s = S.of(context);
     final repo = ref.read(settingsRepositoryProvider);
     if (repo == null) return;
     setState(() {
       _busy = true;
       _error = null;
+      _keepError = false;
     });
     _ownWrite = true;
     try {
@@ -411,6 +514,8 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
       setState(() {
         _busy = false;
         _error = e.text(s);
+        _keepError = true;
+        if (revertSwitch) _revertSwitch();
       });
     } on SessionExpired {
       _ownWrite = false;
@@ -418,13 +523,57 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
     } catch (e) {
       _ownWrite = false;
       if (!mounted) return;
+      final message = e is OfflineWriteRefused
+          ? OfflineWriteRefused.message
+          : writeErrorText(s, e);
+      if (revertSwitch && e is Uncertain) {
+        unawaited(_rereadAfterUnknown(message));
+        return;
+      }
       setState(() {
         _busy = false;
-        _error = e is OfflineWriteRefused
-            ? OfflineWriteRefused.message
-            : writeErrorText(s, e);
+        _error = message;
+        _keepError = true;
+        if (revertSwitch) _revertSwitch();
       });
     }
+  }
+
+  /// The answer was lost on the way back: read the settings again and put the
+  /// switch where the Box now has it (the error stays). If that read fails
+  /// too, the last known value stays.
+  Future<void> _rereadAfterUnknown(String message) async {
+    final lastKnown = widget.original['enabled'];
+    setState(() {
+      _error = message;
+      _keepError = true;
+      _revertSwitch();
+    });
+    // The fresh value this read brings is this page's own uncertain save, not
+    // another device.
+    _ownWrite = true;
+    bool? boxEnabled;
+    try {
+      final read = await ref.refresh(settingsProvider.future);
+      final box = read?.value[widget.feature.key];
+      if (box is Map && box['enabled'] is bool) boxEnabled = box['enabled'] as bool;
+    } catch (_) {
+      boxEnabled = null;
+    }
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _error = message;
+      final enabled = boxEnabled ?? lastKnown;
+      if (enabled != null) _edited['enabled'] = enabled;
+      _changedNow = false;
+      _changedElsewhere = diffPatch(widget.original, _edited).isNotEmpty;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _ownWrite = false;
+      _keepError = false;
+    });
   }
 
   /// The feature switch. Turning the app lock on asks first: every user
@@ -454,6 +603,11 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
     final s = S.of(context);
     final patch = _patch;
     if (patch.isEmpty) return;
+    // the field shows what is stored (https:// added), so the reload after the save finds nothing different
+    final site = patch['website'];
+    if (site is String) setState(() => _edited['website'] = site);
+    final sent = copyJson(_edited) as Map<String, dynamic>;
+    final originals = _originals;
     await _run((repo) async {
       if (patch.isNotEmpty) {
         // The first save of a feature with no stored row sends the whole page
@@ -473,6 +627,8 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
                 )
               : patch,
         );
+        // the new values may be here before the save has answered
+        if (originals == _originals) _saved = sent;
       }
       if (mounted) {
         toast(
@@ -482,7 +638,7 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
               : (repo.lastSaveQueued ? s.ra6SettingsSavedQueued : s.settingsSaved),
         );
       }
-    });
+    }, revertSwitch: true);
   }
 
   Future<void> _reset() async {
@@ -497,6 +653,7 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
     );
     if (!ok || !mounted) return;
     await _run((repo) async {
+      _saved = null;
       await repo.resetToDefaults(f.key, includeSystem: canSee(ref.read(rolesProvider), 'system:write'), without: widget.unsupported);
       if (mounted) toast(context, s.settingsResetDone);
     });
@@ -645,6 +802,7 @@ class _FeatureFormState extends ConsumerState<_FeatureForm> {
             ),
           ),
         const SizedBox(height: 22),
+        if (f.key == 'liveYoutube') YoutubePipCard(readOnly: readOnly),
         if (f.defaults.isEmpty && f.key == 'appLock')
           const SizedBox.shrink()
         else if (f.defaults.isEmpty)

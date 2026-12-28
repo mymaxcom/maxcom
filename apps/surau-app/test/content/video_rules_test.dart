@@ -22,6 +22,7 @@ void main() {
     }
     expect(kVideoMaxHeight, pick('maxHeight'));
     expect(kVideoMaxSeconds, pick('maxSeconds'));
+    expect(kVideoYoutubeMaxSeconds, pick('youtubeMaxSeconds'));
     expect(kVideoMaxFileBytes, pick('maxFileBytes'));
     expect(kVideoTotalBytes, pick('totalBytes'));
     expect(kVideoMinFreeBytes, pick('minFreeBytes'));

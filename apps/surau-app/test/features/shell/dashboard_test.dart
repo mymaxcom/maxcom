@@ -573,6 +573,21 @@ void main() {
       expect(find.textContaining('semakan teknikal'), findsNothing);
     });
 
+    testWidgets('L3: a failed read is asked again, so the warning still comes', (
+      tester,
+    ) async {
+      final h = await pumpWithPki(tester, answer: {'errors': ['ralat']}, status: 500);
+      expect(lineFinder(), findsNothing);
+      h.handlers['GET /api/pki/status'] = (_) async => jsonResponse(
+        200,
+        pki(days: 9, ok: false, attempt: '2026-11-03T18:00:00.000Z'),
+      );
+      // the next health poll
+      await h.container.read(healthProvider.notifier).refresh();
+      await settle(tester);
+      expect(lineFinder(), findsOneWidget);
+    });
+
     testWidgets('only Pentadbir asks: a treasurer never calls the route', (
       tester,
     ) async {

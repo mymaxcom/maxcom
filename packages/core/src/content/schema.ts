@@ -280,6 +280,7 @@ function buildVideo(src: Record<string, unknown>, errors: string[]): ContentItem
     if (youtubeId === undefined) errors.push('youtubeId is required for a YouTube video');
     if (assetId !== undefined) errors.push('assetId is only for an uploaded video');
     if (source === 'youtube' && (startSec !== undefined || endSec !== undefined)) errors.push('startSec and endSec are only for a recording clip');
+    if (source === 'youtube' && durationSec !== undefined && durationSec > VIDEO_LIMITS.youtubeMaxSeconds) errors.push(`durationSec must be at most ${VIDEO_LIMITS.youtubeMaxSeconds}`);
     if (source === 'rakaman' && startSec !== undefined && endSec !== undefined && endSec <= startSec) errors.push('endSec must be after startSec');
   }
   checkRange(from, to, errors);

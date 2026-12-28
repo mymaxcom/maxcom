@@ -21,7 +21,11 @@ const String _syncStatusPath = '/api/sync/status';
 
 /// The door to the cloud for this feature. Null until the phone is enrolled. It is rebuilt (so its cloud session is
 /// dropped) whenever the main session ends or changes hands.
-final kuliahCloudDoorProvider = Provider<KuliahCloudDoor?>((ref) {
+final kuliahCloudDoorProvider = Provider<KuliahCloudDoor?>((ref) => cloudDoorFor(ref));
+
+/// A door for a provider that owns it. [viaBox] false: the routes are the cloud's own and the box does not carry them,
+/// so a session at the cloud is opened even on the surau network.
+KuliahCloudDoor? cloudDoorFor(Ref ref, {bool viaBox = true}) {
   final box = ref.watch(enrolledBoxProvider);
   if (box == null) return null;
   ref.watch(sessionProvider.select((s) => s == null ? null : '${s.user.id}|${s.via}|${s.base}'));
@@ -72,6 +76,7 @@ final kuliahCloudDoorProvider = Provider<KuliahCloudDoor?>((ref) {
     // Signed in on the box (the surau network, web and apps alike): the box carries the import to its cloud, so the
     // box client and the box token are used and nothing is asked of the cloud from here.
     boxSession: () {
+      if (!viaBox) return null;
       final s = ref.read(sessionProvider);
       if (s == null || s.via != SessionDto.viaBox || s.offline) return null;
       final gateway = ref.read(gatewayProvider);
@@ -81,7 +86,7 @@ final kuliahCloudDoorProvider = Provider<KuliahCloudDoor?>((ref) {
   );
   ref.onDispose(door.close);
   return door;
-});
+}
 
 /// The calls of the import on that door. Open the door first ([KuliahCloudDoor.open]); a call before that throws a
 /// [StateError].

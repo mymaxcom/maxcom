@@ -55,6 +55,9 @@ import '../features/prayer/import_screen.dart';
 import '../features/prayer/location_screen.dart';
 import '../features/prayer/sources_screen.dart';
 import '../features/prayer/zone_screen.dart';
+import '../features/public_items/models.dart' show PublicItem;
+import '../features/public_items/public_item_screen.dart';
+import '../features/public_items/public_items_screen.dart';
 import '../features/shell/permissions.dart' show canSee;
 import '../features/shell/coming_screen.dart';
 import '../features/shell/dashboard_screen.dart';
@@ -145,6 +148,7 @@ abstract final class AppRoutes {
   static const String liveSettings = '/live/settings';
   static const String upload = '/upload';
   static const String jemaah = '/jemaah';
+  static const String publicItems = '/laman-web';
   static const String thisDevice = '/this-device';
   static const String syncConflicts = '/sync/conflicts';
   static const String syncSettings = '/settings/sync';
@@ -364,6 +368,7 @@ GoRouter createRouter(
               GoRoute(
                 path: ':feature',
                 redirect: (context, state) => settingsFeatureRedirect(state.pathParameters['feature']),
+                onExit: (context, state) => settingsFeatureMayLeave(state.pathParameters['feature']),
                 builder: (context, state) => SettingsFeatureScreen(
                   featureKey: state.pathParameters['feature']!,
                   scrollToLanjutan: kOpsBuild && state.uri.queryParameters['lj'] == '1',
@@ -587,6 +592,7 @@ GoRouter createRouter(
             path: '${AppRoutes.liveSettings}/:feature',
             redirect: (context, state) =>
                 liveSettingsFeatureKeys.contains(state.pathParameters['feature']) ? null : AppRoutes.live,
+            onExit: (context, state) => settingsFeatureMayLeave(state.pathParameters['feature']),
             builder: (context, state) => SettingsFeatureScreen(
               featureKey: state.pathParameters['feature']!,
               backTo: _liveBackTo(state),
@@ -595,6 +601,19 @@ GoRouter createRouter(
           GoRoute(
             path: AppRoutes.upload,
             builder: (context, state) => const UploadScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.publicItems,
+            builder: (context, state) => const PublicItemsScreen(),
+            routes: [
+              GoRoute(
+                path: ':item',
+                redirect: (context, state) =>
+                    PublicItem.fromWire(state.pathParameters['item']) == null ? AppRoutes.publicItems : null,
+                builder: (context, state) =>
+                    PublicItemScreen(item: PublicItem.fromWire(state.pathParameters['item'])!),
+              ),
+            ],
           ),
           GoRoute(
             path: AppRoutes.jemaah,

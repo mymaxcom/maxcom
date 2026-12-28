@@ -467,6 +467,19 @@ class SettingsForm extends StatelessWidget {
           english: others['language']?['lang'] == 'en',
           onChanged: onChanged,
         );
+      case 'website':
+        return TextRow(
+          path: path,
+          label: label,
+          value: v is String ? v : '$d',
+          maxLength: websiteMaxLength,
+          url: true,
+          hint: S.of(context).websiteHint,
+          helper: S.of(context).websiteHelper,
+          error: error,
+          readOnly: ro,
+          onChanged: onChanged,
+        );
       case 'phone':
       case 'email':
         final rule = ruleFor(name);
@@ -1104,7 +1117,11 @@ class _TextRowState extends State<TextRow> {
         decoration: InputDecoration(
           labelText: widget.label,
           hintText: widget.hint,
+          hintMaxLines: widget.url ? 3 : null,
+          // the example is long: shown from the start, not only once the field is tapped
+          floatingLabelBehavior: widget.url ? FloatingLabelBehavior.always : null,
           helperText: widget.helper ?? (widget.optional ? s.settingsOptionalHint : null),
+          helperMaxLines: widget.url ? 3 : null,
           errorText: widget.error,
           errorMaxLines: 3,
           counterText: '',

@@ -381,7 +381,7 @@ describe.runIf(isWin)('doctor.ps1 runs', () => {
     const e = { base: tmp() };
     const mk = (name: string, notBefore: string, notAfter: string) =>
       `$c = New-SelfSignedCertificate -Subject 'CN=maxcom-doctor-test-${name}' -CertStoreLocation Cert:\\CurrentUser\\My -NotBefore ${notBefore} -NotAfter ${notAfter}; ` +
-      `try { Export-Certificate -Cert $c -FilePath '${join(e.base, name + '.cer').replaceAll("'", "''")}' -Type CERT | Out-Null } finally { Remove-Item -LiteralPath ('Cert:\\CurrentUser\\My\\' + $c.Thumbprint) -Force }`;
+      `try { Export-Certificate -Cert $c -FilePath '${join(e.base, name + '.cer').replaceAll("'", "''")}' -Type CERT | Out-Null } finally { foreach ($s in 'My', 'CA') { Remove-Item -LiteralPath "Cert:\\CurrentUser\\$s\\$($c.Thumbprint)" -Force -ErrorAction SilentlyContinue } }`;
     const script = [
       mk('soon', '(Get-Date).AddDays(-10)', '(Get-Date).AddDays(20)'),
       mk('past', '(Get-Date).AddDays(-30)', '(Get-Date).AddDays(-5)'),

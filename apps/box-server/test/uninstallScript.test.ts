@@ -408,7 +408,7 @@ describe.runIf(win)('uninstall.ps1 and switch-release.ps1 (run, temp folders onl
         '  $stillThere = @(Get-ChildItem Cert:\\CurrentUser\\My | Where-Object { $_.Thumbprint -eq $d.Thumbprint }).Count',
         '  "RESULT foreignLeft=$stillThere"',
         '} finally {',
-        '  foreach ($t in $made) { $p = "Cert:\\CurrentUser\\My\\$t"; if (Test-Path $p) { Remove-Item -LiteralPath $p -DeleteKey -Force } }',
+        '  foreach ($t in $made) { $p = "Cert:\\CurrentUser\\My\\$t"; if (Test-Path $p) { Remove-Item -LiteralPath $p -DeleteKey -Force }; Remove-Item -LiteralPath "Cert:\\CurrentUser\\CA\\$t" -Force -ErrorAction SilentlyContinue }',
         '}',
         '',
       ].join('\r\n'),

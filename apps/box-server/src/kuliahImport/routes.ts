@@ -2,15 +2,13 @@ import { createHash } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { KI_LIMITS, safeFileName, tzOf } from '@surau/core';
-import { can, OPS_ROLES } from '@surau/core';
-import type { Role } from '@surau/core';
 import { identityCan, tooMany } from '../auth/authz.ts';
 import type { Limiters } from '../auth/authz.ts';
-import { authLog } from '../auth/sessions.ts';
-import { parseRoles } from '../auth/users.ts';
 import { registerKuliahBoxRelay } from './boxRelay.ts';
 import type { BoxRelayDeps } from './boxRelay.ts';
-import { RELAY_PREFIX, relayHeadersPlausible, verifyRelay } from './relaySign.ts';
+import { relayBody, relayKnock, relayPerson } from './relayDoor.ts';
+import type { RelayDoor } from './relayDoor.ts';
+import { RELAY_PREFIX } from './relaySign.ts';
 import type { ChangeBus } from '../events.ts';
 import { reqSurau } from '../reqSurau.ts';
 import { getSettings, getVersion } from '../settingsStore.ts';
@@ -146,27 +144,15 @@ export function registerKuliahImportRoutes(app: FastifyInstance, deps: KuliahRou
   };
 
   /**
-   * The relay's door (cloud, SECURITY): a site identity only (anything else: 404, as an unknown route); the box's
-   * signature over method, path, query, box, person, time, nonce and body (relaySign.ts); then the person must be an
-   * active person OF THAT SITE'S SURAU whose own roles (ops roles never count) hold content:write and assets:write.
-   * The surau is the site's, from its link row, never from the call. Confirm's JSON is parsed only after all that.
+   * The relay's door (cloud, SECURITY): who the call acts for is decided in relayDoor.ts; here that person must hold
+   * content:write and assets:write. Confirm's JSON is parsed only after all that.
    */
+  const relayDoor: RelayDoor = { db, now, label: 'kuliah-relay' };
   const relayCheck = async (request: FastifyRequest, reply: FastifyReply): Promise<unknown> => {
-    const a = request.auth;
-    if (role !== 'cloud' || a === null || a === undefined || a.kind !== 'site') return send(reply, 404, 'not_found');
-    const raw = Buffer.isBuffer(request.body) ? request.body : Buffer.alloc(0);
-    const v = verifyRelay(db, { method: request.method, path: request.raw.url ?? '', boxId: a.boxId, headers: request.headers as Record<string, unknown>, body: raw, now: now() });
-    if ('status' in v) {
-      authLog(db, now(), 'box_call_refused', false, { detail: `kuliah-relay:${v.code}`, ip: request.ip });
-      return send(reply, v.status, v.code === 'replay' ? 'replay' : v.code === 'clock' ? 'clock' : 'forbidden');
-    }
-    const row = db.prepare('SELECT roles_json, active FROM users WHERE id = ? AND surau_id = ?').get(v.userId, a.surauId);
-    // the person's stored roles read as a session reads them (unknown names dropped), minus the ops roles
-    const roles: Role[] = parseRoles(row?.roles_json ?? '[]').filter((x) => !(OPS_ROLES as readonly string[]).includes(x));
-    if (row === undefined || Number(row.active) !== 1 || !can(roles, 'content:write') || !can(roles, 'assets:write')) {
-      authLog(db, now(), 'box_call_refused', false, { detail: 'kuliah-relay:person', ip: request.ip });
-      return send(reply, 403, 'forbidden');
-    }
+    if (role !== 'cloud') return send(reply, 404, 'not_found');
+    const v = relayPerson(relayDoor, request, { needs: ['content:write', 'assets:write'] });
+    if ('status' in v) return send(reply, v.status, v.code);
+    const raw = relayBody(request);
     if (request.method === 'POST' && /\/confirm$/.test(request.routeOptions.url ?? '')) {
       try {
         request.body = raw.length === 0 ? null : (JSON.parse(raw.toString('utf8')) as unknown);
@@ -176,7 +162,7 @@ export function registerKuliahImportRoutes(app: FastifyInstance, deps: KuliahRou
     } else if (request.method === 'POST' && !/\/import\/jobs$/.test(request.routeOptions.url ?? '')) {
       request.body = null;
     }
-    relayed.set(request, { surauId: a.surauId, userId: v.userId });
+    relayed.set(request, { surauId: v.surauId, userId: v.userId });
     return undefined;
   };
 
@@ -464,13 +450,8 @@ export function registerKuliahImportRoutes(app: FastifyInstance, deps: KuliahRou
       scope.addContentTypeParser('*', { parseAs: 'buffer', bodyLimit: BODY_LIMIT }, (_request, body, done) => done(null, body));
       // before any body is read or an upload slot is taken: only a site, with headers that could verify, in the window
       scope.addHook('onRequest', async (request, reply) => {
-        const a = request.auth;
-        if (a === null || a === undefined || a.kind !== 'site') return send(reply, 404, 'not_found');
-        const p = relayHeadersPlausible(request.headers as Record<string, unknown>, now());
-        if (p !== 'ok') {
-          authLog(db, now(), 'box_call_refused', false, { detail: `kuliah-relay:${p}`, ip: request.ip });
-          return send(reply, 403, p === 'clock' ? 'clock' : 'forbidden');
-        }
+        const no = relayKnock(relayDoor, request);
+        if (no !== null) return send(reply, no.status, no.code);
         return undefined;
       });
       for (const r of relayRoutes) {

@@ -8,16 +8,21 @@
 // file (the sentences are the operator's binding wording), so the BM-literal
 // guard lists it beside trilingual_strings.dart.
 //
+// At most two links: the YouTube watch link first (WhatsApp previews the
+// first one), then the surau's own website when the surau details hold one.
+// The website comes from that setting only, never from a typed field.
+//
 // Never in the text: a stream key, an RTMP or ingest address, a studio link,
 // a LAN address, the cloud's address, or the `youtu.be` short form. A field
 // typed by a person (speaker, kitab, topic, label, surau name) is flattened
 // to one line and has anything that looks like an address removed, so it can
-// neither add a second link nor start a line of its own.
+// neither add a link nor start a line of its own.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/app_lang.dart';
 import '../../app/providers.dart';
+import '../validate.dart' show isPublicWebsite;
 import '../people/phone.dart' show isE164;
 import '../people/ref.dart' show refOf;
 
@@ -27,8 +32,8 @@ final RegExp _videoIdRe = RegExp(r'^[A-Za-z0-9_-]{11}$');
 /// Whether [id] can be put in a watch link.
 bool isLiveVideoId(String? id) => id != null && _videoIdRe.hasMatch(id);
 
-/// `https://www.youtube.com/live/<videoId>`: the only link the notice
-/// carries. Callers check [isLiveVideoId] first.
+/// `https://www.youtube.com/live/<videoId>`: the first link of the notice.
+/// Callers check [isLiveVideoId] first.
 String liveWatchLink(String videoId) => 'https://www.youtube.com/live/$videoId';
 
 const Set<String> _youtubeHosts = {'youtube.com', 'www.youtube.com', 'm.youtube.com'};
@@ -84,6 +89,8 @@ class LiveNoticeInput {
     this.kitab,
     this.topic,
     this.surau,
+    this.private = false,
+    this.unlisted,
   });
 
   /// 11 characters, `[A-Za-z0-9_-]`.
@@ -105,6 +112,26 @@ class LiveNoticeInput {
 
   /// The surau's name, for the sentence used when no kuliah is chosen.
   final String? surau;
+
+  /// A private YouTube live, as far as the app knows: the website shows no player, so its line is left out.
+  final bool private;
+
+  /// An unlisted YouTube live, which the website does not play either; null when only the surau's setting is known.
+  final bool? unlisted;
+
+  /// The same notice under the surau's name as it is now.
+  LiveNoticeInput withSurau(String? surau) => LiveNoticeInput(
+    videoId: videoId,
+    slot: slot,
+    label: label,
+    start: start,
+    speaker: speaker,
+    kitab: kitab,
+    topic: topic,
+    surau: surau,
+    private: private,
+    unlisted: unlisted,
+  );
 }
 
 /// One field of a notice: control and direction-override characters become
@@ -112,11 +139,13 @@ class LiveNoticeInput {
 /// backtick for mono) are removed so a name cannot open a format run, runs of
 /// whitespace become one space, any word that is a link is dropped (`://`, a
 /// word starting `www.`, or a dot followed by letters and a slash such as
-/// `bit.ly/x`), at most 160 characters. Null when nothing is left.
-String? _clean(String? v) {
+/// `bit.ly/x`), at most 160 characters. With [joinDots], see [_protectDots]
+/// (the joiners count towards the 160). Null when nothing is left.
+String? _clean(String? v, {bool joinDots = false}) {
   if (v == null) return null;
   final flat = v.replaceAll(RegExp(r'[\u0000-\u001F\u007F\u202A-\u202E\u2066-\u2069*_~`]'), ' ');
   var t = flat.split(RegExp(r'\s+')).where((w) => w.isNotEmpty && !_isLink(w)).join(' ');
+  if (joinDots) t = _protectDots(t);
   if (t.runes.length > 160) t = String.fromCharCodes(t.runes.take(160)).trimRight();
   return t.isEmpty ? null : t;
 }
@@ -125,6 +154,14 @@ final RegExp _schemeLessLink = RegExp(r'(^www\.)|(\.[A-Za-z]{2,}/)', caseSensiti
 
 /// A word WhatsApp would turn into a link: with a scheme, `www.`, or `name.tld/path`.
 bool _isLink(String w) => w.contains('://') || _schemeLessLink.hasMatch(w);
+
+/// A dot with a letter or digit on both sides (a vowel mark counts as part of
+/// its letter). Only looked at, not taken, so `S.M.A` matches at each dot.
+final RegExp _innerDot = RegExp(r'(?<=[\p{L}\p{M}\p{N}])\.(?=[\p{L}\p{N}])', unicode: true);
+
+/// Puts a word joiner (U+2060) after every inner dot, so that WhatsApp does not
+/// make a link of `kitab.com` or `Fiqh.my`. A dot already joined is left alone.
+String _protectDots(String t) => t.replaceAll(_innerDot, '.\u2060');
 
 const Set<String> _knownSlots = {'subuh', 'zohor', 'asar', 'maghrib', 'isyak'};
 
@@ -135,15 +172,16 @@ String _b(String t) => '*$t*';
 /// (the caller then offers no button). [now] is kept for callers; the text
 /// no longer carries a time word. Shape (BM): the greeting; then
 /// `Ikuti *slot* di *surau* bersama *penceramah*.`; then `Tajuk: *tajuk*`;
-/// then the link. A missing part is left out with its joining word, never an
-/// empty `**`.
-String? liveNoticeText(LiveNoticeInput i, AppLang lang, DateTime now) {
+/// then the YouTube link and, with [website] (the surau setting; [masjid] by
+/// its kind), the website line. A missing part is left out with its joining
+/// word, never an empty `**`.
+String? liveNoticeText(LiveNoticeInput i, AppLang lang, DateTime now, {String? website, bool masjid = false}) {
   if (!isLiveVideoId(i.videoId)) return null;
   final slotKey = (i.slot ?? '').trim().toLowerCase();
   final slot = _knownSlots.contains(slotKey) ? slotKey : (slotKey.isEmpty ? null : 'other');
-  final label = _clean(i.label);
-  final speaker = _clean(i.speaker);
-  final title = _clean(i.topic) ?? _clean(i.kitab);
+  final label = _clean(i.label, joinDots: true);
+  final speaker = _clean(i.speaker, joinDots: true);
+  final title = _clean(i.topic, joinDots: true) ?? _clean(i.kitab, joinDots: true);
   final surau = _clean(i.surau);
   final noKuliah = slot == null && label == null && i.start == null && speaker == null && title == null;
   final w = _words[lang]!;
@@ -165,7 +203,8 @@ String? liveNoticeText(LiveNoticeInput i, AppLang lang, DateTime now) {
     lang == AppLang.ar ? 'السلام عليكم ورحمة الله.' : "Assalamu'alaikum warahmatullah.",
     b.toString(),
     if (title != null) '${w.title}: ${_b(title)}',
-    liveWatchLink(i.videoId),
+    '${w.watch}: ${liveWatchLink(i.videoId)}',
+    if (!i.private && website != null && isPublicWebsite(website)) '${masjid ? w.siteMasjid : w.siteSurau}: $website',
   ];
   return lines.join('\n');
 }
@@ -185,6 +224,9 @@ class _Words {
     required this.title,
     required this.kuliah,
     required this.slots,
+    required this.watch,
+    required this.siteSurau,
+    required this.siteMasjid,
   });
   final String follow;
   final String live;
@@ -193,6 +235,9 @@ class _Words {
   final String title;
   final String kuliah;
   final List<String> slots;
+  final String watch;
+  final String siteSurau;
+  final String siteMasjid;
 }
 
 const Map<AppLang, _Words> _words = {
@@ -204,6 +249,9 @@ const Map<AppLang, _Words> _words = {
     title: 'Tajuk',
     kuliah: 'Kuliah',
     slots: ['Kuliah Subuh', 'Kuliah Zohor', 'Kuliah Asar', 'Kuliah Maghrib', 'Kuliah Isyak'],
+    watch: 'Tonton di YouTube',
+    siteSurau: 'Atau di laman web surau',
+    siteMasjid: 'Atau di laman web masjid',
   ),
   AppLang.en: _Words(
     follow: 'Join',
@@ -213,6 +261,9 @@ const Map<AppLang, _Words> _words = {
     title: 'Title',
     kuliah: 'Talk',
     slots: ['Fajr Talk', 'Dhuhr Talk', 'Asr Talk', 'Maghrib Talk', 'Isha Talk'],
+    watch: 'Watch on YouTube',
+    siteSurau: "Or on the surau's website",
+    siteMasjid: "Or on the mosque's website",
   ),
   AppLang.ar: _Words(
     follow: 'تابعوا',
@@ -222,16 +273,24 @@ const Map<AppLang, _Words> _words = {
     title: 'الموضوع',
     kuliah: 'الدرس',
     slots: ['درس الفجر', 'درس الظهر', 'درس العصر', 'درس المغرب', 'درس العشاء'],
+    watch: 'شاهدوا على يوتيوب',
+    siteSurau: 'أو على موقع المصلى',
+    siteMasjid: 'أو على موقع المسجد',
   ),
 };
 
-/// [text] with the watch link of [videoId] on its own last line when it no
-/// longer contains it (the person deleted it while editing).
+/// [text] with the watch link of [videoId] on its own line when it no longer
+/// contains it (the person deleted it while editing): before any other link
+/// (YouTube stays first), else last. A deleted website line stays deleted.
 String ensureLiveLink(String text, String videoId) {
   final link = liveWatchLink(videoId);
   if (text.contains(link)) return text;
   final t = text.trimRight();
-  return t.isEmpty ? link : '$t\n$link';
+  if (t.isEmpty) return link;
+  final lines = t.split('\n');
+  final at = lines.indexWhere((l) => l.contains('://'));
+  lines.insert(at < 0 ? lines.length : at, link);
+  return lines.join('\n');
 }
 
 // ---- "Hantar kepada seorang": one person's WhatsApp ----

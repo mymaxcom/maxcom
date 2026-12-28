@@ -32,7 +32,7 @@ import '../enrol/pin_policy.dart';
 import 'offline_vault.dart';
 import 'pin_pad.dart';
 import 'session.dart';
-import 'session_keeper.dart' show unlockNoticeProvider, wipeRevokedCopy;
+import 'session_keeper.dart' show signedOutProvider, unlockNoticeProvider, wipeRevokedCopy;
 import 'unlock_flow.dart';
 
 /// The way into the app without the box or the cloud, for a phone that has
@@ -174,6 +174,9 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
   late final bool _startedOff = widget.box.appLock == false && !widget.box.roles.contains('superadmin');
   bool _auto = false;
   bool _autoBusy = false;
+
+  /// Signed out here: the automatic view waits for a tap.
+  bool _waiting = false;
   String? _autoError;
 
   /// The cloud answered `waking`: progress, never an error.
@@ -327,7 +330,8 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
         setState(() => _say(notice, tone: _Tone.error));
       });
     }
-    if (_auto) {
+    _waiting = _auto && ref.read(signedOutProvider);
+    if (_auto && !_waiting) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _autoUnlock();
       });
@@ -816,7 +820,16 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
                     roles: rolesSentence(s, widget.box.roles),
                   ),
                   const SizedBox(height: 36),
-                  if (error == null) ...[
+                  if (_waiting)
+                    _GlassButton(
+                      label: s.unlockButton,
+                      onPressed: () {
+                        setState(() => _waiting = false);
+                        ref.read(signedOutProvider.notifier).clear();
+                        _autoUnlock();
+                      },
+                    )
+                  else if (error == null) ...[
                     const SizedBox(
                       width: 32,
                       height: 32,

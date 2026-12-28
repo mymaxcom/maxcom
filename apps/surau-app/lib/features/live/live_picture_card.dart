@@ -35,6 +35,13 @@ final videoPipSupportedProvider = Provider<bool>((ref) {
   return h != null && h.supports('videoSources') && h.supports('videoPip');
 });
 
+/// The Box also reports `videoPipSide`: it can put the two pictures side by side. Without it only the four corners are
+/// offered and `layout` is never sent.
+final videoPipSideSupportedProvider = Provider<bool>((ref) {
+  if (!ref.watch(videoPipSupportedProvider)) return false;
+  return ref.watch(healthProvider).value?.value.supports('videoPipSide') ?? false;
+});
+
 /// The Box's one reason why two pictures are not reached (`capability.refused` for level `pip`); null when it says none.
 final pipRefusedReasonProvider = Provider<String?>((ref) {
   final c = ref.watch(healthProvider).value?.value.capability;
@@ -51,6 +58,53 @@ String _cornerName(AppLang l, String c) => switch (c) {
   'bl' => picCornerBl(l),
   _ => picCornerBr(l),
 };
+
+/// The TV's side of a side by side layout: `l` or `r`, from the corner.
+String _sideOf(String corner) => corner.endsWith('l') ? 'l' : 'r';
+
+String _sideName(AppLang l, String side) =>
+    side == 'l' ? picSideLeft(l) : picSideRight(l);
+
+/// A small drawing of the TV screen, 16:9: where the small picture sits. Side by side, the large picture takes three
+/// quarters and the small one the top of the other quarter. Left and right are the TV's, so they never mirror.
+class _TvDrawing extends StatelessWidget {
+  const _TvDrawing({required this.side, required this.id});
+
+  /// `l` or `r`: the side of the small picture.
+  final String side;
+  final String id;
+
+  @override
+  Widget build(BuildContext context) {
+    final left = side == 'l';
+    return LayoutBuilder(
+      builder: (context, box) {
+        final small = box.maxWidth / 4;
+        return Stack(
+          children: [
+            Positioned(
+              key: ValueKey('tile-large-$id'),
+              left: left ? small + 1 : 0, // dir-ok: the TV's own sides
+              right: left ? 0 : small + 1, // dir-ok: the TV's own sides
+              top: 0,
+              bottom: 0,
+              child: const ColoredBox(color: SurauColors.outline),
+            ),
+            Positioned(
+              key: ValueKey('tile-small-$id'),
+              left: left ? 0 : null, // dir-ok: the TV's own sides
+              right: left ? null : 0, // dir-ok: the TV's own sides
+              top: 0,
+              width: small,
+              height: box.maxHeight / 4,
+              child: const ColoredBox(color: SurauColors.teal),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
 
 Alignment _cornerAlignment(String c) => switch (c) {
   'tl' => Alignment.topLeft, // dir-ok: a corner of the video picture, which does not mirror in Arabic
@@ -75,7 +129,11 @@ class SmallPicturePicker extends StatelessWidget {
     required this.onPick,
     required this.onCorner,
     this.phoneAllowed = true,
+    this.sideOffered = false,
   });
+
+  /// The Box reports `videoPipSide`.
+  final bool sideOffered;
 
   final LiveSourceState source;
   final bool ipad;
@@ -85,7 +143,7 @@ class SmallPicturePicker extends StatelessWidget {
   /// refuse the whole start.
   final bool phoneAllowed;
   final void Function(String? ref) onPick;
-  final void Function(String corner) onCorner;
+  final void Function(String corner, String? layout) onCorner;
 
   @override
   Widget build(BuildContext context) {
@@ -145,6 +203,8 @@ class SmallPicturePicker extends StatelessWidget {
                 CornerTiles(
                   keyPrefix: 'corner',
                   value: source.corner,
+                  layout: source.layout,
+                  sideOffered: sideOffered,
                   disabled: readOnly,
                   onPick: onCorner,
                 ),
@@ -245,23 +305,143 @@ class SmallPictureUnavailable extends StatelessWidget {
   }
 }
 
-/// The four corner tiles: each draws a small rectangle in its corner of a picture, with its name. The chosen one is marked.
+/// The position tiles: the four corners, each a small rectangle in its corner of a picture with its name, and on a Box
+/// with side by side two more, two tiles to a row. The chosen one is marked.
 class CornerTiles extends StatelessWidget {
   const CornerTiles({
     super.key,
     required this.keyPrefix,
     required this.value,
     required this.onPick,
+    this.layout = 'corner',
+    this.sideOffered = false,
     this.disabled = false,
   });
 
   final String keyPrefix;
   final String value;
+  final String layout;
+  final bool sideOffered;
   final bool disabled;
-  final void Function(String corner) onPick;
+
+  /// [layout] is null when side by side is not offered, so the Box is never sent the field.
+  final void Function(String corner, String? layout) onPick;
+
+  Widget _grid(BuildContext context) {
+    final lang = appLangOf(context);
+    final text = Theme.of(context).textTheme;
+    final side = layout == 'side';
+
+    Widget tile({
+      required String id,
+      required String name,
+      required bool on,
+      required Widget drawing,
+      required VoidCallback pick,
+    }) => Expanded(
+      child: Padding(
+        padding: const EdgeInsets.all(4),
+        child: Semantics(
+          key: ValueKey('$keyPrefix-$id'),
+          container: true,
+          button: true,
+          selected: on,
+          enabled: !disabled,
+          label: name,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(10),
+            onTap: disabled ? null : pick,
+            child: ExcludeSemantics(
+              child: Opacity(
+                opacity: disabled ? 0.55 : 1,
+                child: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: on ? SurauColors.tealSoft : SurauColors.paper,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: on ? SurauColors.teal : SurauColors.line,
+                      width: on ? 2 : 1,
+                    ),
+                  ),
+                  child: Column(
+                    children: [
+                      SizedBox(width: 96, height: 54, child: drawing),
+                      const SizedBox(height: 6),
+                      Text(
+                        name,
+                        textAlign: TextAlign.center,
+                        style: text.labelMedium!.copyWith(
+                          color: on ? SurauColors.teal : SurauColors.muted,
+                          fontWeight: on ? FontWeight.w700 : null,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    Widget corner(String c) {
+      final on = !side && value == c;
+      return tile(
+        id: c,
+        name: _cornerName(lang, c),
+        on: on,
+        drawing: ColoredBox(
+          color: SurauColors.line,
+          child: Align(
+            alignment: _cornerAlignment(c),
+            child: Padding(
+              padding: const EdgeInsets.all(3),
+              child: SizedBox(
+                width: 26,
+                height: 15,
+                child: ColoredBox(
+                  color: on ? SurauColors.teal : SurauColors.outline,
+                ),
+              ),
+            ),
+          ),
+        ),
+        pick: () => onPick(c, 'corner'),
+      );
+    }
+
+    // the top or bottom half stays as chosen: an older TV shows that corner
+    Widget beside(String s) => tile(
+      id: 'side-$s',
+      name: _sideName(lang, s),
+      on: side && _sideOf(value) == s,
+      drawing: _TvDrawing(side: s, id: 'side-$s'),
+      pick: () => onPick('${value.startsWith('t') ? 't' : 'b'}$s', 'side'),
+    );
+
+    Widget pair(Widget a, Widget b) => IntrinsicHeight(
+      child: Row(
+        // each tile's place is the TV's: left stays left in Arabic
+        textDirection: TextDirection.ltr, // dir-ok: the TV's own sides
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [a, b],
+      ),
+    );
+
+    return Column(
+      children: [
+        pair(corner('tl'), corner('tr')),
+        pair(corner('bl'), corner('br')),
+        pair(beside('r'), beside('l')),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    if (sideOffered) return _grid(context);
     final lang = appLangOf(context);
     final text = Theme.of(context).textTheme;
     return Row(
@@ -277,7 +457,7 @@ class CornerTiles extends StatelessWidget {
                 child: InkWell(
                   key: ValueKey('$keyPrefix-$c'),
                   borderRadius: BorderRadius.circular(8),
-                  onTap: disabled ? null : () => onPick(c),
+                  onTap: disabled ? null : () => onPick(c, null),
                   child: Opacity(
                     opacity: disabled ? 0.55 : 1,
                     child: Column(
@@ -342,13 +522,25 @@ class PictureLayoutDrawing extends StatelessWidget {
     super.key,
     required this.corner,
     required this.showSmall,
+    this.layout = 'corner',
   });
 
   final String corner;
+  final String layout;
   final bool showSmall;
 
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) {
+    final lang = appLangOf(context);
+    // one picture fills the TV alone, whatever the layout chosen
+    final side = showSmall && layout == 'side' ? _sideOf(corner) : null;
+    return Semantics(
+      label: !showSmall
+          ? null
+          : side != null
+          ? _sideName(lang, side)
+          : _cornerName(lang, corner),
+      child: Container(
     key: const ValueKey('pic-layout'),
     width: 72,
     height: 42,
@@ -357,7 +549,12 @@ class PictureLayoutDrawing extends StatelessWidget {
       color: SurauColors.glass,
       borderRadius: BorderRadius.circular(6),
     ),
-    child: Align(
+    child: side != null
+        ? KeyedSubtree(
+            key: ValueKey('pic-layout-side-$side'),
+            child: _TvDrawing(side: side, id: 'now'),
+          )
+        : Align(
       alignment: _cornerAlignment(corner),
       child: showSmall
           ? Container(
@@ -371,7 +568,9 @@ class PictureLayoutDrawing extends StatelessWidget {
             )
           : null,
     ),
-  );
+      ),
+    );
+  }
 }
 
 /// Mockup 4A: one card that arranges the pictures. The main row, "Tukar tempat", the small row, "Tunjukkan gambar kecil" and
@@ -388,7 +587,11 @@ class LivePictureCard extends StatefulWidget {
     required this.onChooseSmall,
     required this.onChange,
     this.lostInMessage = false,
+    this.sideOffered = false,
   });
+
+  /// The Box reports `videoPipSide`.
+  final bool sideOffered;
 
   final LivePictureDto pic;
 
@@ -403,7 +606,7 @@ class LivePictureCard extends StatefulWidget {
   final VoidCallback? onChooseMain;
   final VoidCallback? onChooseSmall;
 
-  /// One request to `POST /api/live/picture`: `{swap: true}`, `{show: bool}` or `{corner: ..}`.
+  /// One request to `POST /api/live/picture`: `{swap: true}`, `{show: bool}` or `{corner: ..}` (with `layout` on a Box with side by side).
   final Future<PictureChange> Function(Map<String, Object?> body) onChange;
 
   @override
@@ -587,6 +790,7 @@ class _LivePictureCardState extends State<LivePictureCard> {
             name: _refName(lang, pic.main, ipad: widget.ipad),
             lead: PictureLayoutDrawing(
               corner: pic.corner,
+              layout: pic.layout,
               showSmall: small != null && !hidden && !lost,
             ),
             state: (
@@ -678,8 +882,11 @@ class _LivePictureCardState extends State<LivePictureCard> {
                   CornerTiles(
                     keyPrefix: 'live-corner',
                     value: pic.corner,
+                    layout: pic.layout,
+                    sideOffered: widget.sideOffered,
                     disabled: !may,
-                    onPick: (c) => unawaited(_send({'corner': c})),
+                    onPick: (c, layout) =>
+                        unawaited(_send({'corner': c, 'layout': ?layout})),
                   ),
                 ],
               ),

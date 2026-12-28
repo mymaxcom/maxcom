@@ -267,6 +267,35 @@ void main() {
       expect(unavailable, 1);
     });
 
+    test('a second 401 waits for the recovery that runs, with one unlock', () async {
+      final unlock = Completer<SessionDto>();
+      var unlocks = 0;
+      final got = <SessionDto>[];
+      final k = SessionKeeper(
+        attempt: ({required boxOnly}) {
+          unlocks++;
+          return unlock.future;
+        },
+        onConnected: got.add,
+        onRefused: (_) {},
+        onUnavailable: () async {},
+        schedule: clock.schedule,
+      )..follow(_at('cloud'));
+      final first = k.expired();
+      var done = false;
+      final second = k.expired().then((_) => done = true);
+      await pumpEventQueue();
+      expect(done, isFalse);
+      unlock.complete(_at('cloud'));
+      await Future.wait([first, second]);
+      expect(unlocks, 1);
+      expect(got, hasLength(1));
+      // and the next one starts anew
+      await k.expired();
+      expect(unlocks, 2);
+      k.dispose();
+    });
+
     test('offline it only means a base answered: try now', () async {
       keeper.follow(_offline);
       answers.add(_at('box'));

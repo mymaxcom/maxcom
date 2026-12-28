@@ -6,6 +6,8 @@ import { childEnv } from './childEnv.ts';
 import { URL_LOGIN_RE, rtspUrl } from './mixer.ts';
 import type { SpawnFn } from './mixer.ts';
 import { CORNERS, SMALL_BACK_STABLE_MS, SMALL_STALL_MS } from './pipFrame.ts';
+import type { X264Preset } from './pipPump.ts';
+import type { YtWant } from './ytLayout.ts';
 
 export { SMALL_BACK_STABLE_MS, SMALL_STALL_MS };
 export { encoderArgs, feederArgs } from './pipPump.ts';
@@ -18,6 +20,21 @@ export { encoderArgs, feederArgs } from './pipPump.ts';
 
 /** `surau-cam2` is where the small picture is pulled to; `surau-pip` is the finished picture the join reads. */
 export const PIP_PATHS = { small: 'surau-cam2', out: 'surau-pip' } as const;
+/** The two pictures in one, with the sound of the live: read by the YouTube relay only, never by a TV. */
+export const YT_PIP_PATH = 'surau-pip-yt';
+
+/** What YouTube shows of the two pictures now, the same as the TVs. */
+export interface YtShown {
+  /** The kinds are those of the picture that is large now and of the one that is small now. */
+  view: YtWant;
+  smallPath: string;
+  /** The picture of the small path is the large one. */
+  swapped: boolean;
+  /** The small one is hidden: the large one fills the frame. */
+  alone: boolean;
+  /** The paths that carry a 16:9 wall camera now. */
+  wide: readonly string[];
+}
 
 export interface PipLayout {
   mainPath: string;
@@ -29,6 +46,10 @@ export interface PipLayout {
   feeders?: 'lean' | 'qsv';
   /** The person model file: the main picture is cropped to the preacher (a camera main picture only). */
   framingModel?: string;
+  /** Where the finished picture goes (default `surau-pip`). */
+  outPath?: string;
+  /** The picture for YouTube: laid out as the TVs, encoded by x264, with the sound of the main path. */
+  yt?: { shown: YtShown; preset: X264Preset };
 }
 
 export type PipState = 'off' | 'two' | 'mainOnly' | 'retrying' | 'failed';
@@ -47,6 +68,12 @@ export interface PipStatus {
   swapMs: number | null;
   /** What the crop of the main picture is doing, as the clock last said it; null while it does not crop. */
   framing: PipFramingStatus | null;
+  /** With sound: main frames that wait for the encoder (25 is one second behind). Absent on a chain without sound. */
+  owed?: number;
+  /** With sound: finished frames of the last seconds against the clock (1 keeps up); null while it is too early to say. */
+  speed?: number | null;
+  /** For YouTube: how many layout changes needed a new main feeder; each started the encoder again. */
+  newMains?: number;
 }
 
 export interface PipFramingStatus {
@@ -86,7 +113,9 @@ const PATH_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const PUMP_NODE_FLAGS = ['--max-semi-space-size=1', '--max-old-space-size=48'];
 const MAX_LINE = 64 * 1024;
 /** Frame clock events that go to the live log (and the `framing_` ones); `status` and `ack` come too often and say nothing new. */
-const LOGGED_EVENTS = new Set(['swapped', 'swap_given_up', 'small_lost', 'small_shown', 'small_feeder_ended', 'main_feeder_ended', 'feeder_silent', 'encoder_ended', 'failed', 'crop_set']);
+const LOGGED_EVENTS = new Set(['swapped', 'swap_given_up', 'small_lost', 'small_shown', 'small_feeder_ended', 'main_feeder_ended', 'feeder_silent', 'encoder_ended', 'failed', 'crop_set', 'layout_set', 'column_set', 'column_failed']);
+/** The speed of a chain with sound is measured over this long. */
+const SPEED_WINDOW_MS = 6000;
 /** The same event name is logged at most once per this long. */
 const EVENT_LOG_GAP_MS = 5000;
 /** A field with one of these words in its name is never logged. */
@@ -103,6 +132,11 @@ function evenSize(v: number): boolean {
   return Number.isInteger(v) && v >= 2 && v <= 7680 && v % 2 === 0;
 }
 
+function checkShown(s: YtShown): void {
+  if (!CORNERS.includes(s.view.corner)) throw new RangeError('pip: unknown corner');
+  if (![s.smallPath, ...s.wide].every((p) => PATH_RE.test(p))) throw new RangeError('pip: bad path');
+}
+
 interface Wanted {
   mainPath: string;
   smallPath: string | null;
@@ -112,6 +146,9 @@ interface Wanted {
   fps: 25 | 30;
   feeders: 'lean' | 'qsv';
   framingModel: string | null;
+  outPath: string;
+  /** The picture for YouTube; its small path and `alone` are kept in `smallPath` and `hidden` too. */
+  yt: { shown: YtShown; preset: X264Preset; column: string | null } | null;
 }
 
 export class PipCompositor {
@@ -134,6 +171,9 @@ export class PipCompositor {
   private repeatedMain = 0;
   private swapMs: number | null = null;
   private gapMs: number | null = null;
+  private owed = 0;
+  private newMains = 0;
+  private written: Array<{ at: number; n: number }> = [];
   private framing: PipFramingStatus | null = null;
   private outBuf = '';
   private eventSeen = new Map<string, number>();
@@ -150,19 +190,22 @@ export class PipCompositor {
       this.o.log('pip: start ignored, the chain is already on');
       return;
     }
-    if (!PATH_RE.test(layout.mainPath) || (layout.smallPath !== null && !PATH_RE.test(layout.smallPath))) throw new RangeError('pip: bad path');
+    if (!PATH_RE.test(layout.mainPath) || (layout.smallPath !== null && !PATH_RE.test(layout.smallPath)) || (layout.outPath !== undefined && !PATH_RE.test(layout.outPath))) throw new RangeError('pip: bad path');
     if (!CORNERS.includes(layout.corner)) throw new RangeError('pip: unknown corner');
     if (!evenSize(layout.out.w) || !evenSize(layout.out.h)) throw new RangeError('pip: bad output size');
     if (layout.framingModel !== undefined && (layout.framingModel.length === 0 || layout.framingModel.length > 1024 || layout.framingModel.includes('\0'))) throw new RangeError('pip: bad framing model');
+    if (layout.yt !== undefined) checkShown(layout.yt.shown);
     this.wanted = {
       mainPath: layout.mainPath,
       smallPath: layout.smallPath,
       corner: layout.corner,
-      hidden: false,
+      hidden: layout.yt?.shown.alone === true,
       out: { ...layout.out },
       fps: layout.fps ?? 25,
       feeders: layout.feeders ?? 'lean',
       framingModel: layout.framingModel ?? null,
+      outPath: layout.outPath ?? PIP_PATHS.out,
+      yt: layout.yt === undefined ? null : { ...layout.yt, column: null },
     };
     this.failures = [];
     this.stopping = null;
@@ -189,6 +232,38 @@ export class PipCompositor {
   /** Main and small change places. Takes effect when the clock reports `swapped` (the status shows `swapMs`). */
   swap(): void {
     this.send('swap');
+  }
+
+  /**
+   * The picture for YouTube: what the TVs show now. Only what changed is sent, in one write and in this order: the clock
+   * reads the kinds of `layout` as those after the swap, and starts each feeder once. Kept, so a restarted clock shows the same.
+   */
+  setView(s: YtShown): void {
+    checkShown(s);
+    const w = this.wanted;
+    if (w === null || w.yt === null) return;
+    const was = w.yt.shown;
+    const lines: string[] = [];
+    if (s.swapped !== was.swapped) lines.push('swap');
+    if (s.wide.join() !== was.wide.join()) lines.push(`wide ${s.wide.join()}`.trim());
+    if (JSON.stringify(s.view) !== JSON.stringify(was.view)) lines.push(`layout ${JSON.stringify(s.view)}`);
+    if (s.smallPath !== was.smallPath) {
+      lines.push(`small ${s.smallPath}`);
+      this.stopPoll();
+    }
+    if (s.alone !== was.alone) lines.push(s.alone ? 'hide' : 'show');
+    w.yt.shown = s;
+    w.corner = s.view.corner;
+    w.smallPath = s.smallPath;
+    w.hidden = s.alone;
+    if (lines.length > 0) this.send(lines.join('\n'));
+  }
+
+  /** The picture for YouTube: the file of the column beside the pictures; null: the plain one. */
+  setColumn(file: string | null): void {
+    if (this.wanted?.yt == null || (file !== null && /[\r\n\0]/.test(file))) return;
+    this.wanted.yt.column = file;
+    this.send(file === null ? 'column' : `column ${file}`);
   }
 
   /**
@@ -223,7 +298,14 @@ export class PipCompositor {
       repeatedMain: this.repeatedMain,
       swapMs: this.swapMs,
       framing: this.framing,
+      ...(w?.yt ? { owed: this.owed, speed: this.speed(w.fps), newMains: this.newMains } : {}),
     };
+  }
+
+  private speed(fps: number): number | null {
+    const a = this.written[0];
+    const b = this.written.at(-1);
+    return a === undefined || b === undefined || b.at - a.at < SPEED_WINDOW_MS * 0.8 ? null : ((b.n - a.n) * 1000) / fps / (b.at - a.at);
   }
 
   /** Asks the clock to quit, ends it after the limit, and cancels every timer. Safe to call twice. */
@@ -280,13 +362,20 @@ export class PipCompositor {
       '--ffmpeg', this.o.ffmpegPath,
       '--main', w.mainPath,
       ...(w.smallPath === null ? [] : ['--small', w.smallPath]),
-      '--out', PIP_PATHS.out,
+      '--out', w.outPath,
       '--width', String(w.out.w),
       '--height', String(w.out.h),
       '--fps', String(w.fps),
       '--corner', w.corner,
       '--feeders', w.feeders,
       ...(w.framingModel === null ? [] : ['--framing-model', w.framingModel]),
+      ...(w.yt === null ? [] : [
+        '--sound', 'main',
+        '--layout', JSON.stringify(w.yt.shown.view),
+        '--preset', w.yt.preset,
+        ...(w.yt.shown.wide.length === 0 ? [] : ['--wide', w.yt.shown.wide.join()]),
+        ...(w.yt.shown.swapped ? ['--swapped', 'yes'] : []),
+      ]),
     ];
     // the login of the Box (loopback) goes in the environment, never in an argument
     const base = rtspUrl({ rtspPort: this.o.rtspPort, rtspUser: this.o.rtspUser, rtspPass: this.o.rtspPass }, 'x').replace(/\/x$/, '');
@@ -310,6 +399,8 @@ export class PipCompositor {
     this.lost = false;
     this.outBuf = '';
     this.framing = null;
+    this.owed = 0;
+    this.written = [];
     child.stdin?.on?.('error', () => {});
     child.stdout?.on('data', (d: Buffer) => this.onOutput(d));
     child.stderr?.on('data', (d: Buffer) => {
@@ -327,6 +418,7 @@ export class PipCompositor {
     child.once('exit', end);
     child.once('error', end);
     if (w.hidden) this.send('hide');
+    if (w.yt !== null && w.yt.column !== null) this.send(`column ${w.yt.column}`);
   }
 
   /** An unplanned end of the clock: back off and start again with the layout as it is now, or give up after too many. */
@@ -401,6 +493,9 @@ export class PipCompositor {
         }
         if (typeof e.ms === 'number') this.swapMs = e.ms;
         break;
+      case 'layout_set':
+        if (e.newMain === true) this.newMains++;
+        break;
       case 'feeder_qsv_fallback':
         // given once by the frame clock: its graphics-chip filters gave no frame, the pictures are made without them
         this.o.log('pip: the graphics-chip filters gave no picture on this machine, the feeders now work without them');
@@ -411,6 +506,11 @@ export class PipCompositor {
         if (typeof e.repeatedMain === 'number') this.repeatedMain = e.repeatedMain;
         if (typeof e.maxGapMs === 'number') this.gapMs = e.maxGapMs;
         if (typeof e.swapMs === 'number') this.swapMs = e.swapMs;
+        if (typeof e.owed === 'number') this.owed = e.owed;
+        if (this.wanted?.yt && typeof e.written === 'number' && typeof e.at === 'number') {
+          const at = e.at;
+          this.written = [...this.written.filter((x) => at - x.at <= SPEED_WINDOW_MS), { at, n: e.written }];
+        }
         this.framing = framingOf(e.framing);
         break;
       default:

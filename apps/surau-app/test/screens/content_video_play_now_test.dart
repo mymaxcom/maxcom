@@ -78,7 +78,7 @@ void main() {
     await reveal(tester, _editorButton);
     await tester.tap(_editorButton);
     await settle(tester);
-    expect(find.text('Tidak boleh dimainkan semasa waktu solat.'), findsOneWidget);
+    expect(find.text('Tidak boleh dimainkan semasa skrin waktu solat, syuruk, isyraq atau dhuha dipaparkan.'), findsOneWidget);
   });
 
   testWidgets('a live on the TV: its own sentence', (tester) async {
@@ -109,6 +109,110 @@ void main() {
   testWidgets('a new, unsaved video has no play button', (tester) async {
     await _open(tester, '/content/video/new');
     expect(_editorButton, findsNothing);
+  });
+
+  group('stop', () {
+    const stopPath = '$_path/stop';
+    Map<String, Object?> withStop() => {
+      ...healthyJson,
+      'features': ['video', 'videoPlayNow', 'videoPlayNowStop'],
+    };
+    void serve(ShellHarness h, String? Function() playing) {
+      h.handlers['GET /api/content/play-now'] = (r) async => jsonResponse(200, {
+        'playing': playing() == null ? null : {'itemId': playing(), 'startedAt': 'x'},
+      });
+    }
+
+    testWidgets('the row of the playing video says so and its button stops it', (tester) async {
+      String? on = 'vd2';
+      final h = await _open(tester, '/content/video', health: withStop(), prepare: (h) {
+        serve(h, () => on);
+        h.handlers['POST $stopPath'] = (r) async {
+          on = null;
+          return jsonResponse(200, {'stopped': true});
+        };
+      });
+      expect(find.text('Sedang dimainkan di TV'), findsOneWidget);
+      expect(find.descendant(of: _rowButton, matching: find.byIcon(Icons.stop_circle_outlined)), findsOneWidget);
+      expect(tester.widget<IconButton>(_rowButton).tooltip, 'Hentikan');
+      await tester.tap(_rowButton);
+      await settle(tester);
+      expect(h.box.seen.where((r) => r.method == 'POST' && r.url.path == stopPath), hasLength(1));
+      expect(find.text('Sedang dimainkan di TV'), findsNothing);
+      expect(tester.widget<IconButton>(_rowButton).tooltip, 'Mainkan sekarang');
+    });
+
+    testWidgets('pressing play turns the editor button into Hentikan; it turns back once the video ends', (tester) async {
+      String? on;
+      final h = await _open(tester, '/content/video/vd2', health: withStop(), prepare: (h) {
+        serve(h, () => on);
+        h.handlers['POST $_path'] = (r) async {
+          on = 'vd2';
+          return jsonResponse(200, {'startsAt': 'x'});
+        };
+      });
+      await reveal(tester, _editorButton);
+      expect(find.text('Mainkan sekarang'), findsOneWidget);
+      await tester.tap(_editorButton);
+      await settle(tester);
+      expect(find.descendant(of: _editorButton, matching: find.text('Hentikan')), findsOneWidget);
+      on = null; // the TV finished it
+      await tester.pump(const Duration(seconds: 10));
+      await settle(tester);
+      expect(find.text('Mainkan sekarang'), findsOneWidget);
+      expect(h.box.seen.where((r) => r.url.path == '/api/content/play-now').length, lessThan(5));
+    });
+
+    testWidgets('a video another phone starts and stops shows by itself; nothing is asked while the app is away', (tester) async {
+      String? on;
+      final h = await _open(tester, '/content/video', health: withStop(), prepare: (h) => serve(h, () => on));
+      int asks() => h.box.seen.where((r) => r.url.path == '/api/content/play-now').length;
+      expect(find.text('Sedang dimainkan di TV'), findsNothing);
+      on = 'vd2';
+      await tester.pump(const Duration(seconds: 10));
+      await settle(tester);
+      expect(find.text('Sedang dimainkan di TV'), findsOneWidget);
+      on = null;
+      await tester.pump(const Duration(seconds: 10));
+      await settle(tester);
+      expect(find.text('Sedang dimainkan di TV'), findsNothing);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      final before = asks();
+      await tester.pump(const Duration(seconds: 30));
+      expect(asks(), before);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump(const Duration(seconds: 10));
+      await settle(tester);
+      expect(asks(), greaterThan(before));
+    });
+
+    testWidgets('one missed answer keeps Hentikan; only an answer that nothing plays takes it away', (tester) async {
+      String? on = 'vd2';
+      var down = false;
+      final h = await _open(tester, '/content/video', health: withStop(), prepare: (h) => h.handlers['GET /api/content/play-now'] = (r) async {
+        if (down) return jsonResponse(500, {'errors': ['x']});
+        return jsonResponse(200, {'playing': on == null ? null : {'itemId': on, 'startedAt': 'x'}});
+      });
+      expect(tester.widget<IconButton>(_rowButton).tooltip, 'Hentikan');
+      down = true;
+      final asked = h.box.seen.where((r) => r.url.path == '/api/content/play-now').length;
+      await tester.pump(const Duration(seconds: 10));
+      await settle(tester);
+      expect(h.box.seen.where((r) => r.url.path == '/api/content/play-now').length, greaterThan(asked));
+      expect(tester.widget<IconButton>(_rowButton).tooltip, 'Hentikan');
+      down = false;
+      on = null;
+      await tester.pump(const Duration(seconds: 10));
+      await settle(tester);
+      expect(tester.widget<IconButton>(_rowButton).tooltip, 'Mainkan sekarang');
+    });
+
+    testWidgets('a box without videoPlayNowStop keeps the play button and is not asked', (tester) async {
+      final h = await _open(tester, '/content/video', prepare: (h) => serve(h, () => 'vd2'));
+      expect(find.text('Sedang dimainkan di TV'), findsNothing);
+      expect(tester.widget<IconButton>(_rowButton).tooltip, 'Mainkan sekarang');
+      expect(h.box.seen.any((r) => r.url.path == '/api/content/play-now'), isFalse);
+    });
   });
 
   group('goldens', () {

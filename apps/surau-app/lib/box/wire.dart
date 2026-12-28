@@ -590,6 +590,7 @@ class HealthDto {
     this.now,
     this.capability,
     this.autoFrame,
+    this.youtubePip,
   });
 
   factory HealthDto.fromJson(Map<String, dynamic> j) {
@@ -617,12 +618,17 @@ class HealthDto {
       now: j['now'] is String ? DateTime.tryParse(j['now'] as String) : null,
       capability: CapabilityDto.maybe(j['capability']),
       autoFrame: AutoFrameDto.maybe(j['autoFrame']),
+      youtubePip: AutoFrameDto.maybe(j['youtubePip']),
     );
   }
 
   /// The row state of the automatic framing switch (signed-in answer of a Box that has the feature); null on an older Box,
   /// on the cloud and in the anonymous answer: the gear page then shows no row.
   final AutoFrameDto? autoFrame;
+
+  /// The switch of the two pictures on YouTube, of the same shape (`phone_sends`: the phone sends the picture itself in the
+  /// live that runs); null on an older Box and on the cloud: the YouTube page then shows no switch.
+  final AutoFrameDto? youtubePip;
 
   /// What level of work this Box may do (2026.12.1); null on an older box, which sends none: nothing is then said about levels.
   final CapabilityDto? capability;
@@ -1090,15 +1096,20 @@ class LiveSrtTarget {
   String toString() => 'LiveSrtTarget($host:$port)';
 }
 
-/// An SRT target from a `{host, port, streamId, passphrase}` map; null when the map does not hold one.
-LiveSrtTarget? _srtOf(Map<String, dynamic> srt) => srt['host'] is String && srt['port'] is int
-    ? LiveSrtTarget(
-        host: srt['host'] as String,
-        port: srt['port'] as int,
-        streamId: (srt['streamId'] as String?) ?? '',
-        passphrase: (srt['passphrase'] as String?) ?? '',
-      )
-    : null;
+final RegExp _srtHost = RegExp(r'^[A-Za-z0-9._:\[\]-]+$');
+final RegExp _srtBreaks = RegExp(r'[&?#\s]');
+
+/// An SRT target from a `{host, port, streamId, passphrase}` map; null when the map does not hold one, or when a part
+/// could add to the address: the phone's engine joins these parts into the address without encoding them.
+LiveSrtTarget? _srtOf(Map<String, dynamic> srt) {
+  final host = srt['host'];
+  final port = srt['port'];
+  if (host is! String || port is! int || !_srtHost.hasMatch(host) || port < 1 || port > 65535) return null;
+  final streamId = (srt['streamId'] as String?) ?? '';
+  final passphrase = (srt['passphrase'] as String?) ?? '';
+  if (_srtBreaks.hasMatch(streamId) || _srtBreaks.hasMatch(passphrase)) return null;
+  return LiveSrtTarget(host: host, port: port, streamId: streamId, passphrase: passphrase);
+}
 
 /// The YouTube leg of the start answer. `via` is `device` (the phone pushes
 /// RTMPS with [key]) or `box` (the box relays; no key reaches the app).
@@ -1161,14 +1172,7 @@ class LiveStartResult {
     return LiveStartResult(
       sessionId: _str(_map(j['session'])['id']) ?? '',
       whip: _str(ingest['whip']) ?? '/api/live/whip',
-      srt: srt['host'] is String && srt['port'] is int
-          ? LiveSrtTarget(
-              host: srt['host'] as String,
-              port: srt['port'] as int,
-              streamId: (srt['streamId'] as String?) ?? '',
-              passphrase: (srt['passphrase'] as String?) ?? '',
-            )
-          : null,
+      srt: _srtOf(srt),
       youtube: yt['via'] is String
           ? LiveYoutubeTarget(
               via: yt['via'] as String,
@@ -1224,7 +1228,7 @@ class LivePictureRefDto {
 /// `picture` of the live status (2026.12.1): the main picture, and the facts of two pictures (read by Task 15b). Null
 /// on a box that does not send it.
 class LivePictureDto {
-  const LivePictureDto({required this.main, this.small, this.corner = 'br', this.show = false, this.canPip = false, this.pipReason, this.preview = false, this.phoneTrack = false, this.phoneSrt});
+  const LivePictureDto({required this.main, this.small, this.corner = 'br', this.layout = 'corner', this.show = false, this.canPip = false, this.pipReason, this.preview = false, this.phoneTrack = false, this.phoneSrt});
 
   static LivePictureDto? maybe(Object? j) {
     if (j is! Map) return null;
@@ -1234,6 +1238,7 @@ class LivePictureDto {
       main: main,
       small: LivePictureRefDto.maybe(j['small']),
       corner: j['corner'] is String ? j['corner'] as String : 'br',
+      layout: j['layout'] == 'side' ? 'side' : 'corner',
       show: j['show'] == true,
       canPip: j['canPip'] == true,
       pipReason: j['pipReason'] is String ? j['pipReason'] as String : null,
@@ -1253,6 +1258,9 @@ class LivePictureDto {
   final LivePictureRefDto main;
   final LivePictureRefDto? small;
   final String corner;
+
+  /// `corner` (over the picture) or `side` (beside it, [corner] says which side). An older Box says neither: `corner`.
+  final String layout;
   final bool show;
   final bool canPip;
 
@@ -1323,6 +1331,7 @@ class LiveNextLiveDto {
     this.smallOffered = false,
     this.small,
     this.corner = 'br',
+    this.layout = 'corner',
   });
 
   static LiveNextLiveDto? maybe(Object? j) {
@@ -1337,6 +1346,7 @@ class LiveNextLiveDto {
       smallOffered: j.containsKey('small') && j.containsKey('corner'),
       small: j['small'] is String ? j['small'] as String : null,
       corner: j['corner'] is String && const ['tl', 'tr', 'bl', 'br'].contains(j['corner']) ? j['corner'] as String : 'br',
+      layout: j['layout'] == 'side' ? 'side' : 'corner',
     );
   }
 
@@ -1348,6 +1358,9 @@ class LiveNextLiveDto {
 
   /// `tl`, `tr`, `bl` or `br`.
   final String corner;
+
+  /// `corner` or `side`.
+  final String layout;
 
   /// `phone` or a saved source id.
   final String picture;

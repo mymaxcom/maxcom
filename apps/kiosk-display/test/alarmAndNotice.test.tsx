@@ -234,6 +234,23 @@ describe('over a live', () => {
     expect(r.queryByTestId('live-notice')).toBeNull();
   });
 
+  it('with the information switch off the stage is bare and nothing is drawn over the live', () => {
+    const bare = { ...ALARMS_ON, liveOnKiosk: { enabled: true, showStrip: false } };
+    const r = renderWith(view('07:24', bare), ON_AIR);
+    const stage = r.container.querySelector('.stage')!;
+    expect(stage.getAttribute('data-live')).toBe('clear');
+    expect(stage.getAttribute('data-live-bare')).toBe('true');
+    expect(r.container.querySelector('.live-screen__side')).toBeNull();
+    expect(r.container.querySelector('.live-screen__strip')).toBeNull();
+    expect(r.queryByTestId('live-notice')).toBeNull();
+    expect(r.getByTestId('live-frame')).toBeTruthy();
+    cleanup();
+    const on = renderWith(view('07:24', ALARMS_ON), ON_AIR);
+    expect(on.container.querySelector('.stage')!.getAttribute('data-live-bare')).toBeNull();
+    expect(on.container.querySelector('.live-screen__side')).toBeTruthy();
+    expect(on.container.querySelector('.live-screen__strip')).toBeTruthy();
+  });
+
   it('other beeps stay silent over a live (the rule is unchanged for them)', () => {
     // Asar azan countdown starts 16:10 with its beep on by default
     const settings = { liveOnKiosk: { enabled: true } };

@@ -86,11 +86,11 @@ function writeVectors() {
 // ---- registry + settings cases (deterministic: running twice changes nothing) ----
 
 const appDir = join(root, 'apps', 'surau-app');
-const coreSources = ['features/registry.ts', 'features/settings.ts', 'auth/permissions.ts', 'features/meta.ts', 'features/lists.ts'].map((f) =>
+const coreSources = ['features/registry.ts', 'features/settings.ts', 'auth/permissions.ts', 'features/meta.ts', 'features/lists.ts', 'net.ts'].map((f) =>
   join(root, 'packages', 'core', 'src', f),
 );
 
-/** sha256 over the five core sources (CRLF normalised); the Dart test recomputes it. */
+/** sha256 over the six core sources (CRLF normalised); the Dart test recomputes it. */
 function coreSourceHash() {
   const h = createHash('sha256');
   for (const f of coreSources) h.update(readFileSync(f, 'utf8').replace(/\r\n/g, '\n'));
@@ -385,6 +385,8 @@ async function writeRegistry() {
         ['list', [A]],
       ];
       for (const [note, logo] of logoCases) add(`logo image: ${note}`, { logo });
+      const sites = JSON.parse(readFileSync(join(root, 'packages', 'core', 'test', 'website-cases.json'), 'utf8'));
+      for (const website of [...sites.accepted, ...sites.refused]) add(`website: ${JSON.stringify(website).slice(0, 60)}`, { website });
     }
   }
   // Cross-field cases: the patch is checked against a stored copy (`current`). The Dart twin reads them from A5 on.

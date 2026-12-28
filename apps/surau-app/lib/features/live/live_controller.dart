@@ -134,6 +134,8 @@ class LiveBoxStatus {
     this.youtubeSeconds = 0,
     this.watchUrl,
     this.notice,
+    this.noticeAtStart = false,
+    this.noticeRetryAt,
     this.sessionId,
     this.youtubeViaBox = false,
     this.youtubeLeg,
@@ -309,6 +311,12 @@ class LiveBoxStatus {
   /// A refusal or failure in the box's own words (Malay), shown as a notice.
   final String? notice;
 
+  /// [notice] answers a refused start: it is shown where the person pressed, above the big button.
+  final bool noticeAtStart;
+
+  /// When the box takes a start again (`live_rate` with `Retry-After`); null when it did not say.
+  final DateTime? noticeRetryAt;
+
   /// The box session this device opened, while live.
   final String? sessionId;
 
@@ -402,6 +410,9 @@ class LiveBoxStatus {
   /// The box stopped re-encoding for YouTube and copies the picture now (`reencode_stepped_down`, 2026.12.1).
   bool get reencodeSteppedDown => warnings.contains(reencodeSteppedDownWarning);
 
+  /// YouTube has the main picture alone for the rest of the live (`youtube_pip_stepped_down`, 2026.12.2).
+  bool get youtubePipSteppedDown => warnings.contains(youtubePipSteppedDownWarning);
+
   /// The small picture is lost and the live goes on with the main one (`small_lost`, 2026.12.1).
   bool get smallLost => warnings.contains(smallLostWarning);
 
@@ -427,6 +438,9 @@ class LiveBoxStatus {
     int? youtubeSeconds,
     Object? watchUrl = _keep,
     Object? notice = _keep,
+    // both belong to the [notice] passed with them; a new notice without them clears them
+    bool noticeAtStart = false,
+    DateTime? noticeRetryAt,
     Object? sessionId = _keep,
     bool? youtubeViaBox,
     Object? youtubeLeg = _keep,
@@ -512,6 +526,8 @@ class LiveBoxStatus {
     youtubeSeconds: youtubeSeconds ?? this.youtubeSeconds,
     watchUrl: identical(watchUrl, _keep) ? this.watchUrl : watchUrl as String?,
     notice: identical(notice, _keep) ? this.notice : notice as String?,
+    noticeAtStart: identical(notice, _keep) ? this.noticeAtStart : noticeAtStart,
+    noticeRetryAt: identical(notice, _keep) ? this.noticeRetryAt : noticeRetryAt,
     sessionId: identical(sessionId, _keep)
         ? this.sessionId
         : sessionId as String?,
@@ -643,6 +659,7 @@ LivePictureDto? pictureKeepingNames(LivePictureDto? next, LivePictureDto? prev) 
     main: fill(next.main)!,
     small: fill(next.small),
     corner: next.corner,
+    layout: next.layout,
     show: next.show,
     canPip: next.canPip,
     pipReason: next.pipReason,
@@ -702,6 +719,9 @@ const tvSoundFailedWarning = 'tv_sound_failed';
 /// step back up in the same live (2026.12.1, box capability levels).
 const reencodeSteppedDownWarning = 'reencode_stepped_down';
 
+/// The box could not go on putting two pictures together for YouTube: YouTube has the main picture, the TV is as before (2026.12.2).
+const youtubePipSteppedDownWarning = 'youtube_pip_stepped_down';
+
 /// The small picture was lost: the main picture carries on and the small one returns by itself (two pictures, 2026.12.1).
 const smallLostWarning = 'small_lost';
 
@@ -735,6 +755,7 @@ Set<String> _mediaWarnings(Iterable<String> codes, {required bool live}) => {
                 c == qualityLoweredWarning ||
                 c == tvSoundFailedWarning ||
                 c == reencodeSteppedDownWarning ||
+                c == youtubePipSteppedDownWarning ||
                 c == smallLostWarning ||
                 c == pipSteppedDownWarning ||
                 c == audioSourceLost)))
@@ -891,7 +912,7 @@ class LiveBoxNotifier extends Notifier<LiveBoxStatus> {
   Future<PictureChange> changeMainPicture(String ref) => changePicture({'main': ref});
 
   /// One change of the pictures of the running live (`POST /api/live/picture`, 2026.12.1): `main`, `small` (a ref, or null
-  /// for none), `swap: true`, `show` or `corner`. The bare holder only records it in the status.
+  /// for none), `swap: true`, `show`, `corner` or `layout`. The bare holder only records it in the status.
   Future<PictureChange> changePicture(Map<String, Object?> body) async {
     final p = state.picture;
     if (p != null) {
@@ -899,6 +920,7 @@ class LiveBoxNotifier extends Notifier<LiveBoxStatus> {
       var small = p.small;
       var show = p.show;
       var corner = p.corner;
+      var layout = p.layout;
       if (body['swap'] == true && small != null) {
         final m = main;
         main = small;
@@ -911,7 +933,8 @@ class LiveBoxNotifier extends Notifier<LiveBoxStatus> {
       }
       if (body['show'] is bool) show = body['show'] as bool;
       if (body['corner'] is String) corner = body['corner'] as String;
-      state = state.copyWith(picture: LivePictureDto(main: main, small: small, corner: corner, show: show, canPip: p.canPip, pipReason: p.pipReason, preview: p.preview, phoneTrack: p.phoneTrack, phoneSrt: p.phoneSrt));
+      if (body['layout'] is String) layout = body['layout'] as String;
+      state = state.copyWith(picture: LivePictureDto(main: main, small: small, corner: corner, layout: layout, show: show, canPip: p.canPip, pipReason: p.pipReason, preview: p.preview, phoneTrack: p.phoneTrack, phoneSrt: p.phoneSrt));
     }
     return const PictureChange.ok();
   }
@@ -1566,7 +1589,10 @@ class LiveController extends LiveBoxNotifier {
     // the leg of this device's own live relayed by the box, or the leg of another device's live as the box's status
     // shows it (a non-starter has no engine to ask)
     final otherYoutube = !live && d.sessionId != null && d.sessionYoutube == true;
-    if ((live && s.youtubeViaBox) || otherYoutube) {
+    // YouTube switched on by another device during a live the box sends: this device's light follows too
+    final viaBox = s.youtubeViaBox ||
+        (live && d.sessionId == s.sessionId && d.sessionYoutube == true && d.youtubeVia == 'box');
+    if ((live && viaBox) || otherYoutube) {
       if (d.relayState == 'retrying') {
         leg = const OutputState(OutputPhase.retrying);
       } else if (d.relayState == 'failed' || d.youtubeState == 'error') {
@@ -1595,6 +1621,7 @@ class LiveController extends LiveBoxNotifier {
     final adopt = !live && !s.stopping && !_startingNow && d.sessionId != null && d.mine;
     if (adopt) {
       _mine = d;
+      _sessionVia = d.youtubeVia;
       final controller = d.videoPath == 'box' && _source == 'android';
       _put(
         s.copyWith(
@@ -1650,6 +1677,7 @@ class LiveController extends LiveBoxNotifier {
         watchUrl: d.sessionId != null
             ? (link ?? kept)
             : (s.otherLive != null ? null : s.watchUrl),
+        youtubeViaBox: viaBox,
         youtubeLeg: leg,
         ingestReady: live ? d.ingestReady : null,
         // another device's live also carries the build 4 notices (no controller, slow camera, benched microphone)
@@ -1657,7 +1685,7 @@ class LiveController extends LiveBoxNotifier {
           ..._mediaWarnings(d.warnings, live: live),
           if (d.sessionId != null)
             for (final c in d.warnings)
-              if (c == controllerQuiet || c == cameraSlow || c == noVideoFromCamera || c == audioSourceLost || c == kioskRestored || c == boxMicSilentWarning || c == serverBusyWarning || c == boxMicDropsWarning || c == uploadBehindWarning || c == qualityLoweredWarning || c == tvSoundFailedWarning || c == reencodeSteppedDownWarning || c == smallLostWarning || c == pipSteppedDownWarning) c,
+              if (c == controllerQuiet || c == cameraSlow || c == noVideoFromCamera || c == audioSourceLost || c == kioskRestored || c == boxMicSilentWarning || c == serverBusyWarning || c == boxMicDropsWarning || c == uploadBehindWarning || c == qualityLoweredWarning || c == tvSoundFailedWarning || c == reencodeSteppedDownWarning || c == youtubePipSteppedDownWarning || c == smallLostWarning || c == pipSteppedDownWarning) c,
         },
         relayBehindSeconds: d.sessionId != null ? d.relayBehindSeconds : null,
         relayQuality: d.sessionId != null ? d.relayQuality : null,
@@ -1686,6 +1714,10 @@ class LiveController extends LiveBoxNotifier {
             : null,
       ),
     );
+    if (_micCheck != null && d.sessionId == _micCheck && state.sessionId == _micCheck) {
+      _micCheck = null;
+      if (!d.audio.any((a) => a.id == 'boxInput')) _put(state.copyWith(notice: _s.liveStartMicNotIncluded));
+    }
   }
 
   // ---- this device's own session after a restart (B9) ----
@@ -1877,6 +1909,13 @@ class LiveController extends LiveBoxNotifier {
   /// just opening or closing.
   bool _startingNow = false;
 
+  /// The running session's `youtubeVia`, for an answer that does not name it.
+  String? _sessionVia;
+
+  /// B-001: the session that asked for the MAXCOM microphone, until its first status says whether the box took it (a box
+  /// that finds no microphone leaves it out without a refusal).
+  String? _micCheck;
+
   @override
   Future<void> startLive({
     required String? kuliahId,
@@ -1928,7 +1967,10 @@ class LiveController extends LiveBoxNotifier {
     // The box pulls the camera and this phone only controls (an admin's choice, never the default): nothing is
     // published from here, so YouTube can only leave from the box.
     final controller = android && video == VideoSourceKind.external && videoPath == 'box';
-    final via = android && !youtubeViaBoxBuild && !controller ? 'device' : 'box';
+    // B-001: the MAXCOM microphone is mixed in on the box, so YouTube must leave from the box too (asked even with YouTube
+    // off, so that YouTube added later has the microphone).
+    final boxMic = android && (mix?.boxInput.enabled ?? false);
+    final via = android && !youtubeViaBoxBuild && !controller && !boxMic ? 'device' : 'box';
     _put(
       state.copyWith(
         notice: null,
@@ -1987,7 +2029,9 @@ class LiveController extends LiveBoxNotifier {
       if (e.code == 'live_busy') {
         _put(state.copyWith(busyDevice: _deviceIn(e.message, _s)));
       } else if (e.code == 'live_rate') {
-        _put(state.copyWith(notice: _s.liveRateText));
+        _put(state.copyWith(notice: _s.liveRateText, noticeAtStart: true, noticeRetryAt: _retryAt(e.retryAfterSec)));
+      } else if (e.code == 'tools_missing' && boxMic) {
+        _put(state.copyWith(notice: _s.liveStartMicToolsMissing));
       } else {
         _put(state.copyWith(notice: errorText(_s, e)));
       }
@@ -2001,6 +2045,8 @@ class LiveController extends LiveBoxNotifier {
     _targets = controller ? null : targets;
     _startPictureSrt = result.pictureSrt;
     _mine = null;
+    _sessionVia = via;
+    _micCheck = boxMic ? result.sessionId : null;
     _put(
       state.copyWith(
         sessionId: result.sessionId,
@@ -2122,7 +2168,7 @@ class LiveController extends LiveBoxNotifier {
       final rawVia = sess is Map && sess['youtubeVia'] is String
           ? sess['youtubeVia'] as String
           : (yt is Map && yt['via'] is String ? yt['via'] as String : null);
-      final via = dto?.youtubeVia ?? rawVia ?? (_source == 'android' && !youtubeViaBoxBuild && !state.controlOnly ? 'device' : 'box');
+      final via = dto?.youtubeVia ?? rawVia ?? _sessionVia ?? (_source == 'android' && !youtubeViaBoxBuild && !state.controlOnly ? 'device' : 'box');
       final ids = raw['broadcastIds'];
       final said = dto?.watchUrl ?? (yt is Map && yt['watchUrl'] is String ? yt['watchUrl'] as String : null);
       // only a link of this live's own broadcasts (an answer that names none is older and stands)
@@ -2171,11 +2217,20 @@ class LiveController extends LiveBoxNotifier {
         // another device (or an earlier press) already did it: the next status read shows the leg
         await pollOnce();
       } else {
-        _put(state.copyWith(notice: _youtubeLaterRefusal(e)));
+        final rate = e.code == 'live_rate';
+        _put(state.copyWith(notice: _youtubeLaterRefusal(e), noticeAtStart: rate, noticeRetryAt: rate ? _retryAt(e.retryAfterSec) : null));
       }
     } finally {
       if (!_disposed && state.sessionId == sid) _put(state.copyWith(youtubeStarting: false));
     }
+  }
+
+  /// The clock time [seconds] from now, rounded up to the minute so the time shown is never too early.
+  static DateTime? _retryAt(int? seconds) {
+    if (seconds == null || seconds <= 0) return null;
+    final at = DateTime.now().add(Duration(seconds: seconds));
+    final minute = DateTime(at.year, at.month, at.day, at.hour, at.minute);
+    return minute == at ? minute : minute.add(const Duration(minutes: 1));
   }
 
   String _youtubeLaterRefusal(BoxError e) {

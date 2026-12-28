@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AUDIO_MEASURE_CODES, LIVE_ERROR_CODES, LIVE_WARNINGS, LIVE_WARNING_CODES, isLiveWarningCode } from '../src/index.ts';
+import { AUDIO_MEASURE_CODES, LIVE_ERROR_CODES, LIVE_WARNINGS, LIVE_WARNING_CODES, headlineOf, isLiveWarningCode } from '../src/index.ts';
 
 describe('the table of every code the live screen may see', () => {
   it('holds every standing warning of LIVE_WARNINGS, and the ones the app asked for by name', () => {
@@ -8,6 +8,13 @@ describe('the table of every code the live screen may see', () => {
       expect(isLiveWarningCode(w), w).toBe(true);
     }
     expect(isLiveWarningCode('colour')).toBe(false);
+  });
+  it('the two pictures on YouTube that were given up: a notice only, the live is fine', () => {
+    expect(LIVE_WARNINGS).toContain('youtube_pip_stepped_down');
+    expect(LIVE_WARNING_CODES).toHaveProperty('youtube_pip_stepped_down', { where: 'status', kind: 'advisory' });
+    expect(headlineOf(['youtube_pip_stepped_down', 'camera_slow'])).toBe('camera_slow');
+    expect(headlineOf(['youtube_pip_stepped_down'])).toBe('youtube_pip_stepped_down');
+    expect(LIVE_ERROR_CODES).toHaveProperty('youtube_pip_unavailable', 409);
   });
   it('says where each code appears and what kind it is', () => {
     for (const [code, row] of Object.entries(LIVE_WARNING_CODES)) {

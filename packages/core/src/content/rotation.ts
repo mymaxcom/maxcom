@@ -43,7 +43,7 @@ function addDays(date: string, n: number): string {
 }
 
 /** Instant of a 'YYYY-MM-DDTHH:mm' wall-clock string in the surau's zone, or null when malformed. */
-function dateTimeInstant(v: string, tz: string): Date | null {
+export function dateTimeInstant(v: string, tz: string): Date | null {
   try {
     const [d, t] = v.split('T') as [string, string];
     return instantOf(d, t, tz);

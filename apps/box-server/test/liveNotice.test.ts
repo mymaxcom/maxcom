@@ -73,6 +73,18 @@ describe('GET/PATCH /api/live/notice', () => {
     expect((await patch(h, user, { editedText: `x ${WATCH}` })).statusCode).toBe(404);
   });
 
+  it('says when the live is private, so the app leaves the website line out', async () => {
+    const h = await make();
+    const user = await startYoutubeLive(h);
+    const session = (h.app.liveSessions as unknown as { session: { ytPrivacy: string | null } }).session;
+    session.ytPrivacy = 'private';
+    expect((await get(h, user, '/api/live/notice')).json().private).toBe(true);
+    session.ytPrivacy = 'unlisted';
+    expect((await get(h, user, '/api/live/notice')).json().private).toBe(false);
+    session.ytPrivacy = null;
+    expect((await get(h, user, '/api/live/notice')).json()).not.toHaveProperty('private');
+  });
+
   it('describes the live, and a second admin sees the first one edit (last edit wins)', async () => {
     const h = await make();
     const a = await startYoutubeLive(h);

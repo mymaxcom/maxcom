@@ -89,7 +89,7 @@ void main() {
     expect(h.location, '/content/kuliah/import/$kJobId/review');
   });
 
-  testWidgets('no strip when the cloud cannot be asked quietly', (tester) async {
+  testWidgets('no strip while there is nothing to show; the way in stays', (tester) async {
     await pumpKi(tester, at: _list, listState: null);
     expect(find.byKey(const ValueKey('kimp-strip-reading')), findsNothing);
     expect(find.byKey(const ValueKey('kimp-strip-ready')), findsNothing);

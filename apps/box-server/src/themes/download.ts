@@ -53,6 +53,9 @@ export const STARTER_CSS = `/* MAXCOM theme file, contract 1.
    pseudo-elements (::before, ::after), !important, and html, body and :root rules.
    Prayer times, the clock, the countdowns and the next-prayer chip always stay visible: MAXCOM falls back to the
    base theme when a theme hides them.
+   Live broadcasts: when the surau turns off "Information during the live", nothing is drawn over the picture and your
+   theme shows again after the live. With two pictures side by side MAXCOM places the pictures and the column under the
+   small one; your colours, borders and backgrounds on that text are kept.
 
    Example (remove the comment marks to use it):
    .stage[data-screen='kuliah'] .region-main { border: 0.3rem solid #f9b544; border-radius: 1rem; }

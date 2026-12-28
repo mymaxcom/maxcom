@@ -33,8 +33,8 @@ import '../shell/connection_icons.dart'
     show LinkButton, LinkGlyph, LinkKind, LinkState;
 import '../shell/live_camera_gateway.dart'
     show AudioSourceMix, BoxGatewayLiveCamera, LiveAudioMix, LiveCameraControl;
-import '../shell/video_sources_gateway.dart' show BoxGatewayVideoSources;
-import '../screens/tv_profile.dart' show selfTvId;
+import '../shell/video_sources_gateway.dart' show BoxGatewayVideoSources, VideoSourceState;
+import '../screens/tv_profile.dart' show selfTvId, tvProfileOf;
 import '../shell/permissions.dart';
 import '../../upload/upload_queue.dart' show NoRecordings;
 import '../upload/cleanup_providers.dart';
@@ -141,8 +141,9 @@ class LiveKuliahChoice {
 LiveNoticeInput liveNoticeInputFor(
   String videoId,
   LiveKuliah? k,
-  String? surau,
-) => LiveNoticeInput(
+  String? surau, {
+  bool private = false,
+}) => LiveNoticeInput(
   videoId: videoId,
   slot: k?.slot,
   label: k?.label,
@@ -151,6 +152,7 @@ LiveNoticeInput liveNoticeInputFor(
   kitab: k?.kitab,
   topic: k?.topic,
   surau: surau,
+  private: private,
 );
 
 String _ymd(DateTime t) =>
@@ -316,6 +318,23 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
     }());
   }
 
+  /// Looks at the saved sources again while one of them is waiting: it may start sending at any time, and nothing tells
+  /// the page.
+  Timer? _waitingLook;
+
+  void _lookWhileWaiting(bool waiting) {
+    if (!waiting) {
+      _waitingLook?.cancel();
+      _waitingLook = null;
+      return;
+    }
+    _waitingLook ??= Timer.periodic(const Duration(seconds: 10), (_) {
+      final app = WidgetsBinding.instance.lifecycleState;
+      if (!mounted || (app != null && app != AppLifecycleState.resumed)) return;
+      unawaited(ref.read(liveSourceProvider.notifier).refreshSources());
+    });
+  }
+
   /// The last answer of [youtubeLaterGate], so a change of it is written to the log once.
   YoutubeLaterGate? _lastLaterGate;
 
@@ -410,6 +429,7 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
 
   @override
   void dispose() {
+    _waitingLook?.cancel();
     _micAuto?.stop();
     _controller.detach();
     // The live goes on without this page (its heartbeat is the controller's): say so once.
@@ -652,6 +672,9 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
     await _start(false);
   }
 
+  /// A picture sheet is being opened or is open: the sources are read first, so a second tap would stack a second one.
+  bool _openingSheet = false;
+
   /// Sheet 4F: the saved sources and the phone, to change the main picture without stopping the live.
   Future<void> _openMainSheet(
     String current, {
@@ -660,29 +683,35 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
     required bool soundFollows,
     String? smallRef,
   }) async {
-    final notifier = ref.read(liveSourceProvider.notifier);
-    // the states are read again, so a source that has since gone quiet is not offered as ready
-    await notifier.refreshSources();
-    if (!mounted) return;
-    final all = ref.read(liveSourceProvider).sources;
-    await showModalBottomSheet<bool>(
-      context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      builder: (_) => MainPictureSheet(
-        sources: [
-          for (final x in all)
-            if (x.enabled || x.id == current) x,
-        ],
-        currentRef: current,
-        phoneAllowed: phoneAllowed,
-        ipad: _ipad,
-        soundFollows: soundFollows,
-        smallRef: smallRef,
-        onChange: (r) =>
-            notifier.changeMainDuringLive(r, otherDevice: otherDevice),
-      ),
-    );
+    if (_openingSheet) return;
+    _openingSheet = true;
+    try {
+      final notifier = ref.read(liveSourceProvider.notifier);
+      // the states are read again, so a source that has since gone quiet is not offered as ready
+      await notifier.refreshSources();
+      if (!mounted) return;
+      final all = ref.read(liveSourceProvider).sources;
+      await showModalBottomSheet<bool>(
+        context: context,
+        useRootNavigator: true,
+        isScrollControlled: true,
+        builder: (_) => MainPictureSheet(
+          sources: [
+            for (final x in all)
+              if (x.enabled || x.id == current) x,
+          ],
+          currentRef: current,
+          phoneAllowed: phoneAllowed,
+          ipad: _ipad,
+          soundFollows: soundFollows,
+          smallRef: smallRef,
+          onChange: (r) =>
+              notifier.changeMainDuringLive(r, otherDevice: otherDevice),
+        ),
+      );
+    } finally {
+      _openingSheet = false;
+    }
   }
 
   /// The sheet that chooses the small picture during a two-picture live: one request to the Box per change.
@@ -690,28 +719,35 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
     String mainRef,
     String? currentSmall, {
     required bool phoneAllowed,
+    bool onlyCurrent = false,
   }) async {
-    final notifier = ref.read(liveSourceProvider.notifier);
-    await notifier.refreshSources();
-    if (!mounted) return;
-    final all = ref.read(liveSourceProvider).sources;
-    await showModalBottomSheet<bool>(
-      context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      builder: (_) => SmallPictureSheet(
-        sources: [
-          for (final x in all)
-            if (x.enabled || x.id == currentSmall) x,
-        ],
-        currentSmall: currentSmall,
-        mainRef: mainRef,
-        phoneAllowed: phoneAllowed,
-        ipad: _ipad,
-        onChange: (r) =>
-            ref.read(liveBoxProvider.notifier).changePicture({'small': r}),
-      ),
-    );
+    if (_openingSheet) return;
+    _openingSheet = true;
+    try {
+      final notifier = ref.read(liveSourceProvider.notifier);
+      await notifier.refreshSources();
+      if (!mounted) return;
+      final all = ref.read(liveSourceProvider).sources;
+      await showModalBottomSheet<bool>(
+        context: context,
+        useRootNavigator: true,
+        isScrollControlled: true,
+        builder: (_) => SmallPictureSheet(
+          sources: [
+            for (final x in all)
+              if (onlyCurrent ? x.id == currentSmall : x.enabled || x.id == currentSmall) x,
+          ],
+          currentSmall: currentSmall,
+          mainRef: mainRef,
+          phoneAllowed: phoneAllowed,
+          ipad: _ipad,
+          onChange: (r) =>
+              ref.read(liveBoxProvider.notifier).changePicture({'small': r}),
+        ),
+      );
+    } finally {
+      _openingSheet = false;
+    }
   }
 
   Future<void> _start(bool youtube) async {
@@ -746,7 +782,12 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
                 : null,
             small: smallRef == null
                 ? null
-                : {'ref': smallRef, 'corner': source.corner},
+                : {
+                    'ref': smallRef,
+                    'corner': source.corner,
+                    if (ref.read(videoPipSideSupportedProvider))
+                      'layout': source.layout,
+                  },
             kiosk:
                 ref.read(liveKioskChoiceProvider) ||
                 !ref.read(liveBoxProvider).canToggleKiosk,
@@ -833,9 +874,24 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
     }
   }
 
+  /// A question about one live closes by itself, with no answer, once [over] says that live is not there any more.
+  /// Only its own route is removed.
+  Widget _whileThatLive(bool Function(LiveBoxStatus) over, Widget child) => Consumer(
+    builder: (context, ref, _) {
+      if (ref.watch(liveBoxProvider.select(over))) {
+        final route = ModalRoute.of(context);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (route != null && route.isActive) route.navigator?.removeRoute(route);
+        });
+      }
+      return child;
+    },
+  );
+
   /// U6: another person's live the box pulls is stopped from here; the sheet names who started it and says both
   /// names are written to the change log.
   Future<void> _confirmStopOther(OtherLive other) async {
+    bool over(LiveBoxStatus b) => b.otherLive?.sessionId != other.sessionId;
     final s = S.of(context);
     final name = other.starterName;
     final device = other.starterDevice;
@@ -844,7 +900,7 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
       context: context,
       useRootNavigator: true,
       isScrollControlled: true,
-      builder: (sheetContext) => SafeArea(
+      builder: (sheetContext) => _whileThatLive(over, SafeArea(
         child: Padding(
           key: const ValueKey('live-stop-other-sheet'),
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
@@ -938,7 +994,7 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
             ],
           ),
         ),
-      ),
+      )),
     );
     if (ok == true && mounted)
       await ref.read(liveBoxProvider.notifier).emergencyStop();
@@ -959,13 +1015,15 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
 
   Future<void> _askAndStop() async {
     final s = S.of(context);
+    final asked = ref.read(liveBoxProvider).sessionId;
+    bool over(LiveBoxStatus b) => asked != null && b.sessionId != asked;
     // The dialog sits on the root navigator and closes itself through its
     // OWN context on that navigator: the pop can only ever remove the dialog
     // route, whatever the screen underneath rebuilds into.
     final ok = await showDialog<bool>(
       context: context,
       useRootNavigator: true,
-      builder: (dialogContext) => AlertDialog(
+      builder: (dialogContext) => _whileThatLive(over, AlertDialog(
         key: const ValueKey('live-stop-dialog'),
         title: Text(s.liveStopConfirm),
         content: Text(s.liveStopConfirmBody),
@@ -995,7 +1053,7 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
             child: Text(s.liveStopConfirmAction),
           ),
         ],
-      ),
+      )),
     );
     if (ok != true || !mounted) return;
     // The real stop starts only once the dialog route is fully gone (its
@@ -1010,7 +1068,7 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
         : boxBefore.runSeconds(ref.read(appDepsProvider).now());
     final youtubeUsed = control
         ? boxBefore.youtubeViaBox
-        : _state.outputs.youtube != null;
+        : boxBefore.youtubeViaBox || _state.outputs.youtube != null;
     final recorded = !control && _state.recording.on;
     final boxSession = boxBefore.sessionId;
     // The browser's own id of this recording, read before the stop (the catch-up names it).
@@ -1592,11 +1650,13 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
   }
 
   Future<void> _confirmEmergency(String starter) async {
+    final asked = ref.read(liveBoxProvider).otherLive?.sessionId;
+    bool over(LiveBoxStatus b) => asked != null && b.otherLive?.sessionId != asked;
     final lang = appLangOf(context);
     final ok = await showDialog<bool>(
       context: context,
       useRootNavigator: true,
-      builder: (dialogContext) => AlertDialog(
+      builder: (dialogContext) => _whileThatLive(over, AlertDialog(
         key: const ValueKey('live-emergency-dialog'),
         title: Text(liveEmergencyTitle(lang, starter)),
         content: Text(liveEmergencyBody(lang, starter)),
@@ -1616,7 +1676,7 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
             child: Text(liveEmergencyStop(lang)),
           ),
         ],
-      ),
+      )),
     );
     if (ok == true && mounted)
       await ref.read(liveBoxProvider.notifier).emergencyStop();
@@ -1640,7 +1700,14 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
     final id = liveNoticeVideoId(watchUrl);
     if (id == null || !can(ref.read(rolesProvider), 'live:control'))
       return null;
-    return liveNoticeInputFor(id, kuliah, ref.read(surauInfoProvider)?.name);
+    // the surau's lives are private by its setting (a box that knows better says so in its notice)
+    final yt = ref.read(settingsProvider).value?.value['liveYoutube'];
+    return liveNoticeInputFor(
+      id,
+      kuliah,
+      ref.read(surauInfoProvider)?.name,
+      private: yt is Map && yt['privacy'] == 'private',
+    );
   }
 
   /// F4: "Siarkan ke YouTube" first asks for the title (prefilled) and the privacy (never more open than the surau's
@@ -1826,8 +1893,13 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
     final roles = ref.watch(rolesProvider);
     final canSettings = can(roles, 'live:settings');
     final canEmergency = can(roles, 'settings:write');
+    // the main Box's own TV (`self`) and its live switch; not known until the settings are read
+    final tvShow = ref.watch(liveTvShowProvider);
+    final settings = ref.watch(settingsProvider).value?.value;
+    final ownTvShowsLive = settings != null && (tvShow.pending[selfTvId] ?? (tvProfileOf(settings, selfTvId).show != false));
     final source = ref.watch(liveSourceProvider);
     final sourceNotifier = ref.read(liveSourceProvider.notifier);
+    _lookWhileWaiting(source.sourcesUi && source.sources.any((x) => x.enabled && x.state == VideoSourceState.waiting));
     // A live that got (or lost) its watch link: the box's notice is read again.
     ref.listen(micAutoProvider.select((m) => m.toast), (_, t) {
       if (t == null) return;
@@ -1900,6 +1972,13 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
       if (!mounted || prev == null || next <= prev) return;
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
         SnackBar(content: Text(S.of(context).liveYoutubeChoiceFailed)),
+      );
+    });
+    // a choice the Box did not keep is said once (B-002)
+    ref.listen(liveNextProvider.select((n) => n.failures), (prev, next) {
+      if (!mounted || prev == null || next <= prev) return;
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(content: Text(S.of(context).liveChoiceNotSaved)),
       );
     });
     // The box's "camera in use" flag: this device opens no pull of a camera another device, or the box, holds.
@@ -2023,7 +2102,7 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
     // whether the running live sends to YouTube: one calculation for the pill, the summary line and the later offer
     final youtubeSession =
         box.sessionYoutube ??
-        (control ? box.youtubeViaBox : _state.outputs.youtube != null);
+        (box.youtubeViaBox || (!control && _state.outputs.youtube != null));
     final youtubeNow = live ? youtubeSession : youtubeOn;
     final destCount =
         ((kioskFeature && kioskOn) ? 1 : 0) +
@@ -2084,17 +2163,27 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
       ),
       lifts: ref.watch(audioPrefsProvider).lifts,
       inputVolumes: ref.watch(audioPrefsProvider).inputVolumes,
+      // a live this phone sends that began without the MAXCOM microphone: the Box refuses to add it
+      boxMicLocked:
+          !ipad &&
+          _state.isLive &&
+          !control &&
+          !boxPulledLive &&
+          !(source.startedBoxMic ?? source.mix.boxInput.enabled),
+      // an Android phone that only controls a live the box pulls sends no sound of its own
+      phoneMicUnsent: !ipad && !readOnly && (boxPulledLive || (!live && boxPull && source.external)),
       // the main-microphone rows and the sync block belong to a box that has the new controls
       boxPulled: boxPulledAudio && box.canToggleKiosk,
     );
     // the Bunyi card is one choice among what exists now: the camera sound, the phone microphone, the MAXCOM microphone
+    // (before a live and during this device's own, the MAXCOM one is listed even when it cannot be used: B-005)
     final listedView = readOnly
         ? view
         : view.copyWith(
             listed: {
               ...view.listed,
               if (view.external) idDeviceMic,
-              if (view.boxInputAvailable) idBoxInput,
+              if (view.boxInputAvailable || (view.boxInputListed && !control)) idBoxInput,
             },
           );
     final builtRows = buildAudioRows(source: listedView, ctx: ctx, info: info);
@@ -2240,7 +2329,9 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
           icon: Icons.videocam_off_rounded,
           title: s.uploadErrorEmptyFile,
         ),
+      // a refused start is said above the button (below), not up here
       if (box.notice != null &&
+          !(box.noticeAtStart && !readOnly) &&
           !(box.stopFailed && box.notice == s.ra4StopNotYet))
         LiveNotice(icon: Icons.info_outline_rounded, title: box.notice!),
       if (source.error != null)
@@ -2459,6 +2550,24 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
           icon: Icons.speed_rounded,
           title: s.liveWarnStepDownTitle,
           body: s.liveWarnStepDownBody,
+        ),
+      if ((live || other != null) && box.youtubePipSteppedDown)
+        LiveNotice(
+          code: youtubePipSteppedDownWarning,
+          key: const ValueKey('live-warn-youtube-pip-stepped-down'),
+          icon: Icons.layers_clear_outlined,
+          title: s.liveYoutubePipDownTitle,
+          // the main Box's own TV shows the live: turning that off takes load off the box
+          body: ownTvShowsLive ? '${s.liveYoutubePipDownBody}\n${s.liveYoutubePipLoad}' : s.liveYoutubePipDownBody,
+          action: ownTvShowsLive && canSettings && !tvShow.unavailable
+              ? OutlinedButton.icon(
+                  key: const ValueKey('live-pip-load-open'),
+                  style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
+                  onPressed: () => unawaited(_openSetup()),
+                  icon: const Icon(Icons.tv_rounded),
+                  label: Text(s.liveYoutubePipLoadOpen, textAlign: TextAlign.center),
+                )
+              : null,
         ),
       if ((live || other != null) && box.relayRestarts > 0)
         LiveNotice(
@@ -2847,7 +2956,7 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
     // sends one stream); otherwise the publisher knows.
     final ytOut = control
         ? box.youtubeLeg
-        : box.youtubeViaBox && _state.outputs.youtube != null
+        : box.youtubeViaBox
         ? (box.youtubeLeg ?? _state.outputs.youtube)
         : _state.outputs.youtube;
     final rec = _state.recording;
@@ -3042,7 +3151,7 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
       onTap: choice == null ? null : () => _pickKuliah(choice),
     );
 
-    final button = LiveActionButton(
+    final actionButton = LiveActionButton(
       // our own stop keeps the quiet "Menghentikan siaran" until the box is done
       phase: box.stopping ? PublisherPhase.stopping : shown.phase,
       // this device holds a session on the box though its publisher is not live (it failed, or the app was
@@ -3057,6 +3166,24 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
           : null,
       onStop: _confirmStop,
     );
+
+    // a refused start is said where the person pressed, directly above the button
+    final retryAt = box.noticeRetryAt;
+    final Widget button = box.noticeAtStart && box.notice != null && !readOnly
+        ? Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              LiveNotice(
+                key: const ValueKey('live-start-refused'),
+                icon: Icons.info_outline_rounded,
+                title: retryAt == null ? box.notice! : s.liveRateUntil(bidiIsolate(TimeOfDay.fromDateTime(retryAt).format(context))),
+              ),
+              const SizedBox(height: 8),
+              actionButton,
+            ],
+          )
+        : actionButton;
 
     // the choice of the MAXCOM microphone and its test are on the page "Sumber audio" behind the gear
 
@@ -3075,6 +3202,7 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
           ? _chooseSound(id)
           : _inputToggle(id, on, ctx.inputs),
       onRowMute: (id) => _rowMute(id, ctx.inputs),
+      onRecheck: readOnly || control ? null : () => unawaited(sourceNotifier.recheckBoxInput()),
     );
 
     final audioSum = audioSummary(view, ctx, info);
@@ -3173,11 +3301,8 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
             source: source,
             ipad: ipad,
             readOnly: busy,
-            onPick: (r) => unawaited(sourceNotifier.selectMain(r)),
             // "Tambah sumber" is behind the gear (S4): this list only chooses
-            onPath: ipad
-                ? null
-                : (path) => unawaited(sourceNotifier.setVideoPath(path)),
+            onPick: (r) => unawaited(sourceNotifier.selectMain(r)),
           ),
         )
       else
@@ -3195,10 +3320,6 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
             onPick: (k) async {
               await sourceNotifier.selectVideo(k);
             },
-            // "Video diambil oleh": the phone by default, the box by the admin's choice (a browser has no choice)
-            onPath: ipad
-                ? null
-                : (path) => unawaited(sourceNotifier.setVideoPath(path)),
             onOpenCamera: canSettings
                 ? () =>
                       GoRouter.of(context)
@@ -3222,6 +3343,7 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
             readOnly: busy,
             onPick: sourceNotifier.selectSmall,
             onCorner: sourceNotifier.selectCorner,
+            sideOffered: ref.watch(videoPipSideSupportedProvider),
             phoneAllowed: _phoneAsSmall(
               ref.watch(livePublisherProvider),
               boxPulled: source.boxPull,
@@ -3322,15 +3444,19 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
         : null;
     // ---- the main picture during a live (2026.12.1, mockup 5B): its name, whether it arrives, and "Pilih" ----
     final pic = box.sessionId != null ? box.picture : null;
-    // a live that STARTED box-pulled can change its main picture (the route refuses any other); another device's live only
+    // Arranging the two pictures (swap, show, position) is allowed in any live of this device. Only a live that STARTED
+    // box-pulled can change its main picture (the route refuses any other); another device's live only in that case and
     // for a member who may stop it; a member who cannot list the saved sources has no sheet to open
-    final mayChangeMain =
+    final startedBoxPulled = box.sessionStartedBoxPulled ?? box.boxPulled;
+    final mayArrange =
         source.sourcesUi &&
         pic != null &&
         canChoose &&
-        (!readOnly || mayStopOther) &&
-        (box.sessionStartedBoxPulled ?? box.boxPulled) &&
+        (!readOnly || (mayStopOther && startedBoxPulled)) &&
         !box.stopping;
+    final mayChangeMain = mayArrange && startedBoxPulled;
+    // an Android phone as the main picture: the Box takes no other small picture there, only "Tiada"
+    final onlyTiada = !startedBoxPulled && !ipad;
     final phoneAllowedMain = !readOnly && !control;
     // no live (and none being started): the next one begins fresh
     if (box.sessionId == null && !_starting) _startedTwo = false;
@@ -3343,7 +3469,7 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
             pic: pic,
             lostInMessage: box.hasStatusModel && box.smallLost,
             ipad: _ipad,
-            mayChange: mayChangeMain,
+            mayChange: mayArrange,
             showAddWarning: !_startedTwo,
             onChooseMain: mayChangeMain
                 ? () => unawaited(
@@ -3356,23 +3482,26 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
                     ),
                   )
                 : null,
-            onChooseSmall: mayChangeMain
+            onChooseSmall: mayArrange && (!onlyTiada || pic.small != null)
                 ? () => unawaited(
                     _openSmallSheet(
                       pic.main.ref,
                       pic.small?.ref,
+                      onlyCurrent: onlyTiada,
                       // the phone that started a live the Box pulls (Android) can be the small picture too
-                      phoneAllowed:
-                          !readOnly &&
-                          (!control || _publisher is LivePhoneCamera) &&
-                          _phoneAsSmall(
-                            ref.read(livePublisherProvider),
-                            boxPulled: control,
-                          ),
+                      phoneAllowed: onlyTiada
+                          ? pic.small?.ref == phoneRef
+                          : !readOnly &&
+                                (!control || _publisher is LivePhoneCamera) &&
+                                _phoneAsSmall(
+                                  ref.read(livePublisherProvider),
+                                  boxPulled: control,
+                                ),
                     ),
                   )
                 : null,
             onChange: ref.read(liveBoxProvider.notifier).changePicture,
+            sideOffered: ref.watch(videoPipSideSupportedProvider),
           )
         : MainPictureCard(
             name: pic.main.ref == phoneRef
@@ -3394,6 +3523,33 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
                   )
                 : null,
           );
+    // "Video diambil oleh" (B-002): always on an Android phone, outside the folded sections. It shows who takes the video
+    // now; greyed with one reason when there is no choice to make. The saved IP camera choice is never touched by this.
+    Widget? videoByCard;
+    if (!ipad) {
+      final running = live || readOnly || heldBoxPulled;
+      final takenByBox = control || boxPulledLive || (box.sessionStartedBoxPulled ?? false);
+      final String? value;
+      final String? reason;
+      if (running) {
+        // another device's live that its own phone pulls: it is neither this phone nor the Box
+        value = takenByBox || (view.external && source.mainNeedsBox)
+            ? videoPathBox
+            : (readOnly && view.external ? null : videoPathDevice);
+        reason = value == null ? s.liveVideoByOther : s.liveVideoByLive;
+      } else {
+        value = source.boxPull ? videoPathBox : videoPathDevice;
+        reason = !box.boxReachable || !source.loaded || source.unanswered
+            ? s.liveVideoByWaiting
+            : (!source.external || source.mainNeedsBox ? s.liveVideoByOnlyIp : (busy ? s.liveVideoByLive : null));
+      }
+      videoByCard = VideoByCard(
+        value: value,
+        reason: reason,
+        boxNote: !running && source.boxPull,
+        onPath: (path) => unawaited(sourceNotifier.setVideoPath(path)),
+      );
+    }
     final canSwitch =
         live &&
         (_publisher is LiveSourceControl || _publisher is WebPublisher) &&
@@ -3585,7 +3741,11 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
         for (final (i, w) in idleSections.indexed) ...[
           w,
           SizedBox(height: gap),
-          // the control row sits right under "Sumber video"
+          if (i == 0 && videoByCard != null) ...[
+          videoByCard,
+          SizedBox(height: gap),
+        ],
+        // the control row sits right under "Sumber video"
           if (i == 0 && cameraControlRow != null) ...[
             cameraControlRow,
             SizedBox(height: gap),
@@ -3594,6 +3754,8 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
       ] else ...[
         ?mainCard,
         if (mainCard != null) SizedBox(height: gap),
+        ?videoByCard,
+        if (videoByCard != null) SizedBox(height: gap),
         ?liveSources,
         if (liveSources != null) SizedBox(height: gap),
         if (switchRow != null) ...[switchRow, SizedBox(height: gap)],

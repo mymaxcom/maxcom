@@ -282,6 +282,8 @@ describe('the MediaMTX configuration with a camera', () => {
       ...Array.from({ length: 8 }, (_, i) => [`surau-src-${i + 1}`, 'publisher']),
       ['surau-cam2', 'publisher'],
       ['surau-pip', 'publisher'],
+      // 2026.12.2: the two pictures in one for YouTube
+      ['surau-pip-yt', 'publisher'],
     ]);
     expect(t).not.toMatch(/rtsp:\/\/\d/);
     expect(t).toMatch(/^rtmp: no$/m);

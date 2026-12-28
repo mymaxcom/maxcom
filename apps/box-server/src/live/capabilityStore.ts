@@ -8,6 +8,7 @@ import { boxVersion } from '../productVersion.ts';
 import { childEnv } from './childEnv.ts';
 import { probeLibx264 } from './encoder.ts';
 import { probeHardwareEncoder } from './lowEncoder.ts';
+import type { X264Preset } from './pipPump.ts';
 
 /*
  * The stored capability of this Box: <data>/state/capability.json, versioned, written atomically (temp file and
@@ -16,10 +17,13 @@ import { probeHardwareEncoder } from './lowEncoder.ts';
  * trial at a time across the server and the setup's command line.
  */
 
-export const CAPABILITY_FILE_VERSION = 1;
+export const CAPABILITY_FILE_VERSION = 2;
+
+/** The versions before the x264 pip trial: read only for the admin's limit, then measured again. */
+const OLD_FILE_VERSIONS: readonly number[] = [1];
 
 /** The version of the way the trial measures (raised when the trial changes: older results are then measured again). */
-export const TRIAL_METHOD = 2;
+export const TRIAL_METHOD = 4;
 
 /** What makes a stored measurement stale when it changes. */
 export interface CapabilityFingerprint {
@@ -51,6 +55,8 @@ export interface CapabilityRecord {
   unreliable: boolean;
   /** The admin's lower limit; null: as measured. */
   adminLimit: BoxLevel | null;
+  /** The x264 preset the last pip trial chose; null when none was chosen. */
+  youtubePreset: X264Preset | null;
 }
 
 export function capabilityPath(dataDir: string): string {
@@ -112,16 +118,18 @@ export function readCapability(dataDir: string): CapabilityRecord | null {
   } catch {
     return null;
   }
-  if (!isObj(j) || j.version !== CAPABILITY_FILE_VERSION) return null;
+  if (!isObj(j) || (j.version !== CAPABILITY_FILE_VERSION && !(typeof j.version === 'number' && OLD_FILE_VERSIONS.includes(j.version)))) return null;
+  const old = j.version !== CAPABILITY_FILE_VERSION;
   if (!(j.measuredAt === null || isStr(j.measuredAt, 40)) || !validFingerprint(j.fingerprint) || !validFacts(j.facts) || !isBoxLevel(j.level)) return null;
   if (!(j.trials === null || (isObj(j.trials) && validTrial(j.trials.reencode ?? null) && validTrial(j.trials.pip ?? null)))) return null;
   if (!Array.isArray(j.refused) || !j.refused.every((r) => isObj(r) && isBoxLevel(r.level) && (CAPABILITY_REASONS as readonly unknown[]).includes(r.reason))) return null;
   if (!Array.isArray(j.stepDowns) || !j.stepDowns.every((t) => isStr(t, 40)) || typeof j.unreliable !== 'boolean') return null;
   if (!(j.adminLimit === null || isBoxLevel(j.adminLimit))) return null;
-  const trials = j.trials === null ? null : { reencode: (j.trials as Record<string, unknown>).reencode ?? null, pip: (j.trials as Record<string, unknown>).pip ?? null };
+  if (!old && !(j.youtubePreset === null || j.youtubePreset === 'superfast' || j.youtubePreset === 'ultrafast')) return null;
+  const trials = old || j.trials === null ? null : { reencode: (j.trials as Record<string, unknown>).reencode ?? null, pip: (j.trials as Record<string, unknown>).pip ?? null };
   return {
     version: CAPABILITY_FILE_VERSION,
-    measuredAt: j.measuredAt as string | null,
+    measuredAt: old ? null : (j.measuredAt as string | null),
     fingerprint: { ...j.fingerprint, trial: typeof j.fingerprint.trial === 'number' ? j.fingerprint.trial : 0 },
     facts: j.facts,
     trials: trials as CapabilityTrials | null,
@@ -130,6 +138,7 @@ export function readCapability(dataDir: string): CapabilityRecord | null {
     stepDowns: (j.stepDowns as string[]).slice(-20),
     unreliable: j.unreliable,
     adminLimit: j.adminLimit as BoxLevel | null,
+    youtubePreset: old ? null : (j.youtubePreset as X264Preset | null),
   };
 }
 

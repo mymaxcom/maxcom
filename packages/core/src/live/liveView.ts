@@ -8,8 +8,8 @@
 import { LIVE_WARNINGS } from './types.ts';
 import type { AudioSourceId } from './sources.ts';
 import { AUDIO_SOURCE_IDS } from './sources.ts';
-import type { PictureRef, PipCorner } from './videoSources.ts';
-import { PIP_CORNERS, isPictureRef } from './videoSources.ts';
+import type { PictureRef, PipCorner, SmallLayout } from './videoSources.ts';
+import { PIP_CORNERS, SMALL_LAYOUTS, isPictureRef } from './videoSources.ts';
 
 export const LIVE_PHASES = ['ready', 'starting', 'live', 'attention', 'ending', 'ended'] as const;
 /** `attention`: the live goes on and something needs a look. `ended` shows for `LIVE_ENDED_MS` after a stop. */
@@ -83,12 +83,13 @@ export const HEADLINE_ORDER: readonly string[] = [
   'camera_bitrate_high',
   'quality_lowered',
   'reencode_stepped_down',
+  'youtube_pip_stepped_down',
   'reencode_unsupported',
   'ingest_wrong_key',
 ];
 
 /** Codes that do not move the phase to `attention`: the live is fine, the admin may like to know. */
-const ADVISORY: ReadonlySet<string> = new Set(['controller_quiet', 'camera_slow', 'camera_bitrate_high', 'quality_lowered', 'reencode_stepped_down', 'reencode_unsupported', 'ingest_wrong_key']);
+const ADVISORY: ReadonlySet<string> = new Set(['controller_quiet', 'camera_slow', 'camera_bitrate_high', 'quality_lowered', 'reencode_stepped_down', 'youtube_pip_stepped_down', 'reencode_unsupported', 'ingest_wrong_key']);
 
 const KNOWN: ReadonlySet<string> = new Set(LIVE_WARNINGS as readonly string[]);
 
@@ -146,11 +147,13 @@ export interface LiveNextLive {
   small: PictureRef | null;
   /** The corner of the small picture. Default `br`. */
   corner: PipCorner;
+  /** Over the picture or side by side. Default `corner`. */
+  layout: SmallLayout;
 }
 
-export const LIVE_NEXT_KEYS: readonly (keyof LiveNextLive)[] = ['picture', 'sound', 'tv', 'youtube', 'recording', 'small', 'corner'];
+export const LIVE_NEXT_KEYS: readonly (keyof LiveNextLive)[] = ['picture', 'sound', 'tv', 'youtube', 'recording', 'small', 'corner', 'layout'];
 
-/** The body of `PUT /api/live/next`: any non-empty subset of the seven choices, nothing else. Null = refuse it (400). */
+/** The body of `PUT /api/live/next`: any non-empty subset of the eight choices, nothing else. Null = refuse it (400). */
 export function parseNextLivePatch(body: unknown): Partial<LiveNextLive> | null {
   if (typeof body !== 'object' || body === null || Array.isArray(body)) return null;
   const b = body as Record<string, unknown>;
@@ -172,6 +175,10 @@ export function parseNextLivePatch(body: unknown): Partial<LiveNextLive> | null 
   if ('corner' in b) {
     if (typeof b.corner !== 'string' || !(PIP_CORNERS as readonly string[]).includes(b.corner)) return null;
     out.corner = b.corner as PipCorner;
+  }
+  if ('layout' in b) {
+    if (!(SMALL_LAYOUTS as readonly unknown[]).includes(b.layout)) return null;
+    out.layout = b.layout as SmallLayout;
   }
   for (const k of ['tv', 'youtube', 'recording'] as const) {
     if (k in b) {
@@ -226,6 +233,7 @@ export const LIVE_ERROR_CODES = {
   picture_same: 409,
   no_small: 409,
   auto_frame_unavailable: 409,
+  youtube_pip_unavailable: 409,
   youtube_live_not_enabled: 409,
   box_clock_wrong: 409,
   youtube_busy_other_box: 409,
@@ -334,6 +342,7 @@ export const LIVE_WARNING_CODES = {
   camera_bitrate_high: { where: 'status', kind: 'advisory' },
   quality_lowered: { where: 'status', kind: 'advisory' },
   reencode_stepped_down: { where: 'status', kind: 'advisory' },
+  youtube_pip_stepped_down: { where: 'status', kind: 'advisory' },
   reencode_unsupported: { where: 'status', kind: 'advisory' },
   ingest_wrong_key: { where: 'sources', kind: 'advisory' },
   // the sources list (a saved source pushing in)

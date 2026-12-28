@@ -42,6 +42,8 @@ class BoxLiveNotice {
     this.editedAt,
     this.startedAt,
     this.frame = false,
+    this.private,
+    this.unlisted,
   });
 
   final String videoId;
@@ -55,6 +57,12 @@ class BoxLiveNotice {
 
   /// The box can give a still frame of the live.
   final bool frame;
+
+  /// The live is private on YouTube; null when the box does not say (not known, or an older box).
+  final bool? private;
+
+  /// The live is unlisted on YouTube; null as for [private].
+  final bool? unlisted;
 
   /// Null for `{"active": false}`, a missing or malformed body and any watch
   /// link that is not a public YouTube link.
@@ -76,12 +84,14 @@ class BoxLiveNotice {
       editedAt: j['editedAt'] is String ? DateTime.tryParse(j['editedAt'] as String) : null,
       startedAt: j['startedAt'] is String ? DateTime.tryParse(j['startedAt'] as String) : null,
       frame: j['frame'] == true,
+      private: j['private'] is bool ? j['private'] as bool : null,
+      unlisted: j['unlisted'] is bool ? j['unlisted'] as bool : null,
     );
   }
 
   /// What the original sentence is built from: the kuliah's title (as the
-  /// label), its speaker and today's start time.
-  LiveNoticeInput toInput({String? surau, DateTime? today}) {
+  /// label), its speaker and today's start time. What the box knows of the privacy wins over [private].
+  LiveNoticeInput toInput({String? surau, DateTime? today, bool private = false}) {
     DateTime? start;
     final t = kuliah?.time;
     final m = t == null ? null : RegExp(r'^(\d{2}):(\d{2})$').firstMatch(t);
@@ -94,6 +104,8 @@ class BoxLiveNotice {
       speaker: kuliah?.speaker,
       start: start,
       surau: surau,
+      private: this.private ?? private,
+      unlisted: unlisted,
     );
   }
 }

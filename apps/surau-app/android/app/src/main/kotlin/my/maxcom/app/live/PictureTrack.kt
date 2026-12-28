@@ -6,6 +6,7 @@ import android.os.Looper
 import android.util.Log
 import android.view.TextureView
 import com.pedro.common.ConnectChecker
+import com.pedro.encoder.input.sources.OrientationForced
 import com.pedro.encoder.input.sources.audio.SilenceAudioSource
 import com.pedro.encoder.input.sources.video.Camera2Source
 import com.pedro.encoder.input.video.CameraHelper
@@ -24,7 +25,10 @@ import com.pedro.encoder.utils.gl.AspectRatioMode
    - `pictureClose`: the picture stops; the camera stays only while the preview wants it.
 
    The SRT address (stream id and passphrase) lives in memory for the sending only: it is never logged, put in a
-   notification or sent back to Dart. A dropped link is dialled again by itself with the engine's back-off. */
+   notification or sent back to Dart. A dropped link is dialled again by itself with the engine's back-off. A
+   `pictureOpen` with another address restarts the sender alone. With auto-rotate off the picture follows the sensor
+   ([HeldOrientation]): until the link starts, a turn between upright and sideways builds the encoder again; after that
+   the shape stays. */
 
 /** Pure rules of the picture track, shared with its JVM unit tests. */
 object PictureRules {
@@ -52,6 +56,16 @@ object PictureRules {
         if (host.isNullOrBlank() || port == null || port !in 1..65535) return null
         return SrtTarget(host, port, map["streamId"] as? String ?: "", (map["passphrase"] as? String)?.takeIf { it.isNotEmpty() })
     }
+
+    /** The box gave another address (or login): the sender has to start again. */
+    fun targetChanged(old: SrtTarget, new: SrtTarget): Boolean =
+        old.host != new.host || old.port != new.port || old.streamId != new.streamId || old.passphrase != new.passphrase
+
+    fun mayStartLink(sending: Boolean, linkStarted: Boolean, restartPending: Boolean): Boolean =
+        sending && !linkStarted && !restartPending
+
+    /** The stopped sender closes its old socket on its own thread; the new one starts after this. */
+    const val RESTART_DELAY_MS = 1000L
 
     /** The picture is sent upright as the phone sees it: portrait when the display says so (rotation 90 or 270). */
     fun encoderRotation(cameraOrientation: Int): Int = ((cameraOrientation % 360) + 360) % 360
@@ -81,6 +95,24 @@ class PictureTrack private constructor(private val app: Context) {
     private var attempts = 0
     private var kbps = PictureRules.DEFAULT_KBPS
     private var serviceHeld = false
+    private var restartPending = false
+    private var framedByHeld = false // C8: the camera pass follows the sensor, not the screen
+    private var builtPortrait = true
+    private var shapeFixed = false // the link has started: the encoder keeps its shape until the picture is closed
+    private var waiting = false // for the first sensor reading
+    private var waitOver = false
+    private var rebuildFails = 0
+    private val later = Runnable {
+        if (waiting) { waiting = false; waitOver = true }
+        if (PictureRules.cameraHeld(previewWanted, sending)) update()
+    }
+    private val restart = Runnable {
+        restartPending = false
+        if (PictureRules.mayStartLink(sending, linkStarted, restartPending)) startLink()
+    }
+
+    /** True between [open] and [close]: the picture is being sent. */
+    val isSending: Boolean get() = sending
 
     /** True while the camera or the picture is held. */
     val active: Boolean get() = PictureRules.cameraHeld(previewWanted, sending)
@@ -127,10 +159,12 @@ class PictureTrack private constructor(private val app: Context) {
 
     /** Sends the picture to [srt]. Null on success or a reason code. */
     fun open(srt: SrtTarget, bitrateKbps: Int = PictureRules.DEFAULT_KBPS): String? {
+        val changed = linkStarted && target?.let { PictureRules.targetChanged(it, srt) } == true
         target = srt
         kbps = bitrateKbps
         attempts = 0
         sending = true
+        if (changed) restartLink()
         val err = update()
         if (err != null) { sending = false; target = null; update() }
         return err
@@ -152,18 +186,64 @@ class PictureTrack private constructor(private val app: Context) {
     /** Brings the camera, the SRT leg and the service to what [previewWanted] and [sending] ask. */
     private fun update(): String? {
         val held = PictureRules.cameraHeld(previewWanted, sending)
+        if (!sending) {
+            // a close during the wait cancels it, and the next opening chooses its shape again
+            cancelLater()
+            shapeFixed = false
+            waitOver = false
+        }
         if (!held) {
             stopLink()
+            HeldOrientation.unwatch(this)
             teardown()
             releaseService()
             return null
         }
         if (stream == null) {
+            HeldOrientation.watch(this, app) { onTurned() }
             val err = acquireService() ?: build()
             if (err != null) { teardown(); if (!sending) releaseService(); return err }
         }
-        if (sending && !linkStarted) startLink() else if (!sending && linkStarted) stopLink()
+        if (!sending) stopLink()
+        return settle()
+    }
+
+    /** Before the link: the shape the hand asks for (C8), then the sender. Null on success or a reason code. */
+    private fun settle(): String? {
+        if (stream == null || linkStarted || restartPending) return null
+        val step = HeldRules.shapeStep(
+            HeldOrientation.autoRotateOff(app), sending, shapeFixed, HeldOrientation.lockedTurn(app), waitOver,
+            builtPortrait, CameraHelper.getCameraOrientation(app) % 180 != 0,
+        )
+        if (step == ShapeStep.WAIT) {
+            if (!waiting) { waiting = true; main.postDelayed(later, HeldRules.WAIT_MS) }
+            return null
+        }
+        cancelLater()
+        if (step == ShapeStep.REBUILD) {
+            Diag.log("picture_shape_rebuild")
+            teardown()
+            val err = build()
+            if (err != null) {
+                teardown()
+                // the camera may not be free at once; a few more tries, or the next call builds it
+                if (++rebuildFails <= 3) main.postDelayed(later, PictureRules.RESTART_DELAY_MS)
+                return err
+            }
+        }
+        rebuildFails = 0
+        if (PictureRules.mayStartLink(sending, linkStarted, restartPending)) startLink()
         return null
+    }
+
+    private fun cancelLater() {
+        main.removeCallbacks(later)
+        waiting = false
+    }
+
+    private fun onTurned() {
+        applyHeld()
+        if (HeldOrientation.autoRotateOff(app)) settle()
     }
 
     private fun acquireService(): String? {
@@ -194,7 +274,10 @@ class PictureTrack private constructor(private val app: Context) {
         ms.getStreamClient(MultiType.SRT, 0).setReTries(Int.MAX_VALUE)
         // Upright as the phone sees it: RootEncoder swaps width and height for a portrait rotation (720x1280), and
         // the picture follows the display; the Box keeps the shape.
-        val rotation = PictureRules.encoderRotation(CameraHelper.getCameraOrientation(app))
+        // Auto-rotate off (C8): as the phone is held now, and that shape stays for this encoder.
+        val held = HeldOrientation.lockedTurn(app)
+        val rotation = PictureRules.encoderRotation(held?.let { HeldRules.prepareRotation(it) } ?: CameraHelper.getCameraOrientation(app))
+        builtPortrait = rotation % 180 != 0
         val okVideo = ms.prepareVideo(LiveLogic.STREAM_WIDTH, LiveLogic.STREAM_HEIGHT, PictureRules.DEFAULT_KBPS * 1000, PictureRules.FPS, 2, rotation)
         val okAudio = ms.prepareAudio(PictureRules.AUDIO_RATE, false, 32_000)
         if (!okVideo || !okAudio) {
@@ -211,6 +294,8 @@ class PictureTrack private constructor(private val app: Context) {
             }
             stream = ms
             previewing = false
+            framedByHeld = false
+            applyHeld()
             startPreviewIfReady()
             Diag.log("picture_camera_open")
             null
@@ -219,6 +304,28 @@ class PictureTrack private constructor(private val app: Context) {
         "resolution_unsupported"
     } catch (e: RuntimeException) {
         "prepare_failed"
+    }
+
+    /** C8: auto-rotate off: turn the picture with the phone. Field writes on the GL side only, so a live is not stopped. */
+    private fun applyHeld() {
+        val gl = stream?.getGlInterface() ?: return
+        val held = HeldOrientation.lockedTurn(app)
+        try {
+            if (held != null) {
+                gl.autoHandleOrientation = false
+                gl.setCameraOrientation(held)
+                gl.setIsPortrait(HeldRules.isPortrait(held))
+                framedByHeld = true
+            } else if (framedByHeld) {
+                // auto-rotate was switched on: back to the screen's turn
+                framedByHeld = false
+                gl.autoHandleOrientation = true
+                gl.forceOrientation(OrientationForced.NONE)
+                gl.setIsPortrait(CameraHelper.isPortrait(app))
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "orientation failed: ${e.javaClass.simpleName}")
+        }
     }
 
     private fun teardown() {
@@ -240,6 +347,8 @@ class PictureTrack private constructor(private val app: Context) {
             s.startStream(MultiType.SRT, 0, LiveLogic.srtUrl(t.host, t.port, t.streamId, t.passphrase))
             s.setVideoBitrateOnFly(kbps * 1000)
             linkStarted = true
+            shapeFixed = true
+            applyHeld() // C8: the encoder starting again must not lose the turn
             Diag.log("picture_link_start")
         } catch (_: RuntimeException) {
             linkStarted = false
@@ -248,7 +357,17 @@ class PictureTrack private constructor(private val app: Context) {
         }
     }
 
+    /** Only the sender: the camera, the preview and the silent sound stay. */
+    private fun restartLink() {
+        Diag.log("picture_link_new_address")
+        stopLink()
+        restartPending = true
+        main.postDelayed(restart, PictureRules.RESTART_DELAY_MS)
+    }
+
     private fun stopLink() {
+        main.removeCallbacks(restart)
+        restartPending = false
         val s = stream
         if (s != null && linkStarted) {
             try { s.stopStream(MultiType.SRT, 0) } catch (_: Exception) {}
@@ -258,7 +377,7 @@ class PictureTrack private constructor(private val app: Context) {
 
     private fun retry() {
         val s = stream ?: return
-        if (!sending) return
+        if (!sending || restartPending) return // a late callback of the stopped sender
         val n = ++attempts
         val delay = LiveLogic.backoffSeconds(n)
         Diag.log("picture_link_retry", "attempt=$n in=${delay}s")

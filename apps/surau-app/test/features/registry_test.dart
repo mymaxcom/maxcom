@@ -19,7 +19,7 @@ String _read(String relative) {
   return file.readAsStringSync();
 }
 
-/// Same recipe as the generator: the three sources, CRLF as LF, in order.
+/// Same recipe as the generator: the six sources, CRLF as LF, in order.
 String coreHashNow() {
   final d = SHA256Digest();
   for (final f in [
@@ -28,6 +28,7 @@ String coreHashNow() {
     'auth/permissions.ts',
     'features/meta.ts',
     'features/lists.ts',
+    'net.ts',
   ]) {
     final text = _read('../../packages/core/src/$f').replaceAll('\r\n', '\n');
     final bytes = Uint8List.fromList(utf8.encode(text));

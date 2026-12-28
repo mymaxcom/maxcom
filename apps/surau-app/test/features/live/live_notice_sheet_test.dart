@@ -11,11 +11,14 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:surau_app/app/app_lang.dart';
+import 'package:surau_app/app/providers.dart';
 import 'package:surau_app/features/finance/share.dart' show ShareFailed, ShareResult;
 import 'package:surau_app/features/live/fake_publisher.dart';
 import 'package:surau_app/features/live/live_controller.dart' show LiveBoxStatus, LiveController, liveBoxProvider;
 import 'package:surau_app/features/live/live_notice.dart';
 import 'package:surau_app/features/live/live_screen.dart' show livePublisherProvider;
+import 'package:surau_app/features/public_items/models.dart';
+import 'package:surau_app/features/public_items/providers.dart';
 import 'package:surau_app/features/live/live_notice_box.dart';
 import 'package:surau_app/features/live/live_notice_card.dart';
 import 'package:surau_app/features/live/live_notice_share.dart';
@@ -39,11 +42,14 @@ final _input = LiveNoticeInput(
   surau: 'Surau Perintis Contoh',
 );
 
+const _yt = 'Tonton di YouTube: $_link';
+const _site = 'https://www.contoh.my/siaran-langsung';
+
 const _bmText =
     "Assalamu'alaikum warahmatullah.\n"
     'Ikuti *Kuliah Maghrib* di *Surau Perintis Contoh* bersama *Ustaz Ahmad*.\n'
     'Tajuk: *Kitab Contoh*\n'
-    '$_link';
+    '$_yt';
 
 final Uint8List _jpeg = Uint8List.fromList([0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3]);
 final Uint8List _frame = Uint8List.fromList([0xFF, 0xD8, 0xAA, 0xAA]);
@@ -134,6 +140,9 @@ Future<_T> _open(
   bool photoOk = true,
   GoldenSize size = GoldenSize.phone,
   LiveBoxStatus? live,
+  Map<String, Object?>? surau,
+  List<Override> extra = const [],
+  String? privacy,
 }) async {
   final p = platform ?? FakePlatform();
   final cards = <_Card>[];
@@ -152,6 +161,7 @@ Future<_T> _open(
       cards.add(_Card(fields, background, photo, logo));
       return _jpeg;
     }),
+    ...extra,
   ];
   final h = await pumpShell(tester, roles: roles, overrides: overrides, size: size);
   if (users != null) h.users = users;
@@ -161,6 +171,7 @@ Future<_T> _open(
       'user': {...(h.me['user'] as Map).cast<String, Object?>(), 'phone': ownPhone},
     };
   }
+  if (surau != null) h.handlers['GET /api/surau/info'] = (r) async => jsonResponse(200, surau);
   h.handlers['GET /api/live/notice'] = (r) async =>
       box == null ? jsonResponse(404, {'errors': ['tiada']}) : jsonResponse(200, box);
   h.handlers['PATCH /api/live/notice'] = (r) async {
@@ -179,6 +190,10 @@ Future<_T> _open(
   h.handlers['GET /assets/$fixtureAssetPhoto'] = (r) async => photoOk
       ? http.Response.bytes(_photo, 200, headers: {'content-type': 'image/jpeg'})
       : jsonResponse(404, {'errors': ['tiada']});
+  if (privacy != null) {
+    h.settings['liveYoutube'] = {'enabled': true, 'privacy': privacy};
+    h.container.invalidate(settingsProvider);
+  }
   // The dashboard behind the sheet read the notice before these answers were set.
   h.container.invalidate(liveBoxNoticeProvider);
   if (lang != AppLang.ms) await h.container.read(appLangProvider.notifier).set(lang);
@@ -194,6 +209,22 @@ Future<_T> _open(
   );
   await settle(tester);
   return _T(h, p, cards, patches, clip);
+}
+
+/// The website items as the test says, with no cloud; [builds] counts the reads of the provider.
+class _FakeItems extends PublicItemsController {
+  _FakeItems(this.first);
+
+  final PublicItems first;
+  int builds = 0;
+
+  @override
+  PublicItems build() {
+    builds++;
+    return first;
+  }
+
+  void put(PublicItems next) => state = next;
 }
 
 Finder get _field => find.byKey(const ValueKey('live-notice-field'));
@@ -765,6 +796,211 @@ void main() {
       expect(n!.videoId, _id);
       expect(n.frame, isTrue);
       expect(n.kuliah!.title, isNull);
+    });
+  });
+
+  group('the website line only when the live can be watched there', () {
+    Map<String, Object?> info([String name = 'Surau Contoh']) => {'name': name, 'kind': 'surau', 'website': _site};
+    String shown(WidgetTester tester) => tester.widget<Text>(_preview).data!;
+
+    Future<_FakeItems> open(
+      WidgetTester tester, {
+      List<String> roles = const ['admin'],
+      PublicItems items = const PublicItems(PublicPhase.opening),
+      Map<String, Object?>? surau,
+    }) async {
+      final fake = _FakeItems(items);
+      await _open(tester, roles: roles, surau: surau ?? info(), extra: [publicItemsProvider.overrideWith(() => fake)]);
+      return fake;
+    }
+
+    PublicItems ready(bool on) => PublicItems(PublicPhase.ready, items: {PublicItem.live: ItemInfo(on: on)});
+
+    testWidgets('off in WEB API: no line', (tester) async {
+      await open(tester, items: ready(false));
+      expect(shown(tester), contains(_link));
+      expect(shown(tester), isNot(contains(_site)));
+    });
+
+    testWidgets('on in WEB API, or not known yet: the line stays', (tester) async {
+      final fake = await open(tester);
+      expect(shown(tester), contains(_site));
+      fake.put(ready(true));
+      await settle(tester);
+      expect(shown(tester), contains(_site));
+    });
+
+    testWidgets('the state arrives late: an unedited text follows it', (tester) async {
+      final fake = await open(tester);
+      fake.put(ready(false));
+      await settle(tester);
+      expect(shown(tester), isNot(contains(_site)));
+    });
+
+    testWidgets('the state arrives late: typed text stays', (tester) async {
+      final fake = await open(tester);
+      await _edit(tester);
+      await tester.enterText(_field, 'Teks saya\n$_yt\n$_site');
+      fake.put(ready(false));
+      await settle(tester);
+      expect(tester.widget<TextField>(_field).controller!.text, 'Teks saya\n$_yt\n$_site');
+    });
+
+    testWidgets('a role that may not read the items never asks for them', (tester) async {
+      final fake = await open(tester, roles: const ['live'], items: ready(false));
+      expect(fake.builds, 0);
+      expect(shown(tester), contains(_site));
+    });
+
+    testWidgets('unlisted by the surau setting: no line', (tester) async {
+      final t = await _open(tester, surau: info(), box: {..._boxNotice(), 'private': false}, privacy: 'unlisted');
+      await _tap(tester, _copy);
+      expect(t.clip.last, contains(_link));
+      expect(t.clip.last, isNot(contains(_site)));
+    });
+
+    testWidgets('what the box says of the running live wins over the setting', (tester) async {
+      final box = {..._boxNotice(), 'private': false, 'unlisted': true};
+      await _open(tester, surau: info(), box: box, privacy: 'public');
+      expect(shown(tester), isNot(contains(_site)));
+    });
+
+    testWidgets('a public live of a surau whose setting is unlisted keeps the line', (tester) async {
+      final box = {..._boxNotice(), 'private': false, 'unlisted': false};
+      await _open(tester, surau: info(), box: box, privacy: 'unlisted');
+      expect(shown(tester), contains(_site));
+    });
+
+    testWidgets('public by the surau setting: the line stays', (tester) async {
+      await _open(tester, surau: info(), privacy: 'public');
+      expect(shown(tester), contains(_site));
+    });
+
+    testWidgets('the surau name changes while open: an unedited text takes it, typed text stays', (tester) async {
+      final details = info();
+      final t = await _open(tester, surau: details, box: _boxNotice());
+      expect(shown(tester), contains('*Surau Contoh*'));
+      details['name'] = 'Surau Contoh Baharu';
+      t.h.container.invalidate(surauInfoProvider);
+      await settle(tester);
+      expect(shown(tester), contains('*Surau Contoh Baharu*'));
+      await _edit(tester);
+      await tester.enterText(_field, 'Teks saya\n$_yt');
+      details['name'] = 'Surau Contoh';
+      t.h.container.invalidate(surauInfoProvider);
+      await settle(tester);
+      expect(tester.widget<TextField>(_field).controller!.text, 'Teks saya\n$_yt');
+    });
+
+    testWidgets('a notice built on this device takes the new name too', (tester) async {
+      final details = info('Surau Perintis Contoh');
+      final t = await _open(tester, surau: details);
+      details['name'] = 'Surau Contoh Baharu';
+      t.h.container.invalidate(surauInfoProvider);
+      await settle(tester);
+      expect(shown(tester), contains('*Surau Contoh Baharu*'));
+    });
+  });
+
+  group('[W2] the surau website in the sheet', () {
+    Map<String, Object?> info({String? website = _site, String kind = 'surau'}) =>
+        {'name': 'Surau Contoh', 'kind': kind, 'website': ?website};
+
+    testWidgets('read fresh from the surau details and sent after the YouTube link', (tester) async {
+      final details = info(website: null);
+      final t = await _open(tester, surau: details);
+      expect(tester.widget<Text>(_preview).data, isNot(contains('contoh.my')));
+      // set on another device after this app started: the next read of the details brings it
+      details.addAll(info(kind: 'masjid'));
+      t.h.container.invalidate(surauInfoProvider);
+      await settle(tester);
+      await _tap(tester, _primary);
+      expect(t.platform.shares.single.text, endsWith('\n$_yt\nAtau di laman web masjid: $_site'));
+    });
+
+    testWidgets('a deleted website line stays deleted; reset brings it back', (tester) async {
+      final t = await _open(tester, surau: info());
+      await _edit(tester);
+      await tester.enterText(_field, 'Teks saya\n$_yt');
+      await settle(tester);
+      await _tap(tester, find.byKey(const ValueKey('live-notice-edit-done')));
+      await _tap(tester, _copy);
+      expect(t.clip.last, 'Teks saya\n$_yt');
+      await _edit(tester);
+      await _tap(tester, find.byKey(const ValueKey('live-notice-reset')));
+      await _tap(tester, find.byKey(const ValueKey('live-notice-edit-done')));
+      await _tap(tester, _copy);
+      expect(t.clip.last, contains('Atau di laman web surau: $_site'));
+    });
+
+    testWidgets('a private live has no website line', (tester) async {
+      final t = await _open(tester, surau: info(), box: {..._boxNotice(), 'private': true});
+      await _tap(tester, _copy);
+      expect(t.clip.last, contains(_link));
+      expect(t.clip.last, isNot(contains('contoh.my')));
+    });
+
+    Future<void> newNotice(WidgetTester tester, _T t, int rev) async {
+      t.h.handlers['GET /api/live/status'] = (r) async => jsonResponse(200, {'noticeRev': rev});
+      await tester.runAsync((t.h.container.read(liveBoxProvider.notifier) as LiveController).pollOnce);
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await settle(tester);
+    }
+
+    testWidgets('the live becomes private, then public again, while the sheet is open: the text follows', (tester) async {
+      final box = {..._boxNotice(), 'private': false};
+      final t = await _open(tester, surau: info(), box: box);
+      await newNotice(tester, t, 1);
+      expect(tester.widget<Text>(_preview).data, contains(_site));
+      box['private'] = true;
+      await newNotice(tester, t, 2);
+      expect(tester.widget<Text>(_preview).data, isNot(contains(_site)));
+      box['private'] = false;
+      await newNotice(tester, t, 3);
+      expect(tester.widget<Text>(_preview).data, contains(_site));
+      expect(t.patches, isEmpty);
+    });
+
+    testWidgets('an unsaved edit stays when the live becomes private; reset then gives the text without the website', (tester) async {
+      final box = {..._boxNotice(), 'private': false};
+      final t = await _open(tester, surau: info(), box: box);
+      await newNotice(tester, t, 1);
+      await _edit(tester);
+      await tester.enterText(_field, 'Teks saya\n$_yt');
+      await settle(tester);
+      box['private'] = true;
+      await newNotice(tester, t, 2);
+      expect(tester.widget<TextField>(_field).controller!.text, 'Teks saya\n$_yt');
+      await _tap(tester, find.byKey(const ValueKey('live-notice-reset')));
+      await _tap(tester, find.byKey(const ValueKey('live-notice-edit-done')));
+      await _tap(tester, _copy);
+      expect(t.clip.last, isNot(contains(_site)));
+    });
+
+    test('what the box knows of the privacy wins over the surau setting', () {
+      bool private(Object? v, {required bool setting}) =>
+          BoxLiveNotice.fromJson({'active': true, 'watchUrl': _link, 'private': ?v})!.toInput(private: setting).private;
+      expect(private(false, setting: true), isFalse);
+      expect(private(true, setting: false), isTrue);
+      expect(private(null, setting: true), isTrue);
+    });
+
+    testWidgets('a long text in the QR keeps the website line, never the YouTube line twice', (tester) async {
+      await _open(tester, surau: info(website: 'https://www.youtube.com'));
+      await _edit(tester);
+      await tester.enterText(_field, '${'Ikuti siaran kami dengan teliti. ' * 25}\n$_yt\nLaman web: https://www.youtube.com');
+      await tester.pump();
+      await _tap(tester, find.byKey(const ValueKey('live-notice-edit-done')));
+      await _tap(tester, _qrGo);
+      final text = Uri.parse(_qrData(tester)).queryParameters['text']!;
+      expect(_link.allMatches(text), hasLength(1));
+      expect(text, endsWith('\nLaman web: https://www.youtube.com'));
+    });
+
+    testWidgets('a box answer that is not a public https address is ignored', (tester) async {
+      final t = await _open(tester, surau: info(website: 'https://10.168.1.2/x'));
+      await _tap(tester, _copy);
+      expect(t.clip.last, isNot(contains('192.168')));
     });
   });
 

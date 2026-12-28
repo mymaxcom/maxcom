@@ -1,5 +1,5 @@
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { VIDEO_LIMITS } from '@surau/core';
+import { VIDEO_LIMITS, videoSlotSeconds } from '@surau/core';
 import { tilawahPlanOf } from '../../audio/tilawah.ts';
 import { assetSrc } from '../../content/assets.ts';
 import type { CardProps } from '../../content/ContentLayer.tsx';
@@ -36,14 +36,14 @@ export function offlineNow(): boolean {
  * The video screen (2026.11.13): the whole stage is the picture and the header row (name and dates on one side, the
  * next-prayer chip and the clock on the other) is drawn over it, on a soft theme-tinted scrim behind the header row only.
  * No strip, no ticker, no text of its own. A 16:9 video fills the stage (cover); another shape is shown whole over a
- * blurred copy of itself. Plays to the end (at most 10 minutes), then reports `onFinished` so the rotation moves on; so it
+ * blurred copy of itself. Plays to the end (at most 10 minutes, a YouTube video at most its own maximum time), then reports `onFinished` so the rotation moves on; so it
  * does on an error, on a stall of more than 10 seconds and when a YouTube item has no internet.
  *
  * It sounds only when the item's own switch is on, at the `videos.volume` setting (the file's element volume; the YouTube
  * player's `setVolume` command). It exists only while the main screen does, so a prayer phase or a live
  * removes it at once (the player is unmounted, not paused); a recitation (tilawah) removes it the same way.
  */
-export function VideoScreen({ content, itemId, startedAt, view, onRendered, onFinished }: CardProps) {
+export function VideoScreen({ content, itemId, startedAt, view, onRendered, onFinished, handPlayed }: CardProps) {
   const v = content.videos?.find((x) => x.id === itemId);
   const preview = isPreview();
   const tilawahBusy = tilawahPlanOf(view, content) !== null;
@@ -52,13 +52,28 @@ export function VideoScreen({ content, itemId, startedAt, view, onRendered, onFi
   const online = !offlineNow();
   const isYoutube = v?.source !== 'upload';
   const file = v?.source === 'upload' ? assetSrc(v.assetId) : null;
+  // Where the video begins, in seconds: its own clip start, plus for a video asked for now the time since the press.
+  // Worked out once per showing: a re-render must not change the frame's address (that would reload the player).
+  const clip = (v ?? {}) as { startSec?: number; endSec?: number };
+  const nowRef = useRef(view.now);
+  nowRef.current = view.now;
+  const beginAt = (): number => {
+    const from = clip.startSec ?? 0;
+    if (handPlayed !== true || !startedAt) return from;
+    const at = from + Math.max(0, Math.floor((nowRef.current.getTime() - startedAt.getTime()) / 1000));
+    return clip.endSec !== undefined ? Math.min(at, Math.max(from, clip.endSec - 1)) : at;
+  };
+  const begun = useRef<{ key: string; at: number } | null>(null);
+  const beginKey = `${itemId}|${startedAt ? startedAt.getTime() : 0}|${handPlayed === true}|${clip.startSec ?? 0}`;
+  if (begun.current?.key !== beginKey) begun.current = { key: beginKey, at: beginAt() };
   const embed = v && isYoutube
     ? youtubeEmbedUrl(v.youtubeId ?? '', {
         // always muted at the start, whatever the item's sound switch says: the sound is switched on by commands once the
         // player answers (volume first, then unMute), so a sound-on item never plays loud at the player's own volume.
         // The address therefore does not depend on the switch: toggling it must not reload the frame.
         muted: true,
-        ...(v.source === 'rakaman' && v.startSec !== undefined ? { start: v.startSec } : {}),
+        // always said, so a place the player remembers is never used
+        start: begun.current.at,
         ...(v.source === 'rakaman' && v.endSec !== undefined ? { end: v.endSec } : {}),
       })
     : null;
@@ -101,13 +116,14 @@ export function VideoScreen({ content, itemId, startedAt, view, onRendered, onFi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [v, playable]);
 
-  // The 10-minute cap (the slot is as long as the video, at most this long).
+  // The cap: 10 minutes, or for a YouTube video its own maximum playing time (up to 120 minutes).
+  const capSeconds = v?.source === 'youtube' ? videoSlotSeconds(v) : VIDEO_LIMITS.maxSeconds;
   useEffect(() => {
     if (!playable) return undefined;
-    const id = window.setTimeout(finish, VIDEO_LIMITS.maxSeconds * 1000);
+    const id = window.setTimeout(finish, capSeconds * 1000);
     return () => window.clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playable, itemId]);
+  }, [playable, itemId, showing, capSeconds]);
 
   // Stall watch: `kick` is called whenever the player shows life; ten seconds without it ends the showing.
   const stall = useRef<number | null>(null);
@@ -147,7 +163,11 @@ export function VideoScreen({ content, itemId, startedAt, view, onRendered, onFi
       const first = !heard.current;
       heard.current = true;
       stopShake();
-      if (first) soundOn();
+      if (first) {
+        // once, when the player first answers (no later correction): the address alone may lose to a remembered place
+        command('seekTo', [beginAt(), true]);
+        soundOn();
+      }
       if (sig.error || sig.state === 0) {
         calm();
         giveUp();
@@ -307,11 +327,16 @@ export function VideoScreen({ content, itemId, startedAt, view, onRendered, onFi
           onLoadedMetadata={(e) => {
             const n = e.currentTarget;
             if (n.videoWidth > 0 && n.videoHeight > 0) setRatio(n.videoWidth / n.videoHeight);
+            const at = beginAt();
+            if (at > 0) n.currentTime = n.duration > 0 ? Math.min(at, Math.max(0, n.duration - 0.5)) : at;
           }}
           onEnded={finish}
           onError={giveUp}
           onPlaying={calm}
-          onTimeUpdate={calm}
+          onTimeUpdate={(e) => {
+            calm();
+            if (clip.endSec !== undefined && e.currentTarget.currentTime >= clip.endSec) finish();
+          }}
           onWaiting={() => kick()}
           onStalled={() => kick()}
         />

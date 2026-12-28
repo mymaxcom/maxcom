@@ -59,7 +59,7 @@ describe('levels', () => {
     expect(CAPABILITY_LIMITS.maxHealthMs).toBe(300);
     expect(CAPABILITY_LIMITS.minFreeMemoryBytes).toBe(400 * MIB);
     expect(CAPABILITY_LIMITS.reencodeTrialSeconds).toBe(10);
-    expect(CAPABILITY_LIMITS.pipTrialSeconds).toBe(25);
+    expect(CAPABILITY_LIMITS.pipTrialSeconds).toBe(12);
     expect(CAPABILITY_LIMITS.totalTrialMs).toBe(60_000);
     expect(CAPABILITY_LIMITS.startQuietMs).toBe(120_000);
     expect(CAPABILITY_LIMITS.guardSustainMs).toBe(5_000);

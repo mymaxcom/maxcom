@@ -10,13 +10,14 @@ import 'dart:convert';
 import 'dart:math' show Random;
 
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:surau_app/app/providers.dart';
 import 'package:surau_app/features/live/fake_publisher.dart';
 import 'package:surau_app/features/live/live_screen.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:surau_app/features/live/live_source.dart';
-import 'package:surau_app/features/live/live_source_widgets.dart' show FoldSection, LevelMeter;
+import 'package:surau_app/features/live/live_source_widgets.dart' show AudioChoice, FoldSection, LevelMeter;
 import 'package:surau_app/features/live/mic_watch.dart';
 import 'package:surau_app/features/live/publisher.dart';
 import 'package:surau_app/features/shell/live_camera_gateway.dart';
@@ -24,6 +25,7 @@ import 'package:surau_app/box/wire.dart';
 
 import 'package:surau_app/app/app_lang.dart' show AppLang;
 import 'package:surau_app/features/labels_cam.dart';
+import 'package:surau_app/l10n/s_lookup.dart' show sBm;
 
 import '../features/fakes.dart';
 import '../features/shell/harness.dart';
@@ -403,7 +405,7 @@ void main() {
       final t = await _open(tester, boxInput: false);
       await _openAll(tester);
       expect(k('audio-add'), findsNothing);
-      expect(k('audio-switch-boxInput'), findsNothing, reason: 'no Mic-in on this box');
+      expect(tester.widget<AudioChoice>(k('audio-switch-boxInput')).onSelected, isNull, reason: 'listed, greyed: no Mic-in on this box');
       await reveal(tester, k('audio-switch-deviceMic'));
       await tester.tap(k('audio-switch-deviceMic'));
       await settle(tester);
@@ -483,7 +485,7 @@ void main() {
     testWidgets('with nothing added the screen says the live has no sound', (tester) async {
       await _open(tester, hasAudio: false, mix: _mix(), initial: _ready());
       await _openAll(tester);
-      expect(find.textContaining('Tekan Tambah bunyi untuk memilih mikrofon'), findsOneWidget);
+      expect(find.textContaining('Pilih mikrofon daripada senarai'), findsOneWidget);
       expect(k('audio-clap'), findsNothing, reason: 'no added source, nothing to align');
     });
 
@@ -1802,6 +1804,174 @@ void main() {
       await settle(tester);
       await reveal(tester, k('live-switch-external'));
       expect(k('live-switch-external'), findsOneWidget);
+    });
+  });
+
+  group('B-005: the MAXCOM microphone is always listed', () {
+    Future<http.Response> Function(http.Request) inputs(Object? body, [int status = 200]) =>
+        (r) async => jsonResponse(status, body as Map<String, Object?>);
+
+    testWidgets('not available: grey with the Box\'s reason and "Semak semula", which asks again and frees it', (tester) async {
+      final t = await _open(tester, boxInput: false);
+      await _openSection(tester, 'audio');
+      expect(tester.widget<Text>(k('audio-status-boxInput')).data, 'Tiada input audio pada MAXCOM ini');
+      expect(tester.widget<AudioChoice>(k('audio-switch-boxInput')).onSelected, isNull, reason: 'greyed, not selectable');
+      expect(k('audio-rowmute-boxInput'), findsNothing);
+      t.h.handlers['GET /api/live/audio-inputs'] = inputs({'available': true, 'devices': <Object>[], 'selected': null});
+      await reveal(tester, k('audio-recheck-boxInput'));
+      await tester.tap(k('audio-recheck-boxInput'));
+      await settle(tester);
+      expect(k('audio-recheck-boxInput'), findsNothing);
+      expect(tester.widget<AudioChoice>(k('audio-switch-boxInput')).onSelected, isNotNull);
+    });
+
+    testWidgets('no reason from the Box: "Tiada mikrofon dikesan pada MAXCOM"', (tester) async {
+      final t = await _open(tester, boxInput: false);
+      t.h.handlers['GET /api/live/audio-inputs'] = inputs({'available': false, 'devices': <Object>[], 'selected': null});
+      await t.h.container.read(liveSourceProvider.notifier).refresh();
+      await _openSection(tester, 'audio');
+      expect(tester.widget<Text>(k('audio-status-boxInput')).data, 'Tiada mikrofon dikesan pada MAXCOM');
+    });
+
+    testWidgets('a read that fails keeps the saved MAXCOM microphone and says it could not be checked', (tester) async {
+      final t = await _open(tester, mix: _mix(box: true));
+      expect(t.source.mix.boxInput.enabled, isTrue);
+      t.h.handlers['GET /api/live/audio-inputs'] = inputs({'errors': ['x']}, 500);
+      await t.h.container.read(liveSourceProvider.notifier).refresh();
+      await _openSection(tester, 'audio');
+      expect(t.source.mix.boxInput.enabled, isTrue, reason: 'not treated as unplugged');
+      expect(t.store.mix.boxInput.enabled, isTrue);
+      expect(tester.widget<Text>(k('audio-status-boxInput')).data, 'Tidak dapat disemak dengan MAXCOM buat masa ini');
+      expect(k('audio-recheck-boxInput'), findsOneWidget);
+    });
+
+    testWidgets('a real "not available" still switches the saved microphone off', (tester) async {
+      final t = await _open(tester, mix: _mix(box: true), boxInput: false);
+      expect(t.source.mix.boxInput.enabled, isFalse);
+      expect(t.source.mix.camera.enabled, isTrue);
+    });
+
+    testWidgets('an older Box without the route lists no MAXCOM microphone', (tester) async {
+      final t = await _open(tester);
+      t.h.handlers['GET /api/live/audio-inputs'] = inputs({'errors': ['x']}, 404);
+      await t.h.container.read(liveSourceProvider.notifier).refresh();
+      await _openSection(tester, 'audio');
+      expect(k('audio-row-boxInput'), findsNothing);
+    });
+
+    test('the old "Tambah bunyi" text is gone in every language', () {
+      for (final l in AppLang.values) {
+        expect(liveAudioNoCameraNoneAdded(l), isNot(contains('Tambah bunyi')));
+        expect(liveAudioNoCameraNoneAdded(l), isNot(contains('Add sound')));
+        expect(liveAudioNoCameraNoneAdded(l), isNot(contains('إضافة صوت')));
+      }
+    });
+  });
+
+  group('B-002: "Video diambil oleh" is always on the page', () {
+    SegmentedButton<String> choice(WidgetTester tester) => tester.widget<SegmentedButton<String>>(k('video-path-choice'));
+    String reason(WidgetTester tester) => tester.widget<Text>(k('video-path-reason')).data!;
+
+    testWidgets('IP camera: usable, with the sections folded', (tester) async {
+      await _open(tester, openVideo: false);
+      expect(choice(tester).onSelectionChanged, isNotNull);
+      expect(k('video-path-reason'), findsNothing);
+    });
+
+    testWidgets('phone camera: greyed "Hanya untuk kamera IP.", value Telefon ini, the saved box choice kept', (tester) async {
+      final t = await _open(tester, video: VideoSourceKind.phone, openVideo: false, extra: [liveVideoPathStoreProvider.overrideWithValue(_PathStore(videoPathBox))]);
+      expect(choice(tester).onSelectionChanged, isNull);
+      expect(choice(tester).selected, {videoPathDevice});
+      expect(reason(tester), 'Hanya untuk kamera IP.');
+      expect(t.source.videoPath, videoPathBox);
+      await t.h.container.read(liveSourceProvider.notifier).selectVideo(VideoSourceKind.external);
+      await settle(tester);
+      expect(choice(tester).selected, {videoPathBox}, reason: 'comes back with the IP camera');
+      expect(choice(tester).onSelectionChanged, isNotNull);
+    });
+
+    testWidgets('a settings reload while the page is open keeps the card; the camera switched off greys it', (tester) async {
+      final t = await _open(tester, openVideo: false);
+      (t.h.settings['liveCamera'] as Map)['enabled'] = false;
+      t.h.container.invalidate(settingsProvider);
+      await settle(tester);
+      expect(k('video-path'), findsOneWidget);
+      expect(choice(tester).onSelectionChanged, isNull);
+    });
+
+    testWidgets('Box not reachable: greyed, waiting for MAXCOM, the choice kept', (tester) async {
+      final t = await _open(tester, box: _signedIn.copyWith(boxReachable: false), extra: [liveVideoPathStoreProvider.overrideWithValue(_PathStore(videoPathBox))]);
+      expect(choice(tester).onSelectionChanged, isNull);
+      expect(choice(tester).selected, {videoPathBox});
+      expect(reason(tester), 'MAXCOM belum menjawab. Pilihan terakhir dikekalkan.');
+      expect(t.source.videoPath, videoPathBox);
+    });
+
+    testWidgets('during a live this phone pulls: shown, greyed, "Telefon ini"', (tester) async {
+      await _open(tester, initial: _live(), openVideo: false);
+      expect(choice(tester).selected, {videoPathDevice});
+      expect(choice(tester).onSelectionChanged, isNull);
+      expect(reason(tester), 'Tidak boleh ditukar semasa siaran.');
+    });
+
+    testWidgets('during a live the Box pulls: "MAXCOM Kiosk Box"', (tester) async {
+      await _open(tester, box: _signedIn.copyWith(sessionId: 's1', controlOnly: true, sessionStartedBoxPulled: true), openVideo: false);
+      expect(choice(tester).selected, {videoPathBox});
+      expect(choice(tester).onSelectionChanged, isNull);
+    });
+
+    testWidgets('an iPad shows no card, as before', (tester) async {
+      await _open(tester, device: 'ipad', openVideo: false);
+      expect(k('video-path'), findsNothing);
+    });
+  });
+
+  group('B-005: a live the phone sends that began without the MAXCOM microphone', () {
+    testWidgets('greyed "Pilih sebelum siaran bermula." with no choice to tap', (tester) async {
+      await _open(tester, initial: _live(), openVideo: false);
+      expect(tester.widget<Text>(k('audio-status-boxInput')).data, 'Pilih sebelum siaran bermula.');
+      expect(tester.widget<AudioChoice>(k('audio-switch-boxInput')).onSelected, isNull);
+      expect(k('audio-recheck-boxInput'), findsNothing);
+    });
+
+    testWidgets('a live that began with it keeps it selectable', (tester) async {
+      await _open(tester, initial: _live(), mix: _mix(box: true), openVideo: false);
+      expect(tester.widget<Text>(k('audio-status-boxInput')).data, isNot('Pilih sebelum siaran bermula.'));
+    });
+  });
+
+  group('B-001: YouTube added during a live the Box sends', () {
+    PublisherState phoneLive() => PublisherState(
+      phase: PublisherPhase.live,
+      outputs: const PublisherOutputs(kiosk: OutputState.up),
+      durationSec: 2537,
+      video: VideoSourceKind.external,
+      camera: const CameraStatus(link: CameraLink.playing, hasAudio: true),
+    );
+    LiveBoxStatus boxSends({OutputState? leg, int seconds = 0}) => _signedIn.copyWith(
+      sessionId: 's1',
+      sessionYoutube: true,
+      youtubeViaBox: true,
+      youtubeLeg: leg,
+      youtubeSeconds: seconds,
+    );
+
+    testWidgets('the light follows the Box: retrying is a warning', (tester) async {
+      await _open(tester, initial: phoneLive(), box: boxSends(leg: const OutputState(OutputPhase.retrying)), openVideo: false);
+      await reveal(tester, k('live-dest-youtube'));
+      expect(find.descendant(of: k('live-dest-youtube'), matching: k('live-dest-badge-warn')), findsOneWidget);
+    });
+
+    testWidgets('the stop summary names YouTube', (tester) async {
+      await _open(tester, initial: phoneLive(), box: boxSends(leg: OutputState.up, seconds: 120), openVideo: false);
+      await reveal(tester, k('live-stop'));
+      await tester.tap(k('live-stop'));
+      await settle(tester);
+      await tester.tap(k('live-stop-confirm'));
+      await tester.pump(const Duration(milliseconds: 300));
+      await settle(tester);
+      expect(k('live-summary'), findsOneWidget);
+      expect(find.text(sBm.liveYoutubeShort(2, 42)), findsOneWidget);
     });
   });
 }

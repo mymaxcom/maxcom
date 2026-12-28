@@ -519,7 +519,9 @@ export function createMirror(d: MirrorDeps): Mirror {
         d.cache.putJson('live', data);
         d.bus.emitLive(data as unknown as KioskLive, LOCAL_SURAU_ID);
       } else if (ev.event === 'play-now' && typeof data.itemId === 'string') {
-        d.bus.emitPlayNow(data.itemId, LOCAL_SURAU_ID);
+        d.bus.emitPlayNow(data.itemId, LOCAL_SURAU_ID, typeof data.startedAt === 'string' ? data.startedAt : undefined);
+      } else if (ev.event === 'play-now-stop' && typeof data.itemId === 'string') {
+        d.bus.emitPlayStop(data.itemId, LOCAL_SURAU_ID);
       }
     };
 

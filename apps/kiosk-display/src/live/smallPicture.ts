@@ -29,6 +29,10 @@ export function useSmallPlayer(live: LiveView, enabled: boolean, videoRef: RefOb
       lastFrameRef.current = Date.now();
       setOn(true);
     };
+    // `playing` is no proof of a picture (a reconnected player fires it over an empty box): only a frame turns it on
+    const onTime = (): void => {
+      if (video.currentTime > 0) mark();
+    };
     const rvfc = video as HTMLVideoElement & {
       requestVideoFrameCallback?: (cb: () => void) => number;
       cancelVideoFrameCallback?: (h: number) => void;
@@ -41,9 +45,8 @@ export function useSmallPlayer(live: LiveView, enabled: boolean, videoRef: RefOb
       };
       handle = rvfc.requestVideoFrameCallback(tick);
     } else {
-      video.addEventListener('timeupdate', mark);
+      video.addEventListener('timeupdate', onTime);
     }
-    video.addEventListener('playing', mark);
     const onEmptied = (): void => setOn(false);
     video.addEventListener('emptied', onEmptied);
     const timer = setInterval(() => {
@@ -58,8 +61,7 @@ export function useSmallPlayer(live: LiveView, enabled: boolean, videoRef: RefOb
     return () => {
       stopped = true;
       clearInterval(timer);
-      video.removeEventListener('timeupdate', mark);
-      video.removeEventListener('playing', mark);
+      video.removeEventListener('timeupdate', onTime);
       video.removeEventListener('emptied', onEmptied);
       if (handle !== null) rvfc.cancelVideoFrameCallback?.(handle);
       void session?.close().catch(() => undefined);

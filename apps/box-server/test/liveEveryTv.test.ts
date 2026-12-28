@@ -168,24 +168,53 @@ describe('a TV with live off', () => {
   });
 });
 
-describe('the cap of 8 viewers', () => {
-  it('refuses a ninth different TV with a code, and a returning TV takes its own slot back', async () => {
+describe('places for viewers', () => {
+  it('a ninth TV gets a place once more than four are paired, and a returning TV takes no second one', async () => {
     const t = await rig();
     await t.startLive();
-    // the own TV, the follower, the browser screen and five more: eight different TVs
     const screens = [t.follower, t.browser];
-    for (let i = 0; i < 5; i++) screens.push(await pairAt(t.h.app, t.admin, `10.168.50.${10 + i}`, `Skrin ${i + 1}`));
+    for (let i = 0; i < 6; i++) screens.push(await pairAt(t.h.app, t.admin, `10.168.50.${10 + i}`, `Skrin ${i + 1}`));
     expect((await t.whepAs('self', 'own')).statusCode).toBe(201);
     for (let i = 0; i < screens.length; i++) expect((await t.whepAs(screens[i]!, `s${i}`)).statusCode, `screen ${i}`).toBe(201);
-    expect(t.viewers()).toHaveLength(8);
-    const ninth = await pairAt(t.h.app, t.admin, '10.168.50.30', 'Skrin 7');
-    const refused = await t.whepAs(ninth, 'nine');
-    expect(refused.statusCode).toBe(429);
-    expect(refused.json()).toMatchObject({ code: 'too_many_viewers' });
-    expect(t.viewers()).toHaveLength(8);
-    // a TV already in the table drops and returns: it replaces its own slot and the table stays at eight
+    expect(t.viewers()).toHaveLength(9);
     expect((await t.whepAs(screens[3]!, 'again')).statusCode).toBe(201);
-    expect(t.viewers()).toHaveLength(8);
+    expect(t.viewers()).toHaveLength(9);
+  });
+
+  it('2 for each paired TV and the box\'s own, at least 8, at most 32; a revoked TV is not counted', async () => {
+    const t = await rig();
+    await t.startLive();
+    let n = 0;
+    /** The box's own TV asks again and again: the places it gets before one of its own rows is dropped. */
+    const places = async (): Promise<number> => {
+      const ids: string[] = [];
+      const deletes = () => t.h.fake.requests.filter((q) => q.method === 'DELETE' && q.url.includes('/whep/')).length;
+      const before = deletes();
+      while (deletes() === before && ids.length < 40) {
+        const id = `p${n++}`;
+        expect((await t.whepAs('self', id)).statusCode).toBe(201);
+        ids.push(id);
+      }
+      for (const id of ids) await t.del('self', id);
+      return ids.length - 1;
+    };
+    // two paired: the floor
+    expect(await places()).toBe(8);
+    const more: string[] = [];
+    // rows only (the pairing flow is limited per admin): copies of a paired screen's device record
+    const pairUpTo = (total: number): void => {
+      const copy = t.h.app.surau.db.prepare('INSERT INTO devices (id, user_id, name, platform, public_jwk, enrolled_at, surau_id) SELECT ?, user_id, name, platform, public_jwk, enrolled_at, surau_id FROM devices WHERE id = ?');
+      while (more.length + 2 < total) {
+        more.push(`extra-${more.length}`);
+        copy.run(more.at(-1)!, t.follower.deviceId);
+      }
+    };
+    pairUpTo(5);
+    expect(await places()).toBe(12);
+    t.h.app.surau.db.prepare('UPDATE devices SET revoked_at = ? WHERE id = ?').run(t.h.clock.now().toISOString(), more[0]!);
+    expect(await places()).toBe(10);
+    pairUpTo(18);
+    expect(await places()).toBe(32);
   });
 });
 

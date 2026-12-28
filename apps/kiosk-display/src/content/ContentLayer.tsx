@@ -39,6 +39,8 @@ export interface ContentLayerProps {
 
 /** What every card receives: the kiosk view (time, settings), the language and the content snapshot. */
 export interface CardProps {
+  /** A video somebody asked for now: every TV joins it at the time elapsed since `startedAt`. */
+  handPlayed?: boolean;
   view: KioskView;
   lang: Lang;
   content: KioskContent;
@@ -206,6 +208,7 @@ export function ContentLayer({ view, lang, content: cv, onShown }: ContentLayerP
   const props = (s: Shown, live: boolean): CardProps => ({
     view, lang, content: s.content, itemId: s.itemId, startedAt: s.startedAt, durationSeconds: s.durationSeconds,
     ...(s.page !== undefined ? { page: s.page } : {}),
+    ...(s.startedAt !== null && cv.handPlayedAt === s.startedAt.getTime() ? { handPlayed: true } : {}),
     onRendered: live ? (ok) => setUnavailable((cur) => (ok ? (cur === s.key ? null : cur) : s.key)) : undefined,
     ...(live && !cv.override && s.startedAt !== null && cv.skip ? { onFinished: () => cv.skip?.(s.startedAt as Date) } : {}),
   });

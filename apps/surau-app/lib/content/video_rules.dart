@@ -12,6 +12,7 @@ import '../l10n/generated/s.dart';
 /// Twin of core `VIDEO_LIMITS`; `video_rules_test` reads core's file and fails when they differ.
 const int kVideoMaxHeight = 720;
 const int kVideoMaxSeconds = 600;
+const int kVideoYoutubeMaxSeconds = 7200;
 const int kVideoMaxFileBytes = 300 * 1024 * 1024;
 const int kVideoTotalBytes = 1024 * 1024 * 1024;
 const int kVideoMinFreeBytes = 500 * 1024 * 1024;

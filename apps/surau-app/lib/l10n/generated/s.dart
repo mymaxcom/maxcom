@@ -3147,6 +3147,24 @@ abstract class S {
   /// **'Muat naik gambar latar'**
   String get settingsBackgroundsUpload;
 
+  /// No description provided for @settingsBackgroundsShowOthers.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tunjuk gambar lain ({n})'**
+  String settingsBackgroundsShowOthers(int n);
+
+  /// No description provided for @settingsBackgroundsHideOthers.
+  ///
+  /// In ms, this message translates to:
+  /// **'Sembunyikan gambar lain'**
+  String get settingsBackgroundsHideOthers;
+
+  /// No description provided for @settingsBackgroundsOthersHint.
+  ///
+  /// In ms, this message translates to:
+  /// **'Gambar penceramah, poster dan kandungan lain, serta gambar yang tidak sesuai dengan bentuk skrin TV. Gambar ini masih boleh dipilih sebagai latar.'**
+  String get settingsBackgroundsOthersHint;
+
   /// No description provided for @settingsBackgroundUploaded.
   ///
   /// In ms, this message translates to:
@@ -6836,6 +6854,36 @@ abstract class S {
   /// In ms, this message translates to:
   /// **'Tidak dipautkan ke awan'**
   String get netCloudNone;
+
+  /// No description provided for @netWayChecking.
+  ///
+  /// In ms, this message translates to:
+  /// **'Menyemak sambungan ke awan MAXCOM'**
+  String get netWayChecking;
+
+  /// No description provided for @netWayDirect.
+  ///
+  /// In ms, this message translates to:
+  /// **'Peranti ini dapat menghubungi awan MAXCOM terus'**
+  String get netWayDirect;
+
+  /// No description provided for @netWayBox.
+  ///
+  /// In ms, this message translates to:
+  /// **'Peranti ini menghubungi awan MAXCOM melalui Box'**
+  String get netWayBox;
+
+  /// No description provided for @netWayNone.
+  ///
+  /// In ms, this message translates to:
+  /// **'Peranti ini tidak dapat menghubungi awan MAXCOM terus'**
+  String get netWayNone;
+
+  /// No description provided for @netWayUntested.
+  ///
+  /// In ms, this message translates to:
+  /// **'Akaun ini tidak boleh menguji sambungan melalui Box'**
+  String get netWayUntested;
 
   /// No description provided for @netLastSync.
   ///
@@ -11313,6 +11361,24 @@ abstract class S {
   /// **'alamat https://'**
   String get valWhatHttps;
 
+  /// No description provided for @valWhatWebsite.
+  ///
+  /// In ms, this message translates to:
+  /// **'alamat laman web awam yang bermula dengan https://, tanpa aksara _ * ~'**
+  String get valWhatWebsite;
+
+  /// No description provided for @websiteHint.
+  ///
+  /// In ms, this message translates to:
+  /// **'Contoh: https://www.contoh.my/siaran-langsung. Kosongkan jika tiada.'**
+  String get websiteHint;
+
+  /// No description provided for @websiteHelper.
+  ///
+  /// In ms, this message translates to:
+  /// **'Dihantar bersama pautan YouTube dalam makluman siaran langsung.'**
+  String get websiteHelper;
+
   /// No description provided for @valWhatValid.
   ///
   /// In ms, this message translates to:
@@ -11649,6 +11715,12 @@ abstract class S {
   /// **'Terlalu banyak cubaan memulakan siaran. Cuba sebentar lagi.'**
   String get liveRateText;
 
+  /// No description provided for @liveRateUntil.
+  ///
+  /// In ms, this message translates to:
+  /// **'Terlalu banyak siaran dimulakan. Cuba lagi pada {time}.'**
+  String liveRateUntil(String time);
+
   /// No description provided for @liveWarnYoutubeNotSignedIn.
   ///
   /// In ms, this message translates to:
@@ -11820,7 +11892,7 @@ abstract class S {
   /// No description provided for @liveExtCameraNoAudioAlone.
   ///
   /// In ms, this message translates to:
-  /// **'Kamera ini tiada bunyi. Tekan \'Tambah bunyi\' untuk memilih mikrofon, atau siaran tiada bunyi.'**
+  /// **'Kamera ini tiada bunyi. Pilih mikrofon daripada senarai, atau siaran tiada bunyi.'**
   String get liveExtCameraNoAudioAlone;
 
   /// No description provided for @liveExtAllMuted.
@@ -14946,20 +15018,38 @@ abstract class S {
   /// No description provided for @videoEstimate.
   ///
   /// In ms, this message translates to:
-  /// **'Anggaran tempoh (minit)'**
+  /// **'Tempoh maksimum (minit)'**
   String get videoEstimate;
 
   /// No description provided for @videoEstimateHint.
   ///
   /// In ms, this message translates to:
-  /// **'YouTube tidak memberi tempoh video. Beri anggaran (1 hingga 10 minit); skrin terus bertukar sebaik video tamat.'**
+  /// **'Video berhenti selewat-lewatnya pada masa ini (1 hingga 120 minit). Jika video tamat lebih awal, TV terus bertukar.'**
   String get videoEstimateHint;
 
   /// No description provided for @videoEstimateBad.
   ///
   /// In ms, this message translates to:
-  /// **'Masukkan nombor 1 hingga 10.'**
+  /// **'Masukkan nombor 1 hingga 120.'**
   String get videoEstimateBad;
+
+  /// No description provided for @videoEstimateHintClip.
+  ///
+  /// In ms, this message translates to:
+  /// **'Video berhenti selewat-lewatnya pada masa ini (1 hingga 10 minit). Jika video tamat lebih awal, TV terus bertukar.'**
+  String get videoEstimateHintClip;
+
+  /// No description provided for @videoEstimatePrayer.
+  ///
+  /// In ms, this message translates to:
+  /// **'Video dimulakan hanya jika seluruh tempoh maksimumnya muat sebelum waktu solat yang berikutnya.'**
+  String get videoEstimatePrayer;
+
+  /// No description provided for @videoEstimateBadClip.
+  ///
+  /// In ms, this message translates to:
+  /// **'Masukkan nombor 1 hingga 10.'**
+  String get videoEstimateBadClip;
 
   /// No description provided for @videoCloudReadOnly.
   ///
@@ -15054,7 +15144,7 @@ abstract class S {
   /// No description provided for @errcPlayPrayerPhase.
   ///
   /// In ms, this message translates to:
-  /// **'Tidak boleh dimainkan semasa waktu solat.'**
+  /// **'Tidak boleh dimainkan semasa skrin waktu solat, syuruk, isyraq atau dhuha dipaparkan.'**
   String get errcPlayPrayerPhase;
 
   /// No description provided for @videoPlayNow.
@@ -15068,6 +15158,18 @@ abstract class S {
   /// In ms, this message translates to:
   /// **'Video dimainkan di skrin TV sekarang.'**
   String get videoPlayNowDone;
+
+  /// No description provided for @videoStop.
+  ///
+  /// In ms, this message translates to:
+  /// **'Hentikan'**
+  String get videoStop;
+
+  /// No description provided for @videoPlayingOnTv.
+  ///
+  /// In ms, this message translates to:
+  /// **'Sedang dimainkan di TV'**
+  String get videoPlayingOnTv;
 
   /// No description provided for @dashBoxName.
   ///
@@ -18802,6 +18904,18 @@ abstract class S {
   /// **'Tempoh siaran'**
   String get liveCtlDuration;
 
+  /// No description provided for @liveStartMicNotIncluded.
+  ///
+  /// In ms, this message translates to:
+  /// **'Mikrofon MAXCOM tidak dikesan. Siaran ini tidak menggunakan bunyi mikrofon MAXCOM.'**
+  String get liveStartMicNotIncluded;
+
+  /// No description provided for @liveStartMicToolsMissing.
+  ///
+  /// In ms, this message translates to:
+  /// **'MAXCOM ini belum boleh menggunakan mikrofon MAXCOM untuk siaran ini, jadi siaran tidak dimulakan. Pilih bunyi lain.'**
+  String get liveStartMicToolsMissing;
+
   /// No description provided for @liveMicLostBoxTitle.
   ///
   /// In ms, this message translates to:
@@ -20716,6 +20830,66 @@ abstract class S {
   /// **'Tidak tersedia pada MAXCOM ini.'**
   String get liveAutoFrameNo;
 
+  /// No description provided for @liveYoutubePipTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Gambar kecil di YouTube'**
+  String get liveYoutubePipTitle;
+
+  /// No description provided for @liveYoutubePipOff.
+  ///
+  /// In ms, this message translates to:
+  /// **'YouTube memaparkan gambar utama sahaja.'**
+  String get liveYoutubePipOff;
+
+  /// No description provided for @liveYoutubePipOn.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kedua-dua gambar dihantar ke YouTube.'**
+  String get liveYoutubePipOn;
+
+  /// No description provided for @liveYoutubePipNote.
+  ///
+  /// In ms, this message translates to:
+  /// **'MAXCOM bekerja lebih kuat. Jika terlalu sibuk, YouTube kembali kepada gambar utama dan TV tidak terjejas.'**
+  String get liveYoutubePipNote;
+
+  /// No description provided for @liveYoutubePipNo.
+  ///
+  /// In ms, this message translates to:
+  /// **'MAXCOM ini tidak cukup kuat untuk menggabungkan dua gambar.'**
+  String get liveYoutubePipNo;
+
+  /// No description provided for @liveYoutubePipPhone.
+  ///
+  /// In ms, this message translates to:
+  /// **'Telefon menghantar gambar terus ke YouTube dalam siaran ini.'**
+  String get liveYoutubePipPhone;
+
+  /// No description provided for @liveYoutubePipDownTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'YouTube kembali kepada gambar utama'**
+  String get liveYoutubePipDownTitle;
+
+  /// No description provided for @liveYoutubePipDownBody.
+  ///
+  /// In ms, this message translates to:
+  /// **'MAXCOM tidak dapat terus menggabungkan dua gambar. Siaran diteruskan dan TV tidak terjejas.'**
+  String get liveYoutubePipDownBody;
+
+  /// No description provided for @liveYoutubePipLoad.
+  ///
+  /// In ms, this message translates to:
+  /// **'Matikan paparan siaran pada Box utama untuk mengurangkan beban.'**
+  String get liveYoutubePipLoad;
+
+  /// No description provided for @liveYoutubePipLoadOpen.
+  ///
+  /// In ms, this message translates to:
+  /// **'Buka tetapan paparan'**
+  String get liveYoutubePipLoadOpen;
+
   /// No description provided for @liveMeasureButton.
   ///
   /// In ms, this message translates to:
@@ -21199,7 +21373,7 @@ abstract class S {
   /// No description provided for @liveAudioNoCameraNoneAdded.
   ///
   /// In ms, this message translates to:
-  /// **'Kamera ini tiada bunyi. Tekan Tambah bunyi untuk memilih mikrofon, atau siaran tiada bunyi.'**
+  /// **'Kamera ini tiada bunyi. Pilih mikrofon daripada senarai, atau siaran tiada bunyi.'**
   String get liveAudioNoCameraNoneAdded;
 
   /// No description provided for @liveAudioSourceLostAudible.
@@ -22426,6 +22600,18 @@ abstract class S {
   /// **'Kanan bawah'**
   String get picCornerBr;
 
+  /// No description provided for @picSideRight.
+  ///
+  /// In ms, this message translates to:
+  /// **'Bersebelahan, kecil di kanan'**
+  String get picSideRight;
+
+  /// No description provided for @picSideLeft.
+  ///
+  /// In ms, this message translates to:
+  /// **'Bersebelahan, kecil di kiri'**
+  String get picSideLeft;
+
   /// No description provided for @picSwap.
   ///
   /// In ms, this message translates to:
@@ -22641,6 +22827,750 @@ abstract class S {
   /// In ms, this message translates to:
   /// **'Biarkan skrin terbuka. Gambar berhenti jika telefon dikunci.'**
   String get phoneTileKeepScreen;
+
+  /// No description provided for @webTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'WEB API'**
+  String get webTitle;
+
+  /// No description provided for @webIntro.
+  ///
+  /// In ms, this message translates to:
+  /// **'Hidupkan maklumat yang mahu dipaparkan di laman web. Setiap satu ada API dan kod sematan sendiri.'**
+  String get webIntro;
+
+  /// No description provided for @webItemSolatToday.
+  ///
+  /// In ms, this message translates to:
+  /// **'Waktu solat hari ini'**
+  String get webItemSolatToday;
+
+  /// No description provided for @webItemSolatMonth.
+  ///
+  /// In ms, this message translates to:
+  /// **'Jadual waktu solat bulan ini'**
+  String get webItemSolatMonth;
+
+  /// No description provided for @webItemKuliahToday.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kuliah hari ini'**
+  String get webItemKuliahToday;
+
+  /// No description provided for @webItemKuliahMonth.
+  ///
+  /// In ms, this message translates to:
+  /// **'Jadual kuliah bulan ini'**
+  String get webItemKuliahMonth;
+
+  /// No description provided for @webItemLive.
+  ///
+  /// In ms, this message translates to:
+  /// **'Siaran langsung sekarang'**
+  String get webItemLive;
+
+  /// No description provided for @webPublic.
+  ///
+  /// In ms, this message translates to:
+  /// **'Awam'**
+  String get webPublic;
+
+  /// No description provided for @webNotShared.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tidak dikongsi'**
+  String get webNotShared;
+
+  /// No description provided for @webCopyApi.
+  ///
+  /// In ms, this message translates to:
+  /// **'Salin API'**
+  String get webCopyApi;
+
+  /// No description provided for @webCopyEmbed.
+  ///
+  /// In ms, this message translates to:
+  /// **'Salin kod sematan'**
+  String get webCopyEmbed;
+
+  /// No description provided for @webCopiedApi.
+  ///
+  /// In ms, this message translates to:
+  /// **'API {item} disalin.'**
+  String webCopiedApi(String item);
+
+  /// No description provided for @webCopiedEmbed.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kod sematan {item} disalin.'**
+  String webCopiedEmbed(String item);
+
+  /// No description provided for @webOnTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Hidupkan {item}?'**
+  String webOnTitle(String item);
+
+  /// No description provided for @webOnBody.
+  ///
+  /// In ms, this message translates to:
+  /// **'Sesiapa yang mempunyai alamat ini boleh membacanya.'**
+  String get webOnBody;
+
+  /// No description provided for @webOnNames.
+  ///
+  /// In ms, this message translates to:
+  /// **'Nama dan gambar penceramah akan menjadi awam.'**
+  String get webOnNames;
+
+  /// No description provided for @webLiveNote.
+  ///
+  /// In ms, this message translates to:
+  /// **'Hanya siaran Awam memaparkan video, dan siaran Peribadi tidak dipaparkan.'**
+  String get webLiveNote;
+
+  /// No description provided for @webWaiting.
+  ///
+  /// In ms, this message translates to:
+  /// **'Menunggu dihantar'**
+  String get webWaiting;
+
+  /// No description provided for @webNotArrived.
+  ///
+  /// In ms, this message translates to:
+  /// **'Belum sampai ke laman web. MAXCOM akan cuba lagi.'**
+  String get webNotArrived;
+
+  /// No description provided for @webTurnOn.
+  ///
+  /// In ms, this message translates to:
+  /// **'Hidupkan'**
+  String get webTurnOn;
+
+  /// No description provided for @webOffTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Matikan {item}?'**
+  String webOffTitle(String item);
+
+  /// No description provided for @webOffBody.
+  ///
+  /// In ms, this message translates to:
+  /// **'Laman web yang menggunakan maklumat ini tidak lagi menerimanya. Maklumat lain tidak terjejas.'**
+  String get webOffBody;
+
+  /// No description provided for @webOffBodyToday.
+  ///
+  /// In ms, this message translates to:
+  /// **'Laman web yang menggunakan maklumat ini tidak lagi menerimanya. Hari ini di surau menggunakan maklumat ini juga dan akan berhenti. Maklumat lain tidak terjejas.'**
+  String get webOffBodyToday;
+
+  /// No description provided for @webTurnOff.
+  ///
+  /// In ms, this message translates to:
+  /// **'Matikan'**
+  String get webTurnOff;
+
+  /// No description provided for @webPinBody.
+  ///
+  /// In ms, this message translates to:
+  /// **'PIN diperlukan untuk mengubah maklumat yang dikongsi di laman web.'**
+  String get webPinBody;
+
+  /// No description provided for @webPinOpen.
+  ///
+  /// In ms, this message translates to:
+  /// **'PIN diperlukan untuk membuka awan MAXCOM.'**
+  String get webPinOpen;
+
+  /// No description provided for @webApi.
+  ///
+  /// In ms, this message translates to:
+  /// **'API'**
+  String get webApi;
+
+  /// No description provided for @webEmbed.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kod sematan'**
+  String get webEmbed;
+
+  /// No description provided for @webView.
+  ///
+  /// In ms, this message translates to:
+  /// **'Paparan'**
+  String get webView;
+
+  /// No description provided for @webViewTable.
+  ///
+  /// In ms, this message translates to:
+  /// **'Jadual'**
+  String get webViewTable;
+
+  /// No description provided for @webViewCalendar.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kalendar'**
+  String get webViewCalendar;
+
+  /// No description provided for @webLanguage.
+  ///
+  /// In ms, this message translates to:
+  /// **'Bahasa'**
+  String get webLanguage;
+
+  /// No description provided for @webLook.
+  ///
+  /// In ms, this message translates to:
+  /// **'Rupa'**
+  String get webLook;
+
+  /// No description provided for @webLight.
+  ///
+  /// In ms, this message translates to:
+  /// **'Cerah'**
+  String get webLight;
+
+  /// No description provided for @webDark.
+  ///
+  /// In ms, this message translates to:
+  /// **'Gelap'**
+  String get webDark;
+
+  /// No description provided for @webItemHariIni.
+  ///
+  /// In ms, this message translates to:
+  /// **'Hari ini di surau'**
+  String get webItemHariIni;
+
+  /// No description provided for @webHariIniHint.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kod sematan. Guna waktu solat hari ini dan kuliah hari ini, kedua-duanya mesti dihidupkan.'**
+  String get webHariIniHint;
+
+  /// No description provided for @webHariIniTurnOn.
+  ///
+  /// In ms, this message translates to:
+  /// **'Hidupkan {item} dahulu.'**
+  String webHariIniTurnOn(String item);
+
+  /// No description provided for @webHariIniNoAddress.
+  ///
+  /// In ms, this message translates to:
+  /// **'Alamat {item} tidak dapat dipaparkan. Tukar alamatnya.'**
+  String webHariIniNoAddress(String item);
+
+  /// No description provided for @webHariIniMismatch.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kedua-dua alamat tidak sepadan. Tukar kedua-duanya untuk mendapat yang baharu.'**
+  String get webHariIniMismatch;
+
+  /// No description provided for @webViewList.
+  ///
+  /// In ms, this message translates to:
+  /// **'Senarai'**
+  String get webViewList;
+
+  /// No description provided for @webViewBox.
+  ///
+  /// In ms, this message translates to:
+  /// **'Kad hijau'**
+  String get webViewBox;
+
+  /// No description provided for @webViewNext.
+  ///
+  /// In ms, this message translates to:
+  /// **'Seterusnya'**
+  String get webViewNext;
+
+  /// No description provided for @webPreview.
+  ///
+  /// In ms, this message translates to:
+  /// **'Pratonton'**
+  String get webPreview;
+
+  /// No description provided for @webPreviewFailed.
+  ///
+  /// In ms, this message translates to:
+  /// **'Pelayar tidak dapat dibuka.'**
+  String get webPreviewFailed;
+
+  /// No description provided for @webSites.
+  ///
+  /// In ms, this message translates to:
+  /// **'Laman web yang dibenarkan'**
+  String get webSites;
+
+  /// No description provided for @webSitesAll.
+  ///
+  /// In ms, this message translates to:
+  /// **'Semua laman web'**
+  String get webSitesAll;
+
+  /// No description provided for @webSitesHint.
+  ///
+  /// In ms, this message translates to:
+  /// **'Satu nama laman web pada setiap baris, contohnya www.contoh.my. Biarkan kosong untuk semua laman web.'**
+  String get webSitesHint;
+
+  /// No description provided for @webSitesNote.
+  ///
+  /// In ms, this message translates to:
+  /// **'Ini mengehadkan tempat kad boleh dipaparkan. Ia tidak menghalang orang menyalin maklumat awam dan tidak melindungi API.'**
+  String get webSitesNote;
+
+  /// No description provided for @webSitesBad.
+  ///
+  /// In ms, this message translates to:
+  /// **'Alamat laman web tidak diterima. Taip nama laman web seperti www.contoh.my.'**
+  String get webSitesBad;
+
+  /// No description provided for @webSitesNotSecure.
+  ///
+  /// In ms, this message translates to:
+  /// **'Laman web mesti bermula dengan https: {line}'**
+  String webSitesNotSecure(String line);
+
+  /// No description provided for @webSitesUnclear.
+  ///
+  /// In ms, this message translates to:
+  /// **'Alamat ini tidak difahami: {line}. Taip nama laman web seperti www.contoh.my.'**
+  String webSitesUnclear(String line);
+
+  /// No description provided for @webSitesTooMany.
+  ///
+  /// In ms, this message translates to:
+  /// **'Paling banyak 10 laman web.'**
+  String get webSitesTooMany;
+
+  /// No description provided for @webRotate.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tukar alamat'**
+  String get webRotate;
+
+  /// No description provided for @webRotateHint.
+  ///
+  /// In ms, this message translates to:
+  /// **'Hanya untuk maklumat ini'**
+  String get webRotateHint;
+
+  /// No description provided for @webRotateTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tukar alamat {item}?'**
+  String webRotateTitle(String item);
+
+  /// No description provided for @webRotateBody.
+  ///
+  /// In ms, this message translates to:
+  /// **'Alamat lama tidak lagi berfungsi. Salin kod baharu ke laman web anda. Maklumat lain tidak terjejas.'**
+  String get webRotateBody;
+
+  /// No description provided for @webRotateBodyToday.
+  ///
+  /// In ms, this message translates to:
+  /// **'Alamat lama tidak lagi berfungsi. Salin kod baharu ke laman web anda. Hari ini di surau menggunakan alamat ini juga, jadi salin semula kodnya. Maklumat lain tidak terjejas.'**
+  String get webRotateBodyToday;
+
+  /// No description provided for @webOffItem.
+  ///
+  /// In ms, this message translates to:
+  /// **'Maklumat ini belum dihidupkan.'**
+  String get webOffItem;
+
+  /// No description provided for @webNoAddress.
+  ///
+  /// In ms, this message translates to:
+  /// **'Alamat tidak dapat dipaparkan. Tukar alamat untuk mendapat yang baharu.'**
+  String get webNoAddress;
+
+  /// No description provided for @webNoCloudBody.
+  ///
+  /// In ms, this message translates to:
+  /// **'Laman web surau memerlukan awan MAXCOM. Pautkan surau di Tetapan awan dahulu.'**
+  String get webNoCloudBody;
+
+  /// No description provided for @webOfflineBody.
+  ///
+  /// In ms, this message translates to:
+  /// **'Halaman ini memerlukan internet. Semak sambungan internet dan cuba lagi. Tiada apa-apa diubah.'**
+  String get webOfflineBody;
+
+  /// No description provided for @webOldTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Awan MAXCOM perlu dikemas kini'**
+  String get webOldTitle;
+
+  /// No description provided for @webOldBody.
+  ///
+  /// In ms, this message translates to:
+  /// **'Awan surau ini belum menyokong laman web surau. Cuba lagi selepas awan dikemas kini.'**
+  String get webOldBody;
+
+  /// No description provided for @webOldRelayBody.
+  ///
+  /// In ms, this message translates to:
+  /// **'Halaman ini menghubungi awan MAXCOM melalui Box, dan awan surau ini belum menyokongnya. Guna aplikasi Android MAXCOM buat sementara.'**
+  String get webOldRelayBody;
+
+  /// No description provided for @webBlockedTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Awan MAXCOM tidak dapat dihubungi dari sini'**
+  String get webBlockedTitle;
+
+  /// No description provided for @webBlockedBody.
+  ///
+  /// In ms, this message translates to:
+  /// **'Peranti ini tidak dapat menghubungi awan MAXCOM terus. Guna aplikasi Android MAXCOM buat sementara.'**
+  String get webBlockedBody;
+
+  /// No description provided for @webRefusedTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Awan MAXCOM tidak menerima permintaan ini'**
+  String get webRefusedTitle;
+
+  /// No description provided for @webRefusedBody.
+  ///
+  /// In ms, this message translates to:
+  /// **'Semak peranan anda serta tarikh dan masa Box, kemudian cuba lagi. Tiada apa-apa diubah.'**
+  String get webRefusedBody;
+
+  /// No description provided for @webUnreachable.
+  ///
+  /// In ms, this message translates to:
+  /// **'Awan MAXCOM tidak dapat dihubungi. Cuba lagi.'**
+  String get webUnreachable;
+
+  /// No description provided for @webAlreadyOff.
+  ///
+  /// In ms, this message translates to:
+  /// **'Maklumat ini sudah dimatikan.'**
+  String get webAlreadyOff;
+
+  /// No description provided for @webUnavailable.
+  ///
+  /// In ms, this message translates to:
+  /// **'Perkongsian laman web belum tersedia di awan MAXCOM. Cuba lagi kemudian.'**
+  String get webUnavailable;
+
+  /// No description provided for @webAsleep.
+  ///
+  /// In ms, this message translates to:
+  /// **'Box surau ini kini mengikut Box utama lain, jadi maklumat laman web tidak boleh diubah di sini.'**
+  String get webAsleep;
+
+  /// No description provided for @webTooManyChanges.
+  ///
+  /// In ms, this message translates to:
+  /// **'Terlalu banyak perubahan untuk laman web. Cuba lagi kemudian. Anda masih boleh mengeluarkan sesuatu daripada laman web.'**
+  String get webTooManyChanges;
+
+  /// No description provided for @webFailed.
+  ///
+  /// In ms, this message translates to:
+  /// **'Perubahan tidak disimpan. Cuba lagi.'**
+  String get webFailed;
+
+  /// No description provided for @liveAudioBoxMicNone.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tiada mikrofon dikesan pada MAXCOM'**
+  String get liveAudioBoxMicNone;
+
+  /// No description provided for @liveAudioBoxMicUnchecked.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tidak dapat disemak dengan MAXCOM buat masa ini'**
+  String get liveAudioBoxMicUnchecked;
+
+  /// No description provided for @liveAudioCheckAgain.
+  ///
+  /// In ms, this message translates to:
+  /// **'Semak semula'**
+  String get liveAudioCheckAgain;
+
+  /// No description provided for @liveChoiceNotSaved.
+  ///
+  /// In ms, this message translates to:
+  /// **'Pilihan ini tidak dapat disimpan pada MAXCOM.'**
+  String get liveChoiceNotSaved;
+
+  /// No description provided for @liveVideoByOnlyIp.
+  ///
+  /// In ms, this message translates to:
+  /// **'Hanya untuk kamera IP.'**
+  String get liveVideoByOnlyIp;
+
+  /// No description provided for @liveVideoByWaiting.
+  ///
+  /// In ms, this message translates to:
+  /// **'MAXCOM belum menjawab. Pilihan terakhir dikekalkan.'**
+  String get liveVideoByWaiting;
+
+  /// No description provided for @liveVideoByLive.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tidak boleh ditukar semasa siaran.'**
+  String get liveVideoByLive;
+
+  /// No description provided for @liveVideoByOther.
+  ///
+  /// In ms, this message translates to:
+  /// **'Diambil oleh peranti lain.'**
+  String get liveVideoByOther;
+
+  /// No description provided for @liveAudioBoxMicBeforeStart.
+  ///
+  /// In ms, this message translates to:
+  /// **'Pilih sebelum siaran bermula.'**
+  String get liveAudioBoxMicBeforeStart;
+
+  /// No description provided for @liveAudioPhoneMicNotSent.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tidak dihantar apabila MAXCOM mengambil video'**
+  String get liveAudioPhoneMicNotSent;
+
+  /// No description provided for @liveYoutubePipDirectNote.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tiada kesan jika gambar utama ialah kamera telefon yang menghantar terus ke YouTube.'**
+  String get liveYoutubePipDirectNote;
+
+  /// No description provided for @webItemHebahan.
+  ///
+  /// In ms, this message translates to:
+  /// **'Hebahan surau'**
+  String get webItemHebahan;
+
+  /// No description provided for @webPublicShown.
+  ///
+  /// In ms, this message translates to:
+  /// **'Awam, {count} hebahan semasa dan akan datang'**
+  String webPublicShown(int count);
+
+  /// No description provided for @webOfflineRow.
+  ///
+  /// In ms, this message translates to:
+  /// **'Memerlukan internet untuk menghubungi awan MAXCOM.'**
+  String get webOfflineRow;
+
+  /// No description provided for @postWebShow.
+  ///
+  /// In ms, this message translates to:
+  /// **'Papar di laman web'**
+  String get postWebShow;
+
+  /// No description provided for @postWebYes.
+  ///
+  /// In ms, this message translates to:
+  /// **'Ya'**
+  String get postWebYes;
+
+  /// No description provided for @postWebNo.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tidak'**
+  String get postWebNo;
+
+  /// No description provided for @postWebHelp.
+  ///
+  /// In ms, this message translates to:
+  /// **'Ya: sesiapa boleh melihat tajuk, teks, tarikh dan gambarnya di laman web surau. Semak dahulu jika ada nombor telefon atau akaun bank.'**
+  String get postWebHelp;
+
+  /// No description provided for @postWebEdits.
+  ///
+  /// In ms, this message translates to:
+  /// **'Perubahan pada hebahan ini turut dipaparkan di laman web, beberapa minit selepas sampai ke awan MAXCOM.'**
+  String get postWebEdits;
+
+  /// No description provided for @postWebItemOff.
+  ///
+  /// In ms, this message translates to:
+  /// **'Ia muncul selepas Hebahan surau dihidupkan di WEB API.'**
+  String get postWebItemOff;
+
+  /// No description provided for @postWebPictureFailed.
+  ///
+  /// In ms, this message translates to:
+  /// **'Gambar ini tidak dapat diletakkan di laman web. Cuba JPG atau PNG yang lebih kecil.'**
+  String get postWebPictureFailed;
+
+  /// No description provided for @postWebPosterHidden.
+  ///
+  /// In ms, this message translates to:
+  /// **'Poster tanpa gambarnya tidak dipaparkan di laman web.'**
+  String get postWebPosterHidden;
+
+  /// No description provided for @postWebFull.
+  ///
+  /// In ms, this message translates to:
+  /// **'Sudah ada 30 hebahan semasa dan akan datang untuk laman web. Pilih Tidak pada salah satu dahulu.'**
+  String get postWebFull;
+
+  /// No description provided for @postWebWaiting.
+  ///
+  /// In ms, this message translates to:
+  /// **'Disimpan. Pilihan untuk laman web masih dihantar. Biarkan aplikasi ini terbuka beberapa minit sehingga ada pengesahan.'**
+  String get postWebWaiting;
+
+  /// No description provided for @postWebNotYet.
+  ///
+  /// In ms, this message translates to:
+  /// **'Disimpan, tetapi belum dipaparkan di laman web. Buka hebahan ini semula, pilih Ya dan tekan Simpan.'**
+  String get postWebNotYet;
+
+  /// No description provided for @postWebNotChanged.
+  ///
+  /// In ms, this message translates to:
+  /// **'Disimpan, tetapi belum dipaparkan di laman web. {reason}'**
+  String postWebNotChanged(String reason);
+
+  /// No description provided for @postWebStillShown.
+  ///
+  /// In ms, this message translates to:
+  /// **'Disimpan, tetapi masih dipaparkan di laman web. {reason}'**
+  String postWebStillShown(String reason);
+
+  /// No description provided for @postWebItemOffAsk.
+  ///
+  /// In ms, this message translates to:
+  /// **'Ia muncul selepas Pentadbir menghidupkan Hebahan surau di WEB API.'**
+  String get postWebItemOffAsk;
+
+  /// No description provided for @postWebLate.
+  ///
+  /// In ms, this message translates to:
+  /// **'Laman web belum menerima perubahan terkini. MAXCOM akan terus mencuba.'**
+  String get postWebLate;
+
+  /// No description provided for @postWebWaitingRow.
+  ///
+  /// In ms, this message translates to:
+  /// **'Menunggu pengesahan awan MAXCOM. Biarkan aplikasi ini terbuka beberapa minit.'**
+  String get postWebWaitingRow;
+
+  /// No description provided for @postWebSession.
+  ///
+  /// In ms, this message translates to:
+  /// **'Sesi awan MAXCOM tamat sebelum ia selesai. Buka hebahan ini semula dan cuba lagi.'**
+  String get postWebSession;
+
+  /// No description provided for @postWebOpenAgain.
+  ///
+  /// In ms, this message translates to:
+  /// **'Buka hebahan ini semula dan cuba lagi.'**
+  String get postWebOpenAgain;
+
+  /// No description provided for @postWebUnknown.
+  ///
+  /// In ms, this message translates to:
+  /// **'Disimpan, tetapi tidak pasti sama ada laman web sudah berubah. Buka hebahan ini semula sebentar lagi untuk menyemak.'**
+  String get postWebUnknown;
+
+  /// No description provided for @postWebDeletedShown.
+  ///
+  /// In ms, this message translates to:
+  /// **'Dipadam, tetapi masih dipaparkan di laman web sehingga awan MAXCOM menerima pemadaman ini.'**
+  String get postWebDeletedShown;
+
+  /// No description provided for @postWebDeletedUnknown.
+  ///
+  /// In ms, this message translates to:
+  /// **'Dipadam, tetapi tidak pasti sama ada ia sudah hilang dari laman web. Ia dibuang sebaik sahaja awan MAXCOM menerima pemadaman ini.'**
+  String get postWebDeletedUnknown;
+
+  /// No description provided for @postWebWaitingNo.
+  ///
+  /// In ms, this message translates to:
+  /// **'Disimpan. Hebahan ini masih dalam proses dikeluarkan daripada laman web. Biarkan aplikasi ini terbuka beberapa minit sehingga ada pengesahan.'**
+  String get postWebWaitingNo;
+
+  /// No description provided for @postWebWaitingDeleted.
+  ///
+  /// In ms, this message translates to:
+  /// **'Dipadam. Hebahan ini masih dalam proses dikeluarkan daripada laman web. Biarkan aplikasi ini terbuka beberapa minit sehingga ada pengesahan.'**
+  String get postWebWaitingDeleted;
+
+  /// No description provided for @postWebSending.
+  ///
+  /// In ms, this message translates to:
+  /// **'Menghantar pilihan laman web ke awan MAXCOM.'**
+  String get postWebSending;
+
+  /// No description provided for @postWebRemoving.
+  ///
+  /// In ms, this message translates to:
+  /// **'Mengeluarkan hebahan ini daripada laman web.'**
+  String get postWebRemoving;
+
+  /// No description provided for @postWebOnNow.
+  ///
+  /// In ms, this message translates to:
+  /// **'Hebahan ini sudah ditandakan untuk laman web.'**
+  String get postWebOnNow;
+
+  /// No description provided for @postWebOffNow.
+  ///
+  /// In ms, this message translates to:
+  /// **'Hebahan ini sudah tidak dipaparkan di laman web.'**
+  String get postWebOffNow;
+
+  /// No description provided for @postWebStillOn.
+  ///
+  /// In ms, this message translates to:
+  /// **'Hebahan ini masih dipaparkan di laman web.'**
+  String get postWebStillOn;
+
+  /// No description provided for @postWebMaybeOn.
+  ///
+  /// In ms, this message translates to:
+  /// **'Tidak pasti sama ada hebahan ini masih dipaparkan di laman web.'**
+  String get postWebMaybeOn;
+
+  /// No description provided for @postWebKeptTitle.
+  ///
+  /// In ms, this message translates to:
+  /// **'Masih di laman web'**
+  String get postWebKeptTitle;
+
+  /// No description provided for @postWebKeptBody.
+  ///
+  /// In ms, this message translates to:
+  /// **'Hebahan ini belum dikeluarkan daripada laman web. Jika disimpan sekarang, perubahan anda mungkin dipaparkan di sana.'**
+  String get postWebKeptBody;
+
+  /// No description provided for @postWebSaveAnyway.
+  ///
+  /// In ms, this message translates to:
+  /// **'Simpan juga'**
+  String get postWebSaveAnyway;
+
+  /// No description provided for @contentSessionChanged.
+  ///
+  /// In ms, this message translates to:
+  /// **'Sesi anda berubah sebelum ia selesai. Masuk semula dan cuba lagi.'**
+  String get contentSessionChanged;
+
+  /// No description provided for @contentNotSaved.
+  ///
+  /// In ms, this message translates to:
+  /// **'{kind} tidak disimpan. {reason}'**
+  String contentNotSaved(String kind, String reason);
+
+  /// No description provided for @contentNotDeleted.
+  ///
+  /// In ms, this message translates to:
+  /// **'{kind} tidak dipadam. {reason}'**
+  String contentNotDeleted(String kind, String reason);
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

@@ -39,7 +39,13 @@ export interface LiveVideoProps {
   onAir?: (playing: boolean) => void;
   /** The Box says the live is only starting (phase `starting`): the player runs but makes no sound yet. Changing it never reconnects. */
   silent?: boolean;
+  /** Told which side the small picture stands on while two pictures really run side by side; null otherwise. */
+  onSide?: (side: LiveSide | null) => void;
+  /** Told while the main picture is hidden and the other one has nothing to show: the waiting card stands. */
+  onBlank?: (blank: boolean) => void;
 }
+
+export type LiveSide = 'left' | 'right';
 
 /**
  * The live's video (Plan 5 Task 6, reworked 2026-11-14). Owned by the app ABOVE the phase switch, so one WHEP
@@ -48,7 +54,7 @@ export interface LiveVideoProps {
  * It stays invisible until it really plays, and when the player gives up it is removed: never a black or broken
  * box. Preview (not playable) renders nothing here: the live screen shows its strip and a waiting card instead.
  */
-export function LiveVideo({ live, settings, mode, onAir, silent }: LiveVideoProps) {
+export function LiveVideo({ live, settings, mode, onAir, silent, onSide, onBlank }: LiveVideoProps) {
   const cfg = settings.liveOnKiosk;
   const fit = cfg?.fit === 'contain' ? 'contain' : 'cover';
   const lang: Lang = tvLanguage(settings);
@@ -73,13 +79,16 @@ export function LiveVideo({ live, settings, mode, onAir, silent }: LiveVideoProp
   // Orientation of the incoming picture, from the decoder's own size: read when the metadata arrives and on
   // every `resize` (a new stream with other dimensions mid-live). A portrait picture is always shown whole.
   const [orientation, setOrientation] = useState<'portrait' | 'landscape' | null>(null);
+  const [smallOrientation, setSmallOrientation] = useState<'portrait' | 'landscape' | null>(null);
+  const orientationOf = (video: HTMLVideoElement | null): 'portrait' | 'landscape' | null => {
+    const w = video?.videoWidth;
+    const h = video?.videoHeight;
+    if (!w || !h) return null;
+    return h > w ? 'portrait' : 'landscape';
+  };
   const readOrientation = (): void => {
-    const video = videoRef.current;
-    if (!video) return;
-    const w = video.videoWidth;
-    const h = video.videoHeight;
-    if (!w || !h) return;
-    setOrientation(h > w ? 'portrait' : 'landscape');
+    const next = orientationOf(videoRef.current);
+    if (next !== null) setOrientation(next);
   };
   const { audio, volume } = live;
   const path = live.path ?? '';
@@ -219,12 +228,48 @@ export function LiveVideo({ live, settings, mode, onAir, silent }: LiveVideoProp
     const timer = setTimeout(() => setGraceUntil(0), Math.max(0, graceUntil - Date.now()) + 20);
     return () => clearTimeout(timer);
   }, [graceUntil, flowing]);
+  // Side by side only while BOTH pictures really run: at the start, or with one lost, the other keeps the whole screen.
+  // The main picture counts as lost by the same rule as ever (`shown`: its grace and hold included) or by the box's word.
+  const wasOnAirRef = useRef(false);
+  if (flowing) wasOnAirRef.current = true;
+  else if (!showVideo) wasOnAirRef.current = false;
+  const sideLayout = small?.layout === 'side';
+  // swapped and hidden on the Box: the main player's picture is the one the operator HID, so it is never drawn (its sound
+  // goes on). The small player is the picture; while it has nothing to show, the waiting card stands.
+  const mainOff = small?.alone === true;
+  const alone = mode === 'clear' && small?.alone === true && smallOn;
+  const beside = mode === 'clear' && sideLayout && smallOn && !alone;
+  const mainOk = shown && !waiting;
+  const side: LiveSide | null = beside && mainOk ? (small.corner === 'tl' || small.corner === 'bl' ? 'left' : 'right') : null;
+  // the main picture is lost while the small one still plays: the small player fills the screen and the live stays on air
+  // After a swap the main player is the small picture: when it is gone (the Box then says no `waiting`), the small player,
+  // shown large, carries the live alone, in either layout.
+  const swappedAlone = mode === 'clear' && small?.swapped === true && smallOn && !shown;
+  const solo = alone || (beside && !mainOk && wasOnAirRef.current) || swappedAlone;
+  // (the live screen stays up for that card: with `mainOff` the live is on the TV whether or not a picture is)
+  const onScreen = mainOff || shown || solo;
+  const blank = mainOff && !alone;
   const onAirRef = useRef(onAir);
   onAirRef.current = onAir;
   useEffect(() => {
-    onAirRef.current?.(shown);
-  }, [shown]);
+    onAirRef.current?.(onScreen);
+  }, [onScreen]);
   useEffect(() => () => onAirRef.current?.(false), []);
+
+  const onSideRef = useRef(onSide);
+  onSideRef.current = onSide;
+  useEffect(() => {
+    onSideRef.current?.(side);
+  }, [side]);
+  useEffect(() => () => onSideRef.current?.(null), []);
+
+  const onBlankRef = useRef(onBlank);
+  onBlankRef.current = onBlank;
+  useEffect(() => {
+    onBlankRef.current?.(blank);
+  }, [blank]);
+  useEffect(() => () => onBlankRef.current?.(false), []);
+  const swappedNow = small !== undefined && smallOn && small.swapped;
 
   if (!showVideo) return null;
   return (
@@ -259,10 +304,14 @@ export function LiveVideo({ live, settings, mode, onAir, silent }: LiveVideoProp
     <div
       class={`live live--${mode}`}
       data-mode={mode}
-      data-playing={shown ? 'true' : 'false'}
+      data-playing={onScreen ? 'true' : 'false'}
       data-small={small ? small.corner : undefined}
       data-small-on={small && smallOn ? 'true' : undefined}
-      data-swapped={small && smallOn && small.swapped ? 'true' : undefined}
+      data-swapped={swappedNow ? 'true' : undefined}
+      data-side={side ?? undefined}
+      data-solo={solo ? 'true' : undefined}
+      data-main-off={mainOff ? 'true' : undefined}
+      data-alone={sideLayout && !side && !solo ? 'true' : undefined}
       aria-hidden="true"
     >
       <video
@@ -271,6 +320,8 @@ export function LiveVideo({ live, settings, mode, onAir, silent }: LiveVideoProp
         data-testid="live-video"
         data-fit={orientation === 'portrait' ? 'contain' : fit}
         data-orientation={orientation ?? undefined}
+        data-role={side ? (swappedNow ? 'small' : 'large') : undefined}
+        data-kind={small ? (small.mainKind ?? 'camera') : undefined}
         muted
         autoplay
         playsInline
@@ -289,6 +340,13 @@ export function LiveVideo({ live, settings, mode, onAir, silent }: LiveVideoProp
           class="live__small"
           data-testid="live-small"
           data-on={smallOn ? 'true' : 'false'}
+          data-role={side ? (swappedNow ? 'large' : 'small') : undefined}
+          data-kind={small.smallKind ?? 'camera'}
+          data-fit={solo ? fit : undefined}
+          data-orientation={smallOrientation ?? undefined}
+          onLoadedMetadata={() => setSmallOrientation(orientationOf(smallRef.current))}
+          onResize={() => setSmallOrientation(orientationOf(smallRef.current))}
+          onEmptied={() => setSmallOrientation(null)}
           muted
           autoplay
           playsInline

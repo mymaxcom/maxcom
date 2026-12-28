@@ -211,13 +211,14 @@ describe('rendered config: inbound slots', () => {
   const body = yml.replace(/\r\n/g, '\n');
   const section = body.slice(body.indexOf('\npaths:\n') + 8);
 
-  it('lists the eleven new publisher paths, each with a fixed name and no catch-all', () => {
+  it('lists the twelve new publisher paths, each with a fixed name and no catch-all', () => {
     const names = [...section.matchAll(/^ {2}([^\s:]+):\n {4}source: (\S+)/gm)].map((m) => [m[1], m[2]]);
     const added = names.slice(names.findIndex((n) => n[0] === 'surau-uji') + 1);
     expect(added).toEqual([
       ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => [`surau-src-${n}`, 'publisher']),
       ['surau-cam2', 'publisher'],
       ['surau-pip', 'publisher'],
+      ['surau-pip-yt', 'publisher'],
     ]);
     // every path name is literal: no regex path (`~`), no `all`, no `all_others`
     for (const [name] of names) expect(name).toMatch(/^[a-z0-9-]+$/);

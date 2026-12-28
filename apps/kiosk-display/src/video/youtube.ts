@@ -14,7 +14,7 @@ export function youtubeEmbedUrl(id: string, opts: { muted: boolean; start?: numb
   const q = new URLSearchParams({
     autoplay: '1', mute: opts.muted ? '1' : '0', controls: '0', rel: '0', playsinline: '1', modestbranding: '1', enablejsapi: '1',
   });
-  if (opts.start !== undefined && opts.start > 0) q.set('start', String(Math.floor(opts.start)));
+  if (opts.start !== undefined && opts.start >= 0) q.set('start', String(Math.floor(opts.start)));
   if (opts.end !== undefined && opts.end > 0) q.set('end', String(Math.floor(opts.end)));
   if (opts.origin) q.set('origin', opts.origin);
   return `${YT_ORIGIN}/embed/${id}?${q.toString()}`;

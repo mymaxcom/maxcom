@@ -1,8 +1,15 @@
 import http from 'node:http';
+import { PassThrough } from 'node:stream';
 import type { AddressInfo } from 'node:net';
 import Fastify from 'fastify';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, describe, expect, it } from 'vitest';
+import { putFeature } from '../src/settingsStore.ts';
+import { LiveSessions } from '../src/live/sessions.ts';
+import { createLiveSecrets } from '../src/live/mediamtx.ts';
+import type { LiveRuntime } from '../src/live/mediamtx.ts';
+import type { SourceLookup } from '../src/live/sourceSelect.ts';
+import { startLiveHarness } from './support/liveHarness.ts';
 import { createWebrtcProxy } from '../src/live/webrtcProxy.ts';
 import { forwardWhep } from '../src/follow/whep.ts';
 import type { WhepClient } from '../src/follow/whep.ts';
@@ -172,5 +179,129 @@ describe('b9: a follower Box forwards ?picture=small to the master', () => {
       '/api/kiosk/live/whep?picture=small', '/api/kiosk/live/whep', '/api/kiosk/live/whep',
       '/api/kiosk/live/whep?picture=small', '/api/kiosk/live/whep?picture=small',
     ]);
+  });
+});
+
+describe('a loss of the large picture after a swap: what the TV is told', () => {
+  const A = 's11111111';
+  const B = 's22222222';
+  const noop = (): void => undefined;
+
+  /** A two-picture live on a fake media server, with the TV's answer at hand. */
+  async function swappedLive(start: Record<string, unknown>, paths: string[]) {
+    const h = await startLiveHarness();
+    closers.push(() => h.close());
+    putFeature(h.app.surau.db, 'liveCamera', { enabled: true }, 'test', undefined, 'sdm');
+    putFeature(h.app.surau.db, 'liveOnKiosk', { enabled: true }, 'test', undefined, 'sdm');
+    const ready = new Set<string>();
+    const api = {
+      authUserAdd: async () => undefined,
+      authUserRemove: async () => undefined,
+      pathsPatch: async () => undefined,
+      pathGet: async (name: string) => ({ ready: ready.has(name), source: ready.has(name) ? { type: 'rtspSource', id: '' } : null, readers: 1, bytesReceived: 500_000, tracks: ready.has(name) ? ['H264', 'MPEG-4 Audio'] : [] }),
+      kickPublisher: async () => undefined,
+      basicAuthHeader: () => 'Basic x',
+    };
+    const runtime = { tools: { mediamtx: 'm', ffmpeg: 'f', missing: [], mediamtxTooOld: null }, supervisor: { status: () => ({ running: true, restarts: 0 }) }, api, webrtcPort: 0, secrets: createLiveSecrets(), spawnListeners: new Set<() => void>() } as unknown as LiveRuntime;
+    const good = { code: 'ok', ok: true, at: '2026-11-05T11:00:00.000Z', hasAudio: true, codecs: ['H264', 'MPEG-4 Audio'], transport: 'tcp' };
+    const urls: Record<string, string> = { [A]: 'rtsp://10.168.1.61:554/a', [B]: 'rtsp://10.168.1.62:554/b' };
+    const lookup: SourceLookup = {
+      camera: (id) => (urls[id] === undefined ? null : ({ get: () => ({ url: urls[id] }), lastTest: good } as never)),
+      pull: (id, transport) => (urls[id] === undefined ? null : { patch: { source: urls[id], sourceOnDemand: false, rtspTransport: transport }, secrets: [] }),
+      name: (id) => id,
+      offered: (id) => urls[id] !== undefined,
+      kind: () => null,
+    };
+    const mixer = () =>
+      ({
+        start: noop,
+        stop: async () => undefined,
+        setDelay: async () => undefined,
+        setVolume: async () => undefined,
+        kick: noop,
+        drops: () => 0,
+        monitor: new PassThrough(),
+        status: () => ({ state: 'running', restarts: 0, lastError: null, stderrTail: [], unit: 'camera', channels: ['unit'], missing: [], commandsSent: 0, lastCommandError: null, stalls: 0, lastStall: null }),
+      }) as never;
+    const s = new LiveSessions({
+      db: h.app.surau.db,
+      now: h.clock.now,
+      runtime,
+      onKiosk: noop,
+      monitorMs: 3_600_000,
+      camera: { get: () => ({ url: urls[A] }) as never, lastTest: good as never },
+      mixerFactory: mixer,
+      soloFactory: mixer,
+      alignerFactory: () => ({ start: noop, stop: noop, state: () => 'searching', delayMs: () => 0, residualMs: () => undefined, setManual: noop, setAuto: noop, reset: noop }) as never,
+      combiner: { fadeMs: 0 },
+      pip: { probe: async () => ({ ok: true }), framing: null as never, compositorFactory: () => ({}) as never, sleep: async () => undefined },
+    });
+    // before the harness closes the database
+    closers.unshift(() => s.shutdown());
+    s.attachSources(lookup);
+    s.warmEncoderProbe();
+    await new Promise((r) => setTimeout(r, 5));
+    await s.start({ kuliahId: h.kuliahId, source: 'web', outputs: { kiosk: true, youtube: false }, youtubeVia: 'box', video: 'external', ...start } as never, 'user:starter', 'dev-ipad', '10.168.1.5');
+    const step = async (ms: number): Promise<void> => {
+      h.clock.t += ms;
+      await s.tick();
+    };
+    for (const n of paths) ready.add(n);
+    await step(3_000);
+    await step(3_000);
+    await s.applyPicture({ swap: true });
+    expect(s.kioskLive()).toMatchObject({ live: true, small: { swapped: true } });
+    expect(s.kioskLive().waiting).toBeUndefined();
+    return { h, s, ready, step };
+  }
+
+  const pulled = () => swappedLive({ sourceId: A, small: { ref: B } }, ['surau-cam', 'surau', 'surau-cam2']);
+
+  it('the large picture is lost, the output is ready: the live goes on with no waiting', async () => {
+    const { s, ready, step } = await pulled();
+    const since = s.kioskLive().since;
+    ready.delete('surau-cam2');
+    for (let i = 0; i < 6; i++) {
+      await step(2_000);
+      expect(s.kioskLive()).toMatchObject({ live: true, since });
+      expect(s.kioskLive().waiting).toBeUndefined();
+    }
+    // the loss was really seen
+    expect(s.status().picture!.main.state).toBe('lost');
+  });
+
+  it('the lost one returns: no waiting at any step, one since', async () => {
+    const { s, ready, step } = await pulled();
+    const since = s.kioskLive().since;
+    ready.delete('surau-cam2');
+    for (const [ms, back] of [[1_000, false], [3_000, false], [6_000, false], [1_000, true], [3_000, true]] as const) {
+      if (back) ready.add('surau-cam2');
+      await step(ms);
+      expect(s.kioskLive()).toMatchObject({ live: true, since });
+      expect(s.kioskLive().waiting).toBeUndefined();
+    }
+  });
+
+  it('hidden after the swap: the one picture drawn is lost, so the waiting card stands', async () => {
+    const { s, ready, step } = await pulled();
+    await s.applyPicture({ show: false });
+    expect(s.kioskLive()).toMatchObject({ small: { swapped: true, alone: true } });
+    ready.delete('surau-cam2');
+    await step(1_000);
+    await step(4_000);
+    expect(s.kioskLive()).toMatchObject({ live: true, waiting: true });
+  });
+
+  it('both lost: the waiting card, and after the waiting time the live ends on the TV', async () => {
+    const { h, s, ready, step } = await swappedLive({ source: 'android', youtubeVia: 'device', video: 'phone', small: { ref: B } }, ['surau-in', 'surau', 'surau-cam2']);
+    ready.clear();
+    await step(1_000);
+    await step(4_000);
+    expect(s.kioskLive()).toMatchObject({ live: true, waiting: true });
+    // the clock alone: the answer itself ends the live, before any clean-up by the monitor
+    h.clock.t += 54_000;
+    expect(s.kioskLive()).toMatchObject({ live: true, waiting: true });
+    h.clock.t += 7_000;
+    expect(s.kioskLive().live).toBe(false);
   });
 });

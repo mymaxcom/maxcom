@@ -208,6 +208,8 @@ void main() {
       '/this-device', '/sync/conflicts',
       // the phone move (2C): its only read, the main box's name, is best effort and a refusal is ignored
       '/move',
+      // "Laman web surau": reads only the cloud's own routes, with its own cloud session; a box answers them cloud_only
+      '/laman-web',
     };
 
     String concrete(String route) => route

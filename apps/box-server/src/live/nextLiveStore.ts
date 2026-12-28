@@ -4,14 +4,14 @@ import { parseNextLivePatch } from '@surau/core';
 import type { LiveNextLive } from '@surau/core';
 
 /*
- * What the surau chose for its next live (package N1): picture, sound, TV, recording, the small picture and its corner. <data>/state/live-next.json,
+ * What the surau chose for its next live (package N1): picture, sound, TV, recording, the small picture, its corner and its layout. <data>/state/live-next.json,
  * written atomically, local to the Box (the choice is per Box, like the live itself). Only the keys that were chosen are
  * kept: a key left out follows its default (the TV and the picture default to on and the phone; no small picture, corner bottom right; recording starts from the
  * recording setting). The YouTube choice is not stored here: it is the surau's `liveYoutube.nextLiveOn`.
  * No address, key or login is ever in it: a picture is a source id.
  */
 
-export type NextLiveChosen = Partial<Pick<LiveNextLive, 'picture' | 'sound' | 'tv' | 'recording' | 'small' | 'corner'>>;
+export type NextLiveChosen = Partial<Pick<LiveNextLive, 'picture' | 'sound' | 'tv' | 'recording' | 'small' | 'corner' | 'layout'>>;
 
 export const NEXT_LIVE_FILE_VERSION = 1;
 

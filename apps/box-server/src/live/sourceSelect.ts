@@ -1,3 +1,4 @@
+import type { VideoSourceKind } from '@surau/core';
 import { LEGACY_SOURCE_ID, srtUrlSecrets } from '@surau/core';
 import { cameraPullUrl, cameraSecrets } from './camera.ts';
 import type { CameraRecord, CameraTestResult } from './camera.ts';
@@ -25,6 +26,8 @@ export interface SourceLookup {
   name(id: string): string;
   /** "Tawarkan sumber ini": false when the source is not found. */
   offered(id: string): boolean;
+  /** What the admin added the source as; null when not found. Optional: a test double may omit it (read as a camera). */
+  kind?(id: string): VideoSourceKind | null;
   /**
    * What the Box last learned of a saved source without touching it: `resting` (the camera was last put to rest),
    * `unreachable` (the last test failed) or null (nothing known against it, or not found). Optional: a test double may omit it.
@@ -74,6 +77,7 @@ export function sourceLookup(store: SourceStore, boxLogin: () => { user: string;
       return legacyPull({ get: () => rec.camera ?? null, lastTest: rec.lastTest }, transport);
     },
     name: (id) => store.get(id)?.name ?? '',
+    kind: (id) => store.get(id)?.kind ?? null,
     offered: (id) => store.get(id)?.enabled === true,
     hint(id) {
       const rec = store.get(id);

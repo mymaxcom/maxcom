@@ -31,6 +31,8 @@ import '../common/surau_logo.dart' show surauLogoProvider;
 import '../finance/share.dart';
 import '../shell/permissions.dart';
 import '../people/phone.dart';
+import '../public_items/models.dart' show PublicItem;
+import '../public_items/providers.dart' show PublicPhase, publicItemsProvider;
 import 'live_controller.dart' show liveBoxProvider;
 import 'live_notice.dart';
 import 'live_notice_box.dart';
@@ -72,6 +74,7 @@ class _LiveNoticeSheetState extends ConsumerState<LiveNoticeSheet> {
   String _original = '';
   String? _videoId;
   String? _title;
+  LiveNoticeInput? _input;
   BoxLiveNotice? _box;
   bool _editing = false;
   bool _more = false;
@@ -88,6 +91,10 @@ class _LiveNoticeSheetState extends ConsumerState<LiveNoticeSheet> {
   /// The box session of the live this sheet shares (null: none runs, the live of [LiveNoticeSheet.input] is over).
   String? _session;
 
+  /// The website's live item is known to be off ("Laman web surau"; only a Pentadbir may read it).
+  bool _webItemOff = false;
+  ProviderSubscription<bool?>? _webItem;
+
   @override
   void initState() {
     super.initState();
@@ -95,6 +102,7 @@ class _LiveNoticeSheetState extends ConsumerState<LiveNoticeSheet> {
     _session = live.sessionId ?? live.otherLive?.sessionId;
     _lang = ref.read(appLangProvider);
     _text = TextEditingController();
+    _watchWebItem();
     final input = widget.input;
     if (input != null) _useInput(input, null);
     unawaited(_load());
@@ -108,10 +116,71 @@ class _LiveNoticeSheetState extends ConsumerState<LiveNoticeSheet> {
 
   void _useInput(LiveNoticeInput input, String? edited) {
     final deps = ref.read(appDepsProvider);
+    _input = input;
     _videoId = input.videoId;
     _title = input.label ?? input.speaker;
-    _original = liveNoticeText(input, _lang, deps.toLocal(deps.now())) ?? '';
+    _original = _build(input, deps.toLocal(deps.now()));
     _text.text = edited ?? _original;
+  }
+
+  /// The original text, with the website of the surau details as they are now.
+  String _build(LiveNoticeInput input, DateTime now) {
+    final info = ref.read(surauInfoProvider);
+    // the website line only when the live can be watched there
+    final website = _webItemOff || (input.unlisted ?? _unlisted()) ? null : info?.website;
+    return liveNoticeText(input, _lang, now, website: website, masjid: info?.kind == 'masjid') ?? '';
+  }
+
+  /// The surau's lives are unlisted by its setting: the website shows no player for them. Used only when the box does
+  /// not say what the running live is (an older box, or not known yet).
+  bool _unlisted() {
+    final yt = ref.read(settingsProvider).value?.value['liveYoutube'];
+    return yt is Map && yt['privacy'] == 'unlisted';
+  }
+
+  /// Follows the website's live item, for a Pentadbir of a surau with a website: nobody else may read it, and without
+  /// a website there is no line to leave out. The sheet never waits for it; while unknown the line stays.
+  void _watchWebItem() {
+    if (_webItem != null || !can(ref.read(rolesProvider), 'settings:write')) return;
+    if (ref.read(surauInfoProvider)?.website == null) return;
+    _webItem = ref.listenManual<bool?>(
+      publicItemsProvider.select((p) => p.phase == PublicPhase.ready ? p.items[PublicItem.live]?.on == false : null),
+      (_, off) {
+        if (off == null || off == _webItemOff) return;
+        _webItemOff = off;
+        _onSurauInfo();
+      },
+      fireImmediately: true,
+    );
+  }
+
+  /// The surau details (or what decides the website line) were read again while the sheet is open.
+  void _onSurauInfo() {
+    final input = _input;
+    if (input == null) return;
+    final name = ref.read(surauInfoProvider)?.name;
+    setState(() => _rebuildOriginal(name == null ? input : input.withSurau(name)));
+  }
+
+  /// Builds the original text again from [input]. A shown text equal to the old original follows it; any other is an
+  /// edit and stays.
+  void _rebuildOriginal(LiveNoticeInput input) {
+    final id = _videoId;
+    if (id == null) return;
+    final deps = ref.read(appDepsProvider);
+    final next = _build(input, deps.toLocal(deps.now())).replaceAll(liveWatchLink(input.videoId), liveWatchLink(id));
+    if (_text.text == _original) _text.text = next;
+    _input = input;
+    _original = next;
+  }
+
+  LiveNoticeInput _inputOf(BoxLiveNotice box) {
+    final deps = ref.read(appDepsProvider);
+    return box.toInput(
+      surau: ref.read(surauInfoProvider)?.name,
+      today: deps.toLocal(deps.now()),
+      private: widget.input?.private ?? false,
+    );
   }
 
   Future<void> _load() async {
@@ -120,6 +189,8 @@ class _LiveNoticeSheetState extends ConsumerState<LiveNoticeSheet> {
     // is written), never right after a share: the other app may still be reading it.
     unawaited(platform.cleanTemp());
     final wa = await platform.whatsAppInstalled();
+    // the website may have been set or changed since the app last read the surau details
+    if (mounted) ref.invalidate(surauInfoProvider);
     final read = await _readBox();
     final box = read != null && _accepts(read) ? read : null;
     if (!mounted) return;
@@ -142,11 +213,7 @@ class _LiveNoticeSheetState extends ConsumerState<LiveNoticeSheet> {
 
   /// Shows what the box holds now: its text, or the original.
   void _adopt(BoxLiveNotice box) {
-    final deps = ref.read(appDepsProvider);
-    _useInput(
-      box.toInput(surau: ref.read(surauInfoProvider)?.name, today: deps.toLocal(deps.now())),
-      box.editedText,
-    );
+    _useInput(_inputOf(box), box.editedText);
     _boxEdited = box.editedText;
     _userEdited = false;
   }
@@ -166,6 +233,8 @@ class _LiveNoticeSheetState extends ConsumerState<LiveNoticeSheet> {
         _adopt(box);
       } else {
         _follow(box.videoId);
+        final input = _inputOf(box);
+        if (input.private != _input?.private || input.unlisted != _input?.unlisted) _rebuildOriginal(input);
       }
     });
     return lost;
@@ -340,9 +409,15 @@ class _LiveNoticeSheetState extends ConsumerState<LiveNoticeSheet> {
     if (id == null) return;
     final text = _withLink();
     unawaited(_save(text));
+    final site = ref.read(surauInfoProvider)?.website;
     await showLiveNoticeQr(
       context,
-      data: liveNoticeQrUrl(text, link: liveWatchLink(id), title: _title),
+      data: liveNoticeQrUrl(
+        text,
+        link: liveWatchLink(id),
+        title: _title,
+        siteLine: liveNoticeSiteLine(text, site: site, link: liveWatchLink(id)),
+      ),
       title: _title,
     );
   }
@@ -437,6 +512,12 @@ class _LiveNoticeSheetState extends ConsumerState<LiveNoticeSheet> {
     ref.listen(liveBoxProvider.select((b) => b.watchUrl), (prev, next) {
       if (prev != next) _onWatchUrl(next);
     });
+    ref.listen(surauInfoProvider.select((i) => (i?.website, i?.kind, i?.name)), (prev, next) {
+      if (prev == next) return;
+      _watchWebItem();
+      _onSurauInfo();
+    });
+    ref.listen(settingsProvider.select((s) => s.value?.value['liveYoutube']), (prev, next) => _onSurauInfo());
     final editedLine = _editing ? null : _editedLine(s);
     final roles = ref.watch(rolesProvider);
     final platform = ref.watch(liveNoticePlatformProvider);
@@ -464,7 +545,8 @@ class _LiveNoticeSheetState extends ConsumerState<LiveNoticeSheet> {
                 controller: _text,
                 minLines: 5,
                 maxLines: 10,
-                maxLength: shareTextMaxLength,
+                // the box keeps at most 1000 characters of an edited text
+                maxLength: _box != null ? 1000 : shareTextMaxLength,
                 keyboardType: TextInputType.multiline,
                 textDirection: _lang == AppLang.ar ? TextDirection.rtl : TextDirection.ltr,
                 onChanged: (_) => _userEdited = true,

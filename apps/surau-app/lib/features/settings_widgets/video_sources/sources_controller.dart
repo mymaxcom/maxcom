@@ -112,6 +112,29 @@ class SourcesController extends ChangeNotifier {
     _notify();
   }
 
+  bool _refreshing = false;
+
+  /// Reads the list again behind the one shown: one request at a time, nothing on screen says it is asking, and a
+  /// failure keeps the list.
+  Future<void> refresh() async {
+    final g = _gateway();
+    final before = list;
+    if (g == null || before == null || _refreshing || loading || busy) return;
+    _refreshing = true;
+    try {
+      final next = await g.listVideoSources(merged: viaCloud);
+      // a save, delete or load that happened meanwhile is newer than this answer
+      if (identical(list, before) && !busy) {
+        list = next;
+        _notify();
+      }
+    } on Object {
+      // the shown list stands
+    } finally {
+      _refreshing = false;
+    }
+  }
+
   void _replace(VideoSource s) {
     final l = list;
     if (l == null) return;

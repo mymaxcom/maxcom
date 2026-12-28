@@ -113,7 +113,7 @@ html[dir=rtl] ol, html[dir=rtl] ul { padding-left: 0; padding-right: 1.6rem; }
 
 <section id="apa-itu-tema">
 <h2>1. Apa itu tema</h2>
-<p>Tema ialah satu fail dengan nama <code>nama-tema.maxtheme</code>. Ia mengubah rupa paparan TV surau: warna, susunan dan gambar latar. Ia tidak mengubah apa yang dipaparkan. Waktu solat, jam, kiraan detik, cip waktu solat seterusnya dan logo surau sentiasa ada pada setiap skrin, kerana jemaah bergantung kepadanya.</p>
+<p>Tema ialah satu fail dengan nama <code>nama-tema.maxtheme</code>. Ia mengubah rupa paparan TV surau: warna, susunan dan gambar latar. Ia tidak mengubah apa yang dipaparkan. Waktu solat, jam, kiraan detik, cip waktu solat seterusnya dan logo surau sentiasa ada pada setiap skrin, kerana jemaah bergantung kepadanya. Pengecualiannya ialah siaran langsung, apabila surau mematikan <strong>Maklumat semasa siaran</strong> (bahagian 10).</p>
 <p>Ada dua cara mengubah rupa paparan. Yang pertama ialah menu <strong>Ubah suai</strong> dalam aplikasi, yang selamat dan tidak memerlukan CSS. Yang kedua ialah fail tema, yang memberi kebebasan penuh kepada orang yang boleh menulis CSS. Panduan ini mengenai cara kedua.</p>
 <p>Setiap tema dipasang di atas satu tema terbina dalam yang dipanggil <code>base</code>. Apa sahaja yang tema anda tidak gayakan jatuh kepada tema asas itu. Anda hanya perlu menulis perbezaannya.</p>
 <p>Nilai sesuatu gaya diputuskan mengikut lapisan, daripada yang paling rendah kepada yang paling tinggi:</p>
@@ -294,6 +294,13 @@ html[dir=rtl] ol, html[dir=rtl] ul { padding-left: 0; padding-right: 1.6rem; }
 </ul>
 <p>Dua pengecualian: pada skrin <code>zikir</code> dan <code>arab-zikir</code>, jam tidak diperlukan apabila surau mematikan <strong>Papar jam</strong> dalam tetapan zikir; dan kad video hanya memerlukan jam dan cip waktu solat seterusnya.</p>
 <p>Jika satu elemen gagal dua kali, paparan bertukar kepada tema <code>base</code>, dan melaporkan Tema tidak sah kepada aplikasi dan kepada Semak MAXCOM. Jika ada paparan lain yang melaporkan masalah dalam 24 jam, tema dikira bermasalah walaupun paparan lain baik. Cara selamat: ubah warna, sempadan, bayang terhad, gambar dan jarak, tetapi jangan sembunyikan, jangan gelapkan, dan jangan cuba menutup elemen ini dengan lapisan lain.</p>
+<h3>Tema semasa siaran langsung</h3>
+<p>Mulai 2026.12.2, dua tetapan siaran mempengaruhi tema:</p>
+<ul>
+<li><strong>Maklumat semasa siaran dimatikan.</strong> Hanya gambar siaran dipaparkan pada TV. Logo, jam, cip waktu solat seterusnya dan tajuk kuliah tidak dilukis, jadi gaya tema anda untuk bahagian itu tidak kelihatan. Semakan kesihatan tidak meminta elemen tersebut pada skrin itu, dan tema anda kembali seperti biasa selepas siaran tamat.</li>
+<li><strong>Dua gambar bersebelahan.</strong> MAXCOM menentukan tempat dan saiz kedua-dua gambar, serta lajur maklumat di bawah gambar kecil. Warna, sempadan dan latar yang tema anda beri kepada maklumat itu dikekalkan. Logo dalam lajur ini lebih kecil daripada biasa, dan semakan kesihatan menerimanya.</li>
+</ul>
+<p>Tiada apa-apa yang perlu diubah dalam fail tema anda.</p>
 </section>
 
 <section id="had-chrome-91">
@@ -327,6 +334,6 @@ html[dir=rtl] ol, html[dir=rtl] ul { padding-left: 0; padding-right: 1.6rem; }
 <p>Gambar dalam fail ialah tanggungjawab pembuat tema. Pastikan anda berhak menggunakannya dan membenarkan orang lain menggunakannya, dan jangan letakkan gambar yang anda tidak boleh edarkan.</p>
 <p>Panduan ini ada sebagai halaman web dan sebagai PDF, dalam BM, Inggeris dan Arab. PDF boleh dihantar melalui aplikasi pesanan seperti fail lain.</p>
 </section>
-<footer class="doc-foot"><span><b>MAXCOM R2 (2026.12.1)</b>, panduan pembuat tema, kontrak 1, mymaxcom.my</span><span>Dilesenkan di bawah CC BY-NC-SA 4.0</span></footer>
+<footer class="doc-foot"><span><b>MAXCOM R2 (2026.12.2)</b>, panduan pembuat tema, kontrak 1, mymaxcom.my</span><span>Dilesenkan di bawah CC BY-NC-SA 4.0</span></footer>
 </body>
 </html>

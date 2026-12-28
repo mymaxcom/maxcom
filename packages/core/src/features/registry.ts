@@ -182,6 +182,8 @@ export interface SurauInfoSettings extends FeatureSettings {
   shortName: string;
   kind: 'surau' | 'masjid';
   shortAddress: string;
+  /** The surau's public website (https), '' for none; sent with the live notice. */
+  website: string;
   helpName: string;
   helpPhone: string;
   helpEmail: string;
@@ -263,7 +265,7 @@ export const FEATURES: readonly FeatureDef[] = [
   // First in Skrin: the first TV setting in the app's Konfigurasi list (operator 2026-11-20).
   def('language', 'skrin', true, true, { lang: 'auto' }, 'Bahasa skrin TV', 'TV screen language', 'لغة شاشة التلفاز'),
   def('surauInfo', 'skrin', true, true,
-    { name: 'Surau', shortName: '', kind: 'surau', shortAddress: '', helpName: '', helpPhone: '', helpEmail: '', logo: '', showName: true },
+    { name: 'Surau', shortName: '', kind: 'surau', shortAddress: '', website: '', helpName: '', helpPhone: '', helpEmail: '', logo: '', showName: true },
     'Maklumat surau', 'Musalla details', 'بيانات المصلى'),
   def('hijriDate', 'skrin', false, true, { adjustDays: 0, switchAt: 'maghrib' }, 'Tarikh Hijrah', 'Hijri date', 'التاريخ الهجري'),
   def('backgrounds', 'skrin', false, true, { images: ['default-1', 'default-2'], rotate: 'daily' }, 'Latar belakang', 'Backgrounds', 'الخلفيات'),

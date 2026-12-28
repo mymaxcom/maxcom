@@ -149,7 +149,19 @@ const PACK = { assetId: 'a'.repeat(64), version: 1, title: 'x', base: 'bar', con
 
 describe('the live layout per theme: the whole stage (owner decision 2026-12-08)', () => {
   const FULL_STAGE = ".stage[data-kind][data-live-layout='full']";
+  const BARE_STAGE = ".stage[data-kind][data-live-layout][data-live-bare='true']";
   const full = bodies(live, FULL_STAGE);
+  it('the live-overlay switch off gives the bare stage the whole picture in every layout', () => {
+    const bare = rule(live, BARE_STAGE);
+    for (const v of ['--live-pad-top: 0rem', '--live-pad-x: 0rem', '--live-pad-bottom: 0rem', '--live-frame-w: 100rem', '--live-frame-h: 56.25rem', '--live-frame-radius: 0', '--live-frame-ring: transparent']) expect(bare, v).toContain(v);
+    expect(rule(live, `${BARE_STAGE} .screen--live`)).toMatch(/display:\s*block/);
+    expect(rule(live, `${BARE_STAGE} .screen--live`)).toMatch(/padding:\s*0/);
+    expect(rule(live, `${BARE_STAGE} .live-screen__frame`)).toMatch(/position:\s*absolute/);
+    expect(rule(live, `${BARE_STAGE} .live-screen__frame`)).toMatch(/inset:\s*0/);
+    // The clear video is placed by the same variables as the frame, which the bare stage sets to the whole stage.
+    expect(rule(live, '.live--clear')).toMatch(/width:\s*var\(--live-frame-w\)/);
+    expect(rule(live, '.live--clear')).toMatch(/height:\s*var\(--live-frame-h\)/);
+  });
   it('every built-in theme gives the live picture the whole stage', () => {
     expect([...FULL].sort()).toEqual([...KIOSK_TEMPLATE_IDS].sort());
     for (const v of ['--live-pad-top: 0rem', '--live-pad-x: 0rem', '--live-pad-bottom: 0rem', '--live-frame-w: 100rem', '--live-frame-h: 56.25rem', '--live-frame-radius: 0']) expect(full, v).toContain(v);

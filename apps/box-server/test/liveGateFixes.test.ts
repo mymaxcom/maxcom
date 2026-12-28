@@ -245,6 +245,56 @@ describe('A6: start limiter', () => {
   });
 });
 
+describe('A9: the 429 live_rate says when to try again', () => {
+  const cycle = async (h: LiveHarness, headers: Record<string, string>): Promise<void> => {
+    const s = await post(h, '/api/live/start', headers, startBody(h));
+    expect(s.statusCode).toBe(200);
+    await h.app.liveSessions!.tick();
+    await post(h, '/api/live/stop', headers, {});
+  };
+
+  it('Retry-After is the time until the oldest counted start of the limit that was hit leaves the hour', async () => {
+    const h = await make({ live: { monitorMs: 3_600_000 } });
+    h.fake.setReady(true, { sourceType: 'srtConn', sourceId: 'c1', bytesReceived: 10 });
+    const b = await loginAs(h.app, 'live');
+    const a = await loginAs(h.app, 'live');
+    const c = await loginAs(h.app, 'live');
+    // the box's oldest start is another device's, 100 s before this device's first
+    await cycle(h, b.headers);
+    h.clock.t += 100_000;
+    for (let i = 0; i < 6; i++) await cycle(h, a.headers);
+    h.clock.t += 500_000;
+    const perDevice = await post(h, '/api/live/start', a.headers, startBody(h));
+    expect(perDevice.statusCode).toBe(429);
+    expect(perDevice.json()).toEqual({ errors: ['Terlalu banyak cubaan mula siaran. Cuba lagi sebentar lagi.'], code: 'live_rate' });
+    expect(perDevice.headers['retry-after']).toBe('3100');
+    for (let i = 0; i < 5; i++) await cycle(h, b.headers);
+    // the box's twelve: a third device waits for the box's oldest, rounded up to whole seconds
+    h.clock.t += 500;
+    const perBox = await post(h, '/api/live/start', c.headers, startBody(h));
+    expect(perBox.statusCode).toBe(429);
+    expect(perBox.headers['retry-after']).toBe('3000');
+    // both limits hit: the later of the two
+    const both = await post(h, '/api/live/start', a.headers, startBody(h));
+    expect(both.headers['retry-after']).toBe('3100');
+    h.clock.t += 2_999_500;
+    expect((await post(h, '/api/live/start', c.headers, startBody(h))).statusCode).toBe(200);
+  });
+
+  it('the ceiling of 30 requests carries it too', async () => {
+    const h = await make({ live: { monitorMs: 3_600_000 } });
+    const a = await loginAs(h.app, 'live');
+    for (let i = 0; i < 30; i++) {
+      expect((await post(h, '/api/live/start', a.headers, startBody(h))).statusCode).toBe(200);
+      await post(h, '/api/live/stop', a.headers, {});
+      h.clock.t += 1_000;
+    }
+    const over = await post(h, '/api/live/start', a.headers, startBody(h));
+    expect(over.statusCode).toBe(429);
+    expect(over.headers['retry-after']).toBe('3570');
+  });
+});
+
 describe('A7: Q3, Q11 and the fallback title', () => {
   const leg = (over: Partial<YoutubeLeg> = {}): YoutubeLeg & { titles: string[] } => {
     const titles: string[] = [];

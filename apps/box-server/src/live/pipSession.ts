@@ -1,5 +1,5 @@
-import { PIP_CORNER_DEFAULT } from '@surau/core';
-import type { LivePictureRequest, LivePictureStatus, PictureRef, PipCorner } from '@surau/core';
+import { PIP_CORNER_DEFAULT, SMALL_LAYOUT_DEFAULT } from '@surau/core';
+import type { LivePictureRequest, LivePictureStatus, PictureRef, PipCorner, SmallLayout } from '@surau/core';
 import { PIP_PATHS } from './pipCompositor.ts';
 import type { PipLayout, PipStatus } from './pipCompositor.ts';
 import type { PipCapability } from './pipProbe.ts';
@@ -23,8 +23,6 @@ export const PIP_OUT = { w: 1280, h: 720 } as const;
  * value; until it has, no extra delay is added.
  */
 export const PIP_EXTRA_DELAY_MS = 0;
-/** How long a swap is waited for before the answer goes out (the app's busy state ends at 4 s). */
-export const SWAP_WAIT_MS = 4000;
 
 /** The slice of `PipCompositor` this file uses (a fake satisfies it too). */
 export interface PipCompositorLike {
@@ -78,6 +76,7 @@ export class PipSession {
   private swapped = false;
   private hidden = false;
   private corner: PipCorner = PIP_CORNER_DEFAULT;
+  private layout: SmallLayout = SMALL_LAYOUT_DEFAULT;
   /** The frame clock runs (preacher framing on the main camera); it never takes a small picture. */
   private clock = false;
   /** The path the TV's small player reads: `surau-cam2` or `surau-in`. A swap does not change it (the TV exchanges the two boxes). */
@@ -121,17 +120,31 @@ export class PipSession {
     return this.on && this.smallRef !== null ? this.playerPath : null;
   }
 
+  /** Changes whenever the small player's source does. */
+  smallKey(): string {
+    return `${this.playerPath}#${this.gen}`;
+  }
+
   /** The path of the picture the TV lays on top; null when no small picture is on. */
   smallPlayerPath(): string | null {
     return this.smallSlotPath();
   }
 
-  /** What the TV is told of the small picture: only while it is on AND shown. `key` changes when its source changes. */
-  tvSmall(): { key: string; corner: PipCorner; swapped: boolean } | null {
-    if (!this.on || this.smallRef === null || this.hidden || this.playerPath === null) return null;
+  /**
+   * What the TV is told of the small picture: while it is on and shown, and while it is swapped AND hidden. Then the
+   * picture to show is the second player's, large and `alone` (an older TV ignores the flag and shows the other one
+   * small beside it, which is accepted). `key` changes when its source changes.
+   */
+  tvSmall(): { key: string; corner: PipCorner; swapped: boolean; layout: SmallLayout; alone?: true } | null {
+    if (!this.on || this.smallRef === null || (this.hidden && !this.swapped) || this.playerPath === null) return null;
     // the source behind the TV's second player: the small one, or after a swap the one that was main when it was swapped
     const second = this.swapped ? this.main : this.smallRef;
-    return { key: `${second ?? ''}#${this.gen}`, corner: this.corner, swapped: this.swapped };
+    return { key: `${second ?? ''}#${this.gen}`, corner: this.corner, swapped: this.swapped, layout: this.layout, ...(this.hidden ? { alone: true as const } : {}) };
+  }
+
+  /** The sources behind the TV's main and second player: a swap exchanges their places, not what each plays. */
+  playerRefs(): { main: PictureRef | null; small: PictureRef | null } {
+    return this.swapped ? { main: this.smallRef, small: this.main } : { main: this.main, small: this.smallRef };
   }
 
   smallSourceId(): string | null {
@@ -157,6 +170,11 @@ export class PipSession {
     return this.on && this.smallRef !== null && !this.hidden && this.lostNow;
   }
 
+  /** The second player's path has no frames, shown or hidden (after a swap it is the picture shown large). */
+  playerLost(): boolean {
+    return this.on && this.smallRef !== null && this.lostNow;
+  }
+
   /** The session saw the small path with or without frames. */
   setSmallLost(lost: boolean): void {
     this.lostNow = lost;
@@ -170,7 +188,7 @@ export class PipSession {
    * Pulls `small` to `surau-cam2` and starts the chain over `main`'s path (`surau-cam`). Throws `PipRefusal` before anything
    * is started when a refusal applies. The caller relaunches the join once (it now reads `picturePath()`).
    */
-  async begin(main: { path: string; ref: PictureRef }, small: PictureRef | null, corner: PipCorner, framing?: { framingModel: string }): Promise<void> {
+  async begin(main: { path: string; ref: PictureRef }, small: PictureRef | null, corner: PipCorner, framing?: { framingModel: string }, layout: SmallLayout = SMALL_LAYOUT_DEFAULT): Promise<void> {
     if (this.on) throw new PipRefusal('bad_request');
     if (!this.canPip().ok) throw new PipRefusal('pip_unavailable');
     if (small !== null) {
@@ -181,6 +199,7 @@ export class PipSession {
     this.playerPath = small === null ? null : this.slotPathOf(small);
     this.smallRef = small;
     this.corner = corner;
+    this.layout = layout;
     this.hidden = false;
     this.swapped = false;
     this.lostNow = false;
@@ -191,10 +210,12 @@ export class PipSession {
         this.o.compositor.start({ mainPath: main.path, smallPath: null, corner, out: { ...(this.o.out ?? PIP_OUT) }, framingModel: framing.framingModel });
         this.clock = true;
       } catch {
-        this.main = null;
-        this.playerPath = null;
-        this.smallRef = null;
-        throw new PipRefusal('pip_unavailable');
+        // two pictures do not need the clock: they run without framing
+        if (small === null) {
+          this.main = null;
+          this.playerPath = null;
+          throw new PipRefusal('pip_unavailable');
+        }
       }
     }
     this.on = true;
@@ -230,6 +251,7 @@ export class PipSession {
     if (req.corner !== undefined) {
       this.corner = req.corner;
     }
+    if (req.layout !== undefined) this.layout = req.layout;
     if (req.show !== undefined) this.hidden = !req.show;
     if (req.swap === true) this.doSwap();
   }
@@ -264,12 +286,13 @@ export class PipSession {
   }
 
   /** What the status says of the small picture (the name of a ref comes from the caller). */
-  status(smallName: (ref: PictureRef) => string): Pick<LivePictureStatus, 'small' | 'corner' | 'show'> {
-    if (!this.on || this.smallRef === null) return { small: null, corner: this.corner, show: false };
+  status(smallName: (ref: PictureRef) => string): Pick<LivePictureStatus, 'small' | 'corner' | 'layout' | 'show'> {
+    if (!this.on || this.smallRef === null) return { small: null, corner: this.corner, layout: this.layout, show: false };
     const lost = this.lostNow;
     return {
       small: { ref: this.smallRef, name: smallName(this.smallRef), state: this.hidden ? 'hidden' : lost ? 'lost' : 'received' },
       corner: this.corner,
+      layout: this.layout,
       show: !this.hidden,
     };
   }

@@ -36,6 +36,7 @@ MAXCOM-Ops-*
 apps/surau-app/test/goldens/failures/
 # stray output of the removed importer (kept on disk, never committed)
 import-report.json
+__pycache__/
 
 # Test TLS material made by scripts/gen-test-fixtures.mjs (test keys; never committed)
 apps/box-server/test/fixtures/test-box*.pfx

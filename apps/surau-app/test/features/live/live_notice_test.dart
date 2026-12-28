@@ -4,9 +4,14 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:surau_app/app/app_lang.dart';
 import 'package:surau_app/features/live/live_notice.dart';
+import 'package:surau_app/features/live/live_notice_share.dart' show liveNoticeQrUrl, liveNoticeSiteLine;
 
 const _id = 'AAAAAAAAAAA';
 const _link = 'https://www.youtube.com/live/AAAAAAAAAAA';
+const _ms = 'Tonton di YouTube: $_link';
+const _en = 'Watch on YouTube: $_link';
+const _ar = 'شاهدوا على يوتيوب: $_link';
+const _site = 'https://www.contoh.my/siaran-langsung';
 
 // 2026-11-18 17:00, a Wednesday afternoon.
 final _now = DateTime(2026, 11, 18, 17, 0);
@@ -36,8 +41,9 @@ List<String> _lines(String t) => t.split('\n');
 void _clean(String t, {String? reason}) {
   expect(t.contains('  '), isFalse, reason: 'double space in: $t');
   expect(t.contains('youtu.be'), isFalse, reason: reason);
-  final links = _lines(t).where((l) => l.startsWith('https://')).toList();
-  expect(links, [_link], reason: 'exactly one link line in: $t');
+  final links = _lines(t).where((l) => l.contains('https://')).toList();
+  expect(links, hasLength(1), reason: 'exactly one link line in: $t');
+  expect(links.single, endsWith(': $_link'), reason: t);
   expect(t.split('https://').length, 2, reason: 'one link only in: $t');
 }
 
@@ -49,7 +55,7 @@ void main() {
         "Assalamu'alaikum warahmatullah.\n"
         'Ikuti *Kuliah Maghrib* di *Surau Perintis Contoh* bersama *Ustaz Ahmad*.\n'
         'Tajuk: *Tajuk Contoh*\n'
-        '$_link',
+        '$_ms',
       );
     });
 
@@ -59,7 +65,7 @@ void main() {
         "Assalamu'alaikum warahmatullah.\n"
         'Join *Maghrib Talk* at *Surau Perintis Contoh* with *Ustaz Ahmad*.\n'
         'Title: *Tajuk Contoh*\n'
-        '$_link',
+        '$_en',
       );
     });
 
@@ -69,7 +75,7 @@ void main() {
         'السلام عليكم ورحمة الله.\n'
         'تابعوا *درس المغرب* في *Surau Perintis Contoh* مع *Ustaz Ahmad*.\n'
         'الموضوع: *Tajuk Contoh*\n'
-        '$_link',
+        '$_ar',
       );
     });
 
@@ -133,15 +139,15 @@ void main() {
         _clean(bare);
         expect(bare, isNot(contains('**')));
         expect(_lines(bare).length, 3);
-        expect(_lines(bare).last, _link);
+        expect(_lines(bare).last, endsWith(': $_link'));
       }
       expect(
         _text(_full(speaker: null, kitab: null, topic: null), AppLang.ms),
-        "Assalamu'alaikum warahmatullah.\nIkuti *Kuliah Maghrib* di *Surau Perintis Contoh*.\n$_link",
+        "Assalamu'alaikum warahmatullah.\nIkuti *Kuliah Maghrib* di *Surau Perintis Contoh*.\n$_ms",
       );
       expect(
         _text(LiveNoticeInput(videoId: _id, slot: 'maghrib', speaker: 'Ustaz Ahmad'), AppLang.en),
-        "Assalamu'alaikum warahmatullah.\nJoin *Maghrib Talk* with *Ustaz Ahmad*.\n$_link",
+        "Assalamu'alaikum warahmatullah.\nJoin *Maghrib Talk* with *Ustaz Ahmad*.\n$_en",
       );
     });
 
@@ -156,12 +162,12 @@ void main() {
       const none = LiveNoticeInput(videoId: _id, surau: 'Surau Perintis Contoh');
       expect(
         _text(none, AppLang.ms),
-        "Assalamu'alaikum warahmatullah.\nIkuti siaran langsung di *Surau Perintis Contoh*.\n$_link",
+        "Assalamu'alaikum warahmatullah.\nIkuti siaran langsung di *Surau Perintis Contoh*.\n$_ms",
       );
       expect(_text(none, AppLang.en), contains('Join the live stream at *Surau Perintis Contoh*.'));
       expect(_text(none, AppLang.ar), contains('تابعوا البث المباشر في *Surau Perintis Contoh*.'));
       const noName = LiveNoticeInput(videoId: _id);
-      expect(_text(noName, AppLang.ms), "Assalamu'alaikum warahmatullah.\nIkuti siaran langsung.\n$_link");
+      expect(_text(noName, AppLang.ms), "Assalamu'alaikum warahmatullah.\nIkuti siaran langsung.\n$_ms");
       expect(_text(noName, AppLang.en), contains('Join the live stream.\n'));
       for (final lang in AppLang.values) {
         _clean(_text(none, lang));
@@ -193,6 +199,62 @@ void main() {
     });
   });
 
+  group('[W2] the surau website', () {
+    String at(AppLang l, {bool masjid = false, String? website = _site, bool private = false}) => liveNoticeText(
+      LiveNoticeInput(videoId: _id, slot: 'maghrib', speaker: 'Ustaz Contoh', topic: 'Adab', surau: 'Surau Contoh', private: private),
+      l,
+      _now,
+      website: website,
+      masjid: masjid,
+    )!;
+
+    test('the website follows the YouTube link, worded by kind, in three languages', () {
+      expect(
+        at(AppLang.ms),
+        "Assalamu'alaikum warahmatullah.\n"
+        'Ikuti *Kuliah Maghrib* di *Surau Contoh* bersama *Ustaz Contoh*.\n'
+        'Tajuk: *Adab*\n'
+        '$_ms\n'
+        'Atau di laman web surau: $_site',
+      );
+      expect(at(AppLang.ms, masjid: true), endsWith('\nAtau di laman web masjid: $_site'));
+      expect(at(AppLang.en), endsWith("$_en\nOr on the surau's website: $_site"));
+      expect(at(AppLang.en, masjid: true), endsWith("\nOr on the mosque's website: $_site"));
+      expect(at(AppLang.ar), endsWith('$_ar\nأو على موقع المصلى: $_site'));
+      expect(at(AppLang.ar, masjid: true), endsWith('\nأو على موقع المسجد: $_site'));
+    });
+
+    test('no website, a private live or an address that is not public https: no website line', () {
+      for (final t in [at(AppLang.ms, website: null), at(AppLang.ms, private: true), at(AppLang.ms, website: ''), at(AppLang.ms, website: 'http://contoh.my'), at(AppLang.ms, website: 'https://10.168.1.2'), at(AppLang.ms, website: 'https://contoh.my/a\nb')]) {
+        expect(t, endsWith('\n$_ms'));
+      }
+    });
+
+    test('a removed YouTube link goes back before the website; a removed website stays removed', () {
+      expect(ensureLiveLink('Teks\nLaman: $_site', _id), 'Teks\n$_link\nLaman: $_site');
+      expect(ensureLiveLink('Teks\n$_ms', _id), 'Teks\n$_ms');
+    });
+
+    test('the website line is found with a full stop typed after the address', () {
+      String? line(String text, [String? site = _site]) => liveNoticeSiteLine(text, site: site, link: _link);
+      expect(line('$_ms\nLaman: $_site.'), 'Laman: $_site.');
+      expect(line('$_ms\nLaman: $_site. '), 'Laman: $_site. ');
+      expect(line('$_ms\nLaman: $_site'), 'Laman: $_site');
+      expect(line('$_ms\nLaman: $_site', '$_site.'), 'Laman: $_site');
+      expect(line('$_ms.\nTiada laman'), isNull);
+      expect(line('$_ms\nLaman: $_site/lain'), isNull);
+      expect(line(_ms, null), isNull);
+    });
+
+    test('the QR keeps the website line in the short form while it still scans', () {
+      final long = 'a ' * 400;
+      final data = liveNoticeQrUrl(long, link: _link, title: 'Kuliah Maghrib', siteLine: 'Laman: $_site');
+      expect(Uri.parse(data).queryParameters['text'], 'Kuliah Maghrib\n$_link\nLaman: $_site');
+      final tight = liveNoticeQrUrl(long, link: _link, title: 'Kuliah Maghrib', siteLine: 'Laman: https://contoh.my/${'a' * 700}');
+      expect(Uri.parse(tight).queryParameters['text'], 'Kuliah Maghrib\n$_link');
+    });
+  });
+
   group('[PP-L1] only the public watch link', () {
     test('[PP-L1] every variant has exactly one link line of the form youtube.com/live/<11 chars>', () {
       final variants = <String>[];
@@ -207,7 +269,7 @@ void main() {
         variants.add(_text(const LiveNoticeInput(videoId: _id), lang));
       }
       expect(variants.length, greaterThan(100));
-      final form = RegExp(r'^https://www\.youtube\.com/live/[A-Za-z0-9_-]{11}$');
+      final form = RegExp(r'^(Tonton di YouTube|Watch on YouTube|شاهدوا على يوتيوب): https://www\.youtube\.com/live/[A-Za-z0-9_-]{11}$');
       for (final t in variants) {
         final links = _lines(t).where((l) => l.contains('://')).toList();
         expect(links.length, 1, reason: t);
@@ -290,8 +352,8 @@ void main() {
       }
       expect(_text(i, AppLang.ms), contains('*Ustaz Ahmad Ali Zain*'));
       expect(_text(i, AppLang.ms), contains('Tajuk: *Tajuk sebenar*'));
-      // a plain word with a dot, or a name, is kept
-      expect(_text(_full(topic: 'Bab 1.2 tentang niat'), AppLang.ms), contains('Tajuk: *Bab 1.2 tentang niat*'));
+      // a plain word with a dot, or a name, is kept (with a word joiner after an inner dot, C9)
+      expect(_text(_full(topic: 'Bab 1.2 tentang niat'), AppLang.ms), contains('Tajuk: *Bab 1.\u20602 tentang niat*'));
     });
 
     test('[PP-L1b] the link is put back on its own line when it was removed', () {
@@ -299,6 +361,48 @@ void main() {
       expect(ensureLiveLink('Teks sahaja\n\n', _id), 'Teks sahaja\n$_link');
       expect(ensureLiveLink('', _id), _link);
       expect(ensureLiveLink('Ada $_link di sini', _id), 'Ada $_link di sini');
+    });
+
+    test('[C9] an inner dot in the title, kitab, label and penceramah gets U+2060', () {
+      expect(_text(_full(topic: 'kitab.com'), AppLang.ms), contains('Tajuk: *kitab.\u2060com*'));
+      expect(_text(_full(topic: null, kitab: 'Fiqh.my'), AppLang.ms), contains('Tajuk: *Fiqh.\u2060my*'));
+      expect(_text(_full(slot: 'lain', label: 'Fiqh.my'), AppLang.ms), contains('Ikuti *Fiqh.\u2060my* di'));
+      expect(_text(_full(speaker: 'Ustaz Ahmad.my'), AppLang.ms), contains('bersama *Ustaz Ahmad.\u2060my*'));
+    });
+
+    test('[C9] every inner dot, also with one letter between dots and in Arabic', () {
+      expect(_text(_full(topic: 'S.M.A'), AppLang.ms), contains('Tajuk: *S.\u2060M.\u2060A*'));
+      expect(_text(_full(topic: 'فقه.نت'), AppLang.ar), contains('*فقه.\u2060نت*'));
+      // the letter before the dot carries a vowel mark
+      expect(_text(_full(topic: 'فِقْهِ.نت'), AppLang.ar), contains('*فِقْهِ.\u2060نت*'));
+    });
+
+    test('[C9] a dot followed by a space, or at the end, gets nothing', () {
+      expect(_text(_full(topic: 'Bab 1. Solat.'), AppLang.ms), contains('Tajuk: *Bab 1. Solat.*'));
+    });
+
+    test('[C9] a text already protected stays as it is', () {
+      final once = _text(_full(topic: 'kitab.com S.M.A'), AppLang.ms);
+      final twice = _text(_full(topic: 'kitab.\u2060com S.\u2060M.\u2060A'), AppLang.ms);
+      expect(twice, once);
+      expect(once, isNot(contains('\u2060\u2060')));
+    });
+
+    test('[C9] the joiners stay within the 160 characters of a field', () {
+      final t = _text(_full(topic: 'a.' * 100), AppLang.ms);
+      final title = _lines(t).singleWhere((l) => l.startsWith('Tajuk: '));
+      expect(title.runes.length, lessThanOrEqualTo('Tajuk: **'.length + 160));
+    });
+
+    test('[C9] the YouTube link, the website line and the surau name get no joiner', () {
+      const site = 'https://surau.example.my';
+      final i = _full(topic: 'kitab.com').withSurau('Surau Al.Falah');
+      for (final lang in AppLang.values) {
+        final lines = _lines(liveNoticeText(i, lang, _now, website: site)!);
+        expect(lines[lines.length - 2], endsWith(': $_link'));
+        expect(lines.last, endsWith(': $site'));
+        expect(lines[1], contains('Surau Al.Falah'));
+      }
     });
   });
 }

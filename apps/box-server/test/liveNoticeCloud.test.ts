@@ -69,6 +69,26 @@ describe('the live notice through the cloud', () => {
     expect((await r.cloud.app.inject({ method: 'GET', url: '/api/live/notice/frame.jpg', headers: admin.headers })).statusCode).toBe(404);
   });
 
+  it('keeps the word joiner after a dot inside a word, and no other invisible character', async () => {
+    const r = await rig();
+    const admin = await loginAs(r.cloud.app, 'admin');
+    await put(r, view({ editedText: 'Kitab.\u2060com \u2060a\u2060b .\u2060 x\u200by\u202ez', editedBy: 'Ahli Contoh', editedAt: '2026-11-19T12:01:00.000Z' }));
+    expect(((await get(r, admin.headers)).json() as { editedText: string }).editedText).toBe('Kitab.\u2060com ab . xyz');
+  });
+
+  it('says whether the live is private when its privacy is known, and nothing when it is not', async () => {
+    const r = await rig();
+    const admin = await loginAs(r.cloud.app, 'admin');
+    await put(r, view({ privacy: 'private' }));
+    expect((await get(r, admin.headers)).json()).toEqual(view({ private: true, unlisted: false }));
+    await put(r, view({ privacy: 'public' }));
+    expect((await get(r, admin.headers)).json()).toEqual(view({ private: false, unlisted: false }));
+    await put(r, view({ privacy: 'unlisted' }));
+    expect((await get(r, admin.headers)).json()).toEqual(view({ private: false, unlisted: true }));
+    await put(r, view());
+    expect((await get(r, admin.headers)).json()).toEqual(view());
+  });
+
   it('a row older than 5 minutes reads as not active', async () => {
     const r = await rig();
     const admin = await loginAs(r.cloud.app, 'admin');

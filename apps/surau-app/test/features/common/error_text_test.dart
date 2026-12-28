@@ -33,6 +33,8 @@ const _serverSentenceCodes = <String>{
   'bad_action',
   'bad_setting',
   'control_off',
+  // `cloud_only`: a Box answers it for the surau website items and the kuliah import; both screens word it themselves.
+  'cloud_only',
   // Statuses of the Mic-in check result (`code: 'ok' | 'untested'`), not errors: the app never shows them as a refusal.
   'ok',
   'untested',
@@ -309,7 +311,7 @@ void main() {
         errorText(ms, const BoxError(409, 'x', code: 'access_denied')),
         'Windows tidak membenarkan MAXCOM menggunakan input mikrofon. Jalankan Semak MAXCOM.',
       );
-      expect(errorText(ms, const BoxError(409, 'x', code: 'prayer_phase')), 'Tidak boleh dimainkan semasa waktu solat.');
+      expect(errorText(ms, const BoxError(409, 'x', code: 'prayer_phase')), 'Tidak boleh dimainkan semasa skrin waktu solat, syuruk, isyraq atau dhuha dipaparkan.');
       expect(errorText(ms, const BoxError(409, 'x', code: 'live_running')), 'Siaran langsung sedang berjalan di skrin TV.');
       for (final code in ['no_device', 'access_denied', 'list_failed', 'no_tool', 'live_running', 'prayer_phase']) {
         final texts = {for (final s in _locales.values) errorText(s, BoxError(409, 'ayat pelayan', code: code))};

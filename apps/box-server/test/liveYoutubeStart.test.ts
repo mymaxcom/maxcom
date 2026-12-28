@@ -259,6 +259,7 @@ describe('O34: POST /api/live/youtube/start', () => {
     const limited = await post(h, '/api/live/youtube/start', owner.headers, { sessionId: id });
     expect(limited.statusCode).toBe(429);
     expect(limited.json().code).toBe('live_rate');
+    expect(limited.headers['retry-after']).toBe('3600');
     expect(made).toBe(6);
     h.clock.t += 61 * 60_000;
     // an hour with no picture and no poll ends the live (the orphan rule). Wait for that, or the monitor could end it

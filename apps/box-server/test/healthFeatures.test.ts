@@ -24,15 +24,15 @@ describe('GET /api/health features', () => {
   it('lists video, posterStretch, tvLangAr, videoAfterPrayer and videoPlayNow to an anonymous caller and to a signed-in one', async () => {
     const app = buildApp(':memory:');
     apps.push(app);
-    expect([...SERVER_FEATURES]).toEqual(['video', 'posterStretch', 'tvLangAr', 'videoAfterPrayer', 'videoPlayNow']);
+    expect([...SERVER_FEATURES]).toEqual(['video', 'posterStretch', 'tvLangAr', 'videoAfterPrayer', 'videoPlayNow', 'videoPlayNowStop']);
     const anon = await app.inject({ method: 'GET', url: '/api/health' });
     expect(anon.statusCode).toBe(200);
-    expect(anon.json().features).toEqual(['video', 'posterStretch', 'tvLangAr', 'videoAfterPrayer', 'videoPlayNow']);
+    expect(anon.json().features).toEqual(['video', 'posterStretch', 'tvLangAr', 'videoAfterPrayer', 'videoPlayNow', 'videoPlayNowStop']);
     const admin = await loginAs(app, 'admin');
     const signed = await app.inject({ method: 'GET', url: '/api/health', headers: admin.headers });
     expect(signed.statusCode).toBe(200);
     expect(signed.json().users).toBeTypeOf('number');
-    expect(signed.json().features).toEqual(['video', 'posterStretch', 'tvLangAr', 'videoAfterPrayer', 'videoPlayNow']);
+    expect(signed.json().features).toEqual(['video', 'posterStretch', 'tvLangAr', 'videoAfterPrayer', 'videoPlayNow', 'videoPlayNowStop']);
   });
 
   it('answers the doctor Mic-in question only on this machine and only when asked (?mic=1), with no device names', async () => {
@@ -56,6 +56,7 @@ describe('GET /api/health features', () => {
     expect([...MAIN_BOX_FEATURES]).toEqual(['videoSources']);
     expect([...SERVER_FEATURES]).not.toContain('videoSources');
     expect([...SERVER_FEATURES]).not.toContain('videoPip');
+    expect([...SERVER_FEATURES]).not.toContain('videoPipSide');
     const h = await startLiveHarness();
     harnesses.push(h);
     const anon = await h.app.inject({ method: 'GET', url: '/api/health' });
@@ -78,8 +79,8 @@ describe('GET /api/health features', () => {
     expect(await read()).toEqual([...SERVER_FEATURES, 'videoSources']);
     release({ ok: true });
     for (let i = 0; i < 100 && !(await read()).includes('videoPip'); i++) await new Promise((r) => setTimeout(r, 10));
-    expect(await read()).toEqual([...SERVER_FEATURES, 'videoSources', 'videoPip']);
-    expect((await h.app.inject({ method: 'GET', url: '/api/health' })).json().features).toEqual([...SERVER_FEATURES, 'videoSources', 'videoPip']);
+    expect(await read()).toEqual([...SERVER_FEATURES, 'videoSources', 'videoPip', 'videoPipSide', 'videoPipYoutube']);
+    expect((await h.app.inject({ method: 'GET', url: '/api/health' })).json().features).toEqual([...SERVER_FEATURES, 'videoSources', 'videoPip', 'videoPipSide', 'videoPipYoutube']);
     const bad = await startLiveHarness({ live: { pip: { probe: async () => ({ ok: false, reason: 'encoder' }) } } });
     harnesses.push(bad);
     await new Promise((r) => setTimeout(r, 30));
@@ -98,7 +99,7 @@ describe('GET /api/health features', () => {
     };
     const yes = await open(framing(true, null));
     const body = await yes.read();
-    expect(body.features).toEqual([...SERVER_FEATURES, 'videoSources', 'videoPip', 'videoAutoFrame']);
+    expect(body.features).toEqual([...SERVER_FEATURES, 'videoSources', 'videoPip', 'videoPipSide', 'videoPipYoutube', 'videoAutoFrame']);
     // b9: framing is off by default, even where the Box can do it
     expect(body.autoFrame).toEqual({ enabled: true, on: false, reason: null });
     // the anonymous answer lists the feature and carries no row
@@ -115,11 +116,41 @@ describe('GET /api/health features', () => {
 
     const no = await open(framing(false, 'detector_missing'));
     const grey = await no.read();
-    expect(grey.features).toEqual([...SERVER_FEATURES, 'videoSources', 'videoPip']);
+    expect(grey.features).toEqual([...SERVER_FEATURES, 'videoSources', 'videoPip', 'videoPipSide', 'videoPipYoutube']);
     expect(grey.autoFrame).toEqual({ enabled: false, on: false, reason: 'detector_missing' });
     const refused = await put(no, { on: true });
     expect(refused.statusCode).toBe(409);
     expect(refused.json()).toMatchObject({ code: 'auto_frame_unavailable' });
+  });
+
+  it('the switch of the two pictures on YouTube: a row of its own, off until chosen, grey with the reason of the check, settings permission', async () => {
+    const open = async (probe: () => Promise<unknown>) => {
+      const h = await startLiveHarness({ live: { pip: { probe: probe as never, framing: null } } });
+      harnesses.push(h);
+      const admin = await loginAs(h.app, 'admin');
+      const read = async () => (await h.app.inject({ method: 'GET', url: '/api/health', headers: admin.headers })).json() as { features: string[]; youtubePip?: { reason: string | null } };
+      const put = (payload: unknown, headers: Record<string, string> = admin.headers) => h.app.inject({ method: 'PUT', url: '/api/live/youtube-pip', headers, payload: payload as object });
+      for (let i = 0; i < 100 && (await read()).youtubePip?.reason === 'not_checked'; i++) await new Promise((r) => setTimeout(r, 10));
+      return { h, read, put };
+    };
+    const yes = await open(async () => ({ ok: true }));
+    expect((await yes.read()).youtubePip).toEqual({ enabled: true, on: false, reason: null });
+    expect((await yes.put({ on: true })).json()).toEqual({ youtubePip: { enabled: true, on: true, reason: null } });
+    expect((await yes.read()).youtubePip).toEqual({ enabled: true, on: true, reason: null });
+    for (const bad of [{ on: 'no' }, {}, [true]]) expect((await yes.put(bad)).statusCode).toBe(400);
+    expect((await yes.put({ on: true }, {})).statusCode).toBeGreaterThanOrEqual(401);
+    // a person without the live settings
+    const media = await loginAs(yes.h.app, 'media');
+    expect((await yes.put({ on: false }, media.headers)).statusCode).toBe(403);
+    const anon = (await yes.h.app.inject({ method: 'GET', url: '/api/health' })).json() as { youtubePip?: unknown };
+    expect(anon.youtubePip).toBeUndefined();
+
+    const no = await open(async () => ({ ok: false, reason: 'encoder' }));
+    expect(await no.read()).toMatchObject({ youtubePip: { enabled: false, on: false, reason: 'encoder' } });
+    expect((await no.read()).features).not.toContain('videoPipYoutube');
+    const refused = await no.put({ on: true });
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json()).toMatchObject({ code: 'youtube_pip_unavailable' });
   });
 
   it('a box without a data folder (no source routes) does not list videoSources', async () => {

@@ -15,7 +15,7 @@
 
 <section id="what-is-a-theme">
 <h2>1. What a theme is</h2>
-<p>A theme is one file named <code>theme-name.maxtheme</code>. It changes how the surau TV display looks: colours, layout and background pictures. It does not change what is shown. Prayer times, the clock, the countdowns, the next-prayer chip and the surau logo are on every screen at all times, because the congregation relies on them.</p>
+<p>A theme is one file named <code>theme-name.maxtheme</code>. It changes how the surau TV display looks: colours, layout and background pictures. It does not change what is shown. Prayer times, the clock, the countdowns, the next-prayer chip and the surau logo are on every screen, because the congregation relies on them. The exception is a live broadcast, when the musalla turns off <strong>Information during the live</strong> (section 10).</p>
 <p>There are two ways to change the look. The first is the <strong>Ubah suai</strong> menu in the app, which is safe and needs no CSS. The second is a theme file, which gives full freedom to anyone who can write CSS. This guide is about the second way.</p>
 <p>Every theme is installed on top of one built-in theme, called its <code>base</code>. Anything your theme does not style falls back to that base, so you only write the differences.</p>
 <p>The value of a style is decided by layers, from the lowest to the highest:</p>
@@ -101,6 +101,13 @@
 <h2>10. Protected elements</h2>
 <p>Prayer times, the clock, the countdowns, the next-prayer chip and the surau logo cannot be lost. No theme can hide them, and the rules below are added last so that they win.</p>
 <!--slot:protected-->
+<h3>Your theme during a live broadcast</h3>
+<p>From 2026.12.2, two live settings affect a theme:</p>
+<ul>
+<li><strong>Information during the live is off.</strong> The TV shows only the live picture. The logo, the clock, the next-prayer chip and the lecture title are not drawn, so the styles your theme gives them are not seen. The health check does not ask for those elements on that screen, and your theme is back as usual after the live.</li>
+<li><strong>Two pictures side by side.</strong> MAXCOM decides the place and size of both pictures and of the information column under the small picture. The colours, borders and backgrounds your theme gives that information are kept. The logo in this column is smaller than usual, and the health check accepts it.</li>
+</ul>
+<p>You do not need to change anything in your theme file.</p>
 </section>
 
 <section id="chrome-91">

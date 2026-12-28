@@ -22,6 +22,8 @@ import '../content/play_now.dart';
 import '../content/video_rules.dart' show clockOf;
 import '../features/kuliah_import/entry_widgets.dart';
 import '../features/labels.dart' show appLangOf, appLangOfS;
+import '../features/public_items/post_mark_row.dart' show PostAfter, PostMarkSave, pictureFailedText, postMarkRemoval, sayPostMark;
+import '../features/public_items/post_marks.dart';
 import '../features/registry.g.dart' show surahs;
 import '../features/surah_names.dart' show surahName;
 import '../features/shell/permissions.dart';
@@ -78,6 +80,25 @@ class ContentListScreen extends ConsumerStatefulWidget {
 class _ContentListScreenState extends ConsumerState<ContentListScreen> {
   String _query = '';
 
+  @override
+  void initState() {
+    super.initState();
+    _askMarks();
+  }
+
+  /// The globes: only when asking the cloud costs nothing.
+  void _askMarks() {
+    if (!markableKinds.contains(widget.kind)) return;
+    Future.microtask(() async {
+      if (mounted && canSee(ref.read(rolesProvider), 'content:write')) {
+        await ref.read(postMarksProvider.notifier).load(quiet: true);
+      }
+    });
+  }
+
+  /// Items being deleted now.
+  final Set<String> _deleting = {};
+
   Future<void> _delete(ContentKindSpec spec, Map<String, dynamic> item) async {
     final s = S.of(context);
     final ok = await confirmDialog(
@@ -88,16 +109,36 @@ class _ContentListScreenState extends ConsumerState<ContentListScreen> {
       destructive: true,
     );
     if (!ok || !mounted) return;
-    final gateway = ref.read(gatewayProvider);
-    if (gateway == null) return;
+    if (ref.read(gatewayProvider) == null) return;
+    final id = '${item['id']}';
+    if (_deleting.contains(id)) return;
+    setState(() => _deleting.add(id));
+    final label = spec.label(appLangOf(context));
+    final messenger = ScaffoldMessenger.of(context);
+    final container = ProviderScope.containerOf(context, listen: false);
+    final person = personOf(container);
+    final PostMarkSave? web = markableKinds.contains(spec.key) && canSee(ref.read(rolesProvider), 'content:write')
+        ? postMarkRemoval(context, ref, spec.key, id)
+        : null;
     try {
-      await gateway.delete('${contentPath(spec.key)}/${item['id']}');
-      if (!mounted) return;
-      ref.invalidate(boxJsonProvider(contentPath(spec.key)));
-      toast(context, s.contentDeleted(spec.label(appLangOf(context))));
+      // off the website first: the deletion itself may reach the cloud much later
+      if (web?.line != null) sayPostMark(messenger, web!.line!);
+      await web?.start(context);
+      // read now: the session may have been renewed while the cloud was asked
+      final gateway = await gatewayFor(container, person);
+      if (gateway == null) {
+        sayPostMark(messenger, [s.contentNotDeleted(label, s.contentSessionChanged), ?web?.failed(PostAfter.notDeleted)].join('\n'));
+        return;
+      }
+      await gateway.delete('${contentPath(spec.key)}/$id');
+      container.invalidate(boxJsonProvider(contentPath(spec.key)));
+      sayPostMark(messenger, s.contentDeleted(label));
+      web?.tell(PostAfter.deleted);
     } catch (e) {
-      if (!mounted) return;
-      toast(context, contentWriteErrorText(s, e));
+      final why = contentWriteErrorText(s, e);
+      sayPostMark(messenger, [mounted ? why : s.contentNotDeleted(label, why), ?web?.failed(PostAfter.notDeleted)].join('\n'));
+    } finally {
+      if (mounted) setState(() => _deleting.remove(id));
     }
   }
 
@@ -121,6 +162,13 @@ class _ContentListScreenState extends ConsumerState<ContentListScreen> {
     }
     final roles = ref.watch(rolesProvider);
     final canWrite = canSee(roles, 'content:write');
+    final marks = markableKinds.contains(spec.key) && canWrite ? ref.watch(postMarksProvider) : null;
+    if (marks != null) {
+      // the session changed: ask again with the new one
+      ref.listen(postMarksProvider, (before, now) {
+        if (before?.phase != null && now.phase == null) _askMarks();
+      });
+    }
     // The timetable import is for the kuliah list and for a role that may write both content and pictures (K16).
     final canImport = spec.key == 'kuliah' && canWrite && canSee(roles, 'assets:write');
     // Names of referenced items, for kuliah (speaker) and tugasan (person).
@@ -130,9 +178,12 @@ class _ContentListScreenState extends ConsumerState<ContentListScreen> {
       _ => null,
     };
     final refNames = <String, String>{};
+    // Until the referenced list is read, a missing name says nothing: it is not "deleted".
+    var refsKnown = false;
     if (refKind != null) {
       final read = ref.watch(boxJsonProvider(contentPath(refKind))).value;
       if (read != null) {
+        refsKnown = true;
         for (final x in parseItems(read.value)) {
           refNames[x['id'] as String] = refName(x);
         }
@@ -202,8 +253,11 @@ class _ContentListScreenState extends ConsumerState<ContentListScreen> {
                           spec: spec,
                           item: it,
                           refNames: refNames,
+                          refsKnown: refsKnown,
                           canWrite: canWrite,
-                          onDelete: () => _delete(spec, it),
+                          onWeb: marks?.isMarked(spec.key, '${it['id']}') ?? false,
+                          webPictureFailed: marks?.pictureFailed.contains('${spec.key}/${it['id']}') ?? false,
+                          onDelete: _deleting.contains('${it['id']}') ? null : () => _delete(spec, it),
                         ),
                     ],
                   ),
@@ -309,9 +363,12 @@ List<Map<String, dynamic>> sortItems(String kind, List<Map<String, dynamic>> ite
   S s,
   ContentKindSpec spec,
   Map<String, dynamic> it,
-  Map<String, String> refNames,
-) {
+  Map<String, String> refNames, {
+  bool refsKnown = true,
+}) {
   String str(String k) => '${it[k] ?? ''}';
+  String? refWho(String key, String kind) =>
+      refNames[it[key]] ?? (refsKnown ? s.contentRefDeleted(contentKindByKey(kind)!.label(appLangOfS(s))) : null);
   final lang = appLangOfS(s);
   String opt(String k) => it[k] is String && (it[k] as String).isNotEmpty ? it[k] as String : '';
   String range(String from, String to) {
@@ -343,11 +400,11 @@ List<Map<String, dynamic>> sortItems(String kind, List<Map<String, dynamic>> ite
     case 'kitab':
       return (title: str('title'), subtitle: opt('author'), badges: const [], image: it['coverAssetId'], slot: ImageSlot.kitab);
     case 'kuliah':
-      final who = refNames[it['penceramahId']] ?? s.contentRefDeleted(contentKindByKey('penceramah')!.label(lang));
+      final who = refWho('penceramahId', 'penceramah');
       final slot = spec.choiceLabel(spec.field('slot'), str('slot'), lang);
       return (
         title: str('label'),
-        subtitle: '${dateWords(str('date'), lang)}, ${timeWords(str('time'), lang)} ($slot)\n$who',
+        subtitle: '${dateWords(str('date'), lang)}, ${timeWords(str('time'), lang)} ($slot)${who == null ? '' : '\n$who'}',
         badges: [if (cancelled) chip(s.contentCancelledBadge, danger: true)],
         image: null, slot: ImageSlot.poster,
       );
@@ -422,10 +479,10 @@ List<Map<String, dynamic>> sortItems(String kind, List<Map<String, dynamic>> ite
     case 'petugas':
       return (title: str('name'), subtitle: '', badges: const [], image: it['photoAssetId'], slot: ImageSlot.petugas);
     case 'tugasan':
-      final who = refNames[it['petugasId']] ?? s.contentRefDeleted(contentKindByKey('petugas')!.label(lang));
+      final who = refWho('petugasId', 'petugas');
       final note = opt('note');
       return (
-        title: '${spec.choiceLabel(spec.field('role'), str('role'), lang)}: $who',
+        title: '${spec.choiceLabel(spec.field('role'), str('role'), lang)}${who == null ? '' : ': $who'}',
         subtitle: note.isEmpty ? dateWords(str('date'), lang) : '${dateWords(str('date'), lang)}\n$note',
         badges: const [],
         image: null, slot: ImageSlot.poster,
@@ -461,21 +518,33 @@ class _ItemRow extends StatelessWidget {
     required this.spec,
     required this.item,
     required this.refNames,
+    required this.refsKnown,
     required this.canWrite,
+    required this.onWeb,
+    required this.webPictureFailed,
     required this.onDelete,
   });
 
   final ContentKindSpec spec;
   final Map<String, dynamic> item;
   final Map<String, String> refNames;
+  final bool refsKnown;
   final bool canWrite;
-  final VoidCallback onDelete;
+
+  /// Known to be shown on the surau website.
+  final bool onWeb;
+
+  /// On the website, but its picture could not be put there.
+  final bool webPictureFailed;
+
+  /// Null while it is being deleted.
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
     final text = Theme.of(context).textTheme;
-    final row = rowOf(s, spec, item, refNames);
+    final row = rowOf(s, spec, item, refNames, refsKnown: refsKnown);
     final id = item['id'] as String;
     final dim = item['status'] == 'batal' || item['enabled'] == false;
     return InkWell(
@@ -509,6 +578,7 @@ class _ItemRow extends StatelessWidget {
                       style: text.bodyMedium!.copyWith(color: SurauColors.muted),
                     ),
                   ],
+                  if (canWrite && spec.key == 'video') PlayingOnTvLabel(itemId: id),
                   if (row.badges.isNotEmpty) ...[
                     const SizedBox(height: 8),
                     Wrap(spacing: 6, runSpacing: 6, children: row.badges),
@@ -516,6 +586,18 @@ class _ItemRow extends StatelessWidget {
                 ],
               ),
             ),
+            if (onWeb) ...[
+              const SizedBox(width: 8),
+              webPictureFailed
+                  ? Icon(
+                      Icons.public_off_rounded,
+                      key: ValueKey('web-globe-failed-$id'),
+                      size: 18,
+                      color: SurauColors.danger,
+                      semanticLabel: pictureFailedText(s, spec.key),
+                    )
+                  : Icon(Icons.public_rounded, key: ValueKey('web-globe-$id'), size: 18, color: SurauColors.teal, semanticLabel: s.postWebShow),
+            ],
             const SizedBox(width: 4),
             if (canWrite && spec.key == 'video') PlayNowButton(itemId: id, compact: true),
             if (canWrite)

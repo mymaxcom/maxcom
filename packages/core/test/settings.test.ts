@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { DAY_KEYS, FEATURES, minutesFor, resolveSettings, validateFeatureSettings } from '../src/index.ts';
 import type { FeatureKey } from '../src/index.ts';
@@ -220,7 +221,7 @@ describe('surauInfo', () => {
     expect(f.labelMs).toBe('Maklumat surau');
     expect(f.labelEn).toBe('Musalla details');
     expect(resolveSettings({}).surauInfo).toEqual({
-      enabled: true, name: 'Surau', shortName: '', kind: 'surau', shortAddress: '', helpName: '', helpPhone: '', helpEmail: '', logo: '', showName: true,
+      enabled: true, name: 'Surau', shortName: '', kind: 'surau', shortAddress: '', website: '', helpName: '', helpPhone: '', helpEmail: '', logo: '', showName: true,
     });
     expect(resolveSettings({ surauInfo: { enabled: false } }).surauInfo.enabled).toBe(true);
   });
@@ -385,4 +386,20 @@ it('themeStyle: styles and packs are whole values, validated on write, sanitised
   expect(validateFeatureSettings('themeStyle', { packs: { default: {} } }).ok).toBe(false);
   expect(resolveSettings({}).themeStyle).toEqual({ enabled: true, styles: {}, packs: {} });
   expect(resolveSettings({ themeStyle: { styles: { creative: { semua: { shade: 20, zzz: 1 }, skrin: {} } } } }).themeStyle.styles).toEqual({ creative: { semua: { shade: 20 }, skrin: {} } });
+});
+
+describe('surauInfo.website', () => {
+  // One list for core and, through scripts/gen-app-fixtures.mjs, for the app's own check.
+  const cases = JSON.parse(readFileSync(new URL('./website-cases.json', import.meta.url), 'utf8')) as { accepted: string[]; refused: string[] };
+  const ok = (website: string) => validateFeatureSettings('surauInfo', { website }).ok;
+
+  it('takes empty or a public https address with an optional path, up to 200 characters', () => {
+    expect(cases.accepted.length).toBeGreaterThan(5);
+    for (const site of cases.accepted) expect(ok(site), site).toBe(true);
+  });
+
+  it('refuses everything else', () => {
+    expect(cases.refused.length).toBeGreaterThan(30);
+    for (const site of cases.refused) expect(ok(site), site).toBe(false);
+  });
 });

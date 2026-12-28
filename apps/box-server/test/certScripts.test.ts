@@ -175,7 +175,7 @@ describe.runIf(process.platform === 'win32')('box-ca.ps1 -ServiceAccount (Curren
     execFileSync(
       'powershell.exe',
       ['-NoProfile', '-Command',
-        `$c = @(Get-ChildItem Cert:\\CurrentUser\\My | Where-Object { $_.Subject -like '*${tag}*' }); foreach ($x in $c) { Remove-Item -Path ('Cert:\\CurrentUser\\My\\' + $x.Thumbprint) -DeleteKey -Force }`],
+        `$c = @(Get-ChildItem Cert:\\CurrentUser\\My | Where-Object { $_.Subject -like '*${tag}*' }); foreach ($x in $c) { Remove-Item -Path ('Cert:\\CurrentUser\\My\\' + $x.Thumbprint) -DeleteKey -Force }; $k = @(Get-ChildItem Cert:\\CurrentUser\\CA | Where-Object { $_.Subject -like '*${tag}*' }); foreach ($x in $k) { Remove-Item -Path ('Cert:\\CurrentUser\\CA\\' + $x.Thumbprint) -Force }`],
     );
   });
 

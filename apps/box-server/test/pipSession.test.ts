@@ -98,7 +98,7 @@ describe('PipSession', () => {
     expect(pip.smallSourceId()).toBe(B);
     expect(pip.mainRef()).toBe(A);
     expect(pip.smallPlayerPath()).toBe(PIP_PATHS.small);
-    expect(pip.tvSmall()).toEqual({ key: expect.stringContaining(B), corner: 'tr', swapped: false });
+    expect(pip.tvSmall()).toEqual({ key: expect.stringContaining(B), corner: 'tr', swapped: false, layout: 'corner' });
   });
 
   it('b9 begin with preacher framing starts the frame clock over the main camera with NO small picture; the join reads surau-pip', async () => {
@@ -166,7 +166,7 @@ describe('PipSession', () => {
     expect(pip.smallSourceId()).toBe(A);
     expect(pip.isSwapped()).toBe(true);
     expect(pip.status((r) => r).small).toMatchObject({ ref: A });
-    expect(pip.tvSmall()).toEqual({ key, corner: 'br', swapped: true });
+    expect(pip.tvSmall()).toEqual({ key, corner: 'br', swapped: true, layout: 'corner' });
     // the picture the TV's second player reads is the same after a swap
     expect(pip.smallPlayerPath()).toBe(PIP_PATHS.small);
     expect(patches).toEqual([]);

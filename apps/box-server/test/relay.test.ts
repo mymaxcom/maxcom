@@ -1174,6 +1174,54 @@ describe('B6: relay lag, low quality and the quality change', () => {
     expect(st.lastError).not.toBeNull();
   });
 
+  it('setPath: the next run reads the other path with a login for it, at once, no failure; everything else in the arguments stays', async () => {
+    const r = await rig({ backoffBaseMs: 60_000, backoffMaxMs: 60_000 });
+    r.fake.setReady(true, { sourceType: 'webRTCSession', sourceId: 'w1' });
+    r.setMode('flow');
+    const relay = make(r);
+    relay.setPath('surau-pip-yt'); // not started: no-op
+    relay.start({ key: KEY, relayVideo: 'copy', maxBitrateKbps: 2500 });
+    await until(() => relay.status().state === 'running');
+    relay.setPath('surau'); // unchanged: no-op
+    expect(r.runs().length).toBe(1);
+    const real = r.api.pathGet.bind(r.api);
+    r.api.pathGet = async (name: string) => real(name === 'surau-pip-yt' ? 'surau' : name);
+    relay.setPath('surau-pip-yt');
+    await until(() => r.runs().length === 2);
+    const [a, b] = r.runs() as [string[], string[]];
+    expect(a[a.indexOf('-i') + 1]).toMatch(/\/surau$/);
+    expect(b[b.indexOf('-i') + 1]).toBe(`${a[a.indexOf('-i') + 1]}-pip-yt`);
+    expect(b.filter((_, i) => i !== b.indexOf('-i') + 1)).toEqual(a.filter((_, i) => i !== a.indexOf('-i') + 1));
+    await until(() => relay.status().state === 'running');
+    expect(relay.status()).toMatchObject({ lastError: null, restarts: 1, plannedRestarts: 1 });
+    expect(() => relay.setPath('../x')).toThrow();
+  });
+
+  it('setPath while the login is being made: the run waits for a login of the new path, it never reads with the old right', async () => {
+    const r = await rig({ backoffBaseMs: 60_000, backoffMaxMs: 60_000 });
+    r.fake.setReady(true, { sourceType: 'webRTCSession', sourceId: 'w1' });
+    r.setMode('flow');
+    const realGet = r.api.pathGet.bind(r.api);
+    r.api.pathGet = async (name: string) => realGet(name === 'surau-pip-yt' ? 'surau' : name);
+    const realAdd = r.api.authUserAdd.bind(r.api);
+    const granted: string[] = [];
+    let relay: ReturnType<typeof make>;
+    r.api.authUserAdd = async (u) => {
+      granted.push(JSON.stringify(u.permissions));
+      if (granted.length === 1) relay.setPath('surau-pip-yt');
+      return realAdd(u);
+    };
+    relay = make(r);
+    relay.start({ key: KEY, relayVideo: 'copy', maxBitrateKbps: 2500 });
+    await until(() => relay.status().state === 'running');
+    expect(granted).toHaveLength(2);
+    expect(granted[1]).toContain('surau-pip-yt');
+    expect(r.runs()).toHaveLength(1);
+    const only = r.runs()[0] as string[];
+    expect(only[only.indexOf('-i') + 1]).toMatch(/surau-pip-yt$/);
+    expect(relay.status()).toMatchObject({ lastError: null, restarts: 0 });
+  });
+
   it('capability guard: stepDownToCopy restarts a re-encoding run as copy for the rest of the live, once; a copy run is left alone', async () => {
     const r = await rig({ backoffBaseMs: 60_000, backoffMaxMs: 60_000 });
     r.fake.setReady(true, { sourceType: 'webRTCSession', sourceId: 'w1' });

@@ -33,6 +33,9 @@ class _Rig {
   String token = 'box-token';
   bool boxUp = true;
 
+  /// The phone has a way of its own to the cloud.
+  bool cloudUp = true;
+
   KuliahCloudDoor door({SessionDto? main, Duration cap = const Duration(seconds: 90), bool withBox = true, bool appLock = true}) {
     final client = BoxClient(
       _lan,
@@ -55,6 +58,7 @@ class _Rig {
       pin: () => null,
       unlockCloud: (pin) async {
         cloudCalls.add('unlock');
+        if (!cloudUp) throw const BoxUnreachable('cloud');
         return _second();
       },
       wake: () async => cloudCalls.add('wake'),
@@ -130,6 +134,53 @@ void main() {
     expect(await down.door().open(), KiDoor.offline);
   });
 
+  test('box door: a phone app\'s website pages go straight to the cloud when the box cannot reach it or has a wrong clock', () async {
+    for (final r in [
+      _j(503, {'code': 'offline'}),
+      _j(403, {'code': 'clock'}),
+    ]) {
+      final rig = _Rig((_) => r);
+      final door = rig.door(appLock: false)
+        ..boxProbe = '/api/public-posts'
+        ..directWhenBoxCannot = true;
+      expect(await door.open(), KiDoor.ready);
+      expect(door.onBox, isFalse);
+      expect(door.token, 'second-cloud-token');
+      expect(door.client.box.origin, _cloud.origin);
+    }
+  });
+
+  test('box door: a box that does not answer: a phone app\'s website pages go straight to the cloud, a web page stays offline', () async {
+    for (final (web, cloudUp, state) in [(false, true, KiDoor.ready), (false, false, KiDoor.offline), (true, true, KiDoor.offline)]) {
+      final rig = _Rig((_) => throw http.ClientException('no route'))..cloudUp = cloudUp;
+      final door = rig.door(appLock: false)
+        ..directWhenBoxCannot = true
+        ..inBrowser = web;
+      expect(await door.open(), state, reason: 'web $web, cloud $cloudUp');
+      expect(door.onBox, isFalse);
+      if (state == KiDoor.ready) expect(door.token, 'second-cloud-token');
+      if (web) expect(rig.cloudCalls, isEmpty);
+    }
+  });
+
+  test('box door: with no direct way, in a web page, and for the timetable import, the box\'s answer stands', () async {
+    for (final (web, pages, cloudUp) in [(false, true, false), (true, true, true), (false, false, true)]) {
+      for (final (r, state) in [
+        (_j(503, {'code': 'offline'}), KiDoor.offline),
+        (_j(403, {'code': 'clock'}), KiDoor.ready),
+      ]) {
+        final rig = _Rig((_) => r)..cloudUp = cloudUp;
+        final door = rig.door(appLock: false)
+          ..directWhenBoxCannot = pages
+          ..inBrowser = web;
+        expect(await door.open(), state, reason: 'web $web, pages $pages, cloud $cloudUp');
+        // open on the box, so the screen says what the box said
+        expect(door.onBox, state == KiDoor.ready);
+        if (web || !pages) expect(rig.cloudCalls, isEmpty);
+      }
+    }
+  });
+
   test('box door: a refusal (forbidden, server_busy) leaves the door open for the screens to say it', () async {
     for (final r in [
       _j(403, {'code': 'forbidden'}),
@@ -180,6 +231,55 @@ void main() {
     expect(await door.open(), KiDoor.ready);
     expect(door.token, 'box-token');
     expect(rig.cloudCalls, isEmpty);
+  });
+
+  test('box door: another feature reads its own path; an older box (404 cloud_only) gives the cloud path', () async {
+    final rig = _Rig((_) => _j(200, {}));
+    final door = rig.door()..boxProbe = '/api/public-items';
+    expect(await door.open(), KiDoor.ready);
+    expect(door.onBox, isTrue);
+    expect(rig.boxSeen, ['GET /api/public-items Bearer box-token']);
+    final old = _Rig((_) => _j(404, {'error': 'cloud_only', 'code': 'cloud_only'}));
+    final direct = old.door(appLock: false)..boxProbe = '/api/public-items';
+    expect(await direct.open(), KiDoor.ready);
+    expect(direct.onBox, isFalse);
+    expect(direct.token, 'second-cloud-token');
+  });
+
+  test('box door: a cloud that takes no such calls from a box: the apps go straight to it, a web page stays and says it', () async {
+    final app = _Rig((_) => _j(404, {'code': 'cloud_old'}));
+    final door = app.door(appLock: false)..boxProbe = '/api/public-items';
+    expect(await door.open(), KiDoor.ready);
+    expect(door.token, 'second-cloud-token');
+    final web = _Rig((_) => _j(404, {'code': 'cloud_old'}));
+    final page = web.door(appLock: false)
+      ..boxProbe = '/api/public-items'
+      ..inBrowser = true;
+    expect(await page.open(), KiDoor.ready);
+    expect(page.onBox, isTrue);
+    expect(web.cloudCalls, isEmpty, reason: 'the browser would refuse a call to the cloud');
+  });
+
+  test('a web page that may not call the cloud says so, also after a PIN; an app out of reach is just offline', () async {
+    KuliahCloudDoor door(bool web, {bool lock = false}) => KuliahCloudDoor(
+      session: _viaBox,
+      clientFor: (_) async => throw StateError('not asked'),
+      linked: () async => true,
+      appLockOn: () => lock,
+      pin: () => null,
+      unlockCloud: (_) async => throw const BoxUnreachable('XMLHttpRequest error'),
+      wake: () async {},
+    )..inBrowser = web;
+    final page = door(true);
+    expect(await page.open(), KiDoor.offline);
+    expect(page.refusedHere, isTrue);
+    final phone = door(false);
+    expect(await phone.open(), KiDoor.offline);
+    expect(phone.refusedHere, isFalse);
+    final locked = door(true, lock: true);
+    expect(await locked.open(), KiDoor.needsPin);
+    await expectLater(locked.openWithPin('246810'), throwsA(isA<BoxUnreachable>()));
+    expect(await locked.open(), KiDoor.offline, reason: 'the PIN is not asked again for nothing');
   });
 
   test('box door: opened on the box, the box session gone later says BoxUnreachable, never StateError', () async {

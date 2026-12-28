@@ -64,6 +64,21 @@ describe('build-release.ps1 (static)', () => {
     expect(text).toMatch(/System32\\tar\.exe/);
     expect(text).not.toMatch(/Invoke-WebRequest|Invoke-RestMethod|DownloadFile|Start-BitsTransfer/);
   });
+  it('checks the publisher of the Visual C++ runtime files, not only their hashes', () => {
+    expect(text).toMatch(/if \(-not \(Test-MicrosoftSigned \$msvcSrc\)\) \{ Fail /);
+  });
+  it.runIf(process.platform === 'win32')('Test-MicrosoftSigned takes the shipped runtime files and refuses an unsigned file', () => {
+    const fn = must(/^function Test-MicrosoftSigned[\s\S]*?^\}/m.exec(text)?.[0], 'Test-MicrosoftSigned');
+    const unsigned = join(tempDir(), 'vcruntime140.dll');
+    writeFileSync(unsigned, 'not signed');
+    const vendor = join(repoRoot, 'apps', 'box-server', 'vendor', 'msvc-x64');
+    const ask = (path: string) => {
+      const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `${fn}\nTest-MicrosoftSigned '${path.replaceAll("'", "''")}'`], { encoding: 'utf8', timeout: 60_000 });
+      return r.stdout.trim();
+    };
+    for (const name of ['msvcp140.dll', 'msvcp140_1.dll', 'msvcp140_atomic_wait.dll', 'vcruntime140.dll', 'vcruntime140_1.dll']) expect(ask(join(vendor, name)), name).toBe('True');
+    expect(ask(unsigned)).toBe('False');
+  });
   it('runs tar -czf under EAP Continue so its stderr cannot terminate the script, then judges by exit code', () => {
     const i = text.indexOf('& $tar -czf $archivePath');
     expect(i).toBeGreaterThan(-1);

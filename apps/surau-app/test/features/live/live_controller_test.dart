@@ -31,6 +31,7 @@ import 'package:surau_app/features/live/publisher.dart';
 import 'package:surau_app/features/live/recordings_store.dart';
 import 'package:surau_app/features/shell/read_cache.dart';
 import 'package:surau_app/features/shell/box_gateway.dart';
+import 'package:surau_app/features/shell/live_camera_gateway.dart' show AudioSourceMix, LiveAudioMix;
 
 import 'package:surau_app/features/upload/cleanup_providers.dart' show sessionFilesProvider;
 import 'package:surau_app/store/local_store.dart' show MemoryLocalStore;
@@ -174,6 +175,7 @@ class _Env {
   Map<String, Object?> status = _status();
   int startStatus = 200;
   Map<String, Object?> startError = const {};
+  Map<String, String> startHeaders = const {};
   bool away = false;
   bool statusDown = false;
   Completer<void>? stopGate;
@@ -216,7 +218,7 @@ class _Env {
         await startGate?.future;
         return startStatus == 200
             ? jsonResponse(200, startAnswer)
-            : jsonResponse(startStatus, startError);
+            : jsonResponse(startStatus, startError, headers: startHeaders);
       case 'POST /api/live/outputs':
         return jsonResponse(200, status);
       case 'POST /api/live/stop':
@@ -279,6 +281,7 @@ Future<void> _drain(WidgetTester tester) async {
 void main() {
   revampTests();
   audit2Tests();
+  boxMicYoutubeTests();
   _liveTest('web start posts source web, youtubeVia box; the box relays '
       'so the publisher gets the WHIP path and no YouTube key', (tester) async {
     final e = _Env('web')..startAnswer = _startAnswer(ytVia: 'box', srt: false);
@@ -1213,6 +1216,37 @@ void main() {
       e.state.notice,
       'Terlalu banyak cubaan memulakan siaran. Cuba sebentar lagi.',
     );
+    expect(e.state.noticeAtStart, isTrue);
+    expect(e.state.noticeRetryAt, isNull);
+  });
+
+  _liveTest('429 live_rate with Retry-After keeps when a start is taken again, on a whole minute not before it', (tester) async {
+    final e = _Env('web')
+      ..startStatus = 429
+      ..startError = {'errors': <String>[], 'code': 'live_rate'}
+      ..startHeaders = {'retry-after': '600'};
+    final before = DateTime.now();
+    await e.ctrl.startLive(kuliahId: null, youtube: false);
+    final at = e.state.noticeRetryAt!;
+    expect(e.state.noticeAtStart, isTrue);
+    expect(at.second, 0);
+    expect(at.isBefore(before.add(const Duration(seconds: 600))), isFalse);
+    expect(at.isAfter(DateTime.now().add(const Duration(seconds: 661))), isFalse);
+    // the next press that is taken clears it
+    e.startStatus = 200;
+    await e.ctrl.startLive(kuliahId: null, youtube: false);
+    expect(e.state.noticeAtStart, isFalse);
+    expect(e.state.noticeRetryAt, isNull);
+  });
+
+  _liveTest('429 live_rate on "Siarkan ke YouTube" is said at the button too', (tester) async {
+    final e = _Env('android')
+      ..ytStartStatus = 429
+      ..ytStartAnswer = {'errors': <String>[], 'code': 'live_rate'};
+    await e.ctrl.startLive(kuliahId: null, youtube: false);
+    await e.ctrl.startYoutubeLater();
+    expect(e.state.notice, sBm.liveRateText);
+    expect(e.state.noticeAtStart, isTrue);
   });
 }
 
@@ -2376,4 +2410,108 @@ class _SlowStopPublisher extends _LoggingPublisher {
     log.add('publisher.stopped');
     emit(current.copyWith(phase: PublisherPhase.stopped));
   }
+}
+
+const _boxMic = LiveAudioMix(
+  camera: AudioSourceMix(enabled: false, volume: 100),
+  deviceMic: AudioSourceMix(enabled: false, volume: 100),
+  boxInput: AudioSourceMix(enabled: true, volume: 100),
+);
+const _cameraSound = LiveAudioMix(
+  camera: AudioSourceMix(enabled: true, volume: 100),
+  deviceMic: AudioSourceMix(enabled: false, volume: 100),
+  boxInput: AudioSourceMix(enabled: false, volume: 100),
+);
+
+Map<String, Object?> _audioRow(String id) => {'id': id, 'enabled': true, 'volume': 100, 'state': 'ok'};
+
+void boxMicYoutubeTests() {
+  group('[B-001] MAXCOM microphone on an Android phone that takes the video', () {
+    for (final kind in VideoSourceKind.values) {
+      _liveTest('${kind.name} camera: YouTube is sent by the box, the phone sends the box only (success)', (tester) async {
+        final e = _Env('android')..startAnswer = _startAnswer(ytVia: 'box');
+        await e.ctrl.startLive(kuliahId: 'c3', youtube: true, video: kind, mix: _boxMic);
+        expect(e.startBody()['youtubeVia'], 'box');
+        final t = e.pub.started.single;
+        expect(Uri.parse(t.ingestUrl!).scheme, 'srt');
+        expect(t.youtubeUrl, isNull, reason: 'never a second YouTube leg');
+        expect(e.state.youtubeViaBox, isTrue);
+        expect(e.pub.startedYoutube, isEmpty);
+        expect(e.log, isNot(contains('GET /api/live/youtube/ingest')));
+      });
+    }
+
+    _liveTest('another chosen sound stays as before: the phone sends YouTube', (tester) async {
+      final e = _Env('android')..startAnswer = _startAnswer(ytVia: 'device');
+      await e.ctrl.startLive(kuliahId: 'c3', youtube: true, video: VideoSourceKind.external, mix: _cameraSound);
+      expect(e.startBody()['youtubeVia'], 'device');
+      expect(e.pub.started.single.youtubeUrl, isNotNull);
+    });
+
+    _liveTest('YouTube added later is the box leg too, also when the answer names no via', (tester) async {
+      final e = _Env('android');
+      await e.ctrl.startLive(kuliahId: null, youtube: false, mix: _boxMic);
+      expect(e.startBody()['youtubeVia'], 'box');
+      e.ytStartAnswer = {'session': {'id': 's1'}};
+      e.status = {..._statusMine(via: 'box', youtube: true), 'audio': {'sources': [_audioRow('boxInput')]}};
+      await e.ctrl.startYoutubeLater();
+      await _drain(tester);
+      expect(e.state.youtubeViaBox, isTrue);
+      expect(e.state.youtubeLeg, isNotNull);
+      expect(e.pub.startedYoutube, isEmpty);
+      expect(e.log, isNot(contains('GET /api/live/youtube/ingest')));
+    });
+
+    _liveTest('YouTube switched on by another admin: the status light follows the box', (tester) async {
+      final e = _Env('android');
+      await e.ctrl.startLive(kuliahId: 'c3', youtube: false, mix: _boxMic);
+      expect(e.state.youtubeViaBox, isFalse);
+      e.status = {
+        ..._statusMine(via: 'box', youtube: true),
+        'audio': {'sources': [_audioRow('boxInput')]},
+        'youtube': {'signedIn': true, 'state': 'live', 'health': 'good'},
+        'relay': {'state': 'running'},
+      };
+      await e.ctrl.pollOnce();
+      expect(e.state.youtubeViaBox, isTrue);
+      expect(e.state.youtubeLeg, isNotNull);
+    });
+
+    _liveTest('Sambung semula keeps the box leg and opens none on the phone (success)', (tester) async {
+      final e = _Env('android')..startAnswer = _startAnswer(ytVia: 'box');
+      e.status = _statusMine(youtube: true, via: 'box');
+      await e.ctrl.pollOnce();
+      await _drain(tester);
+      await e.ctrl.resumeLive();
+      expect(e.startBody()['youtubeVia'], 'box');
+      expect(e.pub.started.single.youtubeUrl, isNull);
+      expect(e.state.youtubeViaBox, isTrue);
+    });
+
+    _liveTest('a box without the tools: a plain reason, nothing is sent', (tester) async {
+      final e = _Env('android')
+        ..startStatus = 503
+        ..startError = {'errors': ['x'], 'code': 'tools_missing'};
+      await e.ctrl.startLive(kuliahId: 'c3', youtube: true, mix: _boxMic);
+      expect(e.state.notice, SMs().liveStartMicToolsMissing);
+      expect(e.state.sessionId, isNull);
+      expect(e.pub.started, isEmpty);
+    });
+
+    _liveTest('the box left the microphone out: the person is told', (tester) async {
+      final e = _Env('android');
+      await e.ctrl.startLive(kuliahId: 'c3', youtube: false, mix: _boxMic);
+      e.status = _statusMine();
+      await e.ctrl.pollOnce();
+      expect(e.state.notice, SMs().liveStartMicNotIncluded);
+    });
+
+    _liveTest('the box carries the microphone: no notice (success)', (tester) async {
+      final e = _Env('android');
+      await e.ctrl.startLive(kuliahId: 'c3', youtube: false, mix: _boxMic);
+      e.status = {..._statusMine(), 'audio': {'sources': [_audioRow('boxInput')]}};
+      await e.ctrl.pollOnce();
+      expect(e.state.notice, isNull);
+    });
+  });
 }

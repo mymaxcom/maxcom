@@ -83,6 +83,25 @@ final RegExp _fundIdRe = RegExp(r'^$|^[A-Za-z0-9_-]{1,100}$');
 final RegExp _dateOrEmptyRe = RegExp(r'^$|^\d{4}-\d{2}-\d{2}$');
 final RegExp _countryRe = RegExp(r'^[A-Z]{2}$');
 final RegExp _timeZoneRe = RegExp(r'^[A-Za-z_]+(/[A-Za-z0-9_+-]+)+$|^UTC$');
+/// Core's `WEBSITE_RE` (net.ts), the same pattern: https, a public DNS name, no login or port, never an IP or a
+/// local-network name, printable ASCII, no WhatsApp format marks.
+final RegExp _websiteRe = RegExp(
+  r'^https:\/\/(?![^/?#]*\.(?:local|localhost|localdomain|internal|lan|home|corp|intranet|arpa)(?:[/?#]|$))(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])(?:[/?#](?:(?![*_~`<>"\\])[!-~])*)?$',
+  caseSensitive: false,
+);
+const int websiteMaxLength = 200;
+
+/// [v] is a website address the live notice may carry.
+bool isPublicWebsite(String v) => v.length <= websiteMaxLength && _websiteRe.hasMatch(v);
+
+/// The address as typed, with `https://` put in front when no scheme was typed (`www.contoh.my`).
+String normalizeWebsite(String v) {
+  final t = v.trim();
+  if (t.isEmpty) return '';
+  if (!t.contains('://')) return 'https://$t';
+  return t.replaceFirst(RegExp(r'^https://', caseSensitive: false), 'https://');
+}
+
 final RegExp _cloudUrlRe = RegExp(r'^https://[^\s<>\x00-\x1f\x7f]+$');
 final RegExp _shortNameRe = RegExp(r'^[^\x00-\x1f\x7f<>&"]+$');
 final RegExp _sourceNameRe = RegExp(r'^[^<>\x00-\x1f\x7f]+$');
@@ -234,6 +253,8 @@ SettingRule? ruleFor(String name, [String? feature]) {
       return const SettingRule.enumOf(['surau', 'masjid']);
     case 'shortAddress':
       return const SettingRule.text(0, 120);
+    case 'website':
+      return SettingRule.text(0, websiteMaxLength, re: _websiteRe, what: 'website');
     case 'helpName':
       return const SettingRule.text(0, 60);
     case 'helpPhone':
@@ -441,6 +462,7 @@ String _whatText(S s, String? key) => switch (key) {
   'phone' => s.valWhatPhone,
   'email' => s.valWhatEmail,
   'https' => s.valWhatHttps,
+  'website' => s.valWhatWebsite,
   'themeName' => s.valWhatThemeName,
   'reciter' => s.valWhatReciter,
   'country' => s.valWhatCountry,

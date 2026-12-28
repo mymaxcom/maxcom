@@ -1,9 +1,10 @@
 import { CAPABILITY_LIMITS, decideBoxLevel, levelRank } from '@surau/core';
 import type { BoxCapabilityStatus, BoxFacts, BoxLevel, CapabilityDecision, CapabilityReason, CapabilityTrials, TrialNumbers } from '@surau/core';
-import { TrialAborted, createTrialRunner } from './capabilityTrial.ts';
+import { TrialAborted, createTrialRunner, trialSpeed } from './capabilityTrial.ts';
 import type { TrialRunner, TrialSpec } from './capabilityTrial.ts';
 import { CAPABILITY_FILE_VERSION, capabilityMtime, gatherFacts, readCapability, releaseCapabilityLock, sameFingerprint, takeCapabilityLock, writeCapability } from './capabilityStore.ts';
 import type { CapabilityFingerprint, CapabilityRecord } from './capabilityStore.ts';
+import type { X264Preset } from './pipPump.ts';
 
 /*
  * The Box capability service (design-box-capability.md): keeps the stored result, reads the fast facts at start, runs
@@ -44,6 +45,12 @@ const GATHER_BOUND_MS = 12_000;
 const MAX_UNKNOWN_READS = 10;
 /** stop() never waits longer than this for a trial to end. */
 const STOP_WAIT_MS = 8_000;
+/** The pip trial's chain must encode at least this many times faster than real time for YouTube to have two pictures. */
+const PIP_MIN_SPEED = 2.0;
+/** Under this (real time) the Box does not offer two pictures at all; up to PIP_MIN_SPEED only the TVs have them. */
+const PIP_TV_MIN_SPEED = 1.0;
+/** What ffmpeg may need to start in a pip run: not ended after its length / PIP_MIN_SPEED plus this, it is under the rule. */
+const PIP_START_MS = 4_000;
 
 export class CapabilityService {
   private readonly d: CapabilityServiceDeps;
@@ -112,12 +119,24 @@ export class CapabilityService {
     const facts = this.knownFacts();
     if (facts === null) return null;
     const stale = this.isStale();
-    return decideBoxLevel({
-      facts,
-      trials: stale ? null : (this.record?.trials ?? null),
-      unreliable: !stale && this.record?.unreliable === true,
-      adminLimit: this.record?.adminLimit ?? null,
-    });
+    const rec = stale ? null : this.record;
+    return this.judge(facts, rec?.trials ?? null, rec?.unreliable === true, rec?.adminLimit ?? null, rec?.youtubePreset ?? null);
+  }
+
+  /**
+   * The level rule of core with the pip trial's own rule in front. That run is unpaced and loads every core, so its
+   * loop, health and gap numbers refuse nothing: speed and a clean end decide. A chosen preset passed. Without one, pip
+   * stands from real time on (the TVs lay the two pictures out themselves), also for a run stopped at its deadline.
+   */
+  private judge(facts: BoxFacts, trials: CapabilityTrials | null, unreliable: boolean, adminLimit: BoxLevel | null, preset: X264Preset | null): CapabilityDecision {
+    const pip = trials?.pip ?? null;
+    let judged = trials;
+    if (trials !== null && pip !== null && pip.outcome !== 'error') {
+      const whole = pip.outcome === 'timeout' || pip.framesOut / pip.framesIn >= CAPABILITY_LIMITS.minFramesRatio;
+      const ok = preset !== null || (whole && trialSpeed(pip) >= PIP_TV_MIN_SPEED);
+      judged = { ...trials, pip: { ...pip, loopDelayP99Ms: null, healthWorstMs: null, longestGapMs: 0, framesOut: ok ? pip.framesIn : pip.framesOut, outcome: ok ? 'done' : 'timeout' } };
+    }
+    return decideBoxLevel({ facts, trials: judged, unreliable, adminLimit });
   }
 
   /** May the Box do this level's work? True while nothing is known yet (the existing probes decide, as before). */
@@ -131,6 +150,21 @@ export class CapabilityService {
   /** The reason code of `pip` when the level is under it; null when pip is reached or nothing is known. */
   pipReason(): CapabilityReason | null {
     return this.decision()?.refused.find((r) => r.level === 'pip')?.reason ?? null;
+  }
+
+  /** The x264 preset the last pip trial chose; null when pip was not measured, neither preset met the speed rule, or the result is stale. */
+  youtubePreset(): X264Preset | null {
+    this.syncRecord();
+    if (this.record === null || this.isStale()) return null;
+    return this.record.youtubePreset;
+  }
+
+  /** Why YouTube cannot have two pictures although pip was measured: neither preset met the speed rule. Null otherwise. */
+  youtubeRefusal(): CapabilityReason | null {
+    this.syncRecord();
+    if (this.record === null || this.isStale() || this.record.youtubePreset !== null) return null;
+    const pip = this.record.trials?.pip ?? null;
+    return pip === null || pip.outcome === 'error' ? null : 'encoder_behind';
   }
 
   status(): BoxCapabilityStatus | null {
@@ -273,9 +307,16 @@ export class CapabilityService {
       this.syncRecord();
       const ffmpeg = this.d.ffmpegPath();
       this.missingTried = true;
+      // `noTime`: a run was left out because its hard limit no longer fitted the budget
+      let noTime = false;
       const run = async (spec: TrialSpec): Promise<TrialNumbers | null> => {
-        const deadlineMs = spec.seconds * 1000 + TRIAL_SLACK_MS;
-        if (ffmpeg === null || end - Date.now() < deadlineMs) return null;
+        if (ac.signal.aborted) throw new TrialAborted();
+        const deadlineMs = spec.kind === 'pip' ? (spec.seconds * 1000) / PIP_MIN_SPEED + PIP_START_MS : spec.seconds * 1000 + TRIAL_SLACK_MS;
+        if (ffmpeg === null) return null;
+        if (end - Date.now() < deadlineMs) {
+          noTime = true;
+          return null;
+        }
         try {
           return await this.runTrial(ffmpeg, spec, { deadlineMs, signal: ac.signal, healthUrl: this.d.healthUrl });
         } catch (e) {
@@ -290,14 +331,36 @@ export class CapabilityService {
       const before = decideBoxLevel({ facts, trials: { reencode, pip: null } });
       const pipOpen = before.level === 'reencode' && before.refused.every((r) => r.level !== 'pip' || r.reason === 'not_measured');
       const hw = facts.hardwareEncoder === 'h264_qsv' || facts.hardwareEncoder === 'h264_mf' ? facts.hardwareEncoder : null;
-      const pip = pipOpen && hw !== null ? await run({ kind: 'pip', encoder: hw, seconds: CAPABILITY_LIMITS.pipTrialSeconds }) : null;
+      let pip: TrialNumbers | null = null;
+      let preset: X264Preset | null = null;
+      if (pipOpen && hw !== null) {
+        // the trial encodes with libx264 in software: superfast first, then ultrafast when superfast is under twice real time
+        const seconds = CAPABILITY_LIMITS.pipTrialSeconds;
+        const fast = await run({ kind: 'pip', encoder: 'libx264', preset: 'superfast', seconds });
+        if (fast !== null) {
+          if (fast.outcome === 'done' && trialSpeed(fast) >= PIP_MIN_SPEED) {
+            pip = fast;
+            preset = 'superfast';
+          } else {
+            const fastest = await run({ kind: 'pip', encoder: 'libx264', preset: 'ultrafast', seconds });
+            if (fastest !== null) {
+              pip = fastest;
+              preset = fastest.outcome === 'done' && trialSpeed(fastest) >= PIP_MIN_SPEED ? 'ultrafast' : null;
+            } else {
+              // no time left: no result is kept, so it is measured again (at the next start). A failed start: the first run stands
+              pip = noTime ? null : fast;
+            }
+          }
+        }
+      }
       if (ac.signal.aborted) return 'aborted';
       const trials: CapabilityTrials = { reencode, pip };
       const adminLimit = this.record?.adminLimit ?? null;
       // only an asked trial (the setup too) or a changed fingerprint clears the step-downs and the unreliable mark
       const prev = this.record;
       const clears = o.asked !== false || prev === null || !sameFingerprint(prev.fingerprint, fingerprint);
-      const decision = decideBoxLevel({ facts, trials, adminLimit });
+      const unreliable = clears ? false : prev.unreliable;
+      const decision = this.judge(facts, trials, unreliable, adminLimit, preset);
       const ran = reencode !== null || pip !== null;
       this.record = {
         version: CAPABILITY_FILE_VERSION,
@@ -308,8 +371,9 @@ export class CapabilityService {
         level: decision.level,
         refused: decision.refused,
         stepDowns: clears ? [] : prev.stepDowns,
-        unreliable: clears ? false : prev.unreliable,
+        unreliable,
         adminLimit,
+        youtubePreset: preset,
       };
       this.save();
       this.publish();
@@ -376,7 +440,7 @@ export class CapabilityService {
     if (this.record !== null) return this.record;
     if (this.facts === null || this.fingerprint === null || this.factsUnknown()) return null;
     const d = decideBoxLevel({ facts: this.facts, trials: null });
-    return { version: CAPABILITY_FILE_VERSION, measuredAt: null, fingerprint: this.fingerprint, facts: this.facts, trials: null, level: d.level, refused: d.refused, stepDowns: [], unreliable: false, adminLimit: null };
+    return { version: CAPABILITY_FILE_VERSION, measuredAt: null, fingerprint: this.fingerprint, facts: this.facts, trials: null, level: d.level, refused: d.refused, stepDowns: [], unreliable: false, adminLimit: null, youtubePreset: null };
   }
 
   private save(): void {

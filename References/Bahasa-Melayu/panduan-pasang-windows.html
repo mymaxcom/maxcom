@@ -124,7 +124,7 @@ html[dir=rtl] ol, html[dir=rtl] ul { padding-left: 0; padding-right: 1.6rem; }
 <h2>2. Muat turun</h2>
 <p>Fail <code>.exe</code> ialah cara yang disyorkan. Fail <code>.zip</code> untuk keadaan apabila <code>.exe</code> disekat (lihat hujung bahagian 3).</p>
 <ol class="steps">
-<li>Muat turun fail <code>MAX-Kiosk-Server-Setup-&lt;versi&gt;-windows.exe</code> dari laman MAXCOM (mymaxcom.my). Fail <code>.sha256</code> dengan nama yang sama ada di sebelahnya. Untuk keluaran ini, <code>&lt;versi&gt;</code> ialah <code>2026.12.1</code> sahaja, seperti yang tertulis pada nama fail di laman itu. Nombor build ditunjukkan pada halaman pertama pemasang. (Sesetengah keluaran terdahulu turut meletakkan nombor build pada nama fail, contohnya <code>2026.11.16-b6</code>.)</li>
+<li>Muat turun fail <code>MAX-Kiosk-Server-Setup-&lt;versi&gt;-windows.exe</code> dari laman MAXCOM (mymaxcom.my). Fail <code>.sha256</code> dengan nama yang sama ada di sebelahnya. <code>&lt;versi&gt;</code> ialah nombor versi yang tertulis pada nama fail di laman itu. Nombor build ditunjukkan pada halaman pertama pemasang. (Sesetengah keluaran terdahulu turut meletakkan nombor build pada nama fail, contohnya <code>2026.11.16-b6</code>.)</li>
 <li>Semak fail itu tidak rosak atau diubah. Buka PowerShell di folder Downloads dan jalankan:
 <pre><code>Get-FileHash .\MAX-Kiosk-Server-Setup-&lt;versi&gt;-windows.exe -Algorithm SHA256</code></pre>
 Bandingkan kod <code>Hash</code> yang keluar dengan kod dalam fail <code>.sha256</code> atau yang disiarkan di laman itu. Kedua-duanya mesti sama. Jika berbeza, jangan jalankan fail itu dan muat turun semula.</li>
@@ -139,7 +139,7 @@ Bandingkan kod <code>Hash</code> yang keluar dengan kod dalam fail <code>.sha256
 <li>Windows bertanya <code>Do you want to allow this app to make changes to your device?</code> (UAC). Tekan <code>Yes</code>. Pemasang ini memerlukan hak pentadbir.</li>
 <li>Pemasang ini belum ditandatangani, jadi Windows SmartScreen mungkin memaparkan <code>Windows protected your PC</code>. Tekan <code>Maklumat lanjut</code> (<code>More info</code>), kemudian tekan <code>Jalankan juga</code> (<code>Run anyway</code>). Langkah ini hanya perlu kerana pemasang belum ditandatangani; teruskan hanya jika kod SHA-256 pada bahagian 2 sepadan.</li>
 <li>Pada halaman <code>Pilih bahasa</code>, pilih <code>English</code>, <code>Bahasa Melayu</code> atau <code>Arabic</code> (bahasa paparan Windows dipilih dahulu), kemudian tekan <code>OK</code>. Semua halaman pemasang, nama item dalam menu Start, serta alat semak dan buang MAXCOM akan menggunakan bahasa itu.</li>
-<li>Halaman pertama ialah <code>Pasang MAX Kiosk Server pada komputer ini</code>. Ia menyatakan masa kira-kira 3 hingga 5 minit, tidak memerlukan internet dan tiada apa-apa yang perlu ditaip, dan menunjukkan versi <code>2026.12.1</code> dengan nombor build. Tekan <code>Seterusnya</code>.</li>
+<li>Halaman pertama ialah <code>Pasang MAX Kiosk Server pada komputer ini</code>. Ia menyatakan masa kira-kira 3 hingga 5 minit, tidak memerlukan internet dan tiada apa-apa yang perlu ditaip, dan menunjukkan nombor versi dan nombor build. Tekan <code>Seterusnya</code>.</li>
 <li>Pilih jawapan kepada satu soalan, <code>Bagaimana komputer ini digunakan?</code>, kemudian tekan <code>Pasang</code>:
 <ul>
 <li><code>Khas untuk MAXCOM</code> (disyorkan): skrin MAXCOM bermula sendiri setiap kali komputer dihidupkan dan komputer tidak akan tidur. Pilih ini untuk PC yang hanya untuk TV surau.</li>
@@ -228,6 +228,6 @@ Bandingkan kod <code>Hash</code> yang keluar dengan kod dalam fail <code>.sha256
 <p>Jika surau ada lebih daripada satu MAXCOM Kiosk Box, kemas kini semuanya pada masa yang sama, kemudian pautkan dalam aplikasi: <strong>Pengguna &amp; peranti</strong> &gt; <strong>TV dan Box</strong> &gt; <strong>Pautkan MAXCOM Kiosk Box lain</strong>. Kedua-dua Box mesti berada di Wi-Fi surau dan menjalankan versi yang sama. Langkahnya diterangkan dalam panduan pengguna, Bab 10.9.</p>
 </section>
 
-<footer class="doc-foot"><span><b>MAXCOM R2 (2026.12.1)</b>, panduan pasang Windows, mymaxcom.my</span><span>Dilesenkan di bawah CC BY-NC-SA 4.0</span></footer>
+<footer class="doc-foot"><span><b>MAXCOM R2 (2026.12.2)</b>, panduan pasang Windows, mymaxcom.my</span><span>Dilesenkan di bawah CC BY-NC-SA 4.0</span></footer>
 </body>
 </html>

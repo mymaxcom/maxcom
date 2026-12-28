@@ -11,7 +11,7 @@ import type { Role } from '../auth/permissions.ts';
 export type FieldUi =
   | 'switch' | 'stepper' | 'slider' | 'chips' | 'segment' | 'dropdown' | 'hijriMonth' | 'surah'
   | 'ayatRange' | 'reciter' | 'colour' | 'audioAsset' | 'template' | 'presetText' | 'phone' | 'email'
-  | 'url' | 'zone' | 'text' | 'theme';
+  | 'url' | 'website' | 'zone' | 'text' | 'theme';
 
 export interface FieldMeta {
   ui?: FieldUi;
@@ -179,7 +179,7 @@ export const FIELD_META: Partial<Record<FeatureKey, FM>> = {
       },
     },
   },
-  surauInfo: { helpPhone: { ui: 'phone' }, helpEmail: { ui: 'email' } },
+  surauInfo: { website: { ui: 'website' }, helpPhone: { ui: 'phone' }, helpEmail: { ui: 'email' } },
   dataSources: {
     'esolat.url': { ui: 'url', testable: true, scope: 'system' },
     'esolatZones.url': { ui: 'url', scope: 'system' },

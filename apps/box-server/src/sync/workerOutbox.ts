@@ -1,6 +1,7 @@
 import { createPublicKey } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { openSecret, sealSecret } from '../auth/crypto.ts';
+import { tx } from '../auth/users.ts';
 
 /**
  * The cloud's outbox towards the Worker's admin routes (SECURITY code; Plan 6 "no lost set").
@@ -11,7 +12,8 @@ import { openSecret, sealSecret } from '../auth/crypto.ts';
  * delivers them with backoff until the Worker answers 2xx, so a Worker that is down never loses a change.
  *
  *  - The Worker address and the admin token come from the environment (never from synced settings).
- *  - With no Worker configured the outbox is off: nothing is queued and anything left over is dropped.
+ *  - With no Worker configured the outbox is off: nothing is queued and anything left over is dropped, except what must
+ *    leave the website (`feed_delete`, `feed_photo_delete`): that is queued and kept until the outbox is on.
  *  - The `site_put` body holds the wake secret and is stored sealed under the cloud's key.
  *  - `last_error` and the log carry a short reason code only: never the token, a header, a URL or a response body.
  */
@@ -37,6 +39,8 @@ export function workerAdminFrom(env: NodeJS.ProcessEnv): WorkerAdminConfig | nul
 
 export const BACKOFF_MIN_MS = 5_000;
 export const BACKOFF_MAX_MS = 10 * 60 * 1000;
+/** A website row the edge refused is shown as failed and tried again after this. */
+const FEED_AGAIN_MS = 60 * 60 * 1000;
 const POLL_MS = 2_000;
 const CALL_TIMEOUT_MS = 15_000;
 const FLAG = 'worker_outbox';
@@ -50,10 +54,23 @@ export function outboxOn(db: DatabaseSync): boolean {
   return db.prepare('SELECT value FROM sync_state WHERE key = ?').get(FLAG)?.value === '1';
 }
 
-/** Switch the outbox on or off at start. Off drops whatever was queued. */
+/**
+ * Switch the outbox on or off at start. Off drops whatever was queued but the website removals. From off to on, every
+ * website item that is on is due again with all its pictures; those it had sent are queued for removal, which the new
+ * document's own pictures replace.
+ */
 export function setOutboxOn(db: DatabaseSync, on: boolean): void {
+  if (on && !outboxOn(db)) {
+    db.exec(`
+      INSERT INTO worker_outbox (kind, key, body, created_at)
+        SELECT 'feed_photo_delete', 'feed/' || p.code_hash || '/photo/' || j.value, '{}', strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+          FROM public_items p, json_each(p.photos) j WHERE p.code_hash IS NOT NULL
+        ON CONFLICT(key) DO NOTHING;
+      UPDATE public_items SET dirty = 1, doc_hash = NULL, photos = '[]' WHERE code_hash IS NOT NULL;
+    `);
+  }
   db.prepare('INSERT INTO sync_state (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(FLAG, on ? '1' : '0');
-  if (!on) db.exec('DELETE FROM worker_outbox');
+  if (!on) db.exec("DELETE FROM worker_outbox WHERE kind NOT IN ('feed_delete', 'feed_photo_delete')");
 }
 
 const UPSERT =
@@ -71,6 +88,63 @@ export function enqueueSiteDelete(db: DatabaseSync, boxId: string, now = new Dat
   if (!outboxOn(db)) return;
   db.prepare(UPSERT).run('site_delete', `site/${boxId}`, '{}', now.toISOString());
   db.prepare('DELETE FROM worker_outbox WHERE key = ?').run(`dirty/${boxId}`);
+}
+
+/** Queue a website item's document under its code hash, or (null) its removal. Caller owns the transaction. */
+export function enqueueFeed(db: DatabaseSync, hash: string, doc: unknown, now = new Date()): void {
+  if (doc !== null && !outboxOn(db)) return;
+  if (doc === null) db.prepare('DELETE FROM worker_outbox WHERE key LIKE ?').run(`feed/${hash}/%`);
+  db.prepare(UPSERT).run(doc === null ? 'feed_delete' : 'feed_put', `feed/${hash}`, JSON.stringify(doc ?? {}), now.toISOString());
+}
+
+/**
+ * The key of a withdrawal: the edge refused the item's new document for good, so the old one is taken away (with all its
+ * pictures) while the refused row stays to show the failure. Everything else of that address waits until it is done.
+ */
+const goneKey = (hash: string): string => `feed/${hash}/gone`;
+
+/**
+ * How the last document of a website address stands on its way: `failed` from the first try that did not get through
+ * (also of the withdrawal it waits for), as the edge still shows the one before; null when nothing is on its way.
+ */
+export function feedOnItsWay(db: DatabaseSync, hash: string): 'waiting' | 'failed' | null {
+  const rows = db.prepare("SELECT state, attempts FROM worker_outbox WHERE (key = ? AND kind = 'feed_put') OR key = ?").all(`feed/${hash}`, goneKey(hash));
+  if (rows.length === 0) return null;
+  return rows.some((r) => r.state === 'failed' || Number(r.attempts) > 0) ? 'failed' : 'waiting';
+}
+
+/**
+ * Website posts are chosen one by one, so a document the edge refuses must not leave the old one public: it may show a
+ * post since unmarked or deleted. The other items keep their last document, as before. Nothing for an address no longer
+ * in use (its removal is queued already).
+ */
+function withdrawRefused(db: DatabaseSync, hash: string, now: Date): void {
+  if (db.prepare("SELECT 1 AS x FROM public_items WHERE code_hash = ? AND item = 'hebahan'").get(hash) === undefined) return;
+  db.prepare('DELETE FROM worker_outbox WHERE key LIKE ?').run(`feed/${hash}/%`);
+  db.prepare(UPSERT).run('feed_delete', goneKey(hash), '{}', now.toISOString());
+  db.prepare("UPDATE public_items SET published_at = NULL, photos = '[]' WHERE code_hash = ?").run(hash);
+}
+
+/**
+ * A refused `hebahan` document is not sent again as it was, its pictures are gone from the edge: it is made anew, with
+ * them, by the publisher's next sweep.
+ */
+const REMAKE_REFUSED = `UPDATE public_items SET dirty = 1, doc_hash = NULL, photos = '[]' WHERE item = 'hebahan' AND code_hash IN
+  (SELECT substr(key, 6) FROM worker_outbox WHERE kind = 'feed_put' AND state = 'failed' AND next_at <= ?)`;
+const NOT_REFUSED_POSTS = `NOT (kind = 'feed_put' AND substr(key, 6) IN (SELECT code_hash FROM public_items WHERE item = 'hebahan' AND code_hash IS NOT NULL))`;
+
+/** Queue one public picture of a website item. Caller owns the transaction. */
+export function enqueueFeedPhoto(db: DatabaseSync, hash: string, pid: string, type: string, bytes: Buffer, now = new Date()): void {
+  if (!outboxOn(db)) return;
+  db.prepare(UPSERT).run('feed_photo', `feed/${hash}/photo/${pid}`, JSON.stringify({ type, b64: bytes.toString('base64') }), now.toISOString());
+}
+
+/**
+ * Queue the removal of a picture the item's new document no longer names. Same key as its put, so whichever was asked
+ * last replaces the other. It is not sent while that document is still waiting (`docWaiting`). Caller owns the transaction.
+ */
+export function enqueueFeedPhotoDelete(db: DatabaseSync, hash: string, pid: string, now = new Date()): void {
+  db.prepare(UPSERT).run('feed_photo_delete', `feed/${hash}/photo/${pid}`, '{}', now.toISOString());
 }
 
 const CAMERA_MARK = (boxId: string): string => `camera_mark/${boxId}`;
@@ -134,6 +208,8 @@ interface Call {
   method: 'PUT' | 'DELETE';
   path: string;
   body?: unknown;
+  /** Sent as it is, with its own content type, instead of a JSON body. */
+  raw?: { type: string; bytes: Buffer };
 }
 
 class Unsendable extends Error {
@@ -174,7 +250,8 @@ export class WorkerOutboxSender {
   /** Put every failed row back to pending (called at start). A real validation error fails again and stays visible. */
   requeueFailed(): number {
     try {
-      const r = this.o.db.prepare("UPDATE worker_outbox SET state = 'pending', attempts = 0, next_at = '' WHERE state = 'failed'").run();
+      this.o.db.prepare(REMAKE_REFUSED).run('9999');
+      const r = this.o.db.prepare(`UPDATE worker_outbox SET state = 'pending', attempts = 0, next_at = '' WHERE state = 'failed' AND ${NOT_REFUSED_POSTS}`).run();
       return Number(r.changes);
     } catch {
       return 0;
@@ -200,18 +277,30 @@ export class WorkerOutboxSender {
     this.timer.unref();
   }
 
-  /** Send every due item once, in id order (one row per key, so order per key holds). Stops at the first retryable failure. */
+  /**
+   * Send every due item once, in id order (one row per key, so order per key holds), the website rows after all others.
+   * Stops at the first retryable failure, except of a website row, which never holds back anything else.
+   */
   async drain(onlyKey?: string): Promise<void> {
     if (this.running) return;
     this.running = true;
     try {
       const nowIso = (this.o.now?.() ?? new Date()).toISOString();
+      this.o.db.prepare(REMAKE_REFUSED).run(nowIso);
+      this.o.db.prepare(`UPDATE worker_outbox SET state = 'pending' WHERE state = 'failed' AND key LIKE 'feed/%' AND next_at <= ? AND ${NOT_REFUSED_POSTS}`).run(nowIso);
       const rows = onlyKey
         ? this.o.db.prepare("SELECT * FROM worker_outbox WHERE key = ? AND state = 'pending' AND next_at <= ?").all(onlyKey, nowIso)
-        : this.o.db.prepare("SELECT * FROM worker_outbox WHERE state = 'pending' AND next_at <= ? ORDER BY id").all(nowIso);
+        : this.o.db.prepare("SELECT * FROM worker_outbox WHERE state = 'pending' AND next_at <= ? ORDER BY key LIKE 'feed/%', id").all(nowIso);
       for (const row of rows) {
         if (this.stopped) return;
-        if (!(await this.sendOne(row))) return;
+        // replaced or dropped since the pass read it: the newer row goes in its own turn
+        if (!this.isCurrent(row)) continue;
+        const feed = String(row.key).startsWith('feed/');
+        // a slow website row must not make the rest wait for the whole pass
+        if (feed && onlyKey === undefined && this.otherDue(nowIso)) return;
+        if (feed && this.withdrawalFirst(row)) continue;
+        if (row.kind === 'feed_photo_delete' && !this.photoDeleteDue(row)) continue;
+        if (!(await this.sendOne(row)) && !feed) return;
       }
     } catch (error) {
       // the database may be closing; the reason code is enough
@@ -219,6 +308,33 @@ export class WorkerOutboxSender {
     } finally {
       this.running = false;
     }
+  }
+
+  private isCurrent(row: Row): boolean {
+    return this.o.db.prepare('SELECT 1 AS x FROM worker_outbox WHERE id = ? AND rev = ?').get(Number(row.id), Number(row.rev)) !== undefined;
+  }
+
+  private otherDue(nowIso: string): boolean {
+    return this.o.db.prepare("SELECT 1 AS x FROM worker_outbox WHERE state = 'pending' AND next_at <= ? AND key NOT LIKE 'feed/%' LIMIT 1").get(nowIso) !== undefined;
+  }
+
+  /** The withdrawal of this address has not reached the edge yet: sent later, it would take away what goes now. */
+  private withdrawalFirst(row: Row): boolean {
+    const gone = goneKey(String(row.key).split('/')[1]!);
+    // the removal of the address itself replaces the withdrawal, so it never waits
+    return row.key !== gone && row.kind !== 'feed_delete' && this.o.db.prepare('SELECT 1 AS x FROM worker_outbox WHERE key = ?').get(gone) !== undefined;
+  }
+
+  /**
+   * A picture goes only after the edge has the document that no longer names it: the row of `feed/<hash>` is gone and
+   * no new document is due.
+   */
+  private photoDeleteDue(row: Row): boolean {
+    const key = String(row.key);
+    const { db } = this.o;
+    const doc = key.slice(0, key.indexOf('/photo/'));
+    if (db.prepare('SELECT 1 AS x FROM worker_outbox WHERE key = ?').get(doc) !== undefined) return false;
+    return db.prepare('SELECT 1 AS x FROM public_items WHERE code_hash = ? AND dirty = 1').get(doc.slice('feed/'.length)) === undefined;
   }
 
   /** Try one key now; true when the Worker has accepted it (the row is gone). Used at link time. */
@@ -262,6 +378,16 @@ export class WorkerOutboxSender {
         return { method: 'PUT', path: `/_admin/camera/${id}` };
       case 'camera_delete':
         return { method: 'DELETE', path: `/_admin/camera/${id}` };
+      case 'feed_put':
+        return { method: 'PUT', path: `/_admin/${key}`, body: JSON.parse(String(row.body)) };
+      case 'feed_delete':
+      case 'feed_photo_delete':
+        return { method: 'DELETE', path: `/_admin/${key.replace(/\/gone$/, '')}` };
+      case 'feed_photo': {
+        body = JSON.parse(String(row.body));
+        if (!isPlain(body) || typeof body.type !== 'string' || typeof body.b64 !== 'string') throw new Unsendable('bad_photo');
+        return { method: 'PUT', path: `/_admin/${key}`, raw: { type: body.type, bytes: Buffer.from(body.b64, 'base64') } };
+      }
       default:
         throw new Unsendable('bad_kind');
     }
@@ -287,8 +413,8 @@ export class WorkerOutboxSender {
         method: call.method,
         redirect: 'manual',
         // a PUT or DELETE with nothing to say still sends `{}` as JSON (never a bodyless write)
-        headers: { Authorization: `Bearer ${config.token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify(call.body ?? {}),
+        headers: { Authorization: `Bearer ${config.token}`, 'Content-Type': call.raw?.type ?? 'application/json' },
+        body: call.raw === undefined ? JSON.stringify(call.body ?? {}) : new Uint8Array(call.raw.bytes),
         signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
       });
       status = res.status;
@@ -300,6 +426,14 @@ export class WorkerOutboxSender {
     if (ok) {
       // only if nobody replaced the row while it was in flight
       db.prepare('DELETE FROM worker_outbox WHERE id = ? AND rev = ?').run(id, rev);
+      if (row.kind === 'feed_put') {
+        // unless its removal was asked meanwhile
+        db.prepare("UPDATE public_items SET published_at = ? WHERE code_hash = ? AND NOT EXISTS (SELECT 1 FROM worker_outbox WHERE key = ? AND kind = 'feed_delete')").run(
+          (this.o.now?.() ?? new Date()).toISOString(),
+          key.slice('feed/'.length),
+          key,
+        );
+      }
       return true;
     }
     if (status !== 0) reason = `http_${status}`;
@@ -307,7 +441,7 @@ export class WorkerOutboxSender {
     // the admin fixes the token and the queue drains. 400/404/409/422 are real validation errors: failed, visible.
     // a PUT 404 for the camera mark is an older Worker without that route: tried again after the Worker is updated (S9)
     const retryable =
-      status === 0 || status >= 500 || status === 408 || status === 429 || status === 401 || status === 403 || (status === 404 && call.method === 'PUT' && call.path.startsWith('/_admin/camera/'));
+      status === 0 || status >= 500 || status === 408 || status === 429 || status === 401 || status === 403 || (status === 404 && call.method === 'PUT' && (call.path.startsWith('/_admin/camera/') || call.path.startsWith('/_admin/feed/')));
     if (retryable) {
       this.retryLater(id, rev, key, reason);
       return false;
@@ -324,7 +458,22 @@ export class WorkerOutboxSender {
   }
 
   private fail(id: number, rev: number, key: string, reason: string, local: boolean): void {
-    this.o.db.prepare("UPDATE worker_outbox SET state = 'failed', attempts = attempts + 1, last_error = ? WHERE id = ? AND rev = ?").run(reason, id, rev);
-    console.error(`worker outbox: ${key} failed, not retried (${local ? 'unsendable ' : ''}${reason})`);
+    const { db } = this.o;
+    const feed = key.startsWith('feed/');
+    const now = this.o.now?.() ?? new Date();
+    const nextAt = feed ? new Date(now.getTime() + FEED_AGAIN_MS).toISOString() : '';
+    const [hash, pid] = key.slice('feed/'.length).split('/photo/');
+    tx(db, () => {
+      const row = db
+        .prepare("UPDATE worker_outbox SET state = 'failed', attempts = attempts + 1, next_at = ?, last_error = ? WHERE id = ? AND rev = ? RETURNING kind")
+        .get(nextAt, reason, id, rev);
+      if (row === undefined) return;
+      if (row.kind === 'feed_put') withdrawRefused(db, hash!, now);
+      // a refused picture is not recorded as sent: the next document asks for it again
+      if (feed && pid !== undefined) {
+        db.prepare('UPDATE public_items SET photos = (SELECT json_group_array(value) FROM json_each(public_items.photos) WHERE value <> ?) WHERE code_hash = ?').run(pid, hash!);
+      }
+    });
+    console.error(`worker outbox: ${key} failed, ${feed ? 'tried again later' : 'not retried'} (${local ? 'unsendable ' : ''}${reason})`);
   }
 }

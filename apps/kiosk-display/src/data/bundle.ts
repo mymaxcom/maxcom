@@ -203,6 +203,8 @@ interface Hub {
   liveListeners: Set<(data: unknown) => void>;
   /** `play-now` event subscribers ("Main sekarang"): handed the parsed JSON, validated by the subscriber. */
   playNowListeners: Set<(data: unknown) => void>;
+  /** `play-now-stop` event subscribers: handed the parsed JSON, validated by the subscriber. */
+  playStopListeners: Set<(data: unknown) => void>;
   es: EventSource | null;
   timer: ReturnType<typeof setTimeout> | null;
   delay: number;
@@ -210,6 +212,13 @@ interface Hub {
 }
 
 const hubs = new Map<unknown, Hub>();
+
+const openListeners = new Set<() => void>();
+/** Called at every (re)connect of the event stream: the Box may be another one, or newer. */
+export function onStreamOpen(fn: () => void): () => void {
+  openListeners.add(fn);
+  return () => void openListeners.delete(fn);
+}
 
 function openHub(ES: typeof EventSource, hub: Hub): void {
   const connect = (): void => {
@@ -219,6 +228,7 @@ function openHub(ES: typeof EventSource, hub: Hub): void {
     hub.es = cur;
     cur.onopen = () => {
       hub.delay = BACKOFF_START_MS;
+      for (const fn of [...openListeners]) fn();
     };
     cur.addEventListener('changed', (ev: Event) => {
       try {
@@ -241,6 +251,14 @@ function openHub(ES: typeof EventSource, hub: Hub): void {
         } catch {
           // a bad live subscriber never breaks the change stream
         }
+      }
+    });
+    cur.addEventListener('play-now-stop', (ev: Event) => {
+      try {
+        const data = JSON.parse((ev as MessageEvent<string>).data) as unknown;
+        for (const fn of [...hub.playStopListeners]) fn(data);
+      } catch {
+        // ignore malformed event
       }
     });
     cur.addEventListener('play-now', (ev: Event) => {
@@ -272,7 +290,7 @@ function openHub(ES: typeof EventSource, hub: Hub): void {
 function hubFor(ES: typeof EventSource): Hub {
   let hub = hubs.get(ES);
   if (!hub) {
-    hub = { listeners: new Set(), liveListeners: new Set(), playNowListeners: new Set(), es: null, timer: null, delay: BACKOFF_START_MS, stopped: false };
+    hub = { listeners: new Set(), liveListeners: new Set(), playNowListeners: new Set(), playStopListeners: new Set(), es: null, timer: null, delay: BACKOFF_START_MS, stopped: false };
     hubs.set(ES, hub);
     openHub(ES, hub);
   }
@@ -280,7 +298,7 @@ function hubFor(ES: typeof EventSource): Hub {
 }
 
 function release(ES: typeof EventSource, hub: Hub): void {
-  if (hub.listeners.size > 0 || hub.liveListeners.size > 0 || hub.playNowListeners.size > 0) return;
+  if (hub.listeners.size > 0 || hub.liveListeners.size > 0 || hub.playNowListeners.size > 0 || hub.playStopListeners.size > 0) return;
   hub.stopped = true;
   if (hub.timer !== null) clearTimeout(hub.timer);
   hub.timer = null;
@@ -340,6 +358,22 @@ export function subscribePlayNow(
   mine.playNowListeners.add(onPlayNow);
   return () => {
     if (!mine.playNowListeners.delete(onPlayNow)) return;
+    release(ES, mine);
+  };
+}
+
+/** Subscribes to the box's `play-now-stop` events (same shared stream as `play-now`; same rules). */
+export function subscribePlayStop(
+  onPlayStop: (data: unknown) => void,
+  opts: { EventSourceImpl?: typeof EventSource } = {},
+): () => void {
+  if (isPreview()) return () => {};
+  const ES = opts.EventSourceImpl ?? globalThis.EventSource;
+  if (!ES) return () => {};
+  const mine = hubFor(ES);
+  mine.playStopListeners.add(onPlayStop);
+  return () => {
+    if (!mine.playStopListeners.delete(onPlayStop)) return;
     release(ES, mine);
   };
 }

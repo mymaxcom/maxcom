@@ -110,7 +110,7 @@ export function issueChallenge(db: DatabaseSync, deviceId: string, now: Date): {
   return { nonce, expiresAt };
 }
 
-function lockMinutes(round: number): number {
+export function lockMinutes(round: number): number {
   const r = Math.max(0, Math.min(round, 12));
   return Math.min(LOCK_BASE_MINUTES * 2 ** r, LOCK_MAX_MINUTES);
 }

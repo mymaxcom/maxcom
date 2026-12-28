@@ -202,7 +202,7 @@ class _VideoSourcesPageState extends ConsumerState<VideoSourcesPage> {
       final brightness = _stored('brightness', 'auto');
       body = SurauTheme.page(
         children: [
-          SourcesListView(list: list, onOpen: _open, onAdd: _add),
+          SourcesListView(list: list, onOpen: _open, onAdd: _add, onRefresh: _c.refresh),
           // On a cloud session whose cloud and Box have not merged the camera into the sources, the list leaves the saved
           // camera out: it stays reachable read-only (the old card that edited it is gone). Once merged the camera is a row.
           if (ref.watch(isCloudGatewayProvider) && !list.sources.any((x) => x.id == 'external')) ...[

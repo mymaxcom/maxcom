@@ -1,9 +1,11 @@
 import type { AyatCard as AyatData } from '@surau/core';
+import { useRef } from 'preact/hooks';
 import { surahNameFor, t } from '../../i18n.ts';
 import type { Lang } from '../../i18n.ts';
 import type { CardProps } from '../ContentLayer.tsx';
 import { arabicIndic, pageAt, useFit } from '../paging.ts';
 import { useScale } from '../scale.ts';
+import { useAyahRing } from './ayahMark.ts';
 
 export type TextSize = 's' | 'm' | 'l';
 
@@ -180,13 +182,17 @@ export function AyatCard({ view, lang, content, startedAt, durationSeconds }: Ca
   const pages = a ? paginateAyat(a, { showTranslation, textSize: size, scale }) : [];
   const pageNo = pages.length > 0 ? pageAt(view.now, startedAt, durationSeconds / pages.length, pages.length, view.tz) : 0;
   const key = `${a?.surah ?? 0}:${a?.ayatFrom ?? 0}-${a?.ayatTo ?? 0}|${size}|${scale}|${showTranslation ? 1 : 0}|${pageNo}`;
-  const { ref, fit } = useFit<HTMLDivElement>(key);
+  const card = useRef<HTMLElement>(null);
+  const ring = useAyahRing(card, key);
+  // The ring is not the width of the font's mark: the page is fitted again when it changes.
+  const { ref, fit } = useFit<HTMLDivElement>(`${key}|${ring ? 1 : 0}`);
   if (!a || pages.length === 0) return null;
   const p = pages[pageNo]!;
   const multi = a.ayatTo > a.ayatFrom;
 
   return (
     <article
+      ref={card}
       class={`card glass card--wide card--ayat is-size-${size}`}
       data-card="ayatCard"
       data-page={`${pageNo + 1}/${pages.length}`}
@@ -203,7 +209,11 @@ export function AyatCard({ view, lang, content, startedAt, durationSeconds }: Ca
             {a.arabic.slice(p.from, p.to + 1).map((txt, k) => (
               <span class="ayat__aya" key={p.from + k}>
                 {txt}
-                <span class="ayat__no">{` ۝${arabicIndic(a.ayatFrom + p.from + k)}`}</span>
+                <span class="ayat__no">
+                  {ring
+                    ? <>{' '}<span class="ayat__ring">{arabicIndic(a.ayatFrom + p.from + k)}</span></>
+                    : ` ۝${arabicIndic(a.ayatFrom + p.from + k)}`}
+                </span>
                 {' '}
               </span>
             ))}

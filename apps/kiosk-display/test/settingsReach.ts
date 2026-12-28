@@ -57,7 +57,7 @@ export const REACH: Record<string, Record<string, Reach>> = {
   firstAzanSubuh: { enabled: by(STATE), minutesBefore: by(STATE), audioFile: by(STATE) },
   surauInfo: {
     enabled: locked(), name: by(`${K}i18n.ts`), shortName: by(`${B}surauLogo.ts`), kind: by(`${B}surauIni.ts`),
-    shortAddress: by(`${B}settingsStore.ts`), helpName: by(`${B}settingsStore.ts`), helpPhone: by(`${B}settingsStore.ts`), helpEmail: by(`${B}settingsStore.ts`),
+    shortAddress: by(`${B}settingsStore.ts`), website: by(`${B}settingsStore.ts`), helpName: by(`${B}settingsStore.ts`), helpPhone: by(`${B}settingsStore.ts`), helpEmail: by(`${B}settingsStore.ts`),
     logo: by(`${K}ui/Logo.tsx`), showName: by(`${K}ui/Logo.tsx`),
   },
   hijriDate: { enabled: by(`${K}data/kiosk.ts`), adjustDays: by(`${K}data/kiosk.ts`), switchAt: by(`${K}data/kiosk.ts`) },

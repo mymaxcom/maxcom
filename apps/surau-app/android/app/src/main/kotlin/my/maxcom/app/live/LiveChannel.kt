@@ -344,7 +344,9 @@ class LiveChannel private constructor(
         withCameraPermission(result) {
             saveTexts(call)
             val kbps = PictureRules.bitrateKbps((call.argument<Map<String, Any?>>("video")?.get("bitrateKbps")) as? Number)
-            val err = PictureTrack.get(activity.applicationContext).open(srt, kbps)
+            val track = PictureTrack.get(activity.applicationContext)
+            // `restart`: a new address for a running sender (C8), never a new opening
+            val err = if (call.argument<Boolean>("restart") == true && !track.isSending) null else track.open(srt, kbps)
             if (err != null) result.error(err, null, null) else result.success(null)
         }
     }

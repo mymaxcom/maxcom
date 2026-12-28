@@ -295,6 +295,15 @@ export function videoSourceInputError(v: unknown, boxIps: readonly string[] = []
 export type PipCorner = 'tl' | 'tr' | 'bl' | 'br';
 export const PIP_CORNERS: readonly PipCorner[] = ['tl', 'tr', 'bl', 'br'];
 export const PIP_CORNER_DEFAULT: PipCorner = 'br';
+/**
+ * How the small picture stands (beside `PipCorner`, which keeps its four values): `corner` lays it over the large one,
+ * `side` puts the two beside each other on the TV and `corner` then says the side (tl, bl = left; tr, br = right).
+ */
+export type SmallLayout = 'corner' | 'side';
+export const SMALL_LAYOUTS: readonly SmallLayout[] = ['corner', 'side'];
+export const SMALL_LAYOUT_DEFAULT: SmallLayout = 'corner';
+/** What a picture shows: a camera may be cut at the sides to fill, a screen (laptop slide) may not. */
+export type PictureKind = 'camera' | 'screen';
 /** The small picture is this share of the frame's width. Fixed. */
 export const PIP_WIDTH_FRACTION = 0.26;
 
@@ -307,12 +316,15 @@ export interface LivePictureRequest {
   swap?: true;
   show?: boolean;
   corner?: PipCorner;
+  layout?: SmallLayout;
 }
 
 export interface LivePictureStatus {
   main: { ref: PictureRef; name: string; state: 'received' | 'lost' };
   small: { ref: PictureRef; name: string; state: 'received' | 'lost' | 'hidden' } | null;
   corner: PipCorner;
+  /** Absent on an older box: `corner`. */
+  layout?: SmallLayout;
   show: boolean;
   canPip: boolean;
   /** Why two pictures are not offered on this box: the older codes, or since 2026.12.1 the capability reason of `pip`. */
@@ -342,7 +354,7 @@ function isCorner(v: unknown): v is PipCorner {
   return typeof v === 'string' && (PIP_CORNERS as readonly string[]).includes(v);
 }
 
-const PICTURE_KEYS: readonly string[] = ['main', 'small', 'swap', 'show', 'corner'];
+const PICTURE_KEYS: readonly string[] = ['main', 'small', 'swap', 'show', 'corner', 'layout'];
 
 /**
  * The body of `POST /api/live/picture`, checked for shape. Null = refuse it (400). Unknown keys are refused, `swap`
@@ -372,6 +384,10 @@ export function parseLivePictureRequest(body: unknown): LivePictureRequest | nul
   if (Object.prototype.hasOwnProperty.call(body, 'corner')) {
     if (!isCorner(body.corner)) return null;
     out.corner = body.corner;
+  }
+  if (Object.prototype.hasOwnProperty.call(body, 'layout')) {
+    if (!(SMALL_LAYOUTS as readonly unknown[]).includes(body.layout)) return null;
+    out.layout = body.layout as SmallLayout;
   }
   if (out.main !== undefined && out.small !== undefined && out.small !== null && out.main === out.small) return null;
   return out;

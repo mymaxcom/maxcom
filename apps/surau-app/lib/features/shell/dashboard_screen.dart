@@ -63,6 +63,9 @@ class DashboardScreen extends ConsumerWidget {
     final showName = ref.watch(surauShowNameProvider);
     final narrow = MediaQuery.sizeOf(context).width < AppShell.wideBreakpoint;
 
+    // a wide logo leaves room for the name and the buttons beside it on the narrowest phones
+    final logoWidth = narrow ? (MediaQuery.sizeOf(context).width - 216).clamp(48.0, 240.0) : null;
+
     return Scaffold(
       body: LayoutBuilder(
         builder: (context, c) {
@@ -90,7 +93,7 @@ class DashboardScreen extends ConsumerWidget {
                       maxWidth: maxWidth,
                       child: _HomeHeader(
                         surauName: surau,
-                        logo: logo == null ? null : LogoImage(bytes: logo, height: 48),
+                        logo: logo == null ? null : LogoImage(bytes: logo, height: 48, maxWidth: logoWidth),
                         showName: showName,
                         greeting: s.greeting(name),
                         roles: rolesSentence(s, roles.toList()),

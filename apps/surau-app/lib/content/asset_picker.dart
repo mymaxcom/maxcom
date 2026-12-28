@@ -21,6 +21,7 @@ import '../screens/widgets/box_read.dart';
 import '../screens/widgets/pieces.dart';
 import '../sync/sync_providers.dart' show queuedAssetIdsProvider;
 import 'adjusted_picture.dart';
+import 'background_list.dart';
 import 'image_adjust.dart';
 import 'image_bg.dart' show pictureSize;
 import 'image_prep.dart';
@@ -404,8 +405,28 @@ class BackgroundPicker extends ConsumerStatefulWidget {
 class _BackgroundPickerState extends ConsumerState<BackgroundPicker> {
   _Stage _stage = _Stage.idle;
   String? _error;
+  bool _othersOpen = false;
+
+  /// Asset ids ticked at any moment while this picker has been open, so an
+  /// unticked tile does not jump to the other grid.
+  final Set<String> _ticked = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _ticked.addAll(widget.value);
+  }
+
+  @override
+  void didUpdateWidget(covariant BackgroundPicker oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    for (final v in widget.value) {
+      if (!oldWidget.value.contains(v)) _ticked.add(v);
+    }
+  }
 
   void _toggle(String id, bool on) {
+    if (on) _ticked.add(id);
     final next = [...widget.value];
     if (on) {
       if (!next.contains(id)) next.add(id);
@@ -495,19 +516,21 @@ class _BackgroundPickerState extends ConsumerState<BackgroundPicker> {
 
     // A read-only person is refused the list (it is an upload-side route):
     // they see the pictures already ticked and nothing else.
-    final listed = <String>[];
+    final listed = <BackgroundPicture>[];
     var loading = false;
     var unavailable = false;
+    var used = <String>{};
     if (!readOnly) {
       final read = ref.watch(boxJsonProvider(_assetListPath));
       final body = read.value?.value;
       if (body != null) {
         final assets = body['assets'];
         if (assets is List) {
+          final seen = <String>{};
           for (final a in assets) {
             final id = a is Map ? a['id'] : null;
-            if (id is String && _assetId.hasMatch(id) && !listed.contains(id)) {
-              listed.add(id);
+            if (id is String && _assetId.hasMatch(id) && seen.add(id)) {
+              listed.add(BackgroundPicture(id, width: a['width'], height: a['height']));
             }
           }
         }
@@ -516,12 +539,51 @@ class _BackgroundPickerState extends ConsumerState<BackgroundPicker> {
       } else {
         unavailable = true;
       }
+      final content = <String, Map<String, dynamic>>{};
+      for (final kind in backgroundContentFields.keys) {
+        final read = ref.watch(boxJsonProvider('/api/content/$kind'));
+        final body = read.value?.value;
+        if (body != null) {
+          content[kind] = body;
+        } else if (read.isLoading && !read.hasError) {
+          // Riverpod retries a failed read by itself and stays loading
+          // between retries; a failed content list must not hold the grid.
+          loading = true;
+        }
+      }
+      used = backgroundUsedIds(content);
+      // The saved surau logo is a picture content uses too, so it belongs
+      // with the other pictures behind the toggle. No new request: the page
+      // has already loaded the settings.
+      final surauInfo = ref.watch(settingsProvider).value?.value['surauInfo'];
+      if (surauInfo is Map) {
+        final logoId = ImageRef.assetIdOf(surauInfo['logo']);
+        if (logoId != null) used.add(logoId);
+      }
     }
-    final tiles = [
+    final ticked = <String>{..._ticked, ...value};
+    final listedIds = {for (final p in listed) p.id};
+    // A read-only person sees the ticked pictures only; an editor also keeps
+    // a picture ticked earlier in this session after an untick, even when
+    // the asset list does not hold it.
+    final extraIds = readOnly ? value : <String>{...value, ..._ticked};
+    final candidates = <BackgroundPicture>[
       ...listed,
-      for (final v in value)
-        if (_assetId.hasMatch(v) && !listed.contains(v)) v,
+      for (final v in extraIds)
+        if (_assetId.hasMatch(v) && !listedIds.contains(v)) BackgroundPicture(v),
     ];
+    // While the asset list or a content list is on its first load, only
+    // ticked pictures are drawn: no unticked tile flashes and then vanishes.
+    final split = splitBackgrounds(
+      listed: [
+        for (final p in candidates)
+          if (!loading || ticked.contains(p.id)) p,
+      ],
+      used: used,
+      ticked: ticked,
+    );
+    final main = [for (final p in split.main) p.id];
+    final others = [for (final p in split.others) p.id];
     final legacy = [
       for (final v in value)
         if (!builtInBackgrounds.contains(v) && !_assetId.hasMatch(v)) v,
@@ -575,7 +637,7 @@ class _BackgroundPickerState extends ConsumerState<BackgroundPicker> {
               style: text.bodyMedium!.copyWith(color: SurauColors.muted),
             ),
           ),
-        if (tiles.isEmpty && !loading && !unavailable)
+        if (main.isEmpty && others.isEmpty && !loading && !unavailable)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4),
             child: Text(
@@ -583,41 +645,34 @@ class _BackgroundPickerState extends ConsumerState<BackgroundPicker> {
               style: text.bodyMedium!.copyWith(color: SurauColors.muted),
             ),
           )
-        else if (tiles.isNotEmpty) ...[
-          LayoutBuilder(
-            builder: (context, box) {
-              const gap = 12.0;
-              final cols = box.maxWidth < 420
-                  ? 2
-                  : (box.maxWidth < 760 ? 3 : 4);
-              final w = (box.maxWidth - gap * (cols - 1)) / cols;
-              return Wrap(
-                spacing: gap,
-                runSpacing: gap,
-                children: [
-                  for (var i = 0; i < tiles.length; i++)
-                    SizedBox(
-                      width: w,
-                      child: _BackgroundTile(
-                        key: ValueKey('background-upload-${tiles[i]}'),
-                        id: tiles[i],
-                        label: s.settingsBackgroundTile(i + 1),
-                        order: value.contains(tiles[i])
-                            ? value.indexOf(tiles[i]) + 1
-                            : null,
-                        onTap: readOnly
-                            ? null
-                            : () =>
-                                  _toggle(tiles[i], !value.contains(tiles[i])),
-                      ),
-                    ),
-                ],
-              );
-            },
-          ),
-          if (!readOnly) ...[
-            const SizedBox(height: 10),
-            Text(s.settingsBackgroundsOrder, style: text.bodySmall),
+        else if (main.isNotEmpty || others.isNotEmpty) ...[
+          if (main.isNotEmpty) ...[
+            _tileGrid(context, main, first: 1),
+            if (!readOnly) ...[
+              const SizedBox(height: 10),
+              Text(s.settingsBackgroundsOrder, style: text.bodySmall),
+            ],
+          ],
+          if (others.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                key: const ValueKey('background-others-toggle'),
+                onPressed: () => setState(() => _othersOpen = !_othersOpen),
+                icon: Icon(_othersOpen ? Icons.expand_less : Icons.expand_more),
+                label: Text(
+                  _othersOpen
+                      ? s.settingsBackgroundsHideOthers
+                      : s.settingsBackgroundsShowOthers(others.length),
+                ),
+              ),
+            ),
+            if (_othersOpen) ...[
+              Text(s.settingsBackgroundsOthersHint, style: text.bodySmall),
+              const SizedBox(height: 10),
+              _tileGrid(context, others, first: main.length + 1),
+            ],
           ],
         ],
         if (legacy.isNotEmpty) ...[
@@ -679,6 +734,42 @@ class _BackgroundPickerState extends ConsumerState<BackgroundPicker> {
           ErrorLine(widget.error!),
         ],
       ],
+    );
+  }
+
+  /// One grid of uploaded pictures (the main grid and the other pictures
+  /// draw through this): [first] is the 1-based number on the first tile.
+  Widget _tileGrid(BuildContext context, List<String> ids, {required int first}) {
+    final s = S.of(context);
+    final value = widget.value;
+    final readOnly = widget.readOnly;
+    return LayoutBuilder(
+      builder: (context, box) {
+        const gap = 12.0;
+        final cols = box.maxWidth < 420
+            ? 2
+            : (box.maxWidth < 760 ? 3 : 4);
+        final w = (box.maxWidth - gap * (cols - 1)) / cols;
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [
+            for (var i = 0; i < ids.length; i++)
+              SizedBox(
+                width: w,
+                child: _BackgroundTile(
+                  key: ValueKey('background-upload-${ids[i]}'),
+                  id: ids[i],
+                  label: s.settingsBackgroundTile(first + i),
+                  order: value.contains(ids[i]) ? value.indexOf(ids[i]) + 1 : null,
+                  onTap: readOnly
+                      ? null
+                      : () => _toggle(ids[i], !value.contains(ids[i])),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }

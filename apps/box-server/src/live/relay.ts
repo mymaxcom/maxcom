@@ -298,7 +298,7 @@ function parseNumber(value: string): number | null {
 
 export class Relay {
   private readonly o: RelayOptions;
-  private readonly pathName: string;
+  private pathName: string;
   private readonly user: string;
   private readonly kind: RelayKind;
   private readonly now: () => number;
@@ -402,6 +402,22 @@ export class Relay {
       this.line(`quality ${q}: restarting`);
       this.killChild();
     }
+  }
+
+  /**
+   * The relay reads another path of the box from now on (the two pictures in one, or the main picture again). Like a quality
+   * change: a live run ends on purpose and the next starts at once, everything else in its arguments stays.
+   */
+  setPath(path: string): void {
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(path)) throw new RangeError('relay: bad path');
+    if (!this.started || this.stopped || this.kind !== 'youtube' || path === this.pathName) return;
+    this.pathName = path;
+    const c = this.child;
+    if (c !== null && c.exitCode === null && c.signalCode === null) {
+      this.plannedEnd = true;
+      this.line(`path ${path}: restarting`);
+      this.killChild();
+    } else this.wake?.();
   }
 
   /**
@@ -637,7 +653,10 @@ export class Relay {
       let ranMs = 0;
       try {
         // the relay and the kiosk audio leg are ffmpeg on this box: loopback only
+        const granted = this.pathName;
         await this.o.api.authUserAdd({ user: this.user, pass: this.pass, permissions: this.permissions(), ips: ['127.0.0.1', '::1'] });
+        // `setPath` came while the right was being given: ask again for the new path, never run with the right of the old one
+        if (this.pathName !== granted) continue;
         const t0 = this.now();
         reason = await this.runOnce(run);
         ranMs = this.now() - t0;

@@ -4,7 +4,8 @@ import type { AfterPrayerSlot } from '@surau/core';
 import type { KioskContent, Slot, SlotFeature } from '@surau/core';
 import { num } from '../content/assets.ts';
 import { kioskNowMs } from './boxTime.ts';
-import { subscribe, subscribePlayNow } from './bundle.ts';
+import { setKioskBusy } from './recovery.ts';
+import { subscribe, subscribePlayNow, subscribePlayStop } from './bundle.ts';
 import { clearMedia, keepMedia } from './media.ts';
 import { assetIdsOf, ownAddressUrls, settingsAssetIds } from './offline.ts';
 import {
@@ -175,6 +176,8 @@ export function isForcedScreen(screen: string): boolean {
 }
 
 export interface ContentView {
+  /** The start of the video somebody asked for now, while it is on. */
+  handPlayedAt?: number | null;
   /** The preview shows one forced content screen: no card of it means a notice, never a rotation card. */
   forced?: boolean;
   content: KioskContent | null;
@@ -314,21 +317,45 @@ export function useContent(view: KioskView): ContentView {
   // "Main sekarang": a video item the box asked to show at once. It replaces the rotation until it ends, fails or is
   // replaced by a second press, then the rotation is what its own clock says. It lives in Main, so a prayer phase or a
   // live (which remove Main) end it with no more code. Never in a preview (the stream is not opened there).
-  const [playNow, setPlayNow] = useState<{ itemId: string; startedAt: Date } | null>(null);
+  const [playNow, setPlayNow] = useState<PlayNow | null>(null);
   const playNowRef = useRef(playNow);
   playNowRef.current = playNow;
   useEffect(
     () =>
       subscribePlayNow((data) => {
         const id = isObj(data) && typeof data.itemId === 'string' ? data.itemId : null;
-        if (id !== null) setPlayNow({ itemId: id, startedAt: new Date(kioskNowMs()) });
+        const boxStartedAt = isObj(data) && typeof data.startedAt === 'string' ? data.startedAt : null;
+        if (id !== null) {
+          // The Box's instant of the press, so every TV counts the video from the same moment.
+          const at = boxStartedAt === null ? Number.NaN : Date.parse(boxStartedAt);
+          setPlayNow({ itemId: id, startedAt: new Date(Number.isFinite(at) ? at : kioskNowMs()), boxStartedAt });
+        }
       }),
     [],
   );
+  // a stop from a phone: only the item being played; the box has already forgotten it, so nothing is reported
+  useEffect(
+    () =>
+      subscribePlayStop((data) => {
+        if (isObj(data) && playNowRef.current !== null && data.itemId === playNowRef.current.itemId) {
+          playNowRef.current = null;
+          setPlayNow(null);
+        }
+      }),
+    [],
+  );
+  // the video ended or could not play: the screen goes back to the rotation and the box is told
+  const endPlayNow = useCallback(() => {
+    const pn = playNowRef.current;
+    if (pn === null) return;
+    playNowRef.current = null;
+    setPlayNow(null);
+    reportPlayNowEnd(pn);
+  }, []);
   const skip = useCallback((startedAt: Date) => {
     const pn = playNowRef.current;
     if (pn !== null && pn.startedAt.getTime() === startedAt.getTime()) {
-      setPlayNow(null);
+      endPlayNow();
       return;
     }
     const tied = afterStarts.current.get(startedAt.getTime());
@@ -440,11 +467,16 @@ export function useContent(view: KioskView): ContentView {
   const playNowSeconds = playNowVideo ? videoSlotSeconds(playNowVideo) : 0;
   useEffect(() => {
     if (playNow === null) return;
-    if (playNowVideo === null && content !== null) setPlayNow(null);
-    else if (playNowVideo !== null && view.now.getTime() >= playNow.startedAt.getTime() + playNowSeconds * 1000) setPlayNow(null);
+    if (playNowVideo === null && content !== null) endPlayNow();
+    else if (playNowVideo !== null && view.now.getTime() >= playNow.startedAt.getTime() + playNowSeconds * 1000) endPlayNow();
   }, [playNow, playNowVideo, playNowSeconds, content, second]);
+  const playNowOn = playNow !== null && playNowVideo !== null && view.now.getTime() < playNow.startedAt.getTime() + playNowSeconds * 1000;
+  useEffect(() => {
+    setKioskBusy('playNow', playNowOn);
+    return () => setKioskBusy('playNow', false);
+  }, [playNowOn]);
   const current = useMemo((): ReturnType<typeof currentSlot> => {
-    if (playNow !== null && playNowVideo !== null && view.now.getTime() < playNow.startedAt.getTime() + playNowSeconds * 1000) {
+    if (playNow !== null && playNowVideo !== null && playNowOn) {
       return { slot: { feature: 'videos', itemId: playNowVideo.id, durationSeconds: playNowSeconds }, index: -1, startedAt: playNow.startedAt };
     }
     if (!afterNow || preview) return rotationCurrent;
@@ -481,9 +513,10 @@ export function useContent(view: KioskView): ContentView {
   // minutesAfterSolat is (the live window still treats 0 minutes as no zikir).
   const zikirOut = themeScreen === 'zikir' || themeScreen === 'arab-zikir'
     ? previewZikirWindow(view.now, content?.zikir.length ?? 0, settings.zikirSelepasSolat.durationSeconds)
-    : forced ? null : zikir;
+    // a video somebody asked for now comes before the zikir (it returns after it); every other video waits for the zikir
+    : forced || playNowOn ? null : zikir;
 
-  return { forced, content, rotation, current, zikir: zikirOut, override, skip };
+  return { forced, content, rotation, current, zikir: zikirOut, override, skip, handPlayedAt: playNowOn && playNow ? playNow.startedAt.getTime() : null };
 }
 
 /** The window kept while the content is missing: only while it has not ended (a past window must not show a zikir screen). */
@@ -501,6 +534,25 @@ export function previewZikirWindow(now: Date, itemCount: number, durationSeconds
   const spanMs = itemCount * (d > 0 ? d : 20) * 1000;
   const start = Math.floor(now.getTime() / spanMs) * spanMs;
   return { prayer: 'zohor', startsAt: new Date(start), endsAt: new Date(start + spanMs) };
+}
+
+/** A video "Mainkan sekarang" put up; `boxStartedAt` names that press to the box (null from an older box). */
+interface PlayNow {
+  itemId: string;
+  startedAt: Date;
+  boxStartedAt: string | null;
+}
+
+/** Tells the box that this play-now video is over, so the phones offer play again. Best effort: the box also times it out. */
+function reportPlayNowEnd(pn: PlayNow): void {
+  if (pn.boxStartedAt === null) return;
+  void Promise.resolve(
+    fetch('/api/kiosk/play-now/ended', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ itemId: pn.itemId, startedAt: pn.boxStartedAt }),
+    }),
+  ).catch(() => undefined);
 }
 
 const AFTER_DONE_KEY = 'surau.afterPrayerDone';

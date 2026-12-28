@@ -289,6 +289,21 @@ describe('failure, backoff and the box staying fast', () => {
     }
     expect(seen).toEqual([60_000, 120_000, 300_000, 900_000, 900_000]);
     expect([...BACKOFF_MS]).toEqual([60_000, 120_000, 300_000, 900_000]);
+    // L16: the wait really is waited. The timed check asks /dirty first: not a moment before 15 min, and then it does.
+    // (Secret and YouTube reads run on their own clock and are not the sync check.)
+    const asked: string[] = [];
+    p.hook.fetch = (async (input: unknown) => {
+      asked.push(String(input));
+      return new Response('boom', { status: 502 });
+    }) as typeof fetch;
+    await a.runOnce();
+    const checks = () => asked.filter((u) => u.includes('/dirty')).length;
+    asked.length = 0;
+    await vi.advanceTimersByTimeAsync(899_999);
+    expect(checks()).toBe(0);
+    await vi.advanceTimersByTimeAsync(1);
+    for (let i = 0; i < 500 && checks() === 0; i++) await new Promise((done) => setImmediate(done));
+    expect(checks()).toBe(1);
     p.hook.fetch = p.worker.fetch;
     await a.runOnce();
     expect(a.status()).toMatchObject({ lastError: null, state: 'idle' });

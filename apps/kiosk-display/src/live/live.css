@@ -219,6 +219,21 @@
   --live-frame-ring: transparent;
 }
 .stage[data-kind][data-live-layout='full'] .screen--live { display: block; padding: 0; }
+/* The information switch off (`data-live-bare`, LiveScreen's liveOverlayHidden): nothing is drawn over the live and
+   the picture takes the whole stage in every layout, framed or full. Same variables, so the app's .live--clear box
+   follows the same whole-stage frame. */
+.stage[data-kind][data-live-layout][data-live-bare='true'] {
+  --live-pad-top: 0rem;
+  --live-pad-x: 0rem;
+  --live-pad-bottom: 0rem;
+  --live-frame-w: 100rem;
+  --live-frame-h: 56.25rem;
+  --live-frame-radius: 0;
+  --live-frame-ring: transparent;
+}
+.stage[data-kind][data-live-layout][data-live-bare='true'] .screen--live { display: block; padding: 0; }
+.stage[data-kind][data-live-layout][data-live-bare='true'] .live-screen__frame { position: absolute; inset: 0; }
+.stage[data-kind][data-live-layout][data-live-bare='true'] .screen--live .live-screen__frame { box-shadow: none; border-radius: 0; }
 .stage[data-kind][data-live-layout='full'] .live-screen__frame { position: absolute; inset: 0; box-shadow: none; border-radius: 0; }
 .stage[data-kind][data-live-layout='full'] .live-screen__side {
   position: absolute;
@@ -385,6 +400,189 @@
 .live--clear[data-swapped='true'][data-small='bl'] .live__video, .live--clear[data-swapped='true'][data-small='br'] .live__video { bottom: 15.7407%; }
 .live--clear[data-swapped='true'][data-small='tl'] .live__video, .live--clear[data-swapped='true'][data-small='bl'] .live__video { left: 1.6667%; }
 .live--clear[data-swapped='true'][data-small='tr'] .live__video, .live--clear[data-swapped='true'][data-small='br'] .live__video { right: 1.6667%; }
+
+/* ---- Two pictures side by side (KioskLive.small.layout 'side'; `data-side` is where the small one stands) -------------
+   1920x1080: the large side is 1440 wide and its picture covers all of it; the small picture is 480x270 at the top of the
+   other side and everything written is under it. The same two <video> elements as the corner layout: only their boxes and
+   object-fit change, so nothing reconnects. `data-role` says which player is large now (a swap exchanges them), `data-kind`
+   what it shows: a camera may be cut at the sides, a laptop screen is stretched so that no text is lost. `.live` is
+   written twice over (`.live.live--clear`) to stand over the swapped rules above. */
+.live--clear[data-side], .live--clear[data-solo] { isolation: isolate; }
+.live.live--clear[data-side] { background: var(--live-plate); }
+.stage[data-live-bare='true'] .live.live--clear[data-side] { background: #000; }
+.live.live--clear[data-side] video[data-role='large'],
+.live.live--clear[data-side] video[data-role='small'] {
+  position: absolute;
+  top: 0;
+  bottom: auto;
+  aspect-ratio: auto;
+  z-index: 1;
+  object-fit: cover;
+  object-position: center;
+  background: #000;
+}
+.live.live--clear[data-side] video[data-role='large'] { width: 75%; height: 100%; object-fit: cover; }
+.live.live--clear[data-side] video[data-role='small'] { width: 25%; height: 25%; }
+.live.live--clear[data-side='right'] video[data-role='large'] { left: 0; right: auto; }
+.live.live--clear[data-side='right'] video[data-role='small'] { right: 0; left: auto; }
+.live.live--clear[data-side='left'] video[data-role='large'] { right: 0; left: auto; }
+.live.live--clear[data-side='left'] video[data-role='small'] { left: 0; right: auto; }
+.live.live--clear[data-side] video[data-role='small'][data-orientation='portrait'] { object-fit: contain; }
+.live.live--clear[data-side] video[data-role='large'][data-kind='screen'] { object-fit: fill; }
+.live.live--clear[data-side] video[data-role='small'][data-kind='screen'] { object-fit: contain; }
+/* information off: a camera in the small side takes the whole column; a laptop screen stays whole at the top */
+.stage[data-live-bare='true'] .live.live--clear[data-side] video[data-role='small'][data-kind='camera'] { height: 100%; object-fit: cover; }
+/* the main picture is lost while the small one plays: the small player fills the screen */
+.live.live--clear[data-solo] video.live__small {
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  z-index: 2;
+  object-fit: cover;
+}
+.live.live--clear[data-solo] video.live__small[data-fit='contain'],
+.live.live--clear[data-solo] video.live__small[data-kind='screen'],
+.live.live--clear[data-solo] video.live__small[data-orientation='portrait'] { object-fit: contain; }
+.live.live--clear[data-solo] video.live__video { opacity: 0; }
+/* swapped and hidden: the main picture is the hidden one, in any mode */
+.live.live[data-main-off] video.live__video { opacity: 0; }
+
+/* a slide left alone (the side layout, the other picture gone or not there yet) is shown whole */
+.live.live--clear[data-alone] video.live__video[data-kind='screen'] { object-fit: contain; }
+/* the corner marks stand in the small column, never on the large picture; with the information off they are unseen
+   (the way out to the box still answers a double press) */
+.stage[data-live-side='left'] .host-exit { right: auto; left: 0.7rem; }
+.stage[data-live-side='left'] .cloud-icon { right: auto; left: calc(0.7rem + 5.475rem + 0.35rem); }
+.stage[data-live-side='left'] .status-dot { right: auto; left: 7.2rem; }
+.stage[data-live-side='left'] .pair-badge { right: auto; left: 8.4rem; }
+.stage[data-live-side][data-live-bare='true'] :is(.host-exit, .cloud-icon, .status-dot, .pair-badge) { opacity: 0; }
+
+/* The column under the small picture. Six classes before the piece: stronger than any theme's rule on the same piece, so
+   a theme keeps its colours and borders and takes these places and sizes. It reaches from under the small picture to
+   just above the corner mark; its four boxes share that height, and `--fit` (measured, SideColumn) sizes the text to it.
+   No line is clamped, cut or broken inside a word. */
+.stage[data-live-side][data-kind][data-live-layout] .screen--live.live--side .live-screen__column {
+  position: absolute;
+  top: 25%;
+  bottom: 2.3rem;
+  width: 25%;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.6rem;
+  /* (the foot keeps room for a theme that draws the box edge as a shadow ring, which overflow would cut) */
+  padding: 0.7rem 0.8rem 0.2rem;
+  overflow: hidden;
+  text-align: center;
+  text-shadow: none;
+  z-index: 2;
+}
+.stage[data-live-side='right'][data-kind][data-live-layout] .screen--live.live--side .live-screen__column { right: 0; left: auto; }
+.stage[data-live-side='left'][data-kind][data-live-layout] .screen--live.live--side .live-screen__column { left: 0; right: auto; }
+.stage[data-live-side][data-kind][data-live-layout] .screen--live.live--side .live-screen__column > * { flex: 1 0 auto; }
+.stage[data-live-side][data-kind][data-live-layout] .screen--live.live--side .live-screen__ident {
+  display: flex;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  justify-content: center;
+  align-items: center;
+  align-self: stretch;
+  gap: 0.4rem;
+  min-height: 0;
+  max-width: none;
+  margin: 0;
+  padding: 0.5rem 0.6rem;
+  text-align: center;
+}
+.stage[data-live-side][data-kind][data-live-layout] .screen--live.live--side .live-screen__ident .ident__logo { height: min(calc(2.8rem * var(--fit, 1)), var(--logo-cap, 999rem)); max-width: 100%; }
+.stage[data-live-side][data-kind][data-live-layout] .screen--live.live--side .live-screen__ident .brand-name {
+  max-width: 100%;
+  font-size: max(0.9375rem, calc(1.2rem * var(--fit, 1) * var(--bn-fk, 1)));
+  letter-spacing: calc(0.03em * var(--bn-lk, 1));
+  line-height: 1.25;
+  white-space: normal;
+  overflow-wrap: normal;
+}
+.stage[data-live-side][data-kind][data-live-layout] .screen--live.live--side .live-screen__strip {
+  position: static;
+  display: flex;
+  height: auto;
+  min-height: 0;
+  max-height: none;
+}
+/* (no theme's slanted cut here: in this narrow box it would cut the words) */
+.stage[data-live-side][data-kind][data-live-layout] .screen--live.live--side :is(.live-strip, .live-notice) {
+  -webkit-clip-path: none;
+  clip-path: none;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 0;
+  min-height: 0;
+  max-height: none;
+  padding: 0;
+  text-align: center;
+}
+.stage[data-live-side][data-kind][data-live-layout] .screen--live.live--side .live-strip__tag { flex: none; margin: 0; justify-content: center; padding: 0.45rem 0.5rem; border-inline-end: 0; font-size: calc(0.95rem * var(--fit, 1)); letter-spacing: 0.06em; white-space: normal; }
+.stage[data-live-side][data-kind][data-live-layout] .screen--live.live--side .live-strip__body { flex: 1 0 auto; justify-content: center; gap: 0.5rem; padding: 0.6rem 0.6rem; }
+.stage[data-live-side][data-kind][data-live-layout] .screen--live.live--side .live-strip__who,
+.stage[data-live-side][data-kind][data-live-layout] .screen--live.live--side .live-strip__who.is-long {
+  display: block;
+  overflow: visible;
+  font-size: calc(1.45rem * var(--fit, 1));
+  line-height: 1.22;
+  white-space: normal;
+  overflow-wrap: normal;
+}
+.stage[data-live-side][data-kind][data-live-layout] .screen--live.live--side .live-strip__who.is-long { font-size: calc(1.25rem * var(--fit, 1)); }
+.stage[data-live-side][data-kind][data-live-layout] .screen--live.live--side .live-strip__about { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; font-size: calc(1.1rem * var(--fit, 1)); line-height: 1.25; white-space: normal; }
+.stage[data-live-side][data-kind][data-live-layout] .screen--live.live--side .live-strip__about .sep { display: none; }
+.stage[data-live-side][data-kind][data-live-layout] .screen--live.live--side .live-strip__label { flex: none; max-width: 100%; white-space: normal; }
+.stage[data-live-side][data-kind][data-live-layout] .screen--live.live--side .live-strip__topic {
+  display: block;
+  max-width: 100%;
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: normal;
+}
+.stage[data-live-side][data-kind][data-live-layout] .screen--live.live--side .live-notice { justify-content: center; }
+.stage[data-live-side][data-kind][data-live-layout] .screen--live.live--side .live-notice__title { padding: 0.7rem 0.6rem 0.2rem; font-size: calc(1.6rem * var(--fit, 1)); }
+.stage[data-live-side][data-kind][data-live-layout] .screen--live.live--side .live-notice__value { padding-bottom: 0.7rem; font-size: calc(2.2rem * var(--fit, 1)); }
+.stage[data-live-side][data-kind][data-live-layout] .screen--live.live--side .live-screen__time { display: flex; flex-direction: column; justify-content: center; margin: 0; padding: 0.3rem 0.4rem 0.4rem; }
+.stage[data-live-side][data-kind][data-live-layout] .screen--live.live--side .live-screen__time .region-clock { flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: baseline; column-gap: 0.4rem; margin: 0; }
+.stage[data-live-side][data-kind][data-live-layout] .screen--live.live--side .live-screen__time .clock--compact .hm { font-size: calc(2.4rem + 2rem * var(--fit, 1)); }
+.stage[data-live-side][data-kind][data-live-layout] .screen--live.live--side .live-screen__time .clock--compact small { margin: 0; font-size: calc(0.6rem + 0.9rem * var(--fit, 1)); }
+.stage[data-live-side][data-kind][data-live-layout] .screen--live.live--side .live-screen__dates { display: none; }
+.stage[data-live-side][data-kind][data-live-layout] .screen--live.live--side .next--chip {
+  align-self: stretch;
+  justify-self: stretch;
+  width: auto;
+  max-width: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 0.3rem;
+  height: auto;
+  margin: 0;
+  padding: 0.6rem 0.4rem;
+  text-align: center;
+}
+.stage[data-live-side][data-kind][data-live-layout] .screen--live.live--side .next--chip :is(.chip-k, .chip-t) { font-size: calc(0.5rem + 1.3rem * var(--fit, 1)); line-height: 1.15; }
+.stage[data-live-side][data-kind][data-live-layout] .screen--live.live--side .next--chip .chip-cd { height: auto; min-height: 2.4rem; margin: 0; }
+.stage[data-live-side][data-kind][data-live-layout] .screen--live.live--side .next--chip .chip-cd > b { font-size: calc(0.6rem + 1.5rem * var(--fit, 1)); }
+.stage[data-live-side][data-kind][data-live-layout] .screen--live.live--side [data-flaps='hm'] { --cw: 3.2rem; --ch: 4.6rem; --cfs: 3.9rem; }
+.stage[data-live-side][data-kind][data-live-layout] .screen--live.live--side [data-flaps='cd'] { --cw: 1.9rem; --ch: 2.8rem; --cfs: 2.3rem; }
+
+/* `?view=yt-column` (ColumnOnly): the same column alone on a 480x810 page, photographed for the YouTube picture. */
+.stage[data-yt-column] { right: auto; bottom: auto; width: 480px; height: 810px; background: var(--live-plate); }
+.stage[data-yt-column][data-live-side][data-kind][data-live-layout] .screen--live.live--side .live-screen__column { top: 0; right: 0; bottom: 0; left: 0; width: 100%; }
 
 /* ---- The kuliah strip --------------------------------------------------------------------------------------
    Under a framed video, or along the foot of a full-screen one: the red tally block, then the penceramah large and the kuliah label and topic

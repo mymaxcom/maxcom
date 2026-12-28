@@ -76,6 +76,17 @@ class KuliahCloudDoor implements KiCloud {
   /// a renewed token is used. When it is there the door never unlocks or wakes the cloud.
   final KiBoxSession? Function()? boxSession;
 
+  /// What is read on the box to know whether it carries the calls of this feature. Set before the door is opened.
+  String boxProbe = '/api/kuliah/import/state';
+
+  /// This app is a web page. A page of the box may call only the box: the cloud takes no other origin, so the browser
+  /// refuses a direct call even with the internet working. Set before the door is opened.
+  bool inBrowser = false;
+
+  /// The website pages: when the box cannot reach the cloud or its clock is wrong, an app (not a web page) goes to
+  /// the cloud itself, if it has a way there. Set before the door is opened.
+  bool directWhenBoxCannot = false;
+
   final Future<void> Function(Duration) _delay;
 
   /// How long the door waits for a sleeping cloud before it says [KiDoor.offline].
@@ -86,6 +97,7 @@ class KuliahCloudDoor implements KiCloud {
   String? _token;
   bool _closed = false;
   bool _boxOpen = false;
+  bool _refusedHere = false;
 
   /// Seconds waited so far for a sleeping cloud, once a second step of the wait; for the clock of the wait screen.
   Stream<int> get wakingSeconds => _waking.stream;
@@ -97,6 +109,12 @@ class KuliahCloudDoor implements KiCloud {
   String get token => _boxLive()?.token ?? _token ?? _notOpen();
 
   bool get isOpen => _client != null || _boxOpen;
+
+  /// The calls go through the box, with the app's own session there.
+  bool get onBox => _boxOpen;
+
+  /// [KiDoor.offline] because this web page could not call the cloud itself; that says nothing about the internet.
+  bool get refusedHere => _refusedHere;
 
   KiBoxSession? _boxLive() => _boxOpen ? boxSession?.call() : null;
 
@@ -116,6 +134,11 @@ class KuliahCloudDoor implements KiCloud {
       if (door != null) return door;
       // An older box (2026.11.15 or before) does not carry the import: use the cloud path as before.
     }
+    return _openDirect();
+  }
+
+  /// The way to the cloud that does not use the box's.
+  Future<KiDoor> _openDirect() async {
     final s = session();
     if (s != null && s.via == SessionDto.viaCloud && s.base != null && s.token.isNotEmpty) {
       _client = await clientFor(s.base!);
@@ -124,7 +147,8 @@ class KuliahCloudDoor implements KiCloud {
     }
     if (await linked() == false) return KiDoor.notLinked;
     final p = pin();
-    if (appLockOn() && p == null) return KiDoor.needsPin;
+    // a PIN does not help a page that may not call the cloud
+    if (appLockOn() && p == null) return _refusedHere ? KiDoor.offline : KiDoor.needsPin;
     try {
       return await _connect(p);
     } on UnlockWrongPin {
@@ -154,20 +178,29 @@ class KuliahCloudDoor implements KiCloud {
 
   /// On the surau network the box answers the import at the cloud's own paths and carries it to its cloud. One read of the
   /// state tells what the box says: not linked, the cloud waking (waited for, as a sleeping cloud is), or not reachable.
-  /// A box that does not know the import (409 cloud_only, or a 404 without an import code) gives null: the caller falls
-  /// back to the cloud path. Any other answer leaves the door open: the screens show it.
+  /// A box that does not know the calls (cloud_only, or a 404 without a code) gives null: the caller falls back to the
+  /// cloud path. So does a cloud that does not take them from a box yet (404 cloud_old), except in a web page, which has
+  /// no other way. With [directWhenBoxCannot] an app whose box cannot reach the cloud (503 offline) or has a wrong clock
+  /// (403 clock), or does not answer, takes the cloud path when that opens. Any other answer leaves the door open: the screens show it.
   Future<KiDoor?> _openBox(KiBoxSession box) async {
     var waited = Duration.zero;
     while (true) {
       try {
-        await box.client.getJson('/api/kuliah/import/state', token: box.token);
+        await box.client.getJson(boxProbe, token: box.token);
         if (_closed) return KiDoor.offline;
         _boxOpen = true;
         return KiDoor.ready;
       } on BoxError catch (e) {
         if (e.status == 409 && e.code == 'cloud_not_linked') return KiDoor.notLinked;
-        if ((e.status == 409 && e.code == 'cloud_only') || (e.status == 404 && e.code == null)) return null;
-        if (e.status == 503 && e.code == 'offline') return KiDoor.offline;
+        if (e.code == 'cloud_only' || (e.status == 404 && e.code == null)) return null;
+        if (e.status == 404 && e.code == 'cloud_old' && !inBrowser) return null;
+        final clock = e.status == 403 && e.code == 'clock';
+        final away = e.status == 503 && e.code == 'offline';
+        if (clock || away) {
+          final direct = await _directInstead();
+          if (direct != null) return direct;
+        }
+        if (away) return KiDoor.offline;
         if (e.status == 503 && (e.code == 'waking' || (e.code == null && e.retryAfterSec != null))) {
           final secs = (e.retryAfterSec ?? 5).clamp(2, 15);
           if (waited + Duration(seconds: secs) > wakeCap || _closed) return KiDoor.offline;
@@ -180,8 +213,21 @@ class KuliahCloudDoor implements KiCloud {
         _boxOpen = true;
         return KiDoor.ready;
       } on BoxUnreachable {
-        return KiDoor.offline;
+        // the box is off or out of reach: the phone may have internet of its own
+        return await _directInstead() ?? KiDoor.offline;
       }
+    }
+  }
+
+  /// The cloud path in place of a box that cannot carry the calls, see [directWhenBoxCannot]. Null when there is no such
+  /// way either: what the box said stands.
+  Future<KiDoor?> _directInstead() async {
+    if (!directWhenBoxCannot || inBrowser) return null;
+    try {
+      final direct = await _openDirect();
+      return direct == KiDoor.offline ? null : direct;
+    } on BoxUnreachable {
+      return null;
     }
   }
 
@@ -203,6 +249,7 @@ class KuliahCloudDoor implements KiCloud {
         waited += Duration(seconds: secs);
         if (!_waking.isClosed) _waking.add(waited.inSeconds);
       } on BoxUnreachable {
+        _refusedHere = inBrowser;
         return KiDoor.offline;
       } on UnlockRevoked {
         // The cloud does not know this device: the surau was never linked.

@@ -56,13 +56,31 @@ final liveNoticePlatformProvider = Provider<LiveNoticePlatform>(
 const int liveNoticeQrMaxLength = 700;
 
 /// `https://wa.me/?text=<text>` (URL-encoded); when that is too long to scan,
-/// the same with only [title] and [link].
-String liveNoticeQrUrl(String text, {required String link, String? title}) {
+/// the same with only [title], [link] and, while it still scans, [siteLine]
+/// (the notice's website line).
+String liveNoticeQrUrl(String text, {required String link, String? title, String? siteLine}) {
   String url(String t) => 'https://wa.me/?text=${Uri.encodeComponent(t)}';
   final full = url(text);
   if (full.length <= liveNoticeQrMaxLength) return full;
   final t = (title ?? '').trim();
-  return url(t.isEmpty ? link : '$t\n$link');
+  final short = t.isEmpty ? link : '$t\n$link';
+  if (siteLine != null) {
+    final both = url('$short\n$siteLine');
+    if (both.length <= liveNoticeQrMaxLength) return both;
+  }
+  return url(short);
+}
+
+/// The line of [text] that ends with the website [site] and is not the [link] line, or null. A full stop typed after
+/// the address does not count; the line is returned as it stands.
+String? liveNoticeSiteLine(String text, {String? site, required String link}) {
+  if (site == null) return null;
+  String bare(String t) => t.trimRight().replaceFirst(RegExp(r'\.+$'), '');
+  final end = bare(site);
+  for (final line in text.split('\n')) {
+    if (bare(line).endsWith(end) && !line.contains(link)) return line;
+  }
+  return null;
 }
 
 /// Opens the full-screen QR page for [data].

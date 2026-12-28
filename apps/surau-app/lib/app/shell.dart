@@ -399,8 +399,9 @@ class _GlassBar extends StatelessWidget {
       ),
       child: SafeArea(
         top: false,
-        child: SizedBox(
-          height: 76,
+        // at least this high: larger text makes it higher instead of being cut off
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 76),
           child: Row(
             children: [
               for (final item in shown)
@@ -640,7 +641,9 @@ Future<void> showAccountSheet(
     case _Help():
       await showHelpSheet(context);
     case _Lock():
-      ProviderScope.containerOf(context).read(sessionProvider.notifier).clear();
+      final container = ProviderScope.containerOf(context);
+      container.read(signedOutProvider.notifier).set();
+      container.read(sessionProvider.notifier).clear();
   }
 }
 

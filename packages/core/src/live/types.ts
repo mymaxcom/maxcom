@@ -1,7 +1,7 @@
 /** Shapes of the live feature shared by the box, the kiosk and the app. */
 
 import type { AddedAudioId, AlignState, AudioSourceId, LiveAudioMix, LiveVideoSource } from './sources.ts';
-import type { LivePictureStatus, PictureRef, PipCorner } from './videoSources.ts';
+import type { LivePictureStatus, PictureRef, PipCorner, SmallLayout } from './videoSources.ts';
 import type { AudioMeasureStatus, LiveHeadline, LiveNextLive, LiveParts, LivePhase } from './liveView.ts';
 
 export type LiveSource = 'android' | 'web';
@@ -49,7 +49,7 @@ export interface LiveStartRequest {
    */
   sourceId?: string;
   /** The small picture and its corner (2026.12.1); absent or null = one picture. Additive. */
-  small?: { ref: PictureRef; corner?: PipCorner } | null;
+  small?: { ref: PictureRef; corner?: PipCorner; layout?: SmallLayout } | null;
 }
 
 /** Who pulls the external camera of a live: the starting device, or the box itself. */
@@ -101,6 +101,7 @@ export function videoPathOf(req: Pick<LiveStartRequest, 'source' | 'video' | 'vi
  * - 2026.12.1: `source_in_use` (a saved source is in a live and cannot be changed or deleted), `source_not_found` (404),
  *   `sources_full` (8 saved sources), `pip_unavailable` (this box cannot show two pictures), `picture_same` (main and small are the same),
  *   `auto_frame_unavailable` (the switch of the automatic framing on a Box that cannot crop).
+ *   `youtube_pip_unavailable` (the switch of the two pictures on YouTube on a Box that cannot, or while the phone sends the picture).
  */
 export const LIVE_REFUSALS = [
   'resume_mismatch',
@@ -120,6 +121,7 @@ export const LIVE_REFUSALS = [
   'picture_same',
   // 2026.12.1: the switch of the automatic framing of the preacher on a Box that cannot crop
   'auto_frame_unavailable',
+  'youtube_pip_unavailable',
 ] as const;
 export type LiveRefusal = (typeof LIVE_REFUSALS)[number];
 export const LIVE_REFUSAL_STATUS: Readonly<Record<LiveRefusal, number>> = {
@@ -138,6 +140,7 @@ export const LIVE_REFUSAL_STATUS: Readonly<Record<LiveRefusal, number>> = {
   pip_unavailable: 409,
   picture_same: 409,
   auto_frame_unavailable: 409,
+  youtube_pip_unavailable: 409,
 };
 
 export function isLiveRefusal(v: unknown): v is LiveRefusal {
@@ -477,6 +480,8 @@ export const LIVE_WARNINGS = [
   'reencode_stepped_down',
   // 2026.12.1 two pictures: the chain could not start or failed for good and the live carries on with one picture
   'pip_stepped_down',
+  // 2026.12.2 two pictures on YouTube: the Box could not keep up, YouTube has the main picture alone for the rest of the live
+  'youtube_pip_stepped_down',
 ] as const;
 export type LiveWarning = (typeof LIVE_WARNINGS)[number];
 
@@ -672,6 +677,11 @@ export interface KioskLive {
     corner: 'tl' | 'tr' | 'bl' | 'br';
     /** true: the small player's picture is shown LARGE and the main live picture small (the operator's "Tukar tempat"). */
     swapped: boolean;
+    /** Side by side or over the picture. Absent (an older box) = `corner`. */
+    layout?: 'corner' | 'side';
+    /** What the main player and the small player show, whatever the swap says. Absent = camera. */
+    mainKind?: 'camera' | 'screen';
+    smallKind?: 'camera' | 'screen';
   };
   /**
    * 2026.12.1 redesign (package N1), additive: the same `phase`, `parts` and `headline` as `LiveStatus`, so the TV can

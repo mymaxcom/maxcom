@@ -25,6 +25,9 @@ enum MenuEntry {
   finance,
   jemaah,
 
+  /// "Laman web surau": what the surau makes public on a website.
+  web,
+
   /// The MAXCOM Ops fleet entries (ops build only; see lib/ops/fleet/fleet_menu.dart).
   fleet,
 }
@@ -56,6 +59,7 @@ class MenuItem {
     MenuEntry.upload => s.navUpload,
     MenuEntry.finance => s.navFinance,
     MenuEntry.jemaah => s.navJemaah,
+    MenuEntry.web => s.webTitle,
     MenuEntry.fleet => '',
   };
 
@@ -134,6 +138,12 @@ const List<MenuItem> _allItems = [
     icon: Icons.groups_outlined,
     selectedIcon: Icons.groups_rounded,
   ),
+  MenuItem(
+    entry: MenuEntry.web,
+    route: AppRoutes.publicItems,
+    icon: Icons.public_outlined,
+    selectedIcon: Icons.public_rounded,
+  ),
 ];
 
 /// The menu for a person: entries their roles allow and whose feature is
@@ -185,6 +195,7 @@ bool routeAllowed(String location, Set<String> roles, FeatureFlags features) {
   if (path == AppRoutes.screens || path == AppRoutes.screensLink) return has('devices:manage');
   if (_under(path, AppRoutes.screens)) return has('devices:manage') && has('settings:write');
   if (path == AppRoutes.audit) return has('audit:read');
+  if (_under(path, AppRoutes.publicItems)) return has('settings:write');
   if (_under(path, AppRoutes.finance)) {
     if (!features.isOn('finance')) return false;
     // Keying in, the opening balances and the audit trail are for

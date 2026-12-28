@@ -8,6 +8,7 @@ import { appLockRequiredFor } from '../auth/appLock.ts';
 import { isDirectLoopback, kioskTokenAccepts, normalisePath, tooMany } from '../auth/authz.ts';
 import type { Limiters } from '../auth/authz.ts';
 import { pinPepperOf, verifyPin } from '../auth/crypto.ts';
+import { PIN_MAX_FAILS, authLog, lockMinutes } from '../auth/sessions.ts';
 import { AuthError, MSG, getAuthUser, revokeDeviceRow, tx } from '../auth/users.ts';
 import type { FollowStore } from '../follow/store.ts';
 import { MIGRATIONS } from '../migrations/index.ts';
@@ -154,8 +155,10 @@ export function ownHelloOf(d: {
  * unlock flow has locked stays locked here (423); a wrong PIN here does not add to that lock. A surau that runs with the app lock off has no PIN anywhere: there the signed-in admin device on
  * the surau network is the proof (decision for the operator, see the handoff note). Shared by the link and unlink
  * routes. Returns the user id, or the reply already sent (429).
+ * `lasting` (the website items, on the cloud): a wrong PIN also counts toward the person's own lock, as at sign in, and
+ * a right one clears that count. The link and unlink routes do not ask for it.
  */
-export function pinProver(d: { db: DatabaseSync; limiters: Limiters; now: () => Date; surauId: string }) {
+export function pinProver(d: { db: DatabaseSync; limiters: Limiters; now: () => Date; surauId: string; lasting?: boolean }) {
   return async (request: FastifyRequest, reply: FastifyReply, pin: unknown): Promise<FastifyReply | string> => {
     const a = request.auth;
     if (a === null || a === undefined || a.kind !== 'user') throw new LinkError(401, 'no_session');
@@ -173,10 +176,38 @@ export function pinProver(d: { db: DatabaseSync; limiters: Limiters; now: () => 
       const secs = Math.max(60, Math.ceil((Date.parse(user.pinLockedUntil) - d.now().getTime()) / 1000));
       throw new AuthError(423, 'locked', MSG.locked(Math.ceil(secs / 60)), secs);
     }
-    if (user.pinHash === null || !(await verifyPin(pin, user.pinHash, pinPepperOf(d.db)))) throw new LinkError(401, 'wrong_pin');
-    lim.release?.(a.userId);
+    // counted before the slow compare, as the unlock does, so guesses sent side by side all count
+    if (d.lasting === true) d.db.prepare('UPDATE users SET pin_fail_count = pin_fail_count + 1 WHERE id = ?').run(a.userId);
+    const good = user.pinHash !== null && (await verifyPin(pin, user.pinHash, pinPepperOf(d.db)));
+    if (d.lasting === true) {
+      const lockedFor = settleLastingLock(d.db, d.now(), { userId: a.userId, deviceId: a.deviceId, ip: request.ip }, good);
+      if (lockedFor !== null) throw new AuthError(423, 'locked', MSG.locked(lockedFor), lockedFor * 60);
+    }
+    if (!good) throw new LinkError(401, 'wrong_pin');
+    if (d.lasting === true) lim.reset(a.userId);
+    else lim.release?.(a.userId);
     return a.userId;
   };
+}
+
+/** The outcome of a counted PIN: the minutes of the lock now in force, else null. The same numbers as the unlock's. */
+function settleLastingLock(db: DatabaseSync, now: Date, who: { userId: string; deviceId: string; ip: string }, good: boolean): number | null {
+  return tx(db, () => {
+    const user = getAuthUser(db, who.userId);
+    if (user === undefined) return null;
+    // a lock set by a guess sent side by side wins, also over a right PIN
+    if (user.pinLockedUntil !== null && user.pinLockedUntil > now.toISOString()) return Math.max(1, Math.ceil((Date.parse(user.pinLockedUntil) - now.getTime()) / 60_000));
+    if (good) {
+      db.prepare('UPDATE users SET pin_fail_count = 0, pin_locked_until = NULL, lock_round = 0 WHERE id = ?').run(who.userId);
+      return null;
+    }
+    const locked = user.pinFailCount >= PIN_MAX_FAILS;
+    authLog(db, now, 'pin_proof', false, { ...who, detail: locked ? 'locked' : 'wrong_pin' });
+    if (!locked) return null;
+    const minutes = lockMinutes(user.lockRound);
+    db.prepare('UPDATE users SET pin_fail_count = 0, pin_locked_until = ?, lock_round = lock_round + 1 WHERE id = ?').run(new Date(now.getTime() + minutes * 60_000).toISOString(), who.userId);
+    return minutes;
+  });
 }
 
 export function registerLinkRoutes(app: FastifyInstance, d: LinkRouteDeps): void {

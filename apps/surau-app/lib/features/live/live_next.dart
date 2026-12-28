@@ -45,6 +45,7 @@ class LiveNext {
       ? pending['small'] as String?
       : fromBox?.small;
   String get corner => pending['corner'] as String? ?? fromBox?.corner ?? 'br';
+  String get layout => pending['layout'] as String? ?? fromBox?.layout ?? 'corner';
 
   LiveNext _with({
     LiveNextLiveDto? fromBox,
@@ -92,6 +93,7 @@ class LiveNextNotifier extends Notifier<LiveNext> {
         'recording' => d.recording == v,
         'small' => d.small == v,
         'corner' => d.corner == v,
+        'layout' => d.layout == v,
         _ => true,
       };
 
@@ -127,7 +129,7 @@ class LiveNextNotifier extends Notifier<LiveNext> {
     }
   }
 
-  /// Keeps [partial] (`picture`, `sound`, `tv`, `recording`, `small`, `corner`) on the Box. False when the Box does not offer it (the
+  /// Keeps [partial] (`picture`, `sound`, `tv`, `recording`, `small`, `corner`, `layout`) on the Box. False when the Box does not offer it (the
   /// caller keeps the choice on the phone) or refused it.
   Future<bool> save(Map<String, Object?> partial) async {
     return _save(partial, retried: false);
@@ -153,7 +155,7 @@ class LiveNextNotifier extends Notifier<LiveNext> {
       if (!ref.mounted) return false;
       final keep = {...state.pending}
         ..removeWhere((k, v) => partial.containsKey(k) && partial[k] == v);
-      state = state._with(pending: keep, failures: state.failures + 1);
+      state = state._with(pending: keep);
       // the Box still holds that picture as the small one (this phone's copy was stale): the small one goes, the main choice stays
       if (!retried &&
           e is BoxError &&
@@ -163,6 +165,7 @@ class LiveNextNotifier extends Notifier<LiveNext> {
           !partial.containsKey('small')) {
         return _save({...partial, 'small': null}, retried: true);
       }
+      state = state._with(failures: state.failures + 1);
       return false;
     }
   }

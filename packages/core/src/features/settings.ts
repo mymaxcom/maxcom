@@ -1,4 +1,4 @@
-import { sourceUrlError } from '../net.ts';
+import { WEBSITE_MAX, WEBSITE_RE, sourceUrlError } from '../net.ts';
 import { validateImageRef } from '../image.ts';
 import { isoInstantMs } from '../sync/merge.ts';
 import { FEATURES } from './registry.ts';
@@ -112,6 +112,7 @@ function ruleFor(name: string, feature?: string): Rule | undefined {
     case 'shortName': return { t: 'text', min: 0, max: 12, re: /^[^\x00-\x1f\x7f<>&"]+$/, what: 'plain text without HTML characters' };
     case 'kind': return { t: 'enum', vals: ['surau', 'masjid'] };
     case 'shortAddress': return { t: 'text', min: 0, max: 120 };
+    case 'website': return { t: 'text', min: 0, max: WEBSITE_MAX, re: WEBSITE_RE, what: 'a public https:// website address' };
     case 'helpName': return { t: 'text', min: 0, max: 60 };
     case 'helpPhone': return { t: 'text', min: 0, max: 30, re: /^\+?[0-9][0-9 -]{6,18}$/, what: 'a phone number like 012-345 6789' };
     case 'helpEmail': return { t: 'text', min: 0, max: 120, re: /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/, what: 'an email address like name@example.my' };

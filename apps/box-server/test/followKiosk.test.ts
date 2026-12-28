@@ -424,6 +424,10 @@ describe('follower kiosk hook: the event stream', () => {
       bus.emitLive({ live: true, since: null, kuliah: null, audio: true, volume: 70 }, 'any');
       bus.emitPlayNow('item-7', 'any');
       await vi.waitFor(() => expect(text).toContain('event: play-now\ndata: {"itemId":"item-7"}'));
+      bus.emitPlayNow('item-8', 'any', '2026-11-22T01:00:00.000Z');
+      bus.emitPlayStop('item-8', 'any');
+      await vi.waitFor(() => expect(text).toContain('event: play-now\ndata: {"itemId":"item-8","startedAt":"2026-11-22T01:00:00.000Z"}'));
+      await vi.waitFor(() => expect(text).toContain('event: play-now-stop\ndata: {"itemId":"item-8"}'));
       expect(text).toContain('event: changed\ndata: {"version":13}');
       expect(text).toContain('"volume":70');
       await vi.waitFor(() => expect(text).toContain(': hb'));
@@ -537,5 +541,41 @@ describe('wiring types', () => {
     const forHook: WhepClient = real;
     expect(typeof forMirror.request).toBe('function');
     expect(typeof forHook.request).toBe('function');
+  });
+});
+
+describe('follower kiosk hook: the end of a play-now video', () => {
+  const report = { itemId: 'v1', startedAt: '2026-11-22T01:00:00.000Z' };
+
+  it('is passed on to the master with the TV cookie, so it stops waiting for this follower', async () => {
+    const stub = stubClient(() => ({ status: 200, body: { cleared: true } }));
+    const { app } = await serverWith({ follow: followStub(record()).store, client: stub.client });
+    const r = await app.inject({ method: 'POST', url: '/api/kiosk/play-now/ended', headers: KIOSK, payload: report });
+    expect(r.statusCode).toBe(200);
+    expect(r.json()).toEqual({ cleared: true });
+    expect(stub.calls).toHaveLength(1);
+    expect(stub.calls[0]).toMatchObject({ method: 'POST', path: '/api/kiosk/play-now/ended', headers: { cookie: `surau_kiosk=${TOKEN}` } });
+    expect(JSON.parse(stub.calls[0]!.body!)).toEqual(report);
+  });
+
+  it('a caller that is no kiosk and an oversized body are not passed on; a master away is no error', async () => {
+    const stub = stubClient(() => 'down');
+    const { app } = await serverWith({ follow: followStub(record()).store, client: stub.client });
+    expect((await app.inject({ method: 'POST', url: '/api/kiosk/play-now/ended', payload: report })).statusCode).toBe(401);
+    expect((await app.inject({ method: 'POST', url: '/api/kiosk/play-now/ended', headers: KIOSK, payload: { x: 'x'.repeat(2000) } })).statusCode).toBe(413);
+    expect(stub.calls).toHaveLength(0);
+    const r = await app.inject({ method: 'POST', url: '/api/kiosk/play-now/ended', headers: KIOSK, payload: report });
+    expect(r.json()).toEqual({ cleared: false });
+  });
+
+  it('a TV that reports without end is stopped here, before it uses up the share of the box at the master', async () => {
+    const stub = stubClient(() => ({ status: 200, body: { cleared: false } }));
+    const { app } = await serverWith({ follow: followStub(record()).store, client: stub.client });
+    const send = () => app.inject({ method: 'POST', url: '/api/kiosk/play-now/ended', headers: KIOSK, payload: report });
+    for (let i = 0; i < 10; i++) expect((await send()).statusCode).toBe(200);
+    const over = await send();
+    expect(over.statusCode).toBe(429);
+    expect(Number(over.headers['retry-after'])).toBeGreaterThan(0);
+    expect(stub.calls).toHaveLength(10);
   });
 });

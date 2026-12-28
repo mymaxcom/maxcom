@@ -1,4 +1,5 @@
 import type { WorldTime } from '@surau/core';
+import { fmtClock } from '../../format.ts';
 import { t } from '../../i18n.ts';
 import type { Lang } from '../../i18n.ts';
 import type { CardProps } from '../ContentLayer.tsx';
@@ -23,7 +24,7 @@ function wallClock(zone: string, now: Date): Wall {
 export interface CityTime {
   /** '10:00' (12h, no suffix) or '07:00' (24h). */
   time: string;
-  /** 'PG' / 'PTG' (ms) or 'am' / 'pm' (en) in 12h mode; '' in 24h mode. */
+  /** 'PG' / 'PTG' (ms), 'AM' / 'PM' (en) or the Arabic marks in 12h mode; '' in 24h mode. */
   period: string;
   /** Minutes ahead (+) or behind (-) Kuala Lumpur at `now`, so DST is already in it. */
   offsetMin: number;
@@ -41,15 +42,9 @@ export function cityTime(tz: string, now: Date, timeFormat: '12h' | '24h', lang:
     if (!Number.isFinite(offsetMin)) return null;
     const dayShift = Math.sign(Date.UTC(a.y, a.mo - 1, a.d) - Date.UTC(k.y, k.mo - 1, k.d)) as -1 | 0 | 1;
     if (timeFormat === '24h') return { time: `${p2(a.h)}:${p2(a.mi)}`, period: '', offsetMin, dayShift };
-    // Arabic reads the English parts (Western digits) and writes the box screens' marks (ص / م).
-    const parts = new Intl.DateTimeFormat(lang === 'ms' ? 'ms-MY' : 'en-MY', {
-      timeZone: tz, hour: 'numeric', minute: '2-digit', hour12: true,
-    }).formatToParts(now);
-    const part = (type: string): string => parts.find((p) => p.type === type)?.value ?? '';
-    const hour = part('hour') || String(a.h % 12 === 0 ? 12 : a.h % 12);
-    const minute = part('minute') || p2(a.mi);
-    const period = part('dayPeriod');
-    return { time: `${hour}:${minute}`, period: lang === 'ar' ? (a.h < 12 ? 'ص' : 'م') : period, offsetMin, dayShift };
+    // The mark comes from format.ts, not from Intl: an older Android WebView answers AM / PM in Malay.
+    const period = fmtClock(now, '12h', false, lang, tz).ampm;
+    return { time: `${a.h % 12 === 0 ? 12 : a.h % 12}:${p2(a.mi)}`, period, offsetMin, dayShift };
   } catch {
     return null;
   }

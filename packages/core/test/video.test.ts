@@ -83,3 +83,18 @@ describe('video rotation', () => {
     expect(ORDERED_FEATURES).toContain('videos');
   });
 });
+
+describe('a YouTube video may be set to play up to 120 minutes', () => {
+  const yt = { title: 'Y', source: 'youtube', youtubeId: 'dQw4w9WgXcQ', days: ['umum'], order: 1 };
+  it('the slot follows the item up to 7200 s; the other two kinds stay at 600 s', () => {
+    expect(videoSlotSeconds({ source: 'youtube', durationSec: 7200 })).toBe(7200);
+    expect(videoSlotSeconds({ source: 'youtube', durationSec: 9000 })).toBe(7200);
+    expect(videoSlotSeconds({ source: 'youtube' })).toBe(600);
+    expect(videoSlotSeconds({ source: 'upload', durationSec: 5000 })).toBe(600);
+    expect(videoSlotSeconds({ source: 'rakaman', startSec: 0, endSec: 5000 })).toBe(600);
+  });
+  it('the schema takes 7200 and refuses more', () => {
+    expect(validateContent('video', { ...yt, durationSec: 7200 }).ok).toBe(true);
+    expect(validateContent('video', { ...yt, durationSec: 7201 }).ok).toBe(false);
+  });
+});

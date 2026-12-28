@@ -2,15 +2,20 @@
 // the offered sources before the start, and can be changed during a live the box pulls. An older box keeps today's
 // screen and only the old routes. Goldens at the three sizes, plus the Arabic phone.
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:surau_app/app/app_lang.dart';
-import 'package:surau_app/app/providers.dart' show settingsProvider;
+import 'package:surau_app/app/providers.dart' show HealthNotifier, healthProvider, settingsProvider;
+import 'package:surau_app/features/shell/read_cache.dart' show Read;
+import 'package:surau_app/box/wire.dart' show HealthDto, LiveNextLiveDto;
 import 'package:surau_app/features/labels_src.dart';
+import 'package:surau_app/features/live/live_next.dart';
 import 'package:surau_app/features/live/fake_publisher.dart';
 import 'package:surau_app/features/live/live_controller.dart';
 import 'package:surau_app/features/live/live_source.dart';
@@ -270,6 +275,22 @@ void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   group('before the start', () {
+    testWidgets('a source that starts sending while the page is open turns ready, without reopening', (tester) async {
+      final list = _sources();
+      final t = await _open(tester, sources: list, savedMain: _laptop);
+      final row = find.descendant(of: k('main-pick-$_laptop'), matching: find.text('Menunggu laptop menghantar'));
+      expect(row, findsOneWidget);
+      list[2]['state'] = 'ready';
+      await tester.pump(const Duration(seconds: 11));
+      await settle(tester);
+      expect(row, findsNothing);
+      expect(find.text('Laptop Slaid, sedia'), findsOneWidget);
+      // nothing waits any more: the page stops looking
+      final reads = t.paths.where((p) => p == '/api/live/picture/sources').length;
+      await tester.pump(const Duration(seconds: 30));
+      expect(t.paths.where((p) => p == '/api/live/picture/sources').length, reads);
+    });
+
     testWidgets('the list shows the phone and every offered source, with their states', (tester) async {
       await _open(tester, savedMain: _mimbar);
       expect(k('live-section-video-group'), findsOneWidget, reason: '"Sumber video" labels the card');
@@ -743,4 +764,140 @@ void main() {
       t.h.container.dispose();
     });
   });
+
+  group('B-002: a slow or failed answer never removes "Video diambil oleh"', () {
+    Map<String, Object?> listOf(List<String> ids) => {
+      'sources': [
+        for (final x in _sources())
+          if (ids.contains(x['id'])) {for (final f in ['id', 'name', 'kind', 'type', 'mode', 'state']) f: x[f]},
+      ],
+    };
+
+    testWidgets('a list that fails on reload keeps the list and the choice', (tester) async {
+      final t = await _open(tester, savedMain: _mimbar);
+      expect(k('video-path-choice'), findsOneWidget);
+      t.h.handlers['GET /api/live/picture/sources'] = (r) async => jsonResponse(500, {'errors': ['x']});
+      await t.h.container.read(liveSourceProvider.notifier).refresh();
+      await settle(tester);
+      expect(t.source.sourcesUi, isTrue);
+      expect(t.source.mainRef, _mimbar);
+      expect(k('video-path-choice'), findsOneWidget);
+    });
+
+    testWidgets('a refusal (403) is a real answer: the older layout', (tester) async {
+      final t = await _open(tester, savedMain: _mimbar);
+      t.h.handlers['GET /api/live/picture/sources'] = (r) async => jsonResponse(403, {'errors': ['x'], 'code': 'forbidden'});
+      await t.h.container.read(liveSourceProvider.notifier).refresh();
+      expect(t.source.sourcesUi, isFalse);
+    });
+
+    testWidgets('the Box\'s health not known yet: the list is asked for, not treated as unsupported', (tester) async {
+      final t = await _open(tester, savedMain: _mimbar, videoSources: false, extra: [healthProvider.overrideWith(_UnknownHealth.new)]);
+      expect(t.source.sourcesUi, isTrue);
+      expect(k('video-path-choice'), findsOneWidget);
+    });
+
+    testWidgets('an older reload that answers last does not overwrite a newer one', (tester) async {
+      final t = await _open(tester, savedMain: _mimbar);
+      final slow = Completer<void>();
+      var calls = 0;
+      t.h.handlers['GET /api/live/picture/sources'] = (r) async {
+        if (++calls == 1) {
+          await slow.future;
+          return jsonResponse(200, listOf([_mimbar]));
+        }
+        return jsonResponse(200, listOf([_mimbar, _serambi]));
+      };
+      final n = t.h.container.read(liveSourceProvider.notifier);
+      final first = n.refresh();
+      await settle(tester);
+      final second = n.refresh();
+      await settle(tester);
+      slow.complete();
+      await settle(tester);
+      await Future.wait([first, second]);
+      expect(t.source.sources.map((s) => s.id), [_mimbar, _serambi]);
+    });
+
+    testWidgets('a choice made while a reload is reading is not undone by it', (tester) async {
+      final t = await _open(tester, savedMain: _mimbar);
+      final slow = Completer<void>();
+      var calls = 0;
+      t.h.handlers['GET /api/live/picture/sources'] = (r) async {
+        if (++calls == 1) await slow.future;
+        return jsonResponse(200, listOf([_mimbar, _serambi]));
+      };
+      final n = t.h.container.read(liveSourceProvider.notifier);
+      final reload = n.refresh();
+      await settle(tester);
+      n.selectCorner('tl');
+      // the switch prepares the engine, which waits for the load: both finish once the list answers
+      final choice = n.selectMain(phoneRef);
+      await settle(tester);
+      slow.complete();
+      await settle(tester);
+      await Future.wait([reload, choice]);
+      expect(t.source.video, VideoSourceKind.phone);
+      expect(t.source.corner, 'tl');
+    });
+
+    testWidgets('a picture the Box tells while the page is loading is applied after it', (tester) async {
+      final slow = Completer<void>();
+      final t = await _open(tester, savedMain: _mimbar);
+      var calls = 0;
+      t.h.handlers['GET /api/live/picture/sources'] = (r) async {
+        if (++calls == 1) await slow.future;
+        return jsonResponse(200, listOf([_mimbar, _serambi]));
+      };
+      final container = ProviderScope.containerOf(tester.element(k('live-start')));
+      final n = container.read(liveSourceProvider.notifier);
+      final reload = n.refresh();
+      await settle(tester);
+      container.read(liveNextProvider.notifier).fromStatus(const LiveNextLiveDto(picture: _serambi));
+      await settle(tester);
+      slow.complete();
+      await reload;
+      await settle(tester);
+      expect(t.source.mainRef, _serambi);
+    });
+
+    testWidgets('a laptop as the main picture: greyed, taken by MAXCOM', (tester) async {
+      await _open(tester, savedMain: _laptop);
+      final b = tester.widget<SegmentedButton<String>>(k('video-path-choice'));
+      expect(b.selected, {videoPathBox});
+      expect(b.onSelectionChanged, isNull);
+      expect(find.text('Hanya untuk kamera IP.'), findsOneWidget);
+    });
+
+    testWidgets('a slow read keeps the card, a failed one greys it and keeps the choice', (tester) async {
+      final t = await _open(tester, savedMain: _mimbar);
+      final slow = Completer<void>();
+      t.h.handlers['GET /api/live/picture/sources'] = (r) async {
+        await slow.future;
+        return jsonResponse(500, {'errors': ['x']});
+      };
+      final reload = t.h.container.read(liveSourceProvider.notifier).refresh();
+      await settle(tester);
+      expect(k('video-path'), findsOneWidget);
+      slow.complete();
+      await reload;
+      await settle(tester);
+      expect(k('video-path'), findsOneWidget);
+      expect(find.text('MAXCOM belum menjawab. Pilihan terakhir dikekalkan.'), findsOneWidget);
+    });
+
+    testWidgets('a choice the Box does not keep is said', (tester) async {
+      final t = await _open(tester, savedMain: _mimbar);
+      t.h.container.read(liveNextProvider.notifier).fromStatus(const LiveNextLiveDto(picture: _mimbar));
+      t.h.handlers['PUT /api/live/next'] = (r) async => jsonResponse(500, {'errors': ['x']});
+      await tester.tap(k('main-pick-$_serambi'));
+      await settle(tester);
+      expect(find.text('Pilihan ini tidak dapat disimpan pada MAXCOM.'), findsOneWidget);
+    });
+  });
+}
+
+class _UnknownHealth extends HealthNotifier {
+  @override
+  Future<Read<HealthDto>?> build() async => null;
 }

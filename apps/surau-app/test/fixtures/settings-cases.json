@@ -1,5 +1,5 @@
 {
- "coreSourceHash": "de3648a1b731a44f101751d4f4575912c2384efc14543a32b23c6efec4993519",
+ "coreSourceHash": "c443b4188f70dee3d77598d5fbc3f6a58984bfe62f75e52cab057edc93dc6fbe",
  "cases": [
   {
    "key": "prayerBar",
@@ -10728,6 +10728,7 @@
     "shortName": "",
     "kind": "surau",
     "shortAddress": "",
+    "website": "",
     "helpName": "",
     "helpPhone": "",
     "helpEmail": "",
@@ -10745,6 +10746,7 @@
     "shortName": "",
     "kind": "surau",
     "shortAddress": "",
+    "website": "",
     "helpName": "",
     "helpPhone": "",
     "helpEmail": "",
@@ -10974,6 +10976,54 @@
    "note": "shortAddress null",
    "patch": {
     "shortAddress": null
+   },
+   "ok": false
+  },
+  {
+   "key": "surauInfo",
+   "note": "website wrong value",
+   "patch": {
+    "website": "zzz-wrong"
+   },
+   "ok": false
+  },
+  {
+   "key": "surauInfo",
+   "note": "website empty",
+   "patch": {
+    "website": ""
+   },
+   "ok": true
+  },
+  {
+   "key": "surauInfo",
+   "note": "website 501 chars",
+   "patch": {
+    "website": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "key": "surauInfo",
+   "note": "website 500 chars",
+   "patch": {
+    "website": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "key": "surauInfo",
+   "note": "website number",
+   "patch": {
+    "website": 123
+   },
+   "ok": false
+  },
+  {
+   "key": "surauInfo",
+   "note": "website null",
+   "patch": {
+    "website": null
    },
    "ok": false
   },
@@ -11434,6 +11484,302 @@
     "logo": [
      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
     ]
+   },
+   "ok": false
+  },
+  {
+   "key": "surauInfo",
+   "note": "website: \"\"",
+   "patch": {
+    "website": ""
+   },
+   "ok": true
+  },
+  {
+   "key": "surauInfo",
+   "note": "website: \"https://contoh.my\"",
+   "patch": {
+    "website": "https://contoh.my"
+   },
+   "ok": true
+  },
+  {
+   "key": "surauInfo",
+   "note": "website: \"https://www.contoh.my/siaran-langsung\"",
+   "patch": {
+    "website": "https://www.contoh.my/siaran-langsung"
+   },
+   "ok": true
+  },
+  {
+   "key": "surauInfo",
+   "note": "website: \"https://contoh.my/a?b=1#c\"",
+   "patch": {
+    "website": "https://contoh.my/a?b=1#c"
+   },
+   "ok": true
+  },
+  {
+   "key": "surauInfo",
+   "note": "website: \"https://sub.contoh.com.my/%20\"",
+   "patch": {
+    "website": "https://sub.contoh.com.my/%20"
+   },
+   "ok": true
+  },
+  {
+   "key": "surauInfo",
+   "note": "website: \"https://contoh.my/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "patch": {
+    "website": "https://contoh.my/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "ok": true
+  },
+  {
+   "key": "surauInfo",
+   "note": "website: \"http://contoh.my\"",
+   "patch": {
+    "website": "http://contoh.my"
+   },
+   "ok": false
+  },
+  {
+   "key": "surauInfo",
+   "note": "website: \"www.contoh.my\"",
+   "patch": {
+    "website": "www.contoh.my"
+   },
+   "ok": false
+  },
+  {
+   "key": "surauInfo",
+   "note": "website: \"ftp://contoh.my\"",
+   "patch": {
+    "website": "ftp://contoh.my"
+   },
+   "ok": false
+  },
+  {
+   "key": "surauInfo",
+   "note": "website: \"javascript:alert(1)\"",
+   "patch": {
+    "website": "javascript:alert(1)"
+   },
+   "ok": false
+  },
+  {
+   "key": "surauInfo",
+   "note": "website: \"https://\"",
+   "patch": {
+    "website": "https://"
+   },
+   "ok": false
+  },
+  {
+   "key": "surauInfo",
+   "note": "website: \"https://contoh\"",
+   "patch": {
+    "website": "https://contoh"
+   },
+   "ok": false
+  },
+  {
+   "key": "surauInfo",
+   "note": "website: \"https://localhost\"",
+   "patch": {
+    "website": "https://localhost"
+   },
+   "ok": false
+  },
+  {
+   "key": "surauInfo",
+   "note": "website: \"https://localhost/x\"",
+   "patch": {
+    "website": "https://localhost/x"
+   },
+   "ok": false
+  },
+  {
+   "key": "surauInfo",
+   "note": "website: \"https://box.local\"",
+   "patch": {
+    "website": "https://box.local"
+   },
+   "ok": false
+  },
+  {
+   "key": "surauInfo",
+   "note": "website: \"https://a.internal/x\"",
+   "patch": {
+    "website": "https://a.internal/x"
+   },
+   "ok": false
+  },
+  {
+   "key": "surauInfo",
+   "note": "website: \"https://a.lan\"",
+   "patch": {
+    "website": "https://a.lan"
+   },
+   "ok": false
+  },
+  {
+   "key": "surauInfo",
+   "note": "website: \"https://BOX.LOCAL\"",
+   "patch": {
+    "website": "https://BOX.LOCAL"
+   },
+   "ok": false
+  },
+  {
+   "key": "surauInfo",
+   "note": "website: \"https://10.168.1.1\"",
+   "patch": {
+    "website": "https://10.168.1.1"
+   },
+   "ok": false
+  },
+  {
+   "key": "surauInfo",
+   "note": "website: \"https://8.8.8.8\"",
+   "patch": {
+    "website": "https://8.8.8.8"
+   },
+   "ok": false
+  },
+  {
+   "key": "surauInfo",
+   "note": "website: \"https://[::1]\"",
+   "patch": {
+    "website": "https://[::1]"
+   },
+   "ok": false
+  },
+  {
+   "key": "surauInfo",
+   "note": "website: \"https://contoh.my:443\"",
+   "patch": {
+    "website": "https://contoh.my:443"
+   },
+   "ok": false
+  },
+  {
+   "key": "surauInfo",
+   "note": "website: \"https://user@contoh.my\"",
+   "patch": {
+    "website": "https://user@contoh.my"
+   },
+   "ok": false
+  },
+  {
+   "key": "surauInfo",
+   "note": "website: \"https://user:pw@contoh.my/x\"",
+   "patch": {
+    "website": "https://user:pw@contoh.my/x"
+   },
+   "ok": false
+  },
+  {
+   "key": "surauInfo",
+   "note": "website: \"https://contoh.my.\"",
+   "patch": {
+    "website": "https://contoh.my."
+   },
+   "ok": false
+  },
+  {
+   "key": "surauInfo",
+   "note": "website: \"https://contoh .my\"",
+   "patch": {
+    "website": "https://contoh .my"
+   },
+   "ok": false
+  },
+  {
+   "key": "surauInfo",
+   "note": "website: \"https://contoh.my/a b\"",
+   "patch": {
+    "website": "https://contoh.my/a b"
+   },
+   "ok": false
+  },
+  {
+   "key": "surauInfo",
+   "note": "website: \"https://contoh.my/\\n\"",
+   "patch": {
+    "website": "https://contoh.my/\n"
+   },
+   "ok": false
+  },
+  {
+   "key": "surauInfo",
+   "note": "website: \"https://contoh.my/*x*\"",
+   "patch": {
+    "website": "https://contoh.my/*x*"
+   },
+   "ok": false
+  },
+  {
+   "key": "surauInfo",
+   "note": "website: \"https://contoh.my/a_b\"",
+   "patch": {
+    "website": "https://contoh.my/a_b"
+   },
+   "ok": false
+  },
+  {
+   "key": "surauInfo",
+   "note": "website: \"https://contoh.my/~a\"",
+   "patch": {
+    "website": "https://contoh.my/~a"
+   },
+   "ok": false
+  },
+  {
+   "key": "surauInfo",
+   "note": "website: \"https://contoh.my/`\"",
+   "patch": {
+    "website": "https://contoh.my/`"
+   },
+   "ok": false
+  },
+  {
+   "key": "surauInfo",
+   "note": "website: \"https://contoh.my/<x>\"",
+   "patch": {
+    "website": "https://contoh.my/<x>"
+   },
+   "ok": false
+  },
+  {
+   "key": "surauInfo",
+   "note": "website: \"https://contoh.my/\\\"\"",
+   "patch": {
+    "website": "https://contoh.my/\""
+   },
+   "ok": false
+  },
+  {
+   "key": "surauInfo",
+   "note": "website: \"https://contoh.my\\\\@evil.com\"",
+   "patch": {
+    "website": "https://contoh.my\\@evil.com"
+   },
+   "ok": false
+  },
+  {
+   "key": "surauInfo",
+   "note": "website: \"https://contoh.my/‮\"",
+   "patch": {
+    "website": "https://contoh.my/‮"
+   },
+   "ok": false
+  },
+  {
+   "key": "surauInfo",
+   "note": "website: \"https://contoh.my/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "patch": {
+    "website": "https://contoh.my/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
    },
    "ok": false
   },

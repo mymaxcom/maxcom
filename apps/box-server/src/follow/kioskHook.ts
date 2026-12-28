@@ -3,7 +3,9 @@ import type { IncomingMessage } from 'node:http';
 import { PassThrough } from 'node:stream';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { serveVideo } from '../assets/videoServe.ts';
+import { createRateLimiter } from '../auth/ratelimit.ts';
 import type { ChangeBus } from '../events.ts';
+import { tvIdOf } from '../kioskTv.ts';
 import { securityHeaders } from '../securityHeaders.ts';
 import { assetKey, themeKey } from './cache.ts';
 import type { CachedFile, FileKind, FollowCache } from './cache.ts';
@@ -41,6 +43,9 @@ const ISLAMIC_AUDIO_RE = /^\/islamic\/audio\/[A-Za-z0-9_-]{1,40}\/[0-9]{1,3}\/[0
 const LIVE_OFF = { live: false, since: null, kuliah: null, audio: false, volume: 0 };
 const KEEP_HEADERS = ['content-type', 'content-length', 'content-range', 'accept-ranges', 'cache-control', 'etag', 'last-modified'] as const;
 const MAX_SSE = 16;
+const MAX_ENDED_BYTES = 512;
+/** Reports of one TV passed on in a minute. The master counts all of this box's TVs as one, so one must not use it up. */
+const MAX_ENDED_PER_MIN = 10;
 const ASSET_CACHE = 'public, max-age=31536000, immutable';
 const THEME_CACHE = 'private, max-age=31536000, immutable';
 
@@ -187,7 +192,8 @@ export function followerKioskHook(d: FollowerKioskHookDeps): FollowerKioskHook {
     const off = [
       bus.on((version) => write('changed', { version })),
       bus.onLive((live) => write('live', live)),
-      bus.onPlayNow((itemId) => write('play-now', { itemId })),
+      bus.onPlayNow((itemId, _surauId, startedAt) => write('play-now', { itemId, startedAt })),
+      bus.onPlayStop((itemId) => write('play-now-stop', { itemId })),
     ];
     const timer = setInterval(() => {
       if (!res.writableEnded && !res.destroyed) res.write(': hb\n\n');
@@ -205,6 +211,37 @@ export function followerKioskHook(d: FollowerKioskHookDeps): FollowerKioskHook {
     sseClose.add(cleanup);
     res.on('close', cleanup);
     res.on('error', cleanup);
+  };
+
+  /**
+   * This box's own TV says that a play-now video ended: the master is waiting for this follower too, so the report goes
+   * on to it (a small body only). Best effort: the master also times the video out.
+   */
+  const ended = createRateLimiter({ windowMs: 60_000, max: MAX_ENDED_PER_MIN });
+  const passEnded = async (request: FastifyRequest, reply: FastifyReply): Promise<FastifyReply> => {
+    const limit = ended.hit(tvIdOf(request.auth) ?? '');
+    if (!limit.ok) return refuse(reply, 429, 'too_many', { 'Retry-After': String(limit.retryAfterSec) });
+    const chunks: Buffer[] = [];
+    let size = 0;
+    for await (const chunk of request.raw) {
+      size += (chunk as Buffer).length;
+      if (size > MAX_ENDED_BYTES) return refuse(reply, 413, 'too_big');
+      chunks.push(chunk as Buffer);
+    }
+    const rec = d.follow.read();
+    for (const origin of rec?.addresses ?? []) {
+      try {
+        const res = await d.client.request(origin, rec!.masterCa, {
+          method: 'POST', path: '/api/kiosk/play-now/ended', timeoutMs: 5_000,
+          headers: { cookie: `surau_kiosk=${rec!.token}`, 'content-type': 'application/json' }, body: Buffer.concat(chunks).toString('utf8'),
+        });
+        res.resume();
+        return reply.code(200).header('Cache-Control', 'no-store').send({ cleared: res.statusCode === 200 });
+      } catch {
+        // next address
+      }
+    }
+    return reply.code(200).header('Cache-Control', 'no-store').send({ cleared: false });
   };
 
   const hook = async (request: FastifyRequest, reply: FastifyReply): Promise<FastifyReply | undefined> => {
@@ -225,6 +262,13 @@ export function followerKioskHook(d: FollowerKioskHookDeps): FollowerKioskHook {
       const f = d.cache.open(assetKey(id));
       if (f !== null) return serveFile(request, reply, { ...f, etag }, reply.getHeader('Cache-Control') as string);
       return proxy(request, reply, `/assets/${id}`, { key: assetKey(id), sha256: id, kindOf: () => 'image' });
+    }
+
+    if (method === 'POST' && path === '/api/kiosk/play-now/ended') {
+      if (request.auth?.kind !== 'kiosk') {
+        return refuse(reply, request.auth ? 403 : 401, request.auth ? 'forbidden' : 'sign_in');
+      }
+      return passEnded(request, reply);
     }
 
     const isWhep = whep.matches(method, path);

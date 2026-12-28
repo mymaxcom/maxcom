@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { DatabaseSync } from 'node:sqlite';
 import { klInstant } from '@surau/core';
 import type { FinanceEntry } from '@surau/core';
+import { deleteItem, putItem } from '../src/content/store.ts';
 import { openDb } from '../src/db.ts';
 import { createUser } from '../src/auth/users.ts';
 import { freezeReport, reportFor } from '../src/finance/report.ts';
@@ -77,6 +78,22 @@ describe('reportFor', () => {
     expect(oct.corrections[0]).toMatchObject({ lastMonth: true, deltaSen: -5000, kind: 'amount', originalRefNo: 'K-0001' });
     expect(oct.funds[0]).toMatchObject({ openingSen: 50000, correctionsSen: -5000, closingSen: 45000 });
     expect(JSON.stringify(reportFor(db, '2026-09', oct20.now, 'box', 'sdm'))).toBe(septBefore);
+  });
+
+  it('L13: a paid kuliah deleted afterwards keeps its title in the open month', () => {
+    const db = openDb(':memory:');
+    dbs.push(db);
+    ensureSeeded(db, 'test', klInstant('2026-10-05', '09:00'), 'sdm');
+    const fund = listFunds(db, undefined, 'sdm')[0]!.id;
+    const fee = listPerihal(db, undefined, 'sdm').find((p) => p.system === 'penceramah')!.id;
+    const u = createUser(db, { name: 'Bendahari', roles: ['treasurer'] }, 'test', 'sdm').id;
+    putItem(db, 'penceramah', { id: 'p1', name: 'Ustaz Contoh' }, 'test', undefined, 'sdm');
+    putItem(db, 'kuliah', { id: 'k1', penceramahId: 'p1', date: '2026-10-06', time: '20:30', slot: 'maghrib', topic: 'Fiqh Solat', label: 'Kuliah Maghrib', status: 'aktif' }, 'test', undefined, 'sdm');
+    const ctx = { surauId: 'sdm', now: klInstant('2026-10-07', '09:00'), role: 'box' as const };
+    appendEntry(db, { id: 'o1', kind: 'out', entryDate: '2026-10-07', fundId: fund, perihalId: fee, kuliahId: 'k1', amountSen: 20000, method: 'tunai', counters: [{ userId: u }, { name: 'Ali' }] }, 'user:x', ctx);
+    expect(reportFor(db, '2026-10', ctx.now, 'box', 'sdm').outByPerihal[0]!.rows[0]!.kuliahTitle).toBe('Fiqh Solat');
+    expect(deleteItem(db, 'kuliah', 'k1', 'test', undefined, 'sdm')).toBe(true);
+    expect(reportFor(db, '2026-10', ctx.now, 'box', 'sdm').outByPerihal[0]!.rows[0]!.kuliahTitle).toBe('Fiqh Solat');
   });
 
   it('an open month on a box says when it last reached the cloud', () => {

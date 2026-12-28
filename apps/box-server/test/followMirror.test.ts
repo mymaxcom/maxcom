@@ -260,7 +260,8 @@ describe('mirror: syncing from the master', () => {
     const played: string[] = [];
     bus.on((v) => changed.push(v));
     bus.onLive((l) => lives.push(l));
-    bus.onPlayNow((id) => played.push(id));
+    bus.onPlayNow((id, _surau, startedAt) => played.push(startedAt === undefined ? id : `${id}@${startedAt}`));
+    bus.onPlayStop((id) => played.push(`stop:${id}`));
     mirror.start();
     await vi.waitFor(() => expect(master.streams.length).toBe(1));
     master.push(0, 'changed', { version: 5 });
@@ -271,6 +272,9 @@ describe('mirror: syncing from the master', () => {
     expect(cache.getJson('live')).toMatchObject({ live: true, volume: 60 });
     master.push(0, 'play-now', { itemId: 'item-1' });
     await vi.waitFor(() => expect(played).toEqual(['item-1']));
+    master.push(0, 'play-now', { itemId: 'item-2', startedAt: '2026-11-22T01:00:00.000Z' });
+    master.push(0, 'play-now-stop', { itemId: 'item-2' });
+    await vi.waitFor(() => expect(played).toEqual(['item-1', 'item-2@2026-11-22T01:00:00.000Z', 'stop:item-2']));
     // a new version: the stored copy changes first, then the bus says so
     master.over.set('/api/kiosk/bundle', () => ({ status: 200, body: bundleOf(6) }));
     master.over.set('/api/kiosk/content', () => ({ status: 200, body: contentOf(6) }));

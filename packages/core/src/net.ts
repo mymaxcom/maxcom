@@ -76,6 +76,15 @@ export function isBlockedIp(ip: string): boolean {
   return false;
 }
 
+/**
+ * The surau's own website, a link the app sends to many people: `https`, a public DNS name (at least one dot, a
+ * top level that starts with a letter, so never an IP address), no login, no port, none of the local-network
+ * endings, printable ASCII only, and none of the WhatsApp format marks or characters that end a link. A path,
+ * query or fragment is fine. The app's validate.dart holds the same pattern; the length (200) is checked beside it.
+ */
+export const WEBSITE_RE = /^https:\/\/(?![^/?#]*\.(?:local|localhost|localdomain|internal|lan|home|corp|intranet|arpa)(?:[/?#]|$))(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])(?:[/?#](?:(?![*_~`<>"\\])[!-~])*)?$/i;
+export const WEBSITE_MAX = 200;
+
 const BLOCKED_SUFFIXES = ['.local', '.localhost', '.localdomain', '.internal', '.lan', '.home', '.corp', '.intranet', '.home.arpa'];
 
 /** True when a URL hostname (as `new URL().hostname` gives it) must not be contacted. */

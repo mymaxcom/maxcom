@@ -14,6 +14,7 @@ export function withBroadcastLog(leg: YoutubeLeg, db: DatabaseSync): YoutubeLeg 
     signedIn: () => leg.signedIn(),
     status: () => leg.status(),
     complete: (broadcastId) => leg.complete(broadcastId),
+    ...(leg.videoStatus !== undefined ? { videoStatus: (videoId: string) => leg.videoStatus!(videoId) } : {}),
     async createBroadcastFor(req) {
       const made = await leg.createBroadcastFor(req);
       try {

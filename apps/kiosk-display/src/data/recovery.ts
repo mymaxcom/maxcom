@@ -27,6 +27,19 @@ export function msUntilNextDailyReload(now: Date, tz: string = 'Asia/Kuala_Lumpu
   return target - now.getTime();
 }
 
+const busy = new Set<string>();
+
+/** Something is on the TV that a reload would cut: a live, a video somebody asked for. */
+export function setKioskBusy(what: string, on: boolean): void {
+  if (on) busy.add(what);
+  else busy.delete(what);
+}
+
+/** Whether a reload for a new version must wait: busy, or a prayer phase (noData is the pairing or waiting screen). */
+export function isKioskBusy(phase: string | null = currentPhase): boolean {
+  return busy.size > 0 || (phase !== null && phase !== 'normal' && phase !== 'noData');
+}
+
 export interface RecoveryDeps {
   reload: () => void;
   win?: Pick<Window, 'addEventListener'>;
@@ -72,7 +85,7 @@ export function installRecovery(deps: RecoveryDeps): () => void {
         return;
       }
       const phase = getPhase();
-      if (phase === null || phase === 'normal') doReload();
+      if ((phase === null || phase === 'normal') && busy.size === 0) doReload();
       else scheduleDaily(RETRY_MS, tz);
     }, ms);
   };
@@ -81,14 +94,21 @@ export function installRecovery(deps: RecoveryDeps): () => void {
   const sw = deps.sw === undefined ? (typeof navigator !== 'undefined' ? navigator.serviceWorker : null) : deps.sw;
   // First install claims the page (no earlier controller): not a new build, so do not reload.
   const hadController = !!sw?.controller;
+  let waitTimer: ReturnType<typeof setTimeout> | null = null;
+  const reloadWhenFree = (): void => {
+    waitTimer = null;
+    if (isKioskBusy(getPhase())) waitTimer = setTimeout(reloadWhenFree, 15_000);
+    else doReload();
+  };
   const onController = (): void => {
-    if (hadController) doReload();
+    if (hadController && waitTimer === null) reloadWhenFree();
   };
   sw?.addEventListener('controllerchange', onController);
 
   return () => {
     if (errorTimer !== null) clearTimeout(errorTimer);
     if (dailyTimer !== null) clearTimeout(dailyTimer);
+    if (waitTimer !== null) clearTimeout(waitTimer);
     (win as Window).removeEventListener?.('error', onError);
     (win as Window).removeEventListener?.('unhandledrejection', onRejection);
     (sw as ServiceWorkerContainer | null)?.removeEventListener?.('controllerchange', onController);

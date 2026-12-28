@@ -23,10 +23,10 @@ import '../../l10n/s_lookup.dart' show sFor;
 import '../labels_cam.dart';
 import '../shell/box_gateway.dart' show BoxGateway;
 import '../settings_defaults.dart';
-import '../settings_widgets/video_sources/video_sources_page.dart' show videoSourcesSupportedProvider;
 import '../shell/live_camera_gateway.dart';
 import '../shell/video_sources_gateway.dart' hide VideoSourceKind;
 import 'live_controller.dart';
+import 'live_picture_card.dart' show videoPipSideSupportedProvider;
 import 'live_next.dart';
 import 'publisher.dart';
 import 'web_publisher.dart';
@@ -164,6 +164,16 @@ LiveAudioMix turnOn(LiveAudioMix m, String id) {
   return soloMix(withSource(m, id, AudioSourceMix(enabled: true, volume: cur.volume == 0 ? 100 : cur.volume)), prefer: id);
 }
 
+/// [m] without the phone's own microphone, for a live in which the phone sends no sound. When nothing else is on air
+/// the MAXCOM microphone takes its place, else the camera sound; with neither the mix stays silent (the screen says so).
+LiveAudioMix withoutPhoneMic(LiveAudioMix m, {required bool boxInput, required bool cameraAudio}) {
+  if (!m.deviceMic.enabled) return m;
+  final out = withSource(m, idDeviceMic, AudioSourceMix(enabled: false, volume: m.deviceMic.volume));
+  if (soundOn(out) != null) return out;
+  if (boxInput) return turnOn(out, idBoxInput);
+  return cameraAudio ? turnOn(out, idCamera) : out;
+}
+
 bool _mixEquals(LiveAudioMix a, LiveAudioMix b) =>
     jsonEncode(a.toJson()) == jsonEncode(b.toJson());
 
@@ -234,6 +244,10 @@ class LiveSourceState {
     this.camera = const LiveCameraInfo(),
     this.boxInputAvailable = false,
     this.boxInputReason,
+    this.boxInputListed = false,
+    this.boxInputAnswered = true,
+    this.unanswered = false,
+    this.startedBoxMic,
     this.loaded = false,
     this.error,
     this.startedExternal = false,
@@ -246,6 +260,7 @@ class LiveSourceState {
     this.sourcesUi = false,
     this.smallRef,
     this.corner = 'br',
+    this.layout = 'corner',
   });
 
   /// The small picture the person chose for the next live (2026.12.1, two pictures): [phoneRef], a saved source id, or null
@@ -254,6 +269,9 @@ class LiveSourceState {
 
   /// Where the small picture sits: `tl`, `tr`, `bl` or `br` (the default).
   final String corner;
+
+  /// `corner` (over the picture) or `side` (beside it, on the side [corner] says). Only sent to a box that reports `videoPipSide`.
+  final String layout;
 
   /// The main picture the person chose (2026.12.1): [phoneRef], or the id of a saved source (`external` for the one the
   /// box upgraded from the single camera). [video] follows it: the phone, or the external camera.
@@ -313,6 +331,19 @@ class LiveSourceState {
   final LiveCameraInfo camera;
   final bool boxInputAvailable;
   final String? boxInputReason;
+
+  /// The Box can have a microphone, so "Mikrofon MAXCOM" is listed, greyed when [boxInputAvailable] is false (B-005).
+  /// False on an older Box without the route, or for a person who may not ask.
+  final bool boxInputListed;
+
+  /// The last question about the microphone was answered; false = it could not be checked.
+  final bool boxInputAnswered;
+
+  /// The Box did not answer the last question about the pictures: what was known is shown, greyed, until it does.
+  final bool unanswered;
+
+  /// Whether the running live began with the MAXCOM microphone; null when this page did not start it.
+  final bool? startedBoxMic;
   final bool loaded;
 
   /// A problem the screen words (the camera address could not be fetched).
@@ -337,6 +368,10 @@ class LiveSourceState {
     LiveCameraInfo? camera,
     bool? boxInputAvailable,
     Object? boxInputReason = _k,
+    bool? boxInputListed,
+    bool? boxInputAnswered,
+    bool? unanswered,
+    bool? startedBoxMic,
     bool? loaded,
     Object? error = _k,
     bool? startedExternal,
@@ -349,9 +384,11 @@ class LiveSourceState {
     bool? sourcesUi,
     Object? smallRef = _k,
     String? corner,
+    String? layout,
   }) => LiveSourceState(
     smallRef: identical(smallRef, _k) ? this.smallRef : smallRef as String?,
     corner: corner ?? this.corner,
+    layout: layout ?? this.layout,
     mainRef: mainRef ?? this.mainRef,
     sources: sources ?? this.sources,
     sourcesUi: sourcesUi ?? this.sourcesUi,
@@ -365,6 +402,10 @@ class LiveSourceState {
     camera: camera ?? this.camera,
     boxInputAvailable: boxInputAvailable ?? this.boxInputAvailable,
     boxInputReason: identical(boxInputReason, _k) ? this.boxInputReason : boxInputReason as String?,
+    boxInputListed: boxInputListed ?? this.boxInputListed,
+    boxInputAnswered: boxInputAnswered ?? this.boxInputAnswered,
+    unanswered: unanswered ?? this.unanswered,
+    startedBoxMic: startedBoxMic ?? this.startedBoxMic,
     loaded: loaded ?? this.loaded,
     error: identical(error, _k) ? this.error : error as String?,
     startedExternal: startedExternal ?? this.startedExternal,
@@ -618,6 +659,11 @@ class LiveSourceNotifier extends Notifier<LiveSourceState> {
   bool _fellBack = false;
   String? _fallbackCamera;
   int _selectGen = 0; // bumped by every [selectVideo]: a stale rollback is dropped
+  int _loadGen = 0; // bumped by every load: an older one never writes over a newer one
+  int _choiceGen = 0; // bumped by every choice of the person: a load that began before it reads again
+  String? _pendingMain; // the main picture being switched to, not yet remembered
+  bool _stale = false; // the last load had an answer missing: asked again when the Box's health answers
+  String? _sourcesBox; // the Box the list in [state] came from
 
   // The box-main default is for a fresh mix, once, and only on a box that has the new controls (`canToggleKiosk`).
   bool _boxMainDecided = false;
@@ -661,20 +707,40 @@ class LiveSourceNotifier extends Notifier<LiveSourceState> {
       if (next == phoneRef || _offeredSource(next) != null) unawaited(selectMain(next));
     });
     followBoxSmall();
+    _followHealth();
     return LiveSourceState(mix: defaultMix(VideoSourceKind.phone));
   }
 
-  /// The small picture or its corner changed on another admin's phone: this screen follows it, never during a live.
+  /// An answer that was missing is asked for again when the Box's health answers (never during a live).
+  void _followHealth() {
+    try {
+      ref.listen(healthProvider, (_, next) {
+        if (next.isLoading || !_stale || !state.loaded || _publisher.current.isLive) return;
+        unawaited(refresh());
+      });
+    } on Object {
+      // a bare container without a Box: nothing to follow
+    }
+  }
+
+  /// The small picture, its corner or its layout changed on another admin's phone: this screen follows it, never during a live.
   @visibleForTesting
   void followBoxSmall() {
-    ref.listen(liveNextProvider.select((n) => (n.fromBox?.small, n.fromBox?.corner)), (prev, next) {
+    ref.listen(liveNextProvider.select((n) => (n.fromBox?.small, n.fromBox?.corner, n.fromBox?.layout)), (prev, next) {
       if (!state.loaded || _publisher.current.isLive || prev == next) return;
-      final (small, corner) = next;
+      final (small, corner, layout) = next;
       if (corner != null && corner != state.corner) state = state.copyWith(corner: corner);
+      if (layout != null && layout != state.layout) state = state.copyWith(layout: layout);
       if (!state.sourcesUi || small == state.smallRef) return;
       if (small == null || (small != state.mainRef && (small == phoneRef || _offeredSource(small) != null))) {
         state = state.copyWith(smallRef: small);
       }
+    });
+    // a place the Box did not keep goes back to the one it holds (the screen says it was not saved)
+    ref.listen(liveNextProvider.select((n) => n.failures), (prev, _) {
+      final held = _held;
+      if (prev == null || !state.loaded || _publisher.current.isLive || held == null || !held.smallOffered) return;
+      state = state.copyWith(corner: held.corner, layout: held.layout);
     });
   }
 
@@ -697,9 +763,24 @@ class LiveSourceNotifier extends Notifier<LiveSourceState> {
   }
 
   /// A live is starting with the current source: remembered for the "Tukar ke kamera luaran" way back.
-  void liveStarting() => state = state.copyWith(startedExternal: state.external, error: null);
+  void liveStarting() => state = state.copyWith(startedExternal: state.external, startedBoxMic: state.mix.boxInput.enabled, error: null);
+
+  /// A real "no" of the Box (not allowed, or no such route on an older one); anything else means "not known yet".
+  static bool _refused(Object e) => e is BoxError && (e.status == 401 || e.status == 403 || e.status == 404);
+
+  String? get _boxId {
+    try {
+      return ref.read(enrolledBoxProvider)?.boxId;
+    } on Object {
+      return null;
+    }
+  }
 
   Future<void> _load() async {
+    final gen = ++_loadGen;
+    final choice = _choiceGen;
+    var stale = false;
+    var pictureStale = false; // only the pictures: a missing microphone answer greys no video choice
     try {
       // the camera switch and name live in the settings: wait for them (briefly)
       await ref.read(settingsProvider.future).timeout(const Duration(seconds: 3));
@@ -711,8 +792,10 @@ class LiveSourceNotifier extends Notifier<LiveSourceState> {
     // The starting phone pulls by default (operator decision of 22 Nov 2026); the box pull is a remembered choice.
     final savedPath = _isWeb ? null : await ref.read(liveVideoPathStoreProvider).read();
     var camera = _cameraFromSettings();
-    var boxOk = false;
-    String? boxReason;
+    final boxId = _boxId;
+    // what is already known of this Box is kept when an answer does not come
+    final known = state.loaded && _sourcesBox == boxId;
+    ({bool available, String? reason, bool listed, bool answered}) box = (available: false, reason: null, listed: false, answered: true);
     final gateway = ref.read(gatewayProvider);
     if (gateway != null) {
       try {
@@ -726,35 +809,45 @@ class LiveSourceNotifier extends Notifier<LiveSourceState> {
           reachable: t?.ok,
           control: rec.control,
         );
-      } on Object {
-        // not a `live:settings` holder, or the box is away: the settings tell enough
-        camera = camera.copyWith(configured: camera.enabled);
+      } on Object catch (e) {
+        // not a `live:settings` holder, or the box is away: the settings tell enough, and what was known stays
+        stale = !_refused(e);
+        pictureStale = stale;
+        camera = stale && known && !state.sourcesUi && state.camera.configured
+            ? state.camera.copyWith(enabled: camera.enabled, name: camera.name)
+            : camera.copyWith(configured: camera.enabled);
       }
-      try {
-        final v = await gateway.getFresh('/api/live/audio-inputs');
-        boxOk = v['available'] == true;
-        boxReason = v['reason'] is String ? v['reason'] as String : null;
-      } on Object {
-        boxOk = false;
-      }
+      box = await _readBoxInput(gateway);
+      if (!box.answered) stale = true;
     }
+    final boxOk = box.available;
     // 2026.12.1: a box with saved sources lists them; the main picture is one of them, or the phone. An older box, or a
     // member who may not read the list, keeps today's choice (the phone or "Kamera luaran") and only the old routes.
     var sources = const <VideoSource>[];
     var sourcesUi = false;
-    if (gateway != null && ref.read(videoSourcesSupportedProvider)) {
+    // while the Box's health is not known the list is asked for anyway (B-002)
+    if (gateway != null && ref.read(boxSupportsProvider('videoSources'))) {
       try {
         sources = await gateway.listPictureSources();
         sourcesUi = true;
-      } on Object {
-        // not a `live:settings` holder, or the box is away: today's choice stays
+        pictureStale = false;
+      } on Object catch (e) {
+        // not a `live:settings` holder: today's choice. No answer: the list already known stays
+        if (!_refused(e)) {
+          stale = true;
+          pictureStale = true;
+          if (known && state.sourcesUi) {
+            sources = state.sources;
+            sourcesUi = true;
+          }
+        }
       }
     }
     var mainRef = phoneRef;
     VideoSource? mainPick;
     if (sourcesUi) {
       // the Box's own record leads where it keeps one; this phone's memory serves an older Box
-      final savedMain = _held?.picture ?? await ref.read(liveMainRefStoreProvider).read();
+      final savedMain = _pendingMain ?? _held?.picture ?? await ref.read(liveMainRefStoreProvider).read();
       mainRef = savedMain ?? (saved?.video == VideoSourceKind.external ? legacySourceId : phoneRef);
       for (final x in sources) {
         if (x.enabled && x.id == mainRef) mainPick = x;
@@ -763,6 +856,19 @@ class LiveSourceNotifier extends Notifier<LiveSourceState> {
       if (mainRef != phoneRef && mainPick == null) mainRef = phoneRef;
       camera = mainPick != null ? cameraInfoOfSource(mainPick) : const LiveCameraInfo();
     }
+    // the small picture and its corner of the last time, kept on this phone: only one that is still offered and is not the main one
+    // (a Box that keeps them for the next live leads; the phone's copy serves an older Box)
+    final held = _held;
+    final rememberedSmall = !sourcesUi
+        ? (ref: null as String?, corner: 'br')
+        : held != null && held.smallOffered
+        ? (ref: held.small, corner: held.corner)
+        : await ref.read(liveSmallStoreProvider).read();
+    if (gen != _loadGen) return _loading ?? Future<void>.value();
+    // a choice made while this was reading is newer than what was read: read again
+    if (choice != _choiceGen) return _load();
+    _stale = stale;
+    if (sourcesUi || !stale) _sourcesBox = boxId;
     var video = sourcesUi ? (mainRef == phoneRef ? VideoSourceKind.phone : VideoSourceKind.external) : (saved?.video ?? VideoSourceKind.phone);
     var mix = saved?.mix ?? defaultMix(video);
     if (sourcesUi && saved != null && saved.video != video) mix = defaultMix(video);
@@ -776,7 +882,8 @@ class LiveSourceNotifier extends Notifier<LiveSourceState> {
       video = VideoSourceKind.phone;
       mix = defaultMix(video);
     }
-    if (!boxOk && mix.boxInput.enabled) {
+    // only a real "not available" unplugs the saved choice; a question that got no answer does not
+    if (box.answered && !boxOk && mix.boxInput.enabled) {
       // the box microphone is gone: the camera sound (or the phone's own microphone) is the sound again
       mix = withSource(mix, idBoxInput, const AudioSourceMix(enabled: false, volume: 100));
       mix = withSource(mix, idCamera, AudioSourceMix(enabled: video == VideoSourceKind.external, volume: mix.camera.volume == 0 ? 100 : mix.camera.volume));
@@ -787,17 +894,14 @@ class LiveSourceNotifier extends Notifier<LiveSourceState> {
       mix = boxMainMix(mix);
       _decideBoxMain();
     }
-    // the small picture and its corner of the last time, kept on this phone: only one that is still offered and is not the main one
-    // (a Box that keeps them for the next live leads; the phone's copy serves an older Box)
-    final held = _held;
-    final rememberedSmall = !sourcesUi
-        ? (ref: null as String?, corner: 'br')
-        : held != null && held.smallOffered
-        ? (ref: held.small, corner: held.corner)
-        : await ref.read(liveSmallStoreProvider).read();
     final smallOk = rememberedSmall.ref != null &&
         rememberedSmall.ref != mainRef &&
         (rememberedSmall.ref == phoneRef || sources.any((x) => x.enabled && x.id == rememberedSmall.ref));
+    if (video == VideoSourceKind.external &&
+        ((savedPath ?? state.videoPath) == videoPathBox || (mainPick != null && mainPick.type != 'rtsp')) &&
+        ref.read(liveDeviceKindProvider) != 'ipad') {
+      mix = withoutPhoneMic(mix, boxInput: boxOk, cameraAudio: camera.hasAudio != false);
+    }
     final seeded = _enabledIds(mix);
     state = state.copyWith(
       video: video,
@@ -805,7 +909,10 @@ class LiveSourceNotifier extends Notifier<LiveSourceState> {
       mix: _normalise(video, mix, camera),
       camera: camera,
       boxInputAvailable: boxOk,
-      boxInputReason: boxReason,
+      boxInputReason: box.reason,
+      boxInputListed: box.listed,
+      boxInputAnswered: box.answered,
+      unanswered: pictureStale,
       loaded: true,
       videoPath: savedPath ?? state.videoPath,
       cameraRefused: false,
@@ -814,6 +921,37 @@ class LiveSourceNotifier extends Notifier<LiveSourceState> {
       sourcesUi: sourcesUi,
       smallRef: smallOk ? rememberedSmall.ref : null,
       corner: rememberedSmall.corner,
+      layout: held != null && held.smallOffered ? held.layout : state.layout,
+    );
+    // a picture the Box told while this was loading is applied now (not awaited: the switch itself waits for the load)
+    final late = _held?.picture;
+    if (sourcesUi && late != null && late != state.mainRef && !_publisher.current.isLive && (late == phoneRef || _offeredSource(late) != null)) {
+      unawaited(Future(() => selectMain(late)));
+    }
+  }
+
+  Future<({bool available, String? reason, bool listed, bool answered})> _readBoxInput(BoxGateway gateway) async {
+    try {
+      final v = await gateway.getFresh('/api/live/audio-inputs');
+      final reason = v['reason'] is String ? v['reason'] as String : null;
+      return (available: v['available'] == true, reason: reason, listed: true, answered: true);
+    } on Object catch (e) {
+      final no = _refused(e);
+      return (available: false, reason: null, listed: !no, answered: no);
+    }
+  }
+
+  /// "Semak semula": asks the Box about its microphone again.
+  Future<void> recheckBoxInput() async {
+    final gateway = ref.read(gatewayProvider);
+    if (gateway == null) return;
+    final box = await _readBoxInput(gateway);
+    if (!ref.mounted) return;
+    state = state.copyWith(
+      boxInputAvailable: box.available,
+      boxInputReason: box.reason,
+      boxInputListed: box.listed,
+      boxInputAnswered: box.answered,
     );
   }
 
@@ -823,11 +961,13 @@ class LiveSourceNotifier extends Notifier<LiveSourceState> {
   Future<void> setVideoPath(String path) async {
     if (path != videoPathDevice && path != videoPathBox) return;
     if (path == state.videoPath || _publisher.current.isLive) return;
+    _choiceGen++;
     state = state.copyWith(videoPath: path, error: null);
     if (path == videoPathBox && state.external && state.boxInputAvailable && _mayApplyBoxMain(state.mix)) {
       _set(state.copyWith(mix: _normalise(state.video, boxMainMix(state.mix), state.camera)));
       _decideBoxMain();
     }
+    if (_phoneMicUnsent(state) && state.mix.deviceMic.enabled) _set(state);
     unawaited(ref.read(liveVideoPathStoreProvider).write(path));
     final phase = _publisher.current.phase;
     if (phase == PublisherPhase.ready || phase == PublisherPhase.idle || phase == PublisherPhase.stopped) {
@@ -874,8 +1014,29 @@ class LiveSourceNotifier extends Notifier<LiveSourceState> {
 
   static String _cameraSignature(LiveCameraInfo c) => '${c.enabled}|${c.configured}';
 
+  /// An Android phone while the Box pulls the picture only controls the live: no sound leaves the phone. A browser (the
+  /// iPad's web app) sends its microphone in such a live too.
+  bool _phoneMicUnsent(LiveSourceState s) {
+    // the phone camera as the picture (also: picked for the next live while this phone controls one): its mic is its sound
+    if (!s.external) return false;
+    try {
+      if (!s.boxPull) {
+        final live = ref.read(liveBoxProvider);
+        if (!live.controlOnly || live.sessionId == null) return false;
+      }
+      return ref.read(liveDeviceKindProvider) != 'ipad';
+    } on Object {
+      // a bare test container without the app around it: nothing pulls
+      return false;
+    }
+  }
+
   void _set(LiveSourceState next, {bool persist = true}) {
+    if (next.mix.deviceMic.enabled && _phoneMicUnsent(next)) {
+      next = next.copyWith(mix: withoutPhoneMic(next.mix, boxInput: next.boxInputAvailable, cameraAudio: !next.cameraNoAudio));
+    }
     state = next.copyWith(listed: {...next.listed, ..._enabledIds(next.mix)});
+    if (persist) _choiceGen++;
     // while the phone camera stands in for the saved external one, nothing is saved
     if (persist && !_fellBack) {
       unawaited(ref.read(liveSourceStoreProvider).write(next.video, next.mix));
@@ -933,6 +1094,16 @@ class LiveSourceNotifier extends Notifier<LiveSourceState> {
   /// offered cannot be picked. [video] follows (the phone, or the external camera); the remembered choice is written.
   Future<void> selectMain(String pick) async {
     if (!state.sourcesUi) return;
+    _choiceGen++;
+    _pendingMain = pick;
+    try {
+      await _selectMain(pick);
+    } finally {
+      if (_pendingMain == pick) _pendingMain = null;
+    }
+  }
+
+  Future<void> _selectMain(String pick) async {
     // the small picture cannot also be the main one: the main choice wins and the small one goes back to "Tiada"
     if (state.smallRef == pick) state = state.copyWith(smallRef: null);
     if (pick == phoneRef) {
@@ -1024,6 +1195,7 @@ class LiveSourceNotifier extends Notifier<LiveSourceState> {
   /// "Gambar kecil" before the start: [ref] (the phone or an offered saved source; never the main picture), or null for "Tiada".
   void selectSmall(String? ref) {
     if (!state.sourcesUi) return;
+    _choiceGen++;
     if (ref == null) {
       state = state.copyWith(smallRef: null);
       _rememberSmall();
@@ -1038,13 +1210,16 @@ class LiveSourceNotifier extends Notifier<LiveSourceState> {
   void _rememberSmall() {
     unawaited(ref.read(liveSmallStoreProvider).write(state.smallRef, state.corner));
     // the Box keeps them for every admin where it offers to (13 Dec 2026); an older Box: this phone only
-    if (_held?.smallOffered == true) _saveNext({'small': state.smallRef, 'corner': state.corner});
+    if (_held?.smallOffered == true) {
+      _saveNext({'small': state.smallRef, 'corner': state.corner, if (ref.read(videoPipSideSupportedProvider)) 'layout': state.layout});
+    }
   }
 
-  /// "Kedudukan gambar kecil" before the start.
-  void selectCorner(String corner) {
+  /// "Kedudukan gambar kecil" before the start. [layout] is null on a box without side by side.
+  void selectCorner(String corner, [String? layout]) {
     if (!const ['tl', 'tr', 'bl', 'br'].contains(corner)) return;
-    state = state.copyWith(corner: corner);
+    _choiceGen++;
+    state = state.copyWith(corner: corner, layout: layout);
     _rememberSmall();
   }
 
@@ -1111,6 +1286,7 @@ class LiveSourceNotifier extends Notifier<LiveSourceState> {
   LiveAudioMix _solo(LiveAudioMix m, {String? prefer}) => _normalise(state.video, soloMix(m, prefer: prefer), state.camera);
 
   Future<void> setVolume(String id, int v) async {
+    if (id == idDeviceMic && _phoneMicUnsent(state)) return;
     final cur = mixOf(state.mix, id);
     final vol = stepVolume(v);
     // raising a source that is not on air turns it on and every other one off
@@ -1128,6 +1304,7 @@ class LiveSourceNotifier extends Notifier<LiveSourceState> {
   /// "Tambah audio": the new source is on and every other one off, at its last volume (100 when that was 0).
   Future<void> add(String id) async {
     if (id == idBoxInput && !state.boxInputAvailable) return;
+    if (id == idDeviceMic && _phoneMicUnsent(state)) return;
     final next = _solo(turnOn(state.mix, id), prefer: id);
     if (_pathIsBox) _decideBoxMain();
     final prev = state.mix;
@@ -1142,7 +1319,7 @@ class LiveSourceNotifier extends Notifier<LiveSourceState> {
   /// Says whether the mix is as asked: true when it was applied or already so; false when it was refused or failed (the
   /// mix is back as it was) or there is no external camera.
   Future<bool> setDeviceMic(AudioSourceMix m, {bool automatic = false}) async {
-    if (!state.external) return false;
+    if (!state.external || (m.enabled && _phoneMicUnsent(state))) return false;
     final vol = stepVolume(m.volume);
     final next = m.enabled
         ? _solo(withSource(state.mix, idDeviceMic, AudioSourceMix(enabled: true, volume: vol == 0 ? 100 : vol)), prefer: idDeviceMic)
@@ -1166,6 +1343,7 @@ class LiveSourceNotifier extends Notifier<LiveSourceState> {
 
   /// "Guna `<sumber>` sahaja": that source is the only sound.
   Future<void> useOnly(String id) async {
+    if (id == idDeviceMic && _phoneMicUnsent(state)) return;
     final next = _solo(turnOn(state.mix, id), prefer: id);
     if (_pathIsBox) _decideBoxMain();
     final prev = state.mix;
@@ -1415,7 +1593,12 @@ class AudioRowModel {
     this.toggleEnabled = true,
     this.rowMute = false,
     this.on = true,
+    this.unavailable = false,
+    this.recheck = false,
   });
+
+  /// "Semak semula" is offered under this row.
+  final bool recheck;
 
   /// This row as a choice of the one sound (the Bunyi card): chosen when it is on, otherwise a tap chooses it.
   AudioRowModel asChoice() => AudioRowModel(
@@ -1435,9 +1618,11 @@ class AudioRowModel {
     readOnly: readOnly,
     lift: lift,
     toggle: on,
-    toggleEnabled: true,
+    toggleEnabled: !unavailable,
     rowMute: rowMute,
     on: on,
+    unavailable: unavailable,
+    recheck: recheck,
   );
 
   /// "Naikkan suara perlahan" on or off; null = this row has no such switch.
@@ -1449,6 +1634,9 @@ class AudioRowModel {
 
   /// A mute button that sets this row's volume to 0 and back (the camera sound and Mic-in).
   final bool rowMute;
+
+  /// This source cannot be used now: greyed, not selectable, with the reason as its status and "Semak semula".
+  final bool unavailable;
 
   /// This source is the one sound of the live (enabled); a row that is off has its slider disabled.
   final bool on;
@@ -1533,7 +1721,15 @@ class AudioContext {
     this.lifts = const {},
     this.inputVolumes = const {},
     this.boxPulled = false,
+    this.boxMicLocked = false,
+    this.phoneMicUnsent = false,
   });
+
+  /// The Box pulls the picture and this Android phone only controls: its microphones are sent nowhere.
+  final bool phoneMicUnsent;
+
+  /// This live began without the MAXCOM microphone and the phone sends it: the Box refuses to add it now.
+  final bool boxMicLocked;
 
   /// The box pulls the camera of this live (or the one about to start): its jack microphone is the main sound and
   /// comes first, the camera sound second at 0 with its hint, and the sync is the three-state block.
@@ -1704,6 +1900,10 @@ List<AudioRowModel> buildAudioRows({
     // one sound only (build 6): no mixing words, no alignment chip, no delay block on a row
     var status = live ? ls.liveAudioBoxMicOnAir : liveAudioStatusReady(lang);
     var tone = RowTone.ok;
+    // before the live or during this device's own: a microphone that cannot be used is grey and says why (B-005)
+    final locked = id == idBoxInput && ctx.boxMicLocked && !ctx.readOnly;
+    final unsent = id == idDeviceMic && ext && ctx.phoneMicUnsent && !ctx.readOnly;
+    final unusable = unsent || locked || (id == idBoxInput && source.boxInputListed && !source.boxInputAvailable && !ctx.readOnly);
     if (!ext) {
       status = id == idBoxInput
           ? (source.boxInputAvailable ? liveAudioStatusBoxSignal(lang) : liveAudioBoxInputMissing(lang))
@@ -1717,31 +1917,44 @@ List<AudioRowModel> buildAudioRows({
     final act = id == idDeviceMic ? activeInput(ctx) : null;
     final main = boxMain && id == idBoxInput;
     // another pick turned this listed row off: it stays, off, with its slider disabled
-    final rowOn = mixOf(mix, id).enabled;
+    final rowOn = mixOf(mix, id).enabled && !unsent;
     if (!rowOn) {
       status = liveAudioStatusOff(lang);
       tone = RowTone.idle;
     }
+    if (unusable) {
+      status = unsent
+          ? ls.liveAudioPhoneMicNotSent
+          : locked
+          ? ls.liveAudioBoxMicBeforeStart
+          : !source.boxInputAnswered
+          ? ls.liveAudioBoxMicUnchecked
+          : (source.boxInputReason ?? ls.liveAudioBoxMicNone);
+      tone = RowTone.off;
+    }
     return AudioRowModel(
       id: id,
       name: main ? ls.liveAudioBoxMicMain : name,
+      dim: unusable,
+      unavailable: unusable,
+      recheck: unusable && !locked && !unsent,
       volume: vol,
-      level: rowOn ? lvl(id, 0.6, vol) : 0,
+      level: rowOn && !unusable ? lvl(id, 0.6, vol) : 0,
       on: rowOn,
-      status: rowOn && main && r?.state != 'lost' ? (vol > 0 ? ls.liveAudioBoxMicOnAir : ls.liveAudioCamNotOnAir) : status,
+      status: !unusable && rowOn && main && r?.state != 'lost' ? (vol > 0 ? ls.liveAudioBoxMicOnAir : ls.liveAudioCamNotOnAir) : status,
       tone: tone,
       // the box microphone of a box-pulled live may be removed too: then there is no sound, or the camera sound is chosen
-      removable: !ctx.readOnly && !(id == idDeviceMic && !ext),
+      removable: !ctx.readOnly && !unsent && !(id == idDeviceMic && !ext),
       readOnly: ctx.readOnly,
-      lift: id == idDeviceMic ? liftOf(ctx, act?.liftKey) : null,
-      toggle: id == idDeviceMic && shownInputs(ctx).length > 1 ? true : null,
-      rowMute: (id == idBoxInput || !rowOn) && !ctx.readOnly,
+      lift: id == idDeviceMic && !unsent ? liftOf(ctx, act?.liftKey) : null,
+      toggle: id == idDeviceMic && !unsent && shownInputs(ctx).length > 1 ? true : null,
+      rowMute: (id == idBoxInput || !rowOn) && !ctx.readOnly && !unusable,
       hint: main ? ls.liveAudioBoxMicMainHint : (act == null ? null : inputHint(ctx, act, off: false)),
     );
   }
 
   if (ext && (mix.deviceMic.enabled || source.listed.contains(idDeviceMic))) rows.add(added(idDeviceMic));
-  if (ext) rows.addAll(offInputRows(ctx, source));
+  if (ext && !ctx.phoneMicUnsent) rows.addAll(offInputRows(ctx, source));
   if (mix.boxInput.enabled || source.listed.contains(idBoxInput)) {
     final box = added(idBoxInput);
     // the box microphone is the main sound of a box-pulled live: first

@@ -43,7 +43,7 @@ describe('pipProbeArgs', () => {
       expect(a).toContain('rawvideo');
       expect(a.at(-1)).toBe('pipe:1');
     }
-    expect(p.encoder).toContain('h264_qsv');
+    expect(p.encoder).toContain('libx264');
     expect(p.encoder).toContain('pipe:0');
     expect(p.encoder.slice(-3)).toEqual(['-f', 'null', '-']);
     for (const a of [...p.main, ...p.small, ...p.encoder]) {

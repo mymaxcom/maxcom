@@ -339,7 +339,7 @@ describe('1 route enumeration: nothing registered is unlisted, nothing is reacha
     }
   });
 
-  it('the public list is exactly the twenty-seven intended routes (the timetable reader webhook acts only on a signed, fresh, unseen delivery and is 404 on a box; the iPad recording download link decides by its one-time token; POST /api/sync/link and /api/sync/claim are cloud-only: 404 on a box; the box-to-box rows of the multi-box set decide by one-time code and box signature; the unlink report and the reduced copy by the follower identity signature)', () => {
+  it('the public list is exactly the twenty-eight intended routes (the timetable reader webhook acts only on a signed, fresh, unseen delivery and is 404 on a box; the iPad recording download link decides by its one-time token; POST /api/sync/link and /api/sync/claim are cloud-only: 404 on a box; the box-to-box rows of the multi-box set decide by one-time code and box signature; the unlink report and the reduced copy by the follower identity signature)', () => {
     expect(PUBLIC_RULES.map((r) => `${r.method} ${r.sample}`).sort()).toEqual(
       [
         'GET /api/box/info',
@@ -369,6 +369,8 @@ describe('1 route enumeration: nothing registered is unlisted, nothing is reacha
         'POST /api/follow/revert',
         'POST /api/hooks/reader',
         'GET /api/live/recordings/dl/0000000000000000000000000000000000000000000000000000000000000000',
+        // the hidden Edge that draws the YouTube column has no login: a direct loopback request with a one-use code, else 404
+        'GET /api/live/yt-column',
       ].sort(),
     );
   });
@@ -398,6 +400,16 @@ describe('1 route enumeration: nothing registered is unlisted, nothing is reacha
       if (other === 'POST' || !PUBLIC_RULES.some((x) => x.sample === rule.sample && x.method === other)) {
         const o = await call(c.app, { method: other, url: rule.sample, payload: other === 'POST' ? {} : undefined });
         expect([401, 404, 405]).toContain(o.status);
+      }
+    }
+  });
+
+  it('the YouTube column words answer 404 without a one-use code, also from this machine', async () => {
+    for (const headers of [{}, { 'x-yt-code': '' }, { 'x-yt-code': 'a'.repeat(64) }]) {
+      for (const remoteAddress of ['127.0.0.1', '10.1.2.3']) {
+        const r = await c.app.inject({ method: 'GET', url: '/api/live/yt-column', headers, remoteAddress });
+        expect(r.statusCode, `${remoteAddress} ${JSON.stringify(headers).slice(0, 30)}`).toBe(404);
+        expect(r.body).not.toContain('surauInfo');
       }
     }
   });

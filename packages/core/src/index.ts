@@ -32,6 +32,7 @@ export * from './content/rotation.ts';
 export * from './content/tabungPages.ts';
 export * from './live/types.ts';
 export * from './live/liveView.ts';
+export * from './live/liveInfo.ts';
 export * from './live/youtubeMeta.ts';
 export * from './live/sources.ts';
 export * from './live/cameraUrl.ts';

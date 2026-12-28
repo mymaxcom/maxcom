@@ -7,6 +7,8 @@
 // box's refusals in BM. Field errors show once a field has been touched,
 // so a new form does not open covered in red.
 
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,6 +21,9 @@ import '../../box/box_client.dart';
 import '../../app/app_lang.dart' show AppLang;
 import '../../features/common/error_text.dart';
 import '../../features/common/ltr.dart';
+import '../../features/public_items/post_mark_row.dart';
+import '../../features/public_items/post_marks.dart';
+import '../../features/shell/permissions.dart' show canSee;
 import '../../features/registry.g.dart' show surahs;
 import '../../features/surah_names.dart';
 import '../../features/settings_widgets/named_dropdown.dart' show PickerButton, PickerOption, showPickerSheet;
@@ -74,6 +79,11 @@ String contentWriteErrorText(S s, Object error) {
   return errorText(s, error);
 }
 
+/// The person who pressed the button is not signed in any more.
+class _SessionGone implements Exception {
+  const _SessionGone();
+}
+
 class ContentForm extends ConsumerStatefulWidget {
   const ContentForm({
     super.key,
@@ -120,6 +130,22 @@ class _ContentFormState extends ConsumerState<ContentForm> {
   bool _busy = false;
   String? _error;
 
+  /// "Papar di laman web" as chosen here; null while untouched. Not part of the content.
+  bool? _web;
+
+  /// What was asked for, and what the website had, when [_web] was chosen.
+  bool _webBefore = false;
+  bool _webWasMarked = false;
+
+  /// What the save or the deletion waits for now.
+  String? _step;
+
+  /// The marks as they stood when `Simpan` was pressed.
+  PostMarks _marksAtSave = const PostMarks();
+
+  /// Whoever may edit posts sees the row (Pentadbir and Media).
+  bool get _webRow => markableKinds.contains(widget.spec.key) && !widget.readOnly && canSee(ref.read(rolesProvider), 'content:write');
+
   void _set(String key, Object? value) => setState(() {
     _values[key] = value;
     _touched.add(key);
@@ -137,30 +163,160 @@ class _ContentFormState extends ConsumerState<ContentForm> {
       setState(() => _submitted = true);
       return;
     }
-    final gateway = ref.read(gatewayProvider);
-    if (gateway == null) return;
+    if (ref.read(gatewayProvider) == null) return;
     final id = widget.itemId ?? _newItemId;
     setState(() {
       _busy = true;
       _error = null;
     });
+    final body = <String, dynamic>{
+      ...item,
+      for (final k in spec.carried)
+        if (widget.initial.containsKey(k)) k: widget.initial[k],
+    };
+    _marksAtSave = ref.read(postMarksProvider);
+    final web = _webRow ? _webChange(id, body) : null;
+    final webNotSent = _webRow ? _webNotSent(s, id) : null;
+    // read now: the form may be gone by the time the website has answered
+    final mayKeep = _webRow && _mayBeShown(id) && _edited(item);
+    final label = spec.label(appLangOf(context));
+    final messenger = ScaffoldMessenger.of(context);
+    final container = ProviderScope.containerOf(context, listen: false);
+    final person = personOf(container);
+    final here = context;
     try {
-      await gateway.put('${contentPath(spec.key)}/$id', {
-        ...item,
-        for (final k in spec.carried)
-          if (widget.initial.containsKey(k)) k: widget.initial[k],
-      });
-      if (!mounted) return;
-      ref.invalidate(boxJsonProvider(contentPath(spec.key)));
-      toast(context, s.contentSaved(spec.label(appLangOf(context))));
-      context.go(AppRoutes.contentFor(spec.key));
+      // "Tidak" first: what is saved next must not go public.
+      if (web != null && !web.show) {
+        setState(() => _step = web.line);
+        await web.start(here);
+      }
+      // the website may keep the post: what is changed now would show there, so it is asked first
+      final kept = web != null ? !web.show && !web.confirmed : _web == false && webNotSent != null;
+      if (kept && mayKeep && !(mounted && await _saveAnyway())) {
+        // a session that ended closes the question while the form is still here, about to go
+        final same = personOf(container) == person;
+        if (mounted && same) {
+          _stay(s, web);
+        } else {
+          _notSavedElsewhere(s, label, web, messenger, samePerson: same);
+        }
+        return;
+      }
+      // read now: the session may have been renewed while the cloud was asked
+      final gateway = await gatewayFor(container, person);
+      if (gateway == null) throw const _SessionGone();
+      await gateway.put('${contentPath(spec.key)}/$id', body);
     } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _busy = false;
-        _error = contentWriteErrorText(s, e);
-      });
+      _failed(s, e, s.contentNotSaved(label, _reason(s, e)), web?.failed(PostAfter.notSaved), messenger);
+      return;
     }
+    container.invalidate(boxJsonProvider(contentPath(spec.key)));
+    if (mounted) toast(context, s.contentSaved(label));
+    // The editor may be gone by now; the mark is still sent and told.
+    if (web != null && web.show) {
+      if (mounted) setState(() => _step = web.line);
+      // ignore: use_build_context_synchronously
+      await web.start(here);
+    }
+    web?.tell(PostAfter.saved);
+    if (webNotSent != null) sayPostMark(messenger, webNotSent);
+    if (mounted) context.go(AppRoutes.contentFor(spec.key));
+  }
+
+  /// Whether the post is, or may be, on the website: as it stood before this save.
+  bool _mayBeShown(String id) {
+    final before = _marksAtSave;
+    if (before.itemOff) return false;
+    final kind = widget.spec.key;
+    return before.wants(kind, id) || !before.known && (before.isWaiting(kind, id) || _webWasMarked || _webBefore);
+  }
+
+  bool _edited(Map<String, dynamic> item) =>
+      widget.itemId != null && jsonEncode(item) != jsonEncode(cleanItem(widget.spec, widget.initial));
+
+  Future<bool> _saveAnyway() async {
+    final s = S.of(context);
+    final save = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(s.postWebKeptTitle),
+        content: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 420), child: Text(s.postWebKeptBody)),
+        actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+        actions: [
+          TextButton(
+            key: const ValueKey('post-web-save-anyway'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(s.postWebSaveAnyway),
+          ),
+          FilledButton(
+            key: const ValueKey('post-web-back'),
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(s.actionBack),
+          ),
+        ],
+      ),
+    );
+    return save == true;
+  }
+
+  /// Nothing is saved; a removal that was sent goes on, and its result is told.
+  void _stay(S s, PostMarkSave? web) {
+    final said = web?.failed(PostAfter.notSaved);
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _step = null;
+      _error = said;
+    });
+  }
+
+  /// The form was left while the website still had the post: nothing is saved, and the screen there now says so.
+  void _notSavedElsewhere(S s, String label, PostMarkSave? web, ScaffoldMessengerState messenger, {required bool samePerson}) {
+    final mark = web?.failed(PostAfter.notSaved);
+    final reason = !samePerson ? s.contentSessionChanged : (mark == s.postWebMaybeOn ? s.postWebMaybeOn : s.postWebStillOn);
+    sayPostMark(messenger, [s.contentNotSaved(label, reason), if (mark != null && mark != reason) mark].join('\n'));
+  }
+
+  String _reason(S s, Object e) => e is _SessionGone ? s.contentSessionChanged : contentWriteErrorText(s, e);
+
+  /// The post was not saved or deleted: said in the form, which keeps its edits, or on the screen that is there now.
+  /// [web]: what happened to its mark meanwhile.
+  void _failed(S s, Object e, String whole, String? web, ScaffoldMessengerState messenger) {
+    // without a session the form is about to close
+    if (!mounted || e is _SessionGone) sayPostMark(messenger, [whole, ?web].join('\n'));
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _step = null;
+      _error = [_reason(s, e), ?web].join('\n');
+    });
+  }
+
+  /// The mark to send with this save: a choice that changes something, or one still tried, which now has to wait for
+  /// what is saved here. Null when there is nothing to send.
+  PostMarkSave? _webChange(String id, Map<String, dynamic> body) {
+    final kind = widget.spec.key;
+    final marks = ref.read(postMarksProvider);
+    final waiting = marks.isWaiting(kind, id);
+    if (!waiting && (!marks.known || marks.asleep)) return null;
+    final show = _web ?? marks.wants(kind, id);
+    if (!waiting && show == marks.isMarked(kind, id)) return null;
+    return PostMarkSave(
+      context,
+      ref.read(postMarksProvider.notifier),
+      kind: kind,
+      id: id,
+      show: show,
+      expect: show ? body : null, // exactly what is saved: the cloud compares the two
+    );
+  }
+
+  /// What to say when a choice was made but the marks are not known any more; null otherwise.
+  String? _webNotSent(S s, String id) {
+    final marks = ref.read(postMarksProvider);
+    final web = _web;
+    if (web == null || web == _webBefore || marks.isWaiting(widget.spec.key, id) || (marks.known && !marks.asleep)) return null;
+    return postMarkNotSent(s, marks, show: web, wasMarked: _webWasMarked);
   }
 
   Future<void> _delete() async {
@@ -176,25 +332,33 @@ class _ContentFormState extends ConsumerState<ContentForm> {
       destructive: true,
     );
     if (!ok || !mounted) return;
-    final gateway = ref.read(gatewayProvider);
-    if (gateway == null) return;
+    if (ref.read(gatewayProvider) == null) return;
     setState(() {
       _busy = true;
       _error = null;
     });
+    final label = spec.label(appLangOf(context));
+    final messenger = ScaffoldMessenger.of(context);
+    final container = ProviderScope.containerOf(context, listen: false);
+    final person = personOf(container);
+    final web = _webRow ? postMarkRemoval(context, ref, spec.key, id) : null;
     try {
+      // off the website first: the deletion itself may reach the cloud much later
+      if (web != null) {
+        setState(() => _step = web.line);
+        await web.start(context);
+      }
+      final gateway = await gatewayFor(container, person);
+      if (gateway == null) throw const _SessionGone();
       await gateway.delete('${contentPath(spec.key)}/$id');
-      if (!mounted) return;
-      ref.invalidate(boxJsonProvider(contentPath(spec.key)));
-      toast(context, s.contentDeleted(spec.label(appLangOf(context))));
-      context.go(AppRoutes.contentFor(spec.key));
     } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _busy = false;
-        _error = contentWriteErrorText(s, e);
-      });
+      _failed(s, e, s.contentNotDeleted(label, _reason(s, e)), web?.failed(PostAfter.notDeleted), messenger);
+      return;
     }
+    container.invalidate(boxJsonProvider(contentPath(spec.key)));
+    if (mounted) toast(context, s.contentDeleted(label));
+    web?.tell(PostAfter.deleted);
+    if (mounted) context.go(AppRoutes.contentFor(spec.key));
   }
 
   @override
@@ -233,8 +397,28 @@ class _ContentFormState extends ConsumerState<ContentForm> {
           ),
           const SizedBox(height: 20),
         ],
+        if (_webRow) ...[
+          PostMarkRow(
+            kind: spec.key,
+            id: widget.itemId ?? _newItemId,
+            choice: _web,
+            onChanged: readOnly
+                ? null
+                : (v) => setState(() {
+                    _web = v;
+                    final marks = ref.read(postMarksProvider);
+                    _webBefore = marks.wants(spec.key, widget.itemId ?? _newItemId);
+                    _webWasMarked = marks.isMarked(spec.key, widget.itemId ?? _newItemId);
+                  }),
+          ),
+          const SizedBox(height: 20),
+        ],
         if (widget.extra != null) ...[widget.extra!(context, _clean), const SizedBox(height: 20)],
         if (_error != null) ...[ErrorLine(_error!), const SizedBox(height: 16)],
+        if (_step != null) ...[
+          Text(_step!, key: const ValueKey('content-step'), style: Theme.of(context).textTheme.bodySmall),
+          const SizedBox(height: 16),
+        ],
         if (!widget.readOnly) ...[
           FilledButton.icon(
             key: const ValueKey('content-save'),

@@ -249,11 +249,17 @@ class AndroidPublisher
   // `pictureOpen`; nothing logs it.
 
   String? _pictureUrl;
+  String? _pictureSentUrl; // the address the plugin was last given for the open picture
   bool _pictureOpen = false;
   bool _cameraWanted = false;
 
   @override
-  void setPictureTarget(String? srtUrl) => _pictureUrl = srtUrl;
+  void setPictureTarget(String? srtUrl) {
+    _pictureUrl = srtUrl;
+    // C8: the box gave a new address while the picture is open. The plugin
+    // restarts the phone's sender alone; camera, preview and sound stay.
+    if (_pictureOpen && srtUrl != _pictureSentUrl) unawaited(_sendPicture(restart: true));
+  }
 
   @override
   bool get pictureTrackOpen => _pictureOpen;
@@ -263,19 +269,33 @@ class AndroidPublisher
 
   @override
   Future<bool> openPictureTrack() async {
-    final srt = _srtTarget(_pictureUrl);
+    if (!await _sendPicture()) return false;
+    _pictureOpen = true;
+    return true;
+  }
+
+  /// Gives the plugin the current address. A refused one is not kept as sent,
+  /// so the next status tries it again. [restart] only moves a sender that is
+  /// running: one stopped from the notification stays stopped.
+  Future<bool> _sendPicture({bool restart = false}) async {
+    final url = _pictureUrl;
+    final srt = _srtTarget(url);
     if (srt == null) return false;
+    final before = _pictureSentUrl;
+    _pictureSentUrl = url;
     try {
       await methodChannel.invokeMethod<void>('pictureOpen', {
         'srt': srt,
         'video': {'bitrateKbps': 2500, 'fps': 30},
+        if (restart) 'restart': true,
         if (notificationTexts != null) 'notificationTexts': notificationTexts!(),
       });
-      _pictureOpen = true;
       return true;
     } on PlatformException {
+      _pictureSentUrl = before;
       return false;
     } on MissingPluginException {
+      _pictureSentUrl = before;
       return false;
     }
   }
@@ -283,6 +303,7 @@ class AndroidPublisher
   @override
   Future<void> closePictureTrack() async {
     _pictureOpen = false;
+    _pictureSentUrl = null;
     try {
       await methodChannel.invokeMethod<void>('pictureClose');
     } on PlatformException {

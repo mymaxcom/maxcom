@@ -57,6 +57,31 @@ export function copyNv12(dst: Uint8Array, dw: number, dh: number, src: Uint8Arra
   for (let r = 0; r < sh / 2; r++) dst.set(src.subarray(su + r * sw, su + (r + 1) * sw), du + (y / 2 + r) * dw + x);
 }
 
+/**
+ * Copies the window `w` x `h` at sx, sy of the NV12 picture `src` (sw x sh) into `dst` (dw x dh) at x, y. All numbers even.
+ * Row copies only: nothing is scaled and nothing is allocated.
+ */
+export function cropNv12Into(dst: Buffer, dw: number, dh: number, src: Buffer, sw: number, sh: number, sx: number, sy: number, w: number, h: number, x: number, y: number): void {
+  if (((dw | dh | sw | sh | sx | sy | w | h | x | y) & 1) !== 0) throw new RangeError('nv12: even whole numbers only');
+  if (!(sx >= 0 && sy >= 0 && w > 0 && h > 0 && sx + w <= sw && sy + h <= sh)) throw new RangeError('nv12: the window would leave the source');
+  if (!(x >= 0 && y >= 0 && x + w <= dw && y + h <= dh)) throw new RangeError('nv12: the picture would leave the frame');
+  if (dst.length !== nv12Size(dw, dh) || src.length !== nv12Size(sw, sh)) throw new RangeError('nv12: wrong buffer size');
+  if (w === dw && w === sw && h === dh && h === sh) {
+    src.copy(dst);
+    return;
+  }
+  for (let r = 0; r < h; r++) {
+    const s = (sy + r) * sw + sx;
+    src.copy(dst, (y + r) * dw + x, s, s + w);
+  }
+  const du = dw * dh;
+  const su = sw * sh;
+  for (let r = 0; r < h / 2; r++) {
+    const s = su + (sy / 2 + r) * sw + sx;
+    src.copy(dst, du + (y / 2 + r) * dw + x, s, s + w);
+  }
+}
+
 interface PlaneScale {
   /** Samples of a row (pixels for the luma plane, pixel pairs for the chroma plane) of the output and the bytes of one sample. */
   dw: number;
@@ -243,6 +268,11 @@ export class MainQueue {
       this.deep = 0;
     }
     return f;
+  }
+
+  /** The oldest waiting frame, with no reserve and no cut (the picture that carries its sound writes one frame for each that came). */
+  next(): Buffer | null {
+    return this.q.shift() ?? null;
   }
 
   /** Keeps only the newest `n` (a swap: the new main feeder has been running unshown). */

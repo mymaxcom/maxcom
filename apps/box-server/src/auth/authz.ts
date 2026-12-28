@@ -31,7 +31,7 @@ declare module 'fastify' {
   }
   interface FastifyInstance {
     /** Internals for in-process tests and main.ts (purge timer); not exposed over HTTP. */
-    surau: { db: DatabaseSync; boxId: string; limiters: Limiters; setAllowedHosts: (hosts: string[]) => void };
+    surau: { db: DatabaseSync; boxId: string; limiters: Limiters; setAllowedHosts: (hosts: string[]) => void; bus: import('../events.ts').ChangeBus };
     /** The per-start kiosk token (64 hex as bytes) when SURAU_KIOSK_TOKEN is set, else null. Never sent or logged. */
     kioskToken: Buffer | null;
   }
@@ -79,6 +79,8 @@ export const ROUTE_PERMISSIONS: readonly RouteRule[] = [
   { method: 'GET', pattern: /^\/app\/ios\.mobileconfig$/, permission: 'public', sample: '/app/ios.mobileconfig', tenant: 'none' },
   { method: 'GET', pattern: /^\/app\/ios$/, permission: 'public', sample: '/app/ios', tenant: 'none' },
   { method: 'GET', pattern: /^\/surau-logo$/, permission: 'public', sample: '/surau-logo', tenant: 'none' },
+  // the column of the YouTube picture, drawn by a browser with no login: the handler asks for a loopback one-use code (ytPage.ts)
+  { method: 'GET', pattern: /^\/api\/live\/yt-column$/, permission: 'public', sample: '/api/live/yt-column', tenant: 'none' },
 
   { method: 'GET', pattern: /^\/api\/kiosk\/bundle$/, permission: 'kiosk:read', sample: '/api/kiosk/bundle', tenant: 'required' },
   { method: 'GET', pattern: /^\/api\/kiosk\/events$/, permission: 'kiosk:read', sample: '/api/kiosk/events', tenant: 'required' },
@@ -127,6 +129,9 @@ export const ROUTE_PERMISSIONS: readonly RouteRule[] = [
   { method: 'DELETE', pattern: /^\/api\/content\/.+$/, permission: 'content:write', sample: '/api/content/announcements/x', tenant: 'required' },
   // "Main sekarang": the TV plays this video item at once (a box only)
   { method: 'POST', pattern: /^\/api\/content\/video\/[^/]+\/play-now$/, permission: 'content:write', sample: '/api/content/video/x/play-now', tenant: 'required' },
+  { method: 'POST', pattern: /^\/api\/content\/video\/[^/]+\/play-now\/stop$/, permission: 'content:write', sample: '/api/content/video/x/play-now/stop', tenant: 'required' },
+  // the TV says that a play-now video ended (the handler takes a kiosk identity only)
+  { method: 'POST', pattern: /^\/api\/kiosk\/play-now\/ended$/, permission: 'kiosk:read', sample: '/api/kiosk/play-now/ended', tenant: 'required' },
   // 2026.11.16: the lecture timetable import. The cloud does the work; a box (b2) checks the person the same way and carries
   // the call to the cloud over its signed relay (kuliahImport/boxRelay.ts). The handler also needs assets:write and a
   // signed-in person; a job, page, face or record of another surau is answered 404.
@@ -153,6 +158,13 @@ export const ROUTE_PERMISSIONS: readonly RouteRule[] = [
   { method: 'GET', pattern: /^\/api\/sync\/kuliah-relay\/imports$/, permission: 'session_or_site', sample: '/api/sync/kuliah-relay/imports', tenant: 'required' },
   { method: 'GET', pattern: /^\/api\/sync\/kuliah-relay\/imports\/[^/]+$/, permission: 'session_or_site', sample: '/api/sync/kuliah-relay/imports/abcdefghij0123456789', tenant: 'required' },
   { method: 'POST', pattern: /^\/api\/sync\/kuliah-relay\/imports\/[^/]+\/undo$/, permission: 'session_or_site', sample: '/api/sync/kuliah-relay/imports/abcdefghij0123456789/undo', tenant: 'required' },
+  // the surau website pages relayed the same way (publicItems/relayPaths.ts): the handler asks the permission of the
+  // row it stands for (settings:write for the items, content:write for the marks) of the person at the cloud.
+  { method: 'GET', pattern: /^\/api\/sync\/public-relay\/public-items$/, permission: 'session_or_site', sample: '/api/sync/public-relay/public-items', tenant: 'required' },
+  { method: 'POST', pattern: /^\/api\/sync\/public-relay\/public-items\/[^/]+\/(enable|disable|rotate)$/, permission: 'session_or_site', sample: '/api/sync/public-relay/public-items/solat-bulan/enable', tenant: 'required' },
+  { method: 'PUT', pattern: /^\/api\/sync\/public-relay\/public-items\/[^/]+\/sites$/, permission: 'session_or_site', sample: '/api/sync/public-relay/public-items/solat-bulan/sites', tenant: 'required' },
+  { method: 'GET', pattern: /^\/api\/sync\/public-relay\/public-posts$/, permission: 'session_or_site', sample: '/api/sync/public-relay/public-posts', tenant: 'required' },
+  { method: 'PUT', pattern: /^\/api\/sync\/public-relay\/public-posts\/[^/]+\/[^/]+$/, permission: 'session_or_site', sample: '/api/sync/public-relay/public-posts/poster/x', tenant: 'required' },
   // the timetable reader's webhook: public; a delivery is acted on only when its signature, time and id are good (kuliahImport/routes.ts)
   { method: 'POST', pattern: /^\/api\/hooks\/reader$/, permission: 'public', sample: '/api/hooks/reader', tenant: 'none' },
   { method: 'POST', pattern: /^\/api\/assets$/, permission: 'assets:write', sample: '/api/assets', tenant: 'required' },
@@ -239,6 +251,13 @@ export const ROUTE_PERMISSIONS: readonly RouteRule[] = [
   { method: 'DELETE', pattern: /^\/api\/boxes\/[^/]+$/, permission: 'devices:manage', sample: '/api/boxes/none', tenant: 'required' },
 
   { method: 'GET', pattern: /^\/api\/pki\/status$/, permission: 'devices:manage', sample: '/api/pki/status', tenant: 'required' },
+  // the surau website items: the Pentadbir only (a box carries them to its cloud, signed: publicItems/relayPaths.ts)
+  { method: 'GET', pattern: /^\/api\/public-items$/, permission: 'settings:write', sample: '/api/public-items', tenant: 'required' },
+  { method: 'POST', pattern: /^\/api\/public-items\/[^/]+\/(enable|disable|rotate)$/, permission: 'settings:write', sample: '/api/public-items/solat-bulan/enable', tenant: 'required' },
+  { method: 'PUT', pattern: /^\/api\/public-items\/[^/]+\/sites$/, permission: 'settings:write', sample: '/api/public-items/solat-bulan/sites', tenant: 'required' },
+  // the mark "Papar di laman web" of one post: whoever may edit posts
+  { method: 'GET', pattern: /^\/api\/public-posts$/, permission: 'content:write', sample: '/api/public-posts', tenant: 'required' },
+  { method: 'PUT', pattern: /^\/api\/public-posts\/[^/]+\/[^/]+$/, permission: 'content:write', sample: '/api/public-posts/poster/x', tenant: 'required' },
   { method: 'GET', pattern: /^\/api\/audit$/, permission: 'audit:read', sample: '/api/audit', tenant: 'required' },
   { method: 'GET', pattern: /^\/api\/finance\/report\/[^/]+\.pdf$/, permission: 'finance:write', sample: '/api/finance/report/2026-10.pdf', tenant: 'required' },
   { method: 'GET', pattern: /^\/api\/finance\/report\/[^/.]+$/, permission: 'finance:read', sample: '/api/finance/report/2026-10', tenant: 'required' },
@@ -301,6 +320,8 @@ export const ROUTE_PERMISSIONS: readonly RouteRule[] = [
   { method: 'PUT', pattern: /^\/api\/live\/tv-show$/, permission: 'live:settings', sample: '/api/live/tv-show', tenant: 'required' },
   // 2026.12.1: the switch "Besarkan penceramah secara automatik" (the Box refuses it with 409 when it cannot crop)
   { method: 'PUT', pattern: /^\/api\/live\/auto-frame$/, permission: 'live:settings', sample: '/api/live/auto-frame', tenant: 'required' },
+  // 2026.12.2: the switch "Gambar kecil di YouTube" (409 while the Box cannot or the phone sends the picture itself)
+  { method: 'PUT', pattern: /^\/api\/live\/youtube-pip$/, permission: 'live:settings', sample: '/api/live/youtube-pip', tenant: 'required' },
   // 2026.12.1 N6: the Box measures the sound delay of its microphone against the camera sound (never during a live)
   { method: 'POST', pattern: /^\/api\/live\/audio\/measure$/, permission: 'live:settings', sample: '/api/live/audio/measure', tenant: 'required' },
   // external camera (plan 4.2, 4.3): configuration, test and discovery are live:settings; the phone reads the full address with live:control
@@ -742,7 +763,7 @@ function asleepRefuses(method: string, rawUrl: string): boolean {
 }
 
 /** The identity's own surau (a site's, or the session device's) sleeps (multi-box 2B: its box follows another box). */
-function surauAsleepFor(db: DatabaseSync, identity: AuthContext | SiteAuth): boolean {
+export function surauAsleepFor(db: DatabaseSync, identity: AuthContext | SiteAuth): boolean {
   const row =
     identity.kind === 'site'
       ? db.prepare('SELECT 1 AS x FROM suraus WHERE id = ? AND asleep_at IS NOT NULL').get(identity.surauId)

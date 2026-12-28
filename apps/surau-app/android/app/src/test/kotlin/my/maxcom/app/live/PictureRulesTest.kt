@@ -70,6 +70,24 @@ class PictureRulesTest {
     }
 
     @Test
+    fun aNewAddressRestartsTheSenderAndTheSameOneDoesNot() {
+        val a = SrtTarget("10.168.1.5", 8890, "publish:in:u:p", "abc")
+        assertFalse(PictureRules.targetChanged(a, SrtTarget("10.168.1.5", 8890, "publish:in:u:p", "abc")))
+        assertTrue(PictureRules.targetChanged(a, SrtTarget("10.168.1.6", 8890, "publish:in:u:p", "abc")))
+        assertTrue(PictureRules.targetChanged(a, SrtTarget("10.168.1.5", 8891, "publish:in:u:p", "abc")))
+        assertTrue(PictureRules.targetChanged(a, SrtTarget("10.168.1.5", 8890, "publish:in:u:q", "abc")))
+        assertTrue(PictureRules.targetChanged(a, SrtTarget("10.168.1.5", 8890, "publish:in:u:p", null)))
+    }
+
+    @Test
+    fun theSenderStartsOnlyWhenNoRestartIsWaiting() {
+        assertTrue(PictureRules.mayStartLink(sending = true, linkStarted = false, restartPending = false))
+        assertFalse(PictureRules.mayStartLink(sending = true, linkStarted = false, restartPending = true))
+        assertFalse(PictureRules.mayStartLink(sending = true, linkStarted = true, restartPending = false))
+        assertFalse(PictureRules.mayStartLink(sending = false, linkStarted = false, restartPending = false))
+    }
+
+    @Test
     fun theSessionFactsOfANormalLiveAreUntouched() {
         // the picture track keeps no session facts: a service with none reports no live
         assertNull(LiveSessionHolder().status(streaming = false, recordings = emptyList()))

@@ -23,7 +23,7 @@ afterEach(() => {
 
 const STRONG: BoxFacts = { platform: 'win32', logicalProcessors: 8, memoryBytes: 16 * 1024 ** 3, ffmpeg: true, libx264: true, hardwareEncoder: 'h264_qsv' };
 const WEAK: BoxFacts = { platform: 'win32', logicalProcessors: 2, memoryBytes: 2 * 1024 ** 3, ffmpeg: true, libx264: true, hardwareEncoder: 'none' };
-const FP = { app: '2026.12.1', ffmpeg: '1-1', encoders: 'libx264,h264_qsv', cpu: 'c', memoryMb: 1, graphics: null, trial: 2 };
+const FP = { app: '2026.12.1', ffmpeg: '1-1', encoders: 'libx264,h264_qsv', cpu: 'c', memoryMb: 1, graphics: null, trial: 3 };
 
 const pass: TrialRunner = async (_f, spec) => {
   const n = spec.seconds * 25;
@@ -44,6 +44,7 @@ describe('capability --measure / --show (the command the installer calls)', () =
     expect(r.out.some((l) => l.startsWith('reencode trial: done'))).toBe(true);
     expect(r.out.some((l) => l.startsWith('pip trial: done'))).toBe(true);
     expect(readCapability(d)?.level).toBe('pip');
+    expect(readCapability(d)?.youtubePreset).toBe('superfast');
     const s = await run(['--show', '--data', d]);
     expect(s.code).toBe(0);
     expect(s.out).toContain('level: pip');

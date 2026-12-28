@@ -102,6 +102,12 @@ function Copy-Tree([string]$src, [string]$dst) {
   Copy-Item -LiteralPath $src -Destination $dst -Recurse -Force
 }
 
+# A file with a valid Authenticode signature of Microsoft. The fixed hashes live in this repo, so the signature is checked too.
+function Test-MicrosoftSigned([string]$path) {
+  $sig = Get-AuthenticodeSignature -LiteralPath $path
+  return ($sig.Status -eq 'Valid' -and $sig.SignerCertificate.Subject -match 'O=Microsoft Corporation(,|$)')
+}
+
 function Copy-One([string]$src, [string]$dst) {
   if (-not (Test-Path -LiteralPath $src -PathType Leaf)) { Fail "mesti ada: $src" }
   New-Item -ItemType Directory -Path (Split-Path -Parent $dst) -Force | Out-Null
@@ -357,6 +363,7 @@ try {
         $msvcSrc = Join-Path $repo ('apps\box-server\vendor\msvc-x64\' + $name)
         if (-not (Test-Path -LiteralPath $msvcSrc -PathType Leaf)) { Fail "msvc-x64: $name tiada atau SHA-256 tidak sama." }
         if ((Get-FileHash -Algorithm SHA256 -LiteralPath $msvcSrc).Hash.ToLowerInvariant() -ne $msvc[$name]) { Fail "msvc-x64: $name tiada atau SHA-256 tidak sama." }
+        if (-not (Test-MicrosoftSigned $msvcSrc)) { Fail "msvc-x64: $name tidak ditandatangani oleh Microsoft." }
         Copy-One $msvcSrc (Join-Path $x64 $name)
       }
       foreach ($d in @(Get-ChildItem -LiteralPath (Join-Path $ort 'bin\napi-v6') -Directory -Force)) {

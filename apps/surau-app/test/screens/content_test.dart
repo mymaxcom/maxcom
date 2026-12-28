@@ -687,6 +687,19 @@ void main() {
     expect(h.location, '/content/kuliah');
   });
 
+  testWidgets('[L5] while the speaker list cannot be read, a kuliah is not said to be deleted', (tester) async {
+    final h = await openIn(tester, AppLang.ms, '/content/kuliah', setUp: (h) {
+      h.handlers['GET /api/content/penceramah'] = (r) async => jsonResponse(500, {'error': 'x'});
+    });
+    expect(h.location, '/content/kuliah');
+    expect(find.text('Kuliah Maghrib'), findsOneWidget);
+    expect(find.textContaining('dipadam'), findsNothing);
+    // the failed read is retried on a timer: end it with the app
+    await tester.pumpWidget(const SizedBox());
+    h.container.dispose();
+    await tester.pump(const Duration(minutes: 1));
+  });
+
   testWidgets('[C3] asset_missing and hadis_full also come from the catalogue', (tester) async {
     final h = await openIn(tester, AppLang.en, '/content/kuliah/c1');
     h.handlers['PUT /api/content/kuliah/c1'] = (r) async => jsonResponse(409, {

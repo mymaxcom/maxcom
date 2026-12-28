@@ -84,7 +84,7 @@ export function splitForPages(text: string, n: number): string[] {
  * sizes by). The estimate picks the size; this is the guarantee that no Quran or hadis line is ever cut.
  * No-op where layout is not measured (jsdom), and resets when `key` (the page) changes.
  */
-export function useFit<T extends HTMLElement>(key: string, opts: { paged?: boolean; max?: number } = {}): { ref: RefObject<T | null>; fit: number; pages: number } {
+export function useFit<T extends HTMLElement>(key: string, opts: { paged?: boolean; max?: number; width?: boolean } = {}): { ref: RefObject<T | null>; fit: number; pages: number } {
   const paged = opts.paged === true;
   // `max` above 1 lets a short text start larger and fill its box (theme round 2, "maximise the screen"): the fit
   // starts at `max` and steps down as before, so a long text ends where it always did.
@@ -150,7 +150,8 @@ export function useFit<T extends HTMLElement>(key: string, opts: { paged?: boole
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    if (!(el.scrollHeight > el.clientHeight + 1)) return;
+    // `width`: a word too long for the box shrinks the text as well, so that no word is ever broken
+    if (!(el.scrollHeight > el.clientHeight + 1 || (opts.width === true && el.scrollWidth > el.clientWidth + 1))) return;
     if (fit > floor + 1e-9) {
       setFit(Math.round((fit - FIT_STEP) * 100) / 100);
     } else if (paged && pages < MAX_PAGES) {

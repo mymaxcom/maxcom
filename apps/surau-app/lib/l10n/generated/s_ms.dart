@@ -1749,6 +1749,18 @@ class SMs extends S {
   String get settingsBackgroundsUpload => 'Muat naik gambar latar';
 
   @override
+  String settingsBackgroundsShowOthers(int n) {
+    return 'Tunjuk gambar lain ($n)';
+  }
+
+  @override
+  String get settingsBackgroundsHideOthers => 'Sembunyikan gambar lain';
+
+  @override
+  String get settingsBackgroundsOthersHint =>
+      'Gambar penceramah, poster dan kandungan lain, serta gambar yang tidak sesuai dengan bentuk skrin TV. Gambar ini masih boleh dipilih sebagai latar.';
+
+  @override
   String get settingsBackgroundUploaded =>
       'Gambar latar disimpan, akan dimuat naik';
 
@@ -3919,6 +3931,23 @@ class SMs extends S {
 
   @override
   String get netCloudNone => 'Tidak dipautkan ke awan';
+
+  @override
+  String get netWayChecking => 'Menyemak sambungan ke awan MAXCOM';
+
+  @override
+  String get netWayDirect => 'Peranti ini dapat menghubungi awan MAXCOM terus';
+
+  @override
+  String get netWayBox => 'Peranti ini menghubungi awan MAXCOM melalui Box';
+
+  @override
+  String get netWayNone =>
+      'Peranti ini tidak dapat menghubungi awan MAXCOM terus';
+
+  @override
+  String get netWayUntested =>
+      'Akaun ini tidak boleh menguji sambungan melalui Box';
 
   @override
   String netLastSync(String when) {
@@ -6508,6 +6537,18 @@ class SMs extends S {
   String get valWhatHttps => 'alamat https://';
 
   @override
+  String get valWhatWebsite =>
+      'alamat laman web awam yang bermula dengan https://, tanpa aksara _ * ~';
+
+  @override
+  String get websiteHint =>
+      'Contoh: https://www.contoh.my/siaran-langsung. Kosongkan jika tiada.';
+
+  @override
+  String get websiteHelper =>
+      'Dihantar bersama pautan YouTube dalam makluman siaran langsung.';
+
+  @override
   String get valWhatValid => 'sah';
 
   @override
@@ -6698,6 +6739,11 @@ class SMs extends S {
       'Terlalu banyak cubaan memulakan siaran. Cuba sebentar lagi.';
 
   @override
+  String liveRateUntil(String time) {
+    return 'Terlalu banyak siaran dimulakan. Cuba lagi pada $time.';
+  }
+
+  @override
   String get liveWarnYoutubeNotSignedIn =>
       'YouTube belum dilog masuk di MAXCOM. Siaran ke TV surau tetap berjalan.';
 
@@ -6807,7 +6853,7 @@ class SMs extends S {
 
   @override
   String get liveExtCameraNoAudioAlone =>
-      'Kamera ini tiada bunyi. Tekan \'Tambah bunyi\' untuk memilih mikrofon, atau siaran tiada bunyi.';
+      'Kamera ini tiada bunyi. Pilih mikrofon daripada senarai, atau siaran tiada bunyi.';
 
   @override
   String get liveExtAllMuted =>
@@ -8642,14 +8688,25 @@ class SMs extends S {
       'Tunggu muat naik selesai sebelum menekan Simpan.';
 
   @override
-  String get videoEstimate => 'Anggaran tempoh (minit)';
+  String get videoEstimate => 'Tempoh maksimum (minit)';
 
   @override
   String get videoEstimateHint =>
-      'YouTube tidak memberi tempoh video. Beri anggaran (1 hingga 10 minit); skrin terus bertukar sebaik video tamat.';
+      'Video berhenti selewat-lewatnya pada masa ini (1 hingga 120 minit). Jika video tamat lebih awal, TV terus bertukar.';
 
   @override
-  String get videoEstimateBad => 'Masukkan nombor 1 hingga 10.';
+  String get videoEstimateBad => 'Masukkan nombor 1 hingga 120.';
+
+  @override
+  String get videoEstimateHintClip =>
+      'Video berhenti selewat-lewatnya pada masa ini (1 hingga 10 minit). Jika video tamat lebih awal, TV terus bertukar.';
+
+  @override
+  String get videoEstimatePrayer =>
+      'Video dimulakan hanya jika seluruh tempoh maksimumnya muat sebelum waktu solat yang berikutnya.';
+
+  @override
+  String get videoEstimateBadClip => 'Masukkan nombor 1 hingga 10.';
 
   @override
   String get videoCloudReadOnly =>
@@ -8708,13 +8765,20 @@ class SMs extends S {
       'Siaran langsung sedang berjalan di skrin TV.';
 
   @override
-  String get errcPlayPrayerPhase => 'Tidak boleh dimainkan semasa waktu solat.';
+  String get errcPlayPrayerPhase =>
+      'Tidak boleh dimainkan semasa skrin waktu solat, syuruk, isyraq atau dhuha dipaparkan.';
 
   @override
   String get videoPlayNow => 'Mainkan sekarang';
 
   @override
   String get videoPlayNowDone => 'Video dimainkan di skrin TV sekarang.';
+
+  @override
+  String get videoStop => 'Hentikan';
+
+  @override
+  String get videoPlayingOnTv => 'Sedang dimainkan di TV';
 
   @override
   String get dashBoxName => 'Nama MAXCOM';
@@ -11004,6 +11068,14 @@ class SMs extends S {
   String get liveCtlDuration => 'Tempoh siaran';
 
   @override
+  String get liveStartMicNotIncluded =>
+      'Mikrofon MAXCOM tidak dikesan. Siaran ini tidak menggunakan bunyi mikrofon MAXCOM.';
+
+  @override
+  String get liveStartMicToolsMissing =>
+      'MAXCOM ini belum boleh menggunakan mikrofon MAXCOM untuk siaran ini, jadi siaran tidak dimulakan. Pilih bunyi lain.';
+
+  @override
   String get liveMicLostBoxTitle => 'Mikrofon MAXCOM tidak dikesan';
 
   @override
@@ -12133,6 +12205,41 @@ class SMs extends S {
   String get liveAutoFrameNo => 'Tidak tersedia pada MAXCOM ini.';
 
   @override
+  String get liveYoutubePipTitle => 'Gambar kecil di YouTube';
+
+  @override
+  String get liveYoutubePipOff => 'YouTube memaparkan gambar utama sahaja.';
+
+  @override
+  String get liveYoutubePipOn => 'Kedua-dua gambar dihantar ke YouTube.';
+
+  @override
+  String get liveYoutubePipNote =>
+      'MAXCOM bekerja lebih kuat. Jika terlalu sibuk, YouTube kembali kepada gambar utama dan TV tidak terjejas.';
+
+  @override
+  String get liveYoutubePipNo =>
+      'MAXCOM ini tidak cukup kuat untuk menggabungkan dua gambar.';
+
+  @override
+  String get liveYoutubePipPhone =>
+      'Telefon menghantar gambar terus ke YouTube dalam siaran ini.';
+
+  @override
+  String get liveYoutubePipDownTitle => 'YouTube kembali kepada gambar utama';
+
+  @override
+  String get liveYoutubePipDownBody =>
+      'MAXCOM tidak dapat terus menggabungkan dua gambar. Siaran diteruskan dan TV tidak terjejas.';
+
+  @override
+  String get liveYoutubePipLoad =>
+      'Matikan paparan siaran pada Box utama untuk mengurangkan beban.';
+
+  @override
+  String get liveYoutubePipLoadOpen => 'Buka tetapan paparan';
+
+  @override
   String get liveMeasureButton => 'Ukur oleh MAXCOM';
 
   @override
@@ -12406,7 +12513,7 @@ class SMs extends S {
 
   @override
   String get liveAudioNoCameraNoneAdded =>
-      'Kamera ini tiada bunyi. Tekan Tambah bunyi untuk memilih mikrofon, atau siaran tiada bunyi.';
+      'Kamera ini tiada bunyi. Pilih mikrofon daripada senarai, atau siaran tiada bunyi.';
 
   @override
   String liveAudioSourceLostAudible(String source) {
@@ -13115,6 +13222,12 @@ class SMs extends S {
   String get picCornerBr => 'Kanan bawah';
 
   @override
+  String get picSideRight => 'Bersebelahan, kecil di kanan';
+
+  @override
+  String get picSideLeft => 'Bersebelahan, kecil di kiri';
+
+  @override
   String get picSwap => 'Tukar tempat';
 
   @override
@@ -13235,4 +13348,454 @@ class SMs extends S {
   @override
   String get phoneTileKeepScreen =>
       'Biarkan skrin terbuka. Gambar berhenti jika telefon dikunci.';
+
+  @override
+  String get webTitle => 'WEB API';
+
+  @override
+  String get webIntro =>
+      'Hidupkan maklumat yang mahu dipaparkan di laman web. Setiap satu ada API dan kod sematan sendiri.';
+
+  @override
+  String get webItemSolatToday => 'Waktu solat hari ini';
+
+  @override
+  String get webItemSolatMonth => 'Jadual waktu solat bulan ini';
+
+  @override
+  String get webItemKuliahToday => 'Kuliah hari ini';
+
+  @override
+  String get webItemKuliahMonth => 'Jadual kuliah bulan ini';
+
+  @override
+  String get webItemLive => 'Siaran langsung sekarang';
+
+  @override
+  String get webPublic => 'Awam';
+
+  @override
+  String get webNotShared => 'Tidak dikongsi';
+
+  @override
+  String get webCopyApi => 'Salin API';
+
+  @override
+  String get webCopyEmbed => 'Salin kod sematan';
+
+  @override
+  String webCopiedApi(String item) {
+    return 'API $item disalin.';
+  }
+
+  @override
+  String webCopiedEmbed(String item) {
+    return 'Kod sematan $item disalin.';
+  }
+
+  @override
+  String webOnTitle(String item) {
+    return 'Hidupkan $item?';
+  }
+
+  @override
+  String get webOnBody => 'Sesiapa yang mempunyai alamat ini boleh membacanya.';
+
+  @override
+  String get webOnNames => 'Nama dan gambar penceramah akan menjadi awam.';
+
+  @override
+  String get webLiveNote =>
+      'Hanya siaran Awam memaparkan video, dan siaran Peribadi tidak dipaparkan.';
+
+  @override
+  String get webWaiting => 'Menunggu dihantar';
+
+  @override
+  String get webNotArrived =>
+      'Belum sampai ke laman web. MAXCOM akan cuba lagi.';
+
+  @override
+  String get webTurnOn => 'Hidupkan';
+
+  @override
+  String webOffTitle(String item) {
+    return 'Matikan $item?';
+  }
+
+  @override
+  String get webOffBody =>
+      'Laman web yang menggunakan maklumat ini tidak lagi menerimanya. Maklumat lain tidak terjejas.';
+
+  @override
+  String get webOffBodyToday =>
+      'Laman web yang menggunakan maklumat ini tidak lagi menerimanya. Hari ini di surau menggunakan maklumat ini juga dan akan berhenti. Maklumat lain tidak terjejas.';
+
+  @override
+  String get webTurnOff => 'Matikan';
+
+  @override
+  String get webPinBody =>
+      'PIN diperlukan untuk mengubah maklumat yang dikongsi di laman web.';
+
+  @override
+  String get webPinOpen => 'PIN diperlukan untuk membuka awan MAXCOM.';
+
+  @override
+  String get webApi => 'API';
+
+  @override
+  String get webEmbed => 'Kod sematan';
+
+  @override
+  String get webView => 'Paparan';
+
+  @override
+  String get webViewTable => 'Jadual';
+
+  @override
+  String get webViewCalendar => 'Kalendar';
+
+  @override
+  String get webLanguage => 'Bahasa';
+
+  @override
+  String get webLook => 'Rupa';
+
+  @override
+  String get webLight => 'Cerah';
+
+  @override
+  String get webDark => 'Gelap';
+
+  @override
+  String get webItemHariIni => 'Hari ini di surau';
+
+  @override
+  String get webHariIniHint =>
+      'Kod sematan. Guna waktu solat hari ini dan kuliah hari ini, kedua-duanya mesti dihidupkan.';
+
+  @override
+  String webHariIniTurnOn(String item) {
+    return 'Hidupkan $item dahulu.';
+  }
+
+  @override
+  String webHariIniNoAddress(String item) {
+    return 'Alamat $item tidak dapat dipaparkan. Tukar alamatnya.';
+  }
+
+  @override
+  String get webHariIniMismatch =>
+      'Kedua-dua alamat tidak sepadan. Tukar kedua-duanya untuk mendapat yang baharu.';
+
+  @override
+  String get webViewList => 'Senarai';
+
+  @override
+  String get webViewBox => 'Kad hijau';
+
+  @override
+  String get webViewNext => 'Seterusnya';
+
+  @override
+  String get webPreview => 'Pratonton';
+
+  @override
+  String get webPreviewFailed => 'Pelayar tidak dapat dibuka.';
+
+  @override
+  String get webSites => 'Laman web yang dibenarkan';
+
+  @override
+  String get webSitesAll => 'Semua laman web';
+
+  @override
+  String get webSitesHint =>
+      'Satu nama laman web pada setiap baris, contohnya www.contoh.my. Biarkan kosong untuk semua laman web.';
+
+  @override
+  String get webSitesNote =>
+      'Ini mengehadkan tempat kad boleh dipaparkan. Ia tidak menghalang orang menyalin maklumat awam dan tidak melindungi API.';
+
+  @override
+  String get webSitesBad =>
+      'Alamat laman web tidak diterima. Taip nama laman web seperti www.contoh.my.';
+
+  @override
+  String webSitesNotSecure(String line) {
+    return 'Laman web mesti bermula dengan https: $line';
+  }
+
+  @override
+  String webSitesUnclear(String line) {
+    return 'Alamat ini tidak difahami: $line. Taip nama laman web seperti www.contoh.my.';
+  }
+
+  @override
+  String get webSitesTooMany => 'Paling banyak 10 laman web.';
+
+  @override
+  String get webRotate => 'Tukar alamat';
+
+  @override
+  String get webRotateHint => 'Hanya untuk maklumat ini';
+
+  @override
+  String webRotateTitle(String item) {
+    return 'Tukar alamat $item?';
+  }
+
+  @override
+  String get webRotateBody =>
+      'Alamat lama tidak lagi berfungsi. Salin kod baharu ke laman web anda. Maklumat lain tidak terjejas.';
+
+  @override
+  String get webRotateBodyToday =>
+      'Alamat lama tidak lagi berfungsi. Salin kod baharu ke laman web anda. Hari ini di surau menggunakan alamat ini juga, jadi salin semula kodnya. Maklumat lain tidak terjejas.';
+
+  @override
+  String get webOffItem => 'Maklumat ini belum dihidupkan.';
+
+  @override
+  String get webNoAddress =>
+      'Alamat tidak dapat dipaparkan. Tukar alamat untuk mendapat yang baharu.';
+
+  @override
+  String get webNoCloudBody =>
+      'Laman web surau memerlukan awan MAXCOM. Pautkan surau di Tetapan awan dahulu.';
+
+  @override
+  String get webOfflineBody =>
+      'Halaman ini memerlukan internet. Semak sambungan internet dan cuba lagi. Tiada apa-apa diubah.';
+
+  @override
+  String get webOldTitle => 'Awan MAXCOM perlu dikemas kini';
+
+  @override
+  String get webOldBody =>
+      'Awan surau ini belum menyokong laman web surau. Cuba lagi selepas awan dikemas kini.';
+
+  @override
+  String get webOldRelayBody =>
+      'Halaman ini menghubungi awan MAXCOM melalui Box, dan awan surau ini belum menyokongnya. Guna aplikasi Android MAXCOM buat sementara.';
+
+  @override
+  String get webBlockedTitle => 'Awan MAXCOM tidak dapat dihubungi dari sini';
+
+  @override
+  String get webBlockedBody =>
+      'Peranti ini tidak dapat menghubungi awan MAXCOM terus. Guna aplikasi Android MAXCOM buat sementara.';
+
+  @override
+  String get webRefusedTitle => 'Awan MAXCOM tidak menerima permintaan ini';
+
+  @override
+  String get webRefusedBody =>
+      'Semak peranan anda serta tarikh dan masa Box, kemudian cuba lagi. Tiada apa-apa diubah.';
+
+  @override
+  String get webUnreachable => 'Awan MAXCOM tidak dapat dihubungi. Cuba lagi.';
+
+  @override
+  String get webAlreadyOff => 'Maklumat ini sudah dimatikan.';
+
+  @override
+  String get webUnavailable =>
+      'Perkongsian laman web belum tersedia di awan MAXCOM. Cuba lagi kemudian.';
+
+  @override
+  String get webAsleep =>
+      'Box surau ini kini mengikut Box utama lain, jadi maklumat laman web tidak boleh diubah di sini.';
+
+  @override
+  String get webTooManyChanges =>
+      'Terlalu banyak perubahan untuk laman web. Cuba lagi kemudian. Anda masih boleh mengeluarkan sesuatu daripada laman web.';
+
+  @override
+  String get webFailed => 'Perubahan tidak disimpan. Cuba lagi.';
+
+  @override
+  String get liveAudioBoxMicNone => 'Tiada mikrofon dikesan pada MAXCOM';
+
+  @override
+  String get liveAudioBoxMicUnchecked =>
+      'Tidak dapat disemak dengan MAXCOM buat masa ini';
+
+  @override
+  String get liveAudioCheckAgain => 'Semak semula';
+
+  @override
+  String get liveChoiceNotSaved =>
+      'Pilihan ini tidak dapat disimpan pada MAXCOM.';
+
+  @override
+  String get liveVideoByOnlyIp => 'Hanya untuk kamera IP.';
+
+  @override
+  String get liveVideoByWaiting =>
+      'MAXCOM belum menjawab. Pilihan terakhir dikekalkan.';
+
+  @override
+  String get liveVideoByLive => 'Tidak boleh ditukar semasa siaran.';
+
+  @override
+  String get liveVideoByOther => 'Diambil oleh peranti lain.';
+
+  @override
+  String get liveAudioBoxMicBeforeStart => 'Pilih sebelum siaran bermula.';
+
+  @override
+  String get liveAudioPhoneMicNotSent =>
+      'Tidak dihantar apabila MAXCOM mengambil video';
+
+  @override
+  String get liveYoutubePipDirectNote =>
+      'Tiada kesan jika gambar utama ialah kamera telefon yang menghantar terus ke YouTube.';
+
+  @override
+  String get webItemHebahan => 'Hebahan surau';
+
+  @override
+  String webPublicShown(int count) {
+    return 'Awam, $count hebahan semasa dan akan datang';
+  }
+
+  @override
+  String get webOfflineRow =>
+      'Memerlukan internet untuk menghubungi awan MAXCOM.';
+
+  @override
+  String get postWebShow => 'Papar di laman web';
+
+  @override
+  String get postWebYes => 'Ya';
+
+  @override
+  String get postWebNo => 'Tidak';
+
+  @override
+  String get postWebHelp =>
+      'Ya: sesiapa boleh melihat tajuk, teks, tarikh dan gambarnya di laman web surau. Semak dahulu jika ada nombor telefon atau akaun bank.';
+
+  @override
+  String get postWebEdits =>
+      'Perubahan pada hebahan ini turut dipaparkan di laman web, beberapa minit selepas sampai ke awan MAXCOM.';
+
+  @override
+  String get postWebItemOff =>
+      'Ia muncul selepas Hebahan surau dihidupkan di WEB API.';
+
+  @override
+  String get postWebPictureFailed =>
+      'Gambar ini tidak dapat diletakkan di laman web. Cuba JPG atau PNG yang lebih kecil.';
+
+  @override
+  String get postWebPosterHidden =>
+      'Poster tanpa gambarnya tidak dipaparkan di laman web.';
+
+  @override
+  String get postWebFull =>
+      'Sudah ada 30 hebahan semasa dan akan datang untuk laman web. Pilih Tidak pada salah satu dahulu.';
+
+  @override
+  String get postWebWaiting =>
+      'Disimpan. Pilihan untuk laman web masih dihantar. Biarkan aplikasi ini terbuka beberapa minit sehingga ada pengesahan.';
+
+  @override
+  String get postWebNotYet =>
+      'Disimpan, tetapi belum dipaparkan di laman web. Buka hebahan ini semula, pilih Ya dan tekan Simpan.';
+
+  @override
+  String postWebNotChanged(String reason) {
+    return 'Disimpan, tetapi belum dipaparkan di laman web. $reason';
+  }
+
+  @override
+  String postWebStillShown(String reason) {
+    return 'Disimpan, tetapi masih dipaparkan di laman web. $reason';
+  }
+
+  @override
+  String get postWebItemOffAsk =>
+      'Ia muncul selepas Pentadbir menghidupkan Hebahan surau di WEB API.';
+
+  @override
+  String get postWebLate =>
+      'Laman web belum menerima perubahan terkini. MAXCOM akan terus mencuba.';
+
+  @override
+  String get postWebWaitingRow =>
+      'Menunggu pengesahan awan MAXCOM. Biarkan aplikasi ini terbuka beberapa minit.';
+
+  @override
+  String get postWebSession =>
+      'Sesi awan MAXCOM tamat sebelum ia selesai. Buka hebahan ini semula dan cuba lagi.';
+
+  @override
+  String get postWebOpenAgain => 'Buka hebahan ini semula dan cuba lagi.';
+
+  @override
+  String get postWebUnknown =>
+      'Disimpan, tetapi tidak pasti sama ada laman web sudah berubah. Buka hebahan ini semula sebentar lagi untuk menyemak.';
+
+  @override
+  String get postWebDeletedShown =>
+      'Dipadam, tetapi masih dipaparkan di laman web sehingga awan MAXCOM menerima pemadaman ini.';
+
+  @override
+  String get postWebDeletedUnknown =>
+      'Dipadam, tetapi tidak pasti sama ada ia sudah hilang dari laman web. Ia dibuang sebaik sahaja awan MAXCOM menerima pemadaman ini.';
+
+  @override
+  String get postWebWaitingNo =>
+      'Disimpan. Hebahan ini masih dalam proses dikeluarkan daripada laman web. Biarkan aplikasi ini terbuka beberapa minit sehingga ada pengesahan.';
+
+  @override
+  String get postWebWaitingDeleted =>
+      'Dipadam. Hebahan ini masih dalam proses dikeluarkan daripada laman web. Biarkan aplikasi ini terbuka beberapa minit sehingga ada pengesahan.';
+
+  @override
+  String get postWebSending => 'Menghantar pilihan laman web ke awan MAXCOM.';
+
+  @override
+  String get postWebRemoving => 'Mengeluarkan hebahan ini daripada laman web.';
+
+  @override
+  String get postWebOnNow => 'Hebahan ini sudah ditandakan untuk laman web.';
+
+  @override
+  String get postWebOffNow =>
+      'Hebahan ini sudah tidak dipaparkan di laman web.';
+
+  @override
+  String get postWebStillOn => 'Hebahan ini masih dipaparkan di laman web.';
+
+  @override
+  String get postWebMaybeOn =>
+      'Tidak pasti sama ada hebahan ini masih dipaparkan di laman web.';
+
+  @override
+  String get postWebKeptTitle => 'Masih di laman web';
+
+  @override
+  String get postWebKeptBody =>
+      'Hebahan ini belum dikeluarkan daripada laman web. Jika disimpan sekarang, perubahan anda mungkin dipaparkan di sana.';
+
+  @override
+  String get postWebSaveAnyway => 'Simpan juga';
+
+  @override
+  String get contentSessionChanged =>
+      'Sesi anda berubah sebelum ia selesai. Masuk semula dan cuba lagi.';
+
+  @override
+  String contentNotSaved(String kind, String reason) {
+    return '$kind tidak disimpan. $reason';
+  }
+
+  @override
+  String contentNotDeleted(String kind, String reason) {
+    return '$kind tidak dipadam. $reason';
+  }
 }

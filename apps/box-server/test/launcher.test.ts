@@ -11,7 +11,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { must } from './helpers/must.ts';
 
 const updateDir = fileURLToPath(new URL('../src/update', import.meta.url));
@@ -230,6 +230,54 @@ describe('launcher.mjs unit exports', () => {
     expect(readFileSync(`${log}.1`, 'utf8')).toBe('aa');
     expect(readFileSync(`${log}.2`, 'utf8')).toBe('b');
     expect(existsSync(`${log}.3`)).toBe(false);
+  });
+
+  it('L15: the running log rotates when it grows past the limit, without a restart', async () => {
+    const { createRotatingLog } = await load();
+    const root = tempDir();
+    const log = join(root, 'box.log');
+    const out = createRotatingLog(log, 10, 2);
+    for (const line of ['aaaaaaaa\n', 'bbbbbbbb\n', 'cccccccc\n', 'dddddddd\n', 'eeeeeeee\n']) out.write(line);
+    out.end();
+    expect(readFileSync(log, 'utf8')).toBe('eeeeeeee\n');
+    expect(readFileSync(`${log}.1`, 'utf8')).toBe('cccccccc\ndddddddd\n');
+    expect(readFileSync(`${log}.2`, 'utf8')).toBe('aaaaaaaa\nbbbbbbbb\n');
+    expect(existsSync(`${log}.3`)).toBe(false);
+  });
+
+  it.runIf(process.platform === 'win32')('L15: while another program holds the log, the older ones are kept', async () => {
+    const { createRotatingLog } = await load();
+    const log = join(tempDir(), 'box.log');
+    writeFileSync(log, 'x'.repeat(50));
+    writeFileSync(`${log}.1`, 'one');
+    writeFileSync(`${log}.2`, 'two');
+    const ps = spawn('powershell', ['-NoProfile', '-Command', `$f=[IO.File]::Open('${log}','Open','Read','ReadWrite'); 'held'; [void][Console]::In.ReadLine(); $f.Close()`]);
+    await new Promise((r) => ps.stdout.once('data', r));
+    const out = createRotatingLog(log, 10, 2);
+    for (let i = 0; i < 5; i++) out.write('line\n');
+    expect(readFileSync(`${log}.1`, 'utf8')).toBe('one');
+    expect(readFileSync(`${log}.2`, 'utf8')).toBe('two');
+    expect(readFileSync(log, 'utf8')).toBe('x'.repeat(50) + 'line\n'.repeat(5));
+    const gone = new Promise((r) => ps.once('exit', r));
+    ps.stdin.end('\n');
+    await gone;
+    vi.useFakeTimers({ now: Date.now() + 61_000, toFake: ['Date'] });
+    out.write('after\n');
+    vi.useRealTimers();
+    out.end();
+    expect(readFileSync(log, 'utf8')).toBe('after\n');
+    expect(readFileSync(`${log}.2`, 'utf8')).toBe('one');
+  });
+
+  it('L15: a restart appends to the log that is there, and a write after end is ignored', async () => {
+    const { createRotatingLog } = await load();
+    const log = join(tempDir(), 'box.log');
+    writeFileSync(log, 'old\n');
+    const out = createRotatingLog(log, 1000, 2);
+    out.write('new\n');
+    out.end();
+    out.write('late\n');
+    expect(readFileSync(log, 'utf8')).toBe('old\nnew\n');
   });
 });
 

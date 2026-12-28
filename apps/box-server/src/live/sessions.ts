@@ -3,7 +3,7 @@ import { randomInt } from 'node:crypto';
 import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Readable } from 'node:stream';
-import { CAPABILITY_LIMITS, PIP_CORNERS, PIP_CORNER_DEFAULT, SOLO_DEFAULT_DELAY_MS, SOLO_PRIORITY, LIVE_ENDED_MS, applyTvProfileToLive, audioPlanOf, composeLiveView, isPictureRef, isTvId, cleanYoutubeText, klDateOf, klInstant, normaliseAudioMix, parseLiveStartOptions, tvProfileFor, videoPathOf, youtubeMetaFor } from '@surau/core';
+import { CAPABILITY_LIMITS, PIP_CORNERS, PIP_CORNER_DEFAULT, SMALL_LAYOUTS, SMALL_LAYOUT_DEFAULT, SOLO_DEFAULT_DELAY_MS, SOLO_PRIORITY, LIVE_ENDED_MS, applyTvProfileToLive, audioPlanOf, composeLiveView, isPictureRef, isTvId, cleanYoutubeText, klDateOf, klInstant, liveInfoOff, normaliseAudioMix, parseLiveStartOptions, tvProfileFor, videoPathOf, youtubeMetaFor } from '@surau/core';
 import type {
   AddedAudioId,
   AlignState,
@@ -28,7 +28,9 @@ import type {
   LiveStatus,
   LiveVideoPath,
   LiveVideoSource,
+  PictureKind,
   PictureRef,
+  SmallLayout,
   PipCorner,
   YoutubeMeta,
   YoutubeVia,
@@ -61,12 +63,16 @@ import { KIOSK_AUDIO_PATH, Relay } from './relay.ts';
 import { QualityLadder } from './qualityLadder.ts';
 import { probeLowEncoder } from './lowEncoder.ts';
 import type { LoopDelayReader } from './loopDelay.ts';
-import { PIP_PATHS, PipCompositor } from './pipCompositor.ts';
-import type { PipCompositorOptions } from './pipCompositor.ts';
+import { PIP_PATHS, PipCompositor, YT_PIP_PATH } from './pipCompositor.ts';
+import type { PipCompositorOptions, YtShown } from './pipCompositor.ts';
+import type { X264Preset } from './pipPump.ts';
 import { autoFrameSwitch, effectiveAutoFrame } from './framing/framingCapability.ts';
 import type { AutoFrameDecision, AutoFrameSwitch } from './framing/framingCapability.ts';
-import { createAutoFramePref } from './framing/autoFramePref.ts';
+import { createAutoFramePref, youtubePipPath } from './framing/autoFramePref.ts';
 import type { AutoFramePref } from './framing/autoFramePref.ts';
+import { YoutubePip } from './youtubePip.ts';
+import type { YoutubeChain } from './youtubePip.ts';
+import type { YtColumn } from './ytColumn.ts';
 import { FramingService } from './framing/framingService.ts';
 import { modelPath, sha256Of } from './framing/modelCheck.ts';
 import { ORT_PACKAGE_VERSION } from './framing/nativeOrt.ts';
@@ -89,11 +95,14 @@ import { mergedGapSeconds } from './sessionStore.ts';
 export class LiveError extends Error {
   readonly status: number;
   readonly code: string;
-  constructor(status: number, code: string, message: string) {
+  /** Sent as `Retry-After` (whole seconds) when set: the start limits. */
+  readonly retryAfterSec?: number;
+  constructor(status: number, code: string, message: string, retryAfterSec?: number) {
     super(message);
     this.name = 'LiveError';
     this.status = status;
     this.code = code;
+    this.retryAfterSec = retryAfterSec;
   }
 }
 
@@ -134,6 +143,7 @@ export const LIVE_MSG = {
   sourceNotFound: 'Sumber video tidak dijumpai',
   pipUnavailable: 'Dua gambar belum boleh dipaparkan pada Box ini',
   autoFrameUnavailable: 'Penceramah tidak boleh dibesarkan secara automatik pada Box ini',
+  youtubePipUnavailable: 'Dua gambar tidak boleh dihantar ke YouTube sekarang',
   pictureSame: 'Gambar kecil tidak boleh sama dengan gambar utama',
 } as const;
 
@@ -173,6 +183,11 @@ const AUDIO_RETRY_MS = 60_000;
 const AUDIO_RETRY_MAX = 10;
 /** S8: a new start waits this long at most for the clean-up of earlier sessions (a YouTube call or a process that hangs). */
 const CLEANUP_WAIT_MS = 20_000;
+
+/** Whole seconds until a rolling-hour limit of `max` lets one more in (`log` oldest first); 0 = it does now. */
+function limitWaitSec(log: Array<{ at: number }>, max: number, nowMs: number): number {
+  return log.length < max ? 0 : Math.ceil((log[log.length - max]!.at + START_WINDOW_MS - nowMs) / 1000);
+}
 /** A3: no status poll of the starting device for this long shows `controller_quiet` (a box-pulled live never ends by itself). */
 const CONTROLLER_QUIET_MS = 600_000;
 /** A16: the camera's own bitrate is averaged over this window; no verdict before `CAM_MIN_SPAN_MS` of samples. */
@@ -192,6 +207,10 @@ const COMBINER_MIN_AGE_MS = 35_000;
 const KICK_MIN_GAP_MS = 35_000;
 /** b9: the small picture's own path has had no frames this long: it is told as lost (the TV hides its small box at 3 s too). */
 const SMALL_LOST_MS = 3000;
+/** A small picture that has not had a frame yet is still connecting: it gets longer. */
+const SMALL_CONNECT_MS = 10_000;
+/** A ready small path whose received byte count stands this long is lost too (the camera holds the connection and sends nothing). */
+const SMALL_STALL_MS = 5000;
 
 /** Two pictures: `surau-pip` is published and nobody reads it for this long while the combiner runs: the combiner is kicked. */
 const PIP_UNREAD_MS = 10_000;
@@ -269,6 +288,8 @@ export interface YoutubeLeg {
   createBroadcastFor(req: { sessionId: string; meta: YoutubeMeta }): Promise<{ broadcastId: string; watchUrl: string; key: string }>;
   complete(broadcastId: string): Promise<void>;
   status(): LiveStatus['youtube'];
+  /** What YouTube says of the video now (quota 1); null when it does not know it. Absent: the visibility stays as set at the start. */
+  videoStatus?(videoId: string): Promise<{ privacyStatus: string | null } | null>;
 }
 
 export interface LiveSessionsDeps {
@@ -284,6 +305,8 @@ export interface LiveSessionsDeps {
   idleTimeoutMs?: number;
   /** How long an ended session's YouTube broadcast stays open for a restart of the same kuliah (default 5 min; 0 = never). */
   youtubeGraceMs?: number;
+  /** When the real visibility of a running YouTube live is read (default 30 s after its broadcast exists, then every 60 s), how soon again while it is not known (15 s), and how long one read may take (20 s). */
+  privacyReadMs?: { firstMs: number; everyMs: number; againMs?: number; limitMs?: number };
   /** The media-ports firewall check (cached by the check itself); without it the state is always unknown. */
   firewall?: { check(): Promise<FirewallState>; state(): FirewallState } | null;
   /** No picture for this long after the start (or after it vanished) shows `no_video_from_device` (default 12 s). */
@@ -356,6 +379,24 @@ export interface LiveSessionsDeps {
   loopDelay?: LoopDelayReader | null;
   /** 2026.12.1: two pictures in a live. Absent or null: the box never offers them and behaves as before. */
   pip?: PipDeps | null;
+  /** The x264 preset the Box's own trial chose for the picture for YouTube; null or absent: `superfast`. */
+  youtubePreset?: () => X264Preset | null;
+  /** The column beside the pictures on YouTube. Absent or null: the plain one. */
+  youtubeColumn?: YoutubeColumnDeps | null;
+}
+
+/** The column picture of the side layout: what it shows as text (a new text is a new picture), and what draws it. */
+export interface YoutubeColumnDeps {
+  key(kuliah: KioskLive['kuliah']): string;
+  make(onReady: (file: string) => void, log: (line: string) => void): Pick<YtColumn, 'update' | 'stop'>;
+}
+
+/** The row of the switch "two pictures on YouTube": usable or grey with the reason, and whether it shows on. */
+export interface YoutubePipSwitch {
+  enabled: boolean;
+  on: boolean;
+  /** `phone_sends`: the phone of the live that runs sends the picture to YouTube itself; `not_checked`: the trial has not answered yet; else why the Box cannot. */
+  reason: CapabilityReason | 'android' | 'encoder' | 'not_checked' | 'phone_sends' | null;
 }
 
 /** What two pictures need from the outside; every part has a real default and a test stand-in. */
@@ -385,6 +426,8 @@ export interface FramingLike {
 export interface CapabilityHooks {
   allows(level: 'reencode' | 'pip'): boolean;
   pipReason(): CapabilityReason | null;
+  /** Why YouTube cannot have two pictures although the level allows them; null otherwise. */
+  youtubeRefusal?(): CapabilityReason | null;
   /** A live is starting: a running trial stops at once. */
   liveStarting(): void;
   /** The guard stepped a live down (counted toward "unreliable"). */
@@ -481,8 +524,10 @@ interface Session {
   youtubeKey: string | null;
   /** The broadcast is being created after the start answer (a sleeping cloud can take ~20 s). */
   ytPending: boolean;
-  /** The visibility its YouTube broadcast was made with (a restart inside the grace window reuses it only for the same one). */
+  /** The visibility of its YouTube broadcast: as made, then as last read from YouTube (a restart inside the grace window reuses it only for the same one). Null: no broadcast, or one carried on with that YouTube has not answered about yet. */
   ytPrivacy: string | null;
+  /** When a changed visibility was last read (part of `noticeRev`); null while it never changed. */
+  ytPrivacyRev: number | null;
   /** Why the YouTube leg could not start (a fixed warning code); shown through the status. */
   ytWarning: string | null;
   /** B2: YouTube did not deliver and the box turned Skrin back on by itself (warning `kiosk_restored` until a person changes the Skrin switch). */
@@ -618,6 +663,13 @@ interface Session {
   pipDown: boolean;
   /** The combiner's login may use the paths of the chain (set once two pictures were asked for in this live). */
   pipPerms: boolean;
+  /** The two pictures on YouTube: made the first time this live wants them; null while it never did. */
+  ytPip: YoutubePip | null;
+  /** They were given up: YouTube keeps the main picture for the rest of the live (`youtube_pip_stepped_down`). */
+  ytPipDown: boolean;
+  /** What draws the column beside them (made the first time it is shown), and its last picture. */
+  ytColumn: Pick<YtColumn, 'update' | 'stop'> | null;
+  ytColumnFile: string | null;
   /** D3: the `since` of the picture that just vanished: the waiting state and a return inside the waiting window keep it, so the TV keeps its player. */
   heldSince: string | null;
   /** Failed (not answered) reads of the output path in a row. */
@@ -652,6 +704,12 @@ interface Session {
   pipUnreadSinceMs: number | null;
   /** b9: since when the small picture's own path had no frames (null = it has, or none is on). */
   smallUnreadySinceMs: number | null;
+  /** Which small picture was last looked at, and whether it has had a frame. */
+  smallKey: string | null;
+  smallSeen: boolean;
+  /** The received byte count of the small path at the last read that saw it move, and when. 0 = nothing received yet (never judged). */
+  smallBytes: number;
+  smallBytesAtMs: number;
   /** A8: stalls of the current combiner already counted, stall times in the window, and the box microphone's bench end. */
   stallsSeen: number;
   stallTimes: number[];
@@ -737,6 +795,9 @@ export const MEDIA_PORTS_BLOCKED = 'media_ports_blocked';
 export const NO_VIDEO_FROM_DEVICE = 'no_video_from_device';
 const NO_VIDEO_MS = 12_000;
 const YOUTUBE_GRACE_MS = 300_000;
+const PRIVACY_READ = { firstMs: 30_000, everyMs: 60_000, againMs: 15_000, limitMs: 20_000 };
+/** How many of the reads that follow while the visibility is not known come sooner. */
+const PRIVACY_AGAIN = 4;
 const isBlocked = (s: FirewallState): boolean => s === 'missing' || s === 'wrong';
 
 const ALNUM = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
@@ -783,7 +844,7 @@ export function parseStartRequest(body: unknown): LiveStartRequest {
   // 2026.12.1: the saved source that is the main picture, and an optional small picture (answered `pip_unavailable` for now)
   const { sourceId, small } = body;
   if (sourceId !== undefined && (typeof sourceId !== 'string' || sourceId === 'phone' || !isPictureRef(sourceId))) return bad();
-  if (small !== undefined && small !== null && (!isRecord(small) || !isPictureRef(small.ref) || (small.corner !== undefined && !PIP_CORNERS.includes(small.corner as PipCorner)))) return bad();
+  if (small !== undefined && small !== null && (!isRecord(small) || !isPictureRef(small.ref) || (small.corner !== undefined && !PIP_CORNERS.includes(small.corner as PipCorner)) || (small.layout !== undefined && !SMALL_LAYOUTS.includes(small.layout as SmallLayout)))) return bad();
   return {
     kuliahId: kuliahId as string | null,
     source,
@@ -820,6 +881,8 @@ export class LiveSessions {
   private audioWaiting: Session | null = null;
   private timer: NodeJS.Timeout | null = null;
   private lastKiosk = '';
+  /** The next read of the running live's visibility. */
+  private privacyTimer: NodeJS.Timeout | null = null;
   /** The surau-level live notice edit (one per live; ends with it). */
   private noticeEdit: { sessionId: string; text: string; by: string; at: string } | null = null;
   private readonly frames: FrameGrabber;
@@ -866,6 +929,8 @@ export class LiveSessions {
   /** The automatic framing of the preacher (null: this box never offers it). */
   private readonly framing: FramingLike | null;
   private readonly autoFramePref: AutoFramePref;
+  /** The admin's switch of the two pictures on YouTube (off until chosen). */
+  private readonly youtubePipPref: AutoFramePref;
   private camera: CameraSource | null;
   private sources: SourceLookup | null = null;
   private cameraBusy: (() => boolean) | null = null;
@@ -887,6 +952,7 @@ export class LiveSessions {
     this.framing = deps.pip == null || deps.pip.framing === null ? null : (deps.pip.framing ?? this.makeFraming());
     void Promise.resolve(this.framing?.start?.()).catch(() => undefined);
     this.autoFramePref = createAutoFramePref(deps.dataDir ?? null);
+    this.youtubePipPref = createAutoFramePref(deps.dataDir ?? null, youtubePipPath);
     this.camera = deps.camera ?? null;
     this.timing = { ...COMBINER_DEFAULTS, ...(deps.combiner ?? {}) };
     this.monitorMs = deps.monitorMs ?? 2000;
@@ -1042,6 +1108,13 @@ export class LiveSessions {
               { action: 'publish' as const, path: PIP_PATHS.out },
             ]
           : []),
+        // the two pictures on YouTube: the second chain reads the finished live and publishes for the relay
+        ...(s.ytPip !== null
+          ? [
+              { action: 'read' as const, path: s.ytRendition ? YT_PATH : PATH },
+              { action: 'publish' as const, path: YT_PIP_PATH },
+            ]
+          : []),
       ],
       ips: ['127.0.0.1', '::1'],
     });
@@ -1117,22 +1190,27 @@ export class LiveSessions {
     })();
   }
 
-  /** S8: the limiter of `youtube/start`: at most YT_START_MAX_PER_DEVICE attempts per device per rolling hour (the attempt is recorded). */
-  private ytStartAllowed(deviceId: string): boolean {
+  /** S8: the limiter of `youtube/start`: at most YT_START_MAX_PER_DEVICE attempts per device per rolling hour (the attempt is recorded). Returns 0, or the seconds to wait. */
+  private ytStartWaitSec(deviceId: string): number {
     const nowMs = this.d.now().getTime();
     this.ytStarts = this.ytStarts.filter((x) => nowMs - x.at < START_WINDOW_MS);
-    if (this.ytStarts.filter((x) => x.deviceId === deviceId).length >= YT_START_MAX_PER_DEVICE) return false;
-    this.ytStarts.push({ deviceId, at: nowMs });
-    return true;
+    const wait = limitWaitSec(this.ytStarts.filter((x) => x.deviceId === deviceId), YT_START_MAX_PER_DEVICE, nowMs);
+    if (wait === 0) this.ytStarts.push({ deviceId, at: nowMs });
+    return wait;
   }
 
-  /** The limiter: false when this device or the box started too often in the last hour. */
-  private startAllowed(deviceId: string): boolean {
+  /** The limiter: 0, or (this device or the box started too often in the last hour) the seconds until every limit hit lets one more in. */
+  private startWaitSec(deviceId: string): number {
     const nowMs = this.d.now().getTime();
     this.starts = this.starts.filter((x) => nowMs - x.at < START_WINDOW_MS);
     this.attempts = this.attempts.filter((x) => nowMs - x.at < START_WINDOW_MS);
-    if (this.attempts.length >= ATTEMPT_MAX_PER_BOX || this.attempts.filter((x) => x.deviceId === deviceId).length >= ATTEMPT_MAX_PER_DEVICE) return false;
-    return this.starts.length < START_MAX_PER_BOX && this.starts.filter((x) => x.deviceId === deviceId).length < START_MAX_PER_DEVICE;
+    const mine = (x: { deviceId: string }): boolean => x.deviceId === deviceId;
+    return Math.max(
+      limitWaitSec(this.attempts, ATTEMPT_MAX_PER_BOX, nowMs),
+      limitWaitSec(this.attempts.filter(mine), ATTEMPT_MAX_PER_DEVICE, nowMs),
+      limitWaitSec(this.starts, START_MAX_PER_BOX, nowMs),
+      limitWaitSec(this.starts.filter(mine), START_MAX_PER_DEVICE, nowMs),
+    );
   }
 
   /* ------------------------------------------------------------------ reads */
@@ -1147,8 +1225,12 @@ export class LiveSessions {
   kioskLive(tvId?: string | null): KioskLive {
     const base = this.kioskLiveBase();
     // two pictures on air: the TV draws its panels solid, and (b9) lays the small picture on top itself from `small`
-    const tvSmall = base.live ? (this.session?.pip?.tvSmall() ?? null) : null;
-    const withPip = base.live && this.session?.pip?.twoOnAir() === true ? { ...base, pip: true, ...(tvSmall !== null ? { small: tvSmall } : {}) } : base;
+    const pip = this.session?.pip;
+    const tvSmall = base.live ? (pip?.tvSmall() ?? null) : null;
+    const refs = tvSmall !== null ? pip!.playerRefs() : null;
+    const small = refs === null ? null : { ...tvSmall!, mainKind: this.kindOf(refs.main), smallKind: this.kindOf(refs.small) };
+    // `alone` (swapped and hidden): one picture on screen, the second player's: no `pip`
+    const withPip = base.live && pip?.twoOnAir() === true ? { ...base, pip: true, ...(small !== null ? { small } : {}) } : base.live && small?.alone === true ? { ...base, small } : base;
     // N1: the phase, the parts and the headline, the same as the status says
     const v = this.liveView(base);
     const k: KioskLive = { ...withPip, phase: v.phase, parts: v.parts, headline: v.headline };
@@ -1156,6 +1238,11 @@ export class LiveSessions {
     const rev = this.noticeRev();
     const all = rev !== undefined ? { ...k, noticeRev: rev } : k;
     return tvId == null ? all : this.liveForTv(all, tvId);
+  }
+
+  /** A laptop's picture is a screen (never cut); every other source, the phone and an unknown one are cameras. */
+  private kindOf(ref: PictureRef | null): PictureKind {
+    return ref !== null && this.sources?.kind?.(ref) === 'laptop' ? 'screen' : 'camera';
   }
 
   /** What one TV is told of the live: its own profile (`live.show`, `audio`, `volume`) over the surau's state. */
@@ -1213,6 +1300,12 @@ export class LiveSessions {
     }
   }
 
+  /** The paired screens and linked boxes (kiosk devices that are not revoked); the number of viewer places follows it. */
+  pairedTvCount(): number {
+    const row = this.d.db.prepare("SELECT COUNT(*) AS n FROM devices WHERE platform = 'kiosk' AND revoked_at IS NULL").get() as { n: number };
+    return Number(row.n);
+  }
+
   /**
    * Build 5: the per-TV switch "Paparkan siaran langsung". Writes `tvProfiles.tvs[tvId].live.show`: `false` stores false,
    * `true` removes the key (the TV follows the surau again). The TV's whole entry is read, changed in one key and written
@@ -1244,10 +1337,13 @@ export class LiveSessions {
     return { tvId, show, changed: true };
   }
 
-  /** The edit counter of the live notice (same value as the kiosk view's `noticeRev`); undefined while it was not edited in this live. */
+  /** The change counter of the live notice, its text or its visibility (same value as the kiosk view's `noticeRev`); undefined while neither changed in this live. */
   noticeRev(): number | undefined {
     const e = this.noticeEdit;
-    return e !== null && e.sessionId === this.session?.id ? Date.parse(e.at) : undefined;
+    const s = this.session;
+    if (s === null) return undefined;
+    const rev = Math.max(e !== null && e.sessionId === s.id ? Date.parse(e.at) : 0, s.ytPrivacyRev ?? 0);
+    return rev > 0 ? rev : undefined;
   }
 
   private kioskLiveBase(): KioskLive {
@@ -1258,6 +1354,22 @@ export class LiveSessions {
     const path = this.kioskPath();
     if (s === null || settings.enabled !== true || s.outputs.kiosk === false) {
       return { live: false, since: null, kuliah: s?.kuliah ?? null, audio, volume, path };
+    }
+    // two pictures, swapped on the TV: the output is now the picture shown SMALL. Losing one of the two is no loss of the live
+    // (the TV shows the other alone, whichever it is). The waiting card is for both gone, and for the loss of the large one
+    // while the other is hidden (nothing else is drawn then)
+    const tv = s.pip?.tvSmall();
+    if (s.everReadyAtMs !== null && tv?.swapped === true) {
+      const gone = s.pip!.playerLost();
+      if (!s.ready || (gone && tv.alone === true)) {
+        const large = { live: true, since: s.heldSince ?? s.readySince ?? new Date(s.everReadyAtMs).toISOString(), kuliah: s.kuliah, audio, volume, path };
+        if (!gone) return large;
+        // both gone and no device-independent source: the same waiting time as any device live, from the later loss
+        if (!s.ready && !s.pulled && this.d.now().getTime() - Math.max(s.lastReadyAtMs, s.smallUnreadySinceMs ?? 0) >= this.waitingMs) {
+          return { live: false, since: null, kuliah: s.kuliah, audio, volume, path };
+        }
+        return { ...large, waiting: true };
+      }
     }
     // a box-pulled camera that was showing and is lost: the kiosk keeps the last picture with the waiting card
     if (!s.ready && s.pulled && s.unitEverReady && s.everReadyAtMs !== null) {
@@ -1282,6 +1394,11 @@ export class LiveSessions {
     return s.watchUrl !== null && s.broadcastId !== null && /^[A-Za-z0-9_-]{11}$/.test(s.broadcastId) ? s.broadcastId : null;
   }
 
+  /** Who may watch the running YouTube live (`public`, `unlisted`, `private`), null when not known. */
+  noticePrivacy(): string | null {
+    return this.session?.ytPrivacy ?? null;
+  }
+
   /** The notice of the running YouTube live; `{ active: false }` when there is none. No credential or address of a camera is in it. */
   noticeView(): Record<string, unknown> {
     const s = this.session;
@@ -1298,6 +1415,8 @@ export class LiveSessions {
       editedBy: e?.by ?? null,
       editedAt: e?.at ?? null,
       frame: this.frames.available(),
+      // the website shows no player for a private or unlisted live, so the app leaves its line out of the message
+      ...(s.ytPrivacy === null ? {} : { private: s.ytPrivacy === 'private', unlisted: s.ytPrivacy === 'unlisted' }),
     };
   }
 
@@ -1313,7 +1432,7 @@ export class LiveSessions {
         throw new LiveError(400, 'bad_notice', LIVE_MSG.badNotice);
       }
       // strictly increasing, so the open apps see every edit as a new number
-      const prev = this.noticeEdit !== null && this.noticeEdit.sessionId === s.id ? Date.parse(this.noticeEdit.at) : 0;
+      const prev = this.noticeRev() ?? 0;
       const at = new Date(Math.max(this.d.now().getTime(), prev + 1)).toISOString();
       this.noticeEdit = { sessionId: s.id, text, by, at };
     }
@@ -1356,8 +1475,9 @@ export class LiveSessions {
     if (s?.guardCopy === true) out.push(REENCODE_STEPPED_DOWN);
     if (s?.camH265 === true) out.push(CAMERA_H265);
     // two pictures: the small picture is lost while it should show (the main picture carries on); the chain gave up
-    if (s?.pip?.smallLost() === true) out.push('small_lost');
+    if (s !== null && this.shownSmallLost(s)) out.push('small_lost');
     if (s?.pipDown === true) out.push('pip_stepped_down');
+    if (s?.ytPipDown === true && this.youtubePipPref.get() === true) out.push('youtube_pip_stepped_down');
     if (s !== null && this.bitrateTooHigh(s)) out.push(CAMERA_BITRATE_HIGH);
     if (s !== null && this.boxPulled(s) && s.camSlow && s.unitReady) out.push(CAMERA_SLOW);
     if (s?.boxMicSilent === true) out.push(BOX_MIC_SILENT);
@@ -1402,7 +1522,6 @@ export class LiveSessions {
   private maxBitrateKbps(): number {
     return RELAY_MAX_KBPS;
   }
-
 
   /** Milliseconds since the starting device last polled the status (the quiet notice). */
   private controllerQuietMsOf(s: Session): number {
@@ -1838,7 +1957,8 @@ export class LiveSessions {
     // S1: a caller without the settings permission may not make the live more open than the surau's own setting
     if (!caller.admin && (PRIVACY_RANK[meta.privacy] ?? 2) > (PRIVACY_RANK[settings.liveYoutube.privacy] ?? 2)) throw new LiveError(403, 'privacy_not_allowed', LIVE_MSG.forbidden);
     // S8: every attempt that reaches Google counts, so a loop cannot use up the channel's daily quota
-    if (!this.ytStartAllowed(caller.deviceId ?? '')) throw new LiveError(429, 'live_rate', LIVE_MSG.rate);
+    const ytWait = this.ytStartWaitSec(caller.deviceId ?? '');
+    if (ytWait > 0) throw new LiveError(429, 'live_rate', LIVE_MSG.rate, ytWait);
 
     // claim before the await: a second call now answers `busy`
     s.ytPending = true;
@@ -1866,6 +1986,7 @@ export class LiveSessions {
     s.ytPrivacy = meta.privacy;
     s.outputs = { ...s.outputs, youtube: true };
     s.ytPending = false;
+    this.watchPrivacy(s);
     this.record((store) => store.markYoutube(s.id, yt.status().channelId ?? null));
     this.audit('live', s.id, 'youtube-on', null, { deviceId: caller.deviceId, broadcastId: made.broadcastId, youtubeVia: s.youtubeVia, privacy: meta.privacy });
     // the box leg: ffmpeg starts against the running ingest (it waits for the picture by itself)
@@ -2082,7 +2203,8 @@ export class LiveSessions {
   private guardReencode(s: Session, nowMs: number): void {
     try {
       const relay = s.relay;
-      if (relay === null || s.relayCopy || s.guardCopy) {
+      // while YouTube reads the two pictures in one, that chain goes first when the Box cannot keep up
+      if (relay === null || s.relayCopy || s.guardCopy || s.relayPath === YT_PIP_PATH) {
         s.guardTroubleSinceMs = null;
         return;
       }
@@ -2348,7 +2470,8 @@ export class LiveSessions {
     }
     // a resume asks for the running session back: with none (the box ended it meanwhile) it never starts a new live
     if (req.resume === true) return Promise.reject(new LiveError(409, 'no_session', LIVE_MSG.noSession));
-    if (!this.startAllowed(deviceId)) return Promise.reject(new LiveError(429, 'live_rate', LIVE_MSG.rate));
+    const wait = this.startWaitSec(deviceId);
+    if (wait > 0) return Promise.reject(new LiveError(429, 'live_rate', LIVE_MSG.rate, wait));
     const job = this.doStart(req, actor, deviceId, lanHost);
     // the session is claimed before the first await of `doStart`: a stop of it answers the starter at once, while the
     // start itself goes on to its end and lets go of what it made
@@ -2451,6 +2574,7 @@ export class LiveSessions {
       youtubeKey: null,
       ytPending: false,
       ytPrivacy: null,
+      ytPrivacyRev: null,
       ytWarning: null,
       kioskRestored: false,
       reencodeFallback: false,
@@ -2533,6 +2657,10 @@ export class LiveSessions {
       pip: null,
       pipDown: false,
       pipPerms: false,
+      ytPip: null,
+      ytPipDown: false,
+      ytColumn: null,
+      ytColumnFile: null,
       heldSince: null,
       pathMisses: 0,
       relayFailedAtMs: null,
@@ -2553,6 +2681,10 @@ export class LiveSessions {
       pipInfo: null,
       pipUnreadSinceMs: null,
       smallUnreadySinceMs: null,
+      smallKey: null,
+      smallSeen: false,
+      smallBytes: 0,
+      smallBytesAtMs: 0,
       stallsSeen: 0,
       stallTimes: [],
       boxInputBenchedUntilMs: 0,
@@ -2663,7 +2795,10 @@ export class LiveSessions {
             session.broadcastIds.push(kept.broadcastId);
             session.watchUrl = kept.watchUrl;
             session.youtubeKey = kept.key;
-            session.ytPrivacy = youtubeMeta.privacy;
+            // it may have been changed on YouTube since the last live ended: not known, and not told, until the read made at
+            // once beside the start has answered (a leg that cannot read keeps what it was made with)
+            session.ytPrivacy = yt.videoStatus === undefined ? youtubeMeta.privacy : null;
+            this.watchPrivacy(session, 0);
           } else {
             session.ytPrivacy = youtubeMeta.privacy;
             // the broadcast is made after the answer: a sleeping cloud must not delay the phone or the kiosk
@@ -2677,7 +2812,7 @@ export class LiveSessions {
       // start leaves a live with one picture and a warning (the live itself is never refused for it)
       if (pipSmall !== null || framed) {
         try {
-          await this.beginPip(session, api, pipSmall?.ref ?? null, pipSmall?.corner ?? PIP_CORNER_DEFAULT, framed);
+          await this.beginPip(session, api, pipSmall?.ref ?? null, pipSmall?.corner ?? PIP_CORNER_DEFAULT, framed, pipSmall?.layout);
         } catch {
           // two pictures were asked for: they are given up and said so; a framed live of one picture only loses its framing
           if (pipSmall !== null) session.pipDown = true;
@@ -2787,6 +2922,7 @@ export class LiveSessions {
       s.watchUrl = made.watchUrl;
       s.youtubeKey = made.key;
       s.ytPending = false;
+      this.watchPrivacy(s);
       this.startRelay(s, settings);
     })();
   }
@@ -2962,6 +3098,7 @@ export class LiveSessions {
       timer.unref();
       // a power cut inside the window is covered like one mid-live: the open-broadcast record ends it at the next start
       this.lingering = { kuliahId: s.kuliahId, via: s.youtubeVia, broadcastId: s.broadcastId, watchUrl: s.watchUrl, key: s.youtubeKey, privacy: s.ytPrivacy, timer };
+      this.recheckLingering();
       return;
     }
     if (s.broadcastId !== null) {
@@ -2975,6 +3112,8 @@ export class LiveSessions {
 
   /** Removes the per-session MediaMTX user and passphrase and disconnects the publisher. Best effort. */
   private async release(s: Session): Promise<void> {
+    // a drawing Edge that hangs holds up nothing below
+    const columnGone = s.ytColumn?.stop().catch(() => undefined);
     const api = this.d.runtime?.api;
     if (!api) return;
     // S8: a start that did not wait for a hanging clean-up may already hold the box: its publisher, camera pull and
@@ -2982,7 +3121,9 @@ export class LiveSessions {
     const superseded = (): boolean => this.session !== null && this.session !== s;
     // two pictures: the frame clock ends first (it reads with the user removed below), the small picture's path is freed
     if (s.pip !== null) await s.pip.end().catch(() => undefined);
-    for (const path of new Set([s.publishPath, ...(s.pulled ? [MIC_PATH, IN_PATH] : []), ...(s.combined ? [PATH, YT_PATH] : []), ...(s.pip !== null ? [PIP_PATHS.out] : [])])) {
+    if (s.ytPip !== null) await s.ytPip.end().catch(() => undefined);
+
+    for (const path of new Set([s.publishPath, ...(s.pulled ? [MIC_PATH, IN_PATH] : []), ...(s.combined ? [PATH, YT_PATH] : []), ...(s.pip !== null ? [PIP_PATHS.out] : []), ...(s.ytPip !== null ? [YT_PIP_PATH] : [])])) {
       if (superseded()) break;
       try {
         const p = await api.pathGet(path);
@@ -3029,6 +3170,7 @@ export class LiveSessions {
         /* the user is gone, so the passphrase alone opens nothing */
       }
     }
+    await columnGone;
   }
 
   /** A live is open now (a plain field read, no database). */
@@ -3064,6 +3206,87 @@ export class LiveSessions {
   private stopMonitor(): void {
     if (this.timer !== null) clearInterval(this.timer);
     this.timer = null;
+    if (this.privacyTimer !== null) clearTimeout(this.privacyTimer);
+    this.privacyTimer = null;
+  }
+
+  /* ------------------------------------------------------------------ the real visibility of the YouTube video */
+
+  private privacyRead(): typeof PRIVACY_READ {
+    return { ...PRIVACY_READ, ...this.d.privacyReadMs };
+  }
+
+  /** Reads the visibility of this live's video after `firstMs` and then again and again until the live ends; nothing waits for it. */
+  private watchPrivacy(s: Session, firstMs = this.privacyRead().firstMs): void {
+    if (this.d.youtube?.videoStatus === undefined) return;
+    if (this.privacyTimer !== null) clearTimeout(this.privacyTimer);
+    const { everyMs, againMs } = this.privacyRead();
+    let again = PRIVACY_AGAIN;
+    let unknownSaid = false;
+    const next = (ms: number): void => {
+      const timer = setTimeout(() => {
+        void this.checkPrivacy(s).then(() => {
+          // stopped, or watched anew meanwhile: this round ends here
+          if (this.session !== s || this.privacyTimer !== timer) return;
+          const quick = s.ytPrivacy === null && again-- > 0;
+          // the quick reads are spent: the website shows no live, and the record says why
+          if (s.ytPrivacy === null && !quick && !unknownSaid) {
+            unknownSaid = true;
+            this.ev('youtube_privacy_unknown', {});
+          }
+          next(quick ? againMs : everyMs);
+        });
+      }, ms);
+      timer.unref();
+      this.privacyTimer = timer;
+    };
+    next(firstMs);
+  }
+
+  /** One read for the running live; a changed visibility is used and told at once. Never throws. */
+  private async checkPrivacy(s: Session): Promise<void> {
+    const id = s.broadcastId;
+    if (this.session !== s || id === null) return;
+    const real = await this.readPrivacy(id);
+    if (real === null || this.session !== s || s.broadcastId !== id || real === s.ytPrivacy) return;
+    const from = s.ytPrivacy;
+    try {
+      // a new number, so the open apps read the notice again
+      s.ytPrivacyRev = Math.max(this.d.now().getTime(), (this.noticeRev() ?? 0) + 1);
+      s.ytPrivacy = real;
+      this.ev('youtube_privacy', { from, to: real });
+      this.publishKiosk();
+    } catch {
+      /* the visibility never breaks a live */
+    }
+  }
+
+  /** A broadcast just held open: its visibility may have changed after the live's last read, and a restart compares it. One read. */
+  private recheckLingering(): void {
+    const l = this.lingering;
+    if (l === null) return;
+    void this.readPrivacy(l.broadcastId).then((real) => {
+      if (real !== null) l.privacy = real;
+    });
+  }
+
+  /** What YouTube says now; null (keep what is known) when signed out, not answered in time, failed, or not one of the three values. Never throws. */
+  private async readPrivacy(videoId: string): Promise<string | null> {
+    let limit: NodeJS.Timeout | undefined;
+    try {
+      const yt = this.d.youtube;
+      if (yt?.videoStatus === undefined || !yt.signedIn()) return null;
+      const late = new Promise<null>((resolve) => {
+        limit = setTimeout(() => resolve(null), this.privacyRead().limitMs);
+        limit.unref();
+      });
+      const v = (await Promise.race([yt.videoStatus(videoId), late]))?.privacyStatus;
+      return v === 'public' || v === 'unlisted' || v === 'private' ? v : null;
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(limit);
+    }
   }
 
   /** One monitor round: poll MediaMTX, update readiness, end an idle session, announce a changed KioskLive. */
@@ -3095,7 +3318,9 @@ export class LiveSessions {
         if (!s.ready) {
           // D3: a picture back inside the waiting window is the same live to the TV (the same `since`)
           // V2: a pulled camera is one live for as long as it runs, so its marker never moves after the first picture
-          const sameRun = s.heldSince !== null && (s.pulled || nowMs - s.lastReadyAtMs < this.waitingMs);
+          // swapped on the TV, the live stayed on the air without the output: still the same live when the output returns
+          // (a forgotten device live is still ended by `tick`, by the orphan and idle limits)
+          const sameRun = s.heldSince !== null && (s.pulled || nowMs - s.lastReadyAtMs < this.waitingMs || s.pip?.tvSmall()?.swapped === true);
           s.readySince = sameRun ? s.heldSince : new Date(nowMs).toISOString();
           s.lastBytes = path!.bytesReceived;
           s.lastBytesAtMs = nowMs;
@@ -3133,6 +3358,8 @@ export class LiveSessions {
       s.noVideo = !ready && nowMs - s.lastReadyAtMs >= this.noVideoMs();
       this.logRelayState(s);
       await this.driveLadder(s, nowMs);
+      if (this.session !== s) return;
+      await this.driveYoutubePip(s, nowMs);
       if (this.session !== s) return;
       this.guardReencode(s, nowMs);
       if (s.combined) {
@@ -3328,6 +3555,16 @@ export class LiveSessions {
     return false;
   }
 
+  /** The picture shown small is lost while it should show. After a swap that is the session's own picture, not the second path. */
+  private shownSmallLost(s: Session): boolean {
+    if (s.pip === null) return false;
+    const tv = s.pip.tvSmall();
+    // hidden after a swap: nothing is shown small
+    if (tv?.alone === true) return false;
+    if (tv?.swapped === true) return s.everReadyAtMs !== null && !this.ownReceived(s);
+    return s.pip.smallLost();
+  }
+
   /** Two pictures: the small picture's own path has frames or not (the status says `lost`, the warning `small_lost`); the picture goes on. */
   private async watchSmall(s: Session): Promise<void> {
     const pip = s.pip;
@@ -3336,20 +3573,39 @@ export class LiveSessions {
       if (s.smallUnreadySinceMs !== null) s.smallUnreadySinceMs = null;
       return;
     }
+    const key = pip.smallKey();
+    if (key !== s.smallKey) {
+      s.smallKey = key;
+      s.smallSeen = false;
+      s.smallUnreadySinceMs = null;
+      s.smallBytes = 0;
+    }
     let ready: boolean;
+    let bytes: number;
     try {
       const p = await this.d.runtime?.api?.pathGet(path);
       if (p === undefined) return;
       ready = p.ready === true;
+      bytes = p.bytesReceived;
     } catch {
       return; // a failed read is not an answer
     }
     if (this.session !== s) return;
     const nowMs = this.d.now().getTime();
-    if (ready) s.smallUnreadySinceMs = null;
-    else s.smallUnreadySinceMs ??= nowMs;
+    // any change counts, however small (a still slide sends little). Hidden and not swapped to large: on no screen, not judged
+    if (!ready || (!pip.twoOnAir() && !pip.isSwapped())) s.smallBytes = 0;
+    else if (bytes !== s.smallBytes) {
+      s.smallBytes = bytes;
+      s.smallBytesAtMs = nowMs;
+    }
+    const stalled = s.smallBytes > 0 && nowMs - s.smallBytesAtMs >= SMALL_STALL_MS;
+    if (stalled) s.smallUnreadySinceMs ??= s.smallBytesAtMs;
+    else if (ready) {
+      s.smallSeen = true;
+      s.smallUnreadySinceMs = null;
+    } else s.smallUnreadySinceMs ??= nowMs;
     // the TV hides its small box after 3 s with no frame; the status says the same
-    pip.setSmallLost(s.smallUnreadySinceMs !== null && nowMs - s.smallUnreadySinceMs >= SMALL_LOST_MS);
+    pip.setSmallLost(stalled || (s.smallUnreadySinceMs !== null && nowMs - s.smallUnreadySinceMs >= (s.smallSeen ? SMALL_LOST_MS : SMALL_CONNECT_MS)));
   }
 
   /**
@@ -4109,16 +4365,19 @@ export class LiveSessions {
   /** The picture block of the status: the main picture and, while two pictures run, the small one. */
   private pictureOf(s: Session, deviceId?: string | null): LivePictureStatus {
     const phone = s.video === 'phone';
-    const received = s.unit !== null ? s.unitReady : s.ready;
+    const own = this.ownReceived(s);
     const pip = s.pip !== null && s.pip.active() ? s.pip : null;
     const small = pip !== null ? pip.status((ref) => this.pictureName(ref)) : null;
     const mainRef: PictureRef = pip?.mainRef() ?? (phone ? 'phone' : s.sourceId);
-    // after a swap the main picture is the one on `surau-cam2`: its own state is the frame clock's to say, so it reads as received
+    // after a swap the pictures shown large and small have changed places; each is told by what its own path does
     const swapped = pip !== null && pip.isSwapped();
+    const received = swapped ? !pip.playerLost() : own;
+    const slot = small?.small ?? null;
     return {
-      main: { ref: mainRef, name: this.pictureName(mainRef), state: received || swapped ? 'received' : 'lost' },
-      small: small?.small ?? null,
+      main: { ref: mainRef, name: this.pictureName(mainRef), state: received ? 'received' : 'lost' },
+      small: slot !== null && swapped && slot.state !== 'hidden' ? { ...slot, state: own ? 'received' : 'lost' } : slot,
       corner: small?.corner ?? PIP_CORNER_DEFAULT,
+      layout: small?.layout ?? SMALL_LAYOUT_DEFAULT,
       show: small?.show ?? false,
       canPip: this.canPipNow(),
       // the Box's own reason (its level) first, else why the trial of the chain said no
@@ -4134,6 +4393,11 @@ export class LiveSessions {
         return srt === null ? {} : { phoneSrt: srt };
       })(),
     };
+  }
+
+  /** The session's own picture (the first main one: the unit, or the output) has frames now. */
+  private ownReceived(s: Session): boolean {
+    return s.unit !== null ? s.unitReady : s.ready;
   }
 
   private pictureName(ref: PictureRef): string {
@@ -4180,6 +4444,7 @@ export class LiveSessions {
       recording: chosen.recording ?? settings.recording.enabled === true,
       small: chosen.small ?? null,
       corner: chosen.corner ?? PIP_CORNER_DEFAULT,
+      layout: chosen.layout ?? SMALL_LAYOUT_DEFAULT,
     };
   }
 
@@ -4258,7 +4523,8 @@ export class LiveSessions {
     const hint = !everReceived && s.video !== 'phone' ? (this.sources?.hint?.(s.sourceId) ?? null) : null;
     const parts: LiveParts = {
       picture: { state: received ? 'received' : everReceived ? 'lost' : (hint ?? 'ready'), name: pic.main.name },
-      sound: this.soundPart(s, received),
+      // the sound comes with the session's own picture, wherever that one is shown
+      sound: this.soundPart(s, this.ownReceived(s)),
       tv: {
         state: s.outputs.kiosk === false ? 'off' : base.waiting === true ? 'waiting' : base.live ? 'showing' : 'ready',
         count: s.outputs.kiosk === false ? 0 : this.tvCount(true),
@@ -4357,6 +4623,165 @@ export class LiveSessions {
     return this.autoFrameSwitch();
   }
 
+  /** The switch "two pictures on YouTube": grey on a Box that failed the check, and while a phone sends the picture itself. */
+  youtubePipSwitch(): YoutubePipSwitch {
+    // a grey row still tells the saved choice: it takes effect again as soon as the reason is gone
+    const chosen = this.youtubePipPref.get() === true;
+    const no = (reason: YoutubePipSwitch['reason']): YoutubePipSwitch => ({ enabled: false, on: chosen, reason });
+    if (!this.canPipNow()) return no(this.capabilityPipReason() ?? this.pipTrialReason() ?? 'not_checked');
+    // measured under the speed YouTube needs: the TVs keep two pictures, this switch does not
+    let slow: CapabilityReason | null = null;
+    try {
+      slow = this.d.capability?.youtubeRefusal?.() ?? null;
+    } catch {
+      /* no answer refuses nothing */
+    }
+    if (slow !== null) return no(slow);
+    const s = this.session;
+    if (s !== null && s.outputs.youtube && s.youtubeVia === 'device') return no('phone_sends');
+    return { enabled: true, on: chosen, reason: null };
+  }
+
+  /** The admin's choice. Turning it ON is refused (409) while the row is grey; OFF is always taken. A live that runs follows within one monitor round. */
+  setYoutubePip(on: boolean, actor: string): YoutubePipSwitch {
+    if (typeof on !== 'boolean') throw new LiveError(400, 'bad_request', LIVE_MSG.badRequest);
+    if (on && !this.youtubePipSwitch().enabled) throw new LiveError(409, 'youtube_pip_unavailable', LIVE_MSG.youtubePipUnavailable);
+    const before = this.youtubePipPref.get();
+    this.youtubePipPref.set(on);
+    this.ev('youtube_pip_set', { on, by: actor });
+    if (!on) this.forgetYoutubeStepDown();
+    this.auditKept('youtubePip', 'youtube-pip', actor, { on: before }, { on });
+    return this.youtubePipSwitch();
+  }
+
+  /** The admin turned the switch off after a step-down: once the old chain is gone, turning it on again tries again in this live. */
+  private forgetYoutubeStepDown(): void {
+    const s = this.session;
+    const old = s?.ytPip ?? null;
+    if (s === null || old === null || !s.ytPipDown) return;
+    void old.end().then(() => {
+      if (s.ytPip !== old) return;
+      s.ytPip = null;
+      s.ytPipDown = false;
+    });
+  }
+
+  /**
+   * One monitor round of the two pictures on YouTube. With the switch off and nothing running it asks and does nothing. The
+   * TVs' path is only read here; the relay alone is pointed at the finished picture.
+   */
+  private async driveYoutubePip(s: Session, nowMs: number): Promise<void> {
+    if (s.ytPipDown || (s.ytPip === null && this.youtubePipPref.get() !== true)) return;
+    try {
+      const api = this.d.runtime?.api;
+      const relay = s.relay;
+      if (api == null) return;
+      const tv = s.pip?.tvSmall() ?? null;
+      const smallPath = s.pip?.smallPlayerPath() ?? null;
+      const rs = relay?.status();
+      const relayState = rs?.state ?? 'off';
+      const canSwitch = relay !== null && typeof (relay as { setPath?: unknown }).setPath === 'function' && relayState !== 'off' && relayState !== 'failed';
+      const sw = this.youtubePipSwitch();
+      const mainPath = s.ytRendition ? YT_PATH : PATH;
+      const want = sw.enabled && sw.on && canSwitch && s.combined && s.pip !== null && tv !== null && smallPath !== null ? this.youtubeShown(s.pip, tv, mainPath, smallPath) : null;
+      if (s.ytPip === null) {
+        if (want === null) return;
+        s.ytPip = this.makeYoutubePip(s);
+        try {
+          await this.provisionMixUser(s, api);
+        } catch {
+          // no rights, no chain: the next round asks again
+          s.ytPip = null;
+          return;
+        }
+      }
+      const [main, small, out] = await Promise.all([api.pathGet(mainPath), api.pathGet(smallPath ?? PIP_PATHS.small), api.pathGet(YT_PIP_PATH)]);
+      if (this.session !== s) return;
+      s.ytPip.step({
+        nowMs,
+        want,
+        mainPath,
+        // a live with no sound track has nothing for the chain to carry
+        mainReady: main.ready && main.tracks.some((t) => /audio|opus/i.test(t)),
+        mainBytes: main.bytesReceived,
+        smallReady: small.ready,
+        outReady: out.ready,
+        onAir: s.relayPath === YT_PIP_PATH,
+        relayRunning: relayState === 'running',
+        loopMs: this.d.loopDelay?.p90Ms?.() ?? null,
+        cpuBusy: this.cpu.allAbove(BUSY_ON_PERCENT, nowMs, BUSY_SPAN_MS),
+        relaySpeed: rs?.recentSpeed ?? null,
+        relaySlow: !s.relayCopy && !s.guardCopy && relayState === 'running' && !s.relayInputPaused && typeof rs?.recentSpeed === 'number' && rs.recentSpeed < CAPABILITY_LIMITS.guardMinSpeed,
+      });
+      if (want !== null && !want.alone && want.view.layout === 'side' && !want.view.bare) this.feedYoutubeColumn(s);
+    } catch {
+      /* the media server did not answer: the next round asks again */
+    }
+  }
+
+  /** What the TVs show of the two pictures now, for YouTube. The surau's own settings count, not those of a single TV. */
+  private youtubeShown(pip: PipSession, tv: NonNullable<ReturnType<PipSession['tvSmall']>>, mainPath: string, smallPath: string): YtShown {
+    const refs = pip.playerRefs();
+    const [large, small] = tv.swapped ? [refs.small, refs.main] : [refs.main, refs.small];
+    // only a camera the Box pulls hangs on a wall; a phone or a sent camera may stand upright
+    const wall = (ref: PictureRef | null): boolean => ref !== null && (this.sources?.kind?.(ref) ?? (ref === CAMERA_ID ? 'ipCamera' : null)) === 'ipCamera';
+    return {
+      view: {
+        layout: tv.layout,
+        corner: tv.corner,
+        bare: liveInfoOff(getSettings(this.d.db, LOCAL_SURAU_ID).liveOnKiosk),
+        mainKind: this.kindOf(large),
+        smallKind: this.kindOf(small),
+      },
+      smallPath,
+      swapped: tv.swapped,
+      alone: tv.alone === true,
+      wide: [...(wall(refs.main) ? [mainPath] : []), ...(wall(refs.small) ? [smallPath] : [])],
+    };
+  }
+
+  /** The column follows the kuliah, the theme, the name and the logo. The live never waits for it; without it the plain one stays. */
+  private feedYoutubeColumn(s: Session): void {
+    const column = this.d.youtubeColumn;
+    if (column == null || s.ytPipDown) return;
+    try {
+      s.ytColumn ??= column.make(
+        (file) => {
+          s.ytColumnFile = file;
+          s.ytPip?.setColumn(file);
+        },
+        (line) => this.ev('pip', { text: line }),
+      );
+      s.ytColumn.update(column.key(s.kuliah));
+    } catch {
+      /* the plain column stays */
+    }
+  }
+
+  private makeYoutubePip(s: Session): YoutubePip {
+    const make = this.d.pip?.compositorFactory ?? ((o: PipCompositorOptions): PipCompositorLike => new PipCompositor(o));
+    const y = new YoutubePip({
+      preset: () => this.d.youtubePreset?.() ?? 'superfast',
+      // `setView` and `setColumn` are the real compositor's; the test stand-in has them too
+      make: () => make(this.chainOptions(s, () => s.pip?.smallPlayerPath() ?? PIP_PATHS.small)) as unknown as YoutubeChain,
+      setRelay: (both) => {
+        const path = both ? YT_PIP_PATH : s.ytRendition ? YT_PATH : PATH;
+        if (s.relay === null || s.relayPath === path) return;
+        s.relay.setPath(path);
+        s.relayPath = path;
+        s.relayInBytes = null;
+        this.ev('youtube_pip', { on: both });
+      },
+      onGiveUp: (why, detail) => {
+        s.ytPipDown = true;
+        this.ev('youtube_pip_step_down', { reason: why, cpu: this.cpu.percent(this.d.now().getTime()) ?? null, ...detail });
+        console.warn(`live: YouTube has the main picture alone for the rest of this live (reason: ${why})`);
+      },
+    });
+    if (s.ytColumnFile !== null) y.setColumn(s.ytColumnFile);
+    return y;
+  }
+
   /** The live crops its main picture: the switch is on, the Box can, and the main picture is a camera the Box pulls. */
   private autoFrameForLive(mixing: { video: LiveVideoSource; pulled: boolean }): boolean {
     if (mixing.video !== 'external' || !mixing.pulled || this.pipFfmpegPath() === null) return false;
@@ -4364,7 +4789,7 @@ export class LiveSessions {
   }
 
   /** Checks a small picture asked for at the start, before the live claims the box. Throws the refusals. */
-  private pipStartPlan(small: NonNullable<LiveStartRequest['small']>, mixing: { video: LiveVideoSource; pulled: boolean; sourceId: string }, source: LiveSource): { ref: PictureRef; corner: PipCorner } {
+  private pipStartPlan(small: NonNullable<LiveStartRequest['small']>, mixing: { video: LiveVideoSource; pulled: boolean; sourceId: string }, source: LiveSource): { ref: PictureRef; corner: PipCorner; layout: SmallLayout } {
     if (!this.canPipNow()) throw new LiveError(409, 'pip_unavailable', LIVE_MSG.pipUnavailable);
     // the finished picture is made on the box from two pictures it reads: a main picture the box pulls, or the phone's own
     // picture on `surau-in` (Task 14). The phone as the SMALL picture publishes its picture on a second track beside its
@@ -4375,7 +4800,7 @@ export class LiveSessions {
     // an Android phone that only controls a box-pulled live may send its own camera by SRT; any other non-web phone is refused
     if (small.ref === 'phone' && source !== 'web' && !(source === 'android' && mixing.video === 'external' && mixing.pulled)) throw new LiveError(409, 'pip_unavailable', LIVE_MSG.pipUnavailable);
     if (small.ref !== 'phone') this.checkSmallSource(small.ref);
-    return { ref: small.ref, corner: small.corner ?? PIP_CORNER_DEFAULT };
+    return { ref: small.ref, corner: small.corner ?? PIP_CORNER_DEFAULT, layout: small.layout ?? SMALL_LAYOUT_DEFAULT };
   }
 
   private checkSmallSource(ref: PictureRef): void {
@@ -4411,19 +4836,22 @@ export class LiveSessions {
     await this.provisionMixUser(s, api);
   }
 
-  /** Makes the session of the chain of one live: its own frame clock with the combiner's login (loopback only). */
-  private makePip(s: Session, api: NonNullable<LiveRuntime['api']>): PipSession {
-    const ffmpegPath = this.pipFfmpegPath() ?? '';
-    const make = this.d.pip?.compositorFactory ?? ((o: PipCompositorOptions): PipCompositorLike => new PipCompositor(o));
-    const compositor = make({
-      ffmpegPath,
+  /** What every frame clock of a live is made with: the combiner's login (loopback only) and where its small picture comes from. */
+  private chainOptions(s: Session, smallPath: () => string): PipCompositorOptions {
+    return {
+      ffmpegPath: this.pipFfmpegPath() ?? '',
       ...(this.d.mixOptions?.rtspPort !== undefined ? { rtspPort: this.d.mixOptions.rtspPort } : {}),
       rtspUser: s.mixUser,
       rtspPass: s.mixPass,
       log: (line) => this.ev('pip', { text: line }),
-      smallReady: async () => (await api.pathGet(s.pip?.smallSlotPath() ?? PIP_PATHS.small)).ready,
-      onFailed: () => this.pipFailed(s),
-    });
+      smallReady: async () => (await this.d.runtime?.api?.pathGet(smallPath()))?.ready === true,
+    };
+  }
+
+  /** Makes the session of the chain of one live: its own frame clock with the combiner's login (loopback only). */
+  private makePip(s: Session): PipSession {
+    const make = this.d.pip?.compositorFactory ?? ((o: PipCompositorOptions): PipCompositorLike => new PipCompositor(o));
+    const compositor = make({ ...this.chainOptions(s, () => s.pip?.smallSlotPath() ?? PIP_PATHS.small), onFailed: () => this.pipFailed(s) });
     return new PipSession({
       compositor,
       api: () => this.d.runtime?.api ?? null,
@@ -4440,11 +4868,11 @@ export class LiveSessions {
   }
 
   /** Starts the chain over the main picture (`surau-cam`) with `small` pulled to `surau-cam2`. Throws `PipRefusal`. */
-  private async beginPip(s: Session, api: NonNullable<LiveRuntime['api']>, small: PictureRef | null, corner: PipCorner, framed = false): Promise<void> {
+  private async beginPip(s: Session, api: NonNullable<LiveRuntime['api']>, small: PictureRef | null, corner: PipCorner, framed = false, layout: SmallLayout = SMALL_LAYOUT_DEFAULT): Promise<void> {
     await this.allowPipPaths(s, api);
-    const pip = this.makePip(s, api);
+    const pip = this.makePip(s);
     // the phone's picture is on `surau-in` (Task 14); a pulled camera is on `surau-cam`
-    await pip.begin({ path: s.video === 'phone' ? IN_PATH : CAM_PATH, ref: this.mainRefOf(s) }, small, corner, framed && this.framing !== null ? { framingModel: this.framing.model() } : undefined);
+    await pip.begin({ path: s.video === 'phone' ? IN_PATH : CAM_PATH, ref: this.mainRefOf(s) }, small, corner, framed && this.framing !== null ? { framingModel: this.framing.model() } : undefined, layout);
     // the live was stopped while the chain was being made: what it started goes with it
     if (this.session !== s) {
       await pip.end().catch(() => undefined);
@@ -4453,7 +4881,9 @@ export class LiveSessions {
     }
     s.pip = pip;
     s.pipDown = false;
-    this.ev('pip_start', { small: small, corner, framing: framed });
+    // two pictures whose frame clock did not start run without framing
+    if (framed && this.framing !== null && !pip.clockOn()) this.ev('framing_off', { why: 'chain_failed' });
+    this.ev('pip_start', { small: small, corner, framing: pip.clockOn() });
     this.record((store) => store.setSmallSource?.(s.id, small));
   }
 
@@ -4576,10 +5006,12 @@ export class LiveSessions {
     const s = this.session;
     if (s === null) throw new LiveError(409, 'no_session', LIVE_MSG.noSession);
     if (this.starting !== null) throw this.busy(s);
-    const wantsPip = req.small !== undefined || req.swap !== undefined || req.show !== undefined || req.corner !== undefined;
+    const wantsPip = req.small !== undefined || req.swap !== undefined || req.show !== undefined || req.corner !== undefined || req.layout !== undefined;
     const running = s.pip?.active() === true;
     // a box that cannot show two pictures answers as it always did, before it touches the main picture
-    if (wantsPip && !running && !this.canPipNow()) throw new LiveError(409, 'pip_unavailable', LIVE_MSG.pipUnavailable);
+    // the phone becoming one of the two pictures is asked again too: the Box may no longer be able to
+    const addsPhone = req.small === 'phone' && s.pip?.holds('phone') !== true;
+    if (wantsPip && (!running || addsPhone) && !this.canPipNow()) throw new LiveError(409, 'pip_unavailable', LIVE_MSG.pipUnavailable);
     if (req.main !== undefined) await this.setMainNow(req.main);
     if (this.session !== s || !wantsPip) return;
     const api = this.d.runtime?.api;
@@ -4598,7 +5030,7 @@ export class LiveSessions {
         if (api == null || !(phoneMain || pullsMain) || !this.phoneSmallAllowed(s, phoneMain, req.small)) throw new PipRefusal('pip_unavailable');
         if (req.small === this.mainRefOf(s)) throw new PipRefusal('picture_same');
         if (req.small !== 'phone') this.checkSmallSource(req.small);
-        await this.beginPip(s, api, req.small, req.corner ?? PIP_CORNER_DEFAULT, this.autoFrameForLive({ video: s.video, pulled: s.pulled && !s.ownCamera }));
+        await this.beginPip(s, api, req.small, req.corner ?? PIP_CORNER_DEFAULT, this.autoFrameForLive({ video: s.video, pulled: s.pulled && !s.ownCamera }), req.layout);
         // a phone live that began with one picture publishes to the output: it moves to the Box's input path (the one short break)
         if (phoneMain && !s.combined) {
           try {

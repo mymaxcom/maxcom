@@ -74,7 +74,8 @@ export async function startLiveHarness(o: HarnessOptions = {}): Promise<LiveHarn
       webrtcPort: fake.port,
     },
     // the existing tests expect a stop to complete the broadcast at once; the grace-window tests set their own
-    live: { monitorMs: 20, youtubeGraceMs: 0, ...(o.live ?? {}) },
+    // no test reaches for a real camera: every saved one answers unless a test says otherwise
+    live: { monitorMs: 20, youtubeGraceMs: 0, probeTcp: async () => true, ...(o.live ?? {}) },
     ...(o.app ?? {}),
   });
   await app.ready();

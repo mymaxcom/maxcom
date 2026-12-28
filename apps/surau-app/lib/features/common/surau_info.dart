@@ -5,6 +5,7 @@
 // screen shows the surau's name and helper even when the box is away.
 
 import '../../box/box_client.dart';
+import '../validate.dart' show isPublicWebsite;
 
 /// The surau's contact person. Every field is optional; [isEmpty] when none
 /// is given, in which case the help card only says to ask the admin.
@@ -47,6 +48,7 @@ class SurauInfo {
     required this.name,
     this.kind = 'surau',
     this.shortAddress,
+    this.website,
     this.help,
     this.logo,
     this.showName = true,
@@ -68,6 +70,8 @@ class SurauInfo {
       name: name,
       kind: kind == 'masjid' ? 'masjid' : 'surau',
       shortAddress: _text(j['shortAddress'], 120),
+      // checked again here: it goes into a message sent to many people
+      website: j['website'] is String && isPublicWebsite(j['website'] as String) ? j['website'] as String : null,
       help: contact == null || contact.isEmpty ? null : contact,
       logo: surauLogoPath(j['logo']),
       showName: j['showName'] != false,
@@ -77,6 +81,9 @@ class SurauInfo {
   final String name;
   final String kind;
   final String? shortAddress;
+
+  /// The surau's public website (https), or null.
+  final String? website;
   final HelpContact? help;
 
   /// The logo's public path on the box (`/surau-logo?v=<tag>`), or null
@@ -96,6 +103,7 @@ class SurauInfo {
     'name': name,
     'kind': kind,
     'shortAddress': ?shortAddress,
+    'website': ?website,
     'help': ?help?.toJson(),
     'logo': ?logo,
     if (!showName) 'showName': false,

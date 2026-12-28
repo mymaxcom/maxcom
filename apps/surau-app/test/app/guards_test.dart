@@ -232,6 +232,7 @@ void main() {
         'Pengguna & peranti',
         'Log perubahan',
         'Siaran langsung', // still there with the kiosk switch off: the live settings are on that page
+        'WEB API',
       ]);
       final allOn = FeatureFlags.defaults.copyWith({
         'finance': true,
@@ -248,6 +249,7 @@ void main() {
         'Siaran langsung',
         // the catch-up upload is on by the registry default (B2)
         'Muat naik YouTube',
+        'WEB API',
       ]);
     });
 

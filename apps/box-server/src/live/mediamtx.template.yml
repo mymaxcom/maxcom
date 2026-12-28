@@ -125,3 +125,6 @@ paths:
     source: publisher
   surau-pip:
     source: publisher
+  # the two pictures in one with the sound of the live: read by the YouTube relay only
+  surau-pip-yt:
+    source: publisher

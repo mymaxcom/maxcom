@@ -207,6 +207,7 @@ class _ThisDeviceScreenState extends ConsumerState<ThisDeviceScreen> {
       // either way and the enrolment stays.
     }
     if (!mounted) return;
+    ref.read(signedOutProvider.notifier).set();
     ref.read(sessionProvider.notifier).clear();
   }
 

@@ -443,9 +443,10 @@ class BoxGateway {
 
   // ---- offline-first: reads from the local copy ----
 
-  static final RegExp _contentList = RegExp(r'^/api/content/([a-z0-9_]+)$');
+  // the kind is core's own name, capitals included (`programKhas`, `worldTime`, `tilawahSlot`)
+  static final RegExp _contentList = RegExp(r'^/api/content/([A-Za-z0-9_]+)$');
   static final RegExp _contentItem = RegExp(
-    r'^/api/content/([a-z0-9_]+)/([A-Za-z0-9._~-]+)$',
+    r'^/api/content/([A-Za-z0-9_]+)/([A-Za-z0-9._~-]+)$',
   );
   static final RegExp _settingsOne = RegExp(r'^/api/settings/([A-Za-z0-9_]+)$');
   static final RegExp _userRoles = RegExp(r'^/api/users/([^/]+)/roles$');

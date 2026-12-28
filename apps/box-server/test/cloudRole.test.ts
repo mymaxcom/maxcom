@@ -181,8 +181,10 @@ describe('CORS', () => {
     const ok = await c.app.inject({ method: 'GET', url: '/api/health', headers: { origin: ORIGIN } });
     expect(ok.headers['access-control-allow-origin']).toBe(ORIGIN);
     expect(ok.headers['access-control-allow-credentials']).toBeUndefined();
+    expect(ok.headers['access-control-expose-headers']).toBe('Retry-After');
     const other = await c.app.inject({ method: 'GET', url: '/api/health', headers: { origin: 'https://evil.example' } });
     expect(other.headers['access-control-allow-origin']).toBeUndefined();
+    expect(other.headers['access-control-expose-headers']).toBeUndefined();
     for (const o of ['null', 'https://10.168.1.14:8443.evil.example', 'http://10.168.1.14:8443']) {
       const r = await c.app.inject({ method: 'GET', url: '/api/health', headers: { origin: o } });
       expect(r.headers['access-control-allow-origin']).toBeUndefined();

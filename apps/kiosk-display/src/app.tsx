@@ -1,3 +1,4 @@
+import { setKioskBusy } from './data/recovery.ts';
 import '@fontsource/plus-jakarta-sans/400.css';
 import '@fontsource/plus-jakarta-sans/500.css';
 import '@fontsource/plus-jakarta-sans/600.css';
@@ -26,9 +27,10 @@ import { dirOfLang, t } from './i18n.ts';
 import type { Lang } from './i18n.ts';
 import { LiveEnded, useLiveEnded } from './live/LiveEnded.tsx';
 import { LiveVideo } from './live/LiveLayer.tsx';
+import type { LiveSide } from './live/LiveLayer.tsx';
 import { liveDisplayMode, useLiveAnchors } from './live/liveMode.ts';
 import { LiveDecoderContext } from './video/decoder.ts';
-import { LiveScreen } from './screens/LiveScreen.tsx';
+import { LiveScreen, liveOverlayHidden } from './screens/LiveScreen.tsx';
 import { FollowerMarks, Link } from './screens/Link.tsx';
 import { Locked } from './screens/Locked.tsx';
 import { Main } from './screens/Main.tsx';
@@ -41,6 +43,7 @@ import { screenIdOf } from './screens/screenId.ts';
 import { zikirOptions } from './content/ZikirOverlay.tsx';
 import type { Shown } from './screens/screenId.ts';
 import { Setup } from './screens/Setup.tsx';
+import { ColumnOnly, isColumnView } from './screens/ColumnOnly.tsx';
 import { Background, ownListPictureOn, pictureTone, resolveTone, themeListPicture, toneVars } from './ui/Background.tsx';
 import { useBeep } from './ui/Beep.ts';
 import { useFirstAzan } from './audio/firstAzan.ts';
@@ -82,6 +85,11 @@ const DEFAULT_FONT = "'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif";
 const LIGHT_GROUND: ReadonlySet<string> = new Set(['minimal', 'oldschool', 'bar']);
 
 export function App() {
+  // the box's hidden browser drawing the column of the YouTube picture: nothing of the kiosk runs there
+  return isColumnView() ? <ColumnOnly /> : <Kiosk />;
+}
+
+function Kiosk() {
   const view = useKiosk();
   const { state, settings } = view;
   const lang: Lang = tvLanguage(settings);
@@ -155,12 +163,21 @@ export function App() {
   // video really has frames (liveOnAir); with none, or none for 10 s, the normal screens and their tones stay.
   const liveWanted = liveDisplayMode(view.now, state, settings, live.live === true, liveAnchors);
   const [liveOnAir, setLiveOnAir] = useState(false);
+  // on the TV but with no picture to draw (the main one is hidden, the other not there yet): the waiting card
+  const [liveBlank, setLiveBlank] = useState(false);
+  // two pictures side by side (told by the video, only while both really run)
+  const [liveSide, setLiveSide] = useState<LiveSide | null>(null);
   // The preview has no player by design (nothing can play): it keeps showing the live screen as the illustration.
   // The Ubah suai preview can ask for the live screen with no video (the waiting panel).
   const forcedLive = preview && previewTheme?.screen === 'live';
   // The Box says the live is only starting (phase `starting`): the normal screens stay and the player is silent until it is live.
   const liveStarting = !forcedLive && live.live === true && live.phase === 'starting';
   const liveMode = forcedLive ? 'clear' : liveStarting ? 'none' : liveOnAir || (live.live === true && !live.playable) ? liveWanted : 'none';
+  // A page reload for a new version waits while a live is on, or starting.
+  useEffect(() => {
+    setKioskBusy('live', live.live === true || liveMode !== 'none');
+    return () => setKioskBusy('live', false);
+  }, [live.live, liveMode]);
   // "Siaran telah tamat" for a few seconds after a live this TV was showing ends.
   const liveEnded = useLiveEnded(live, liveMode !== 'none');
   // A stopped box shows nothing of the surau, and that includes the prayer tones. While the live has priority
@@ -319,7 +336,10 @@ export function App() {
   // the default look's own list picture. The stage wears `data-picture` and the contract lays a theme-tinted scrim over
   // the picture, plates under the text blocks and a soft glow on the text (theme round 2, operator 2026-11-16).
   // Not under a full-screen live: the video covers the picture and every word stands on the theme's own solid plate.
-  const coveredByLive = liveClear && liveLayoutOf(themeNow) === 'full';
+  // side by side takes the whole stage in every layout, a framed theme pack included
+  const side = liveClear ? liveSide : null;
+  const liveLayout = side !== null ? 'full' : liveLayoutOf(themeNow);
+  const coveredByLive = liveClear && liveLayout === 'full';
   const pictureOn = !coveredByLive && (hasPicture || (theme.base === 'default' && ownListPictureOn(settings, view.now)));
   const measuredPic =
     !dim && !coveredByLive && pictureId !== null && menuLuma.id === pictureId
@@ -354,7 +374,9 @@ export function App() {
       data-screen={screen}
       data-azan-full={azanFullOf(view) && !liveClear ? 'true' : undefined}
       data-kind={kindOf(screen)}
-      data-live-layout={liveLayoutOf(themeNow)}
+      data-live-layout={liveLayout}
+      data-live-side={side ?? undefined}
+      data-live-bare={liveClear && liveOverlayHidden(settings, live, liveOnAir) ? 'true' : undefined}
       data-harakat={harakatOn(screenStyle) ? 'on' : undefined}
       data-live={liveMode}
       data-dim={dim ? 'true' : 'false'}
@@ -392,11 +414,11 @@ export function App() {
         </div>
         {liveWanted !== 'none' ? (
           <QuietBoundary>
-            <LiveVideo key={live.since ?? 'live'} live={live} settings={settings} mode={liveWanted} onAir={setLiveOnAir} silent={liveStarting} />
+            <LiveVideo key={live.since ?? 'live'} live={live} settings={settings} mode={liveWanted} onAir={setLiveOnAir} onSide={setLiveSide} onBlank={setLiveBlank} silent={liveStarting} />
           </QuietBoundary>
         ) : null}
         {liveClear ? (
-          <LiveScreen key="live" view={view} live={live} lang={lang} onAir={liveOnAir} />
+          <LiveScreen key="live" view={view} live={live} lang={lang} onAir={liveOnAir && !liveBlank} side={side} />
         ) : normal ? (
           <Main key="main" view={view} lang={lang} onScreen={setShown} forceShell={forcedScreen !== null} />
         ) : (

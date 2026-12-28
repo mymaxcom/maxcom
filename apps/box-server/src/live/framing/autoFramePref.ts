@@ -13,6 +13,11 @@ export function autoFramePath(dataDir: string): string {
   return join(dataDir, 'state', 'auto-frame.json');
 }
 
+/** The admin's choice of the two pictures on YouTube, kept the same way: whether a Box can is a fact of that Box. */
+export function youtubePipPath(dataDir: string): string {
+  return join(dataDir, 'state', 'youtube-pip.json');
+}
+
 export interface AutoFramePref {
   get(): boolean | null;
   set(on: boolean): void;
@@ -30,8 +35,8 @@ function read(file: string): boolean | null {
 }
 
 /** A file-backed choice; with no data folder (unit tests of the app) it lives in memory. */
-export function createAutoFramePref(dataDir: string | null): AutoFramePref {
-  const file = dataDir === null ? null : autoFramePath(dataDir);
+export function createAutoFramePref(dataDir: string | null, pathOf: (dataDir: string) => string = autoFramePath): AutoFramePref {
+  const file = dataDir === null ? null : pathOf(dataDir);
   let current: boolean | null = file === null ? null : read(file);
   return {
     get: () => current,

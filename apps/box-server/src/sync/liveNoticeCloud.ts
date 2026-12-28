@@ -27,6 +27,8 @@ const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 // the same characters the box refuses in an edited text (tab, newline and carriage return stay)
 // eslint-disable-next-line no-control-regex
 const TEXT_CTRL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g;
+/** Invisible characters, but not the word joiner the app puts after a dot inside a title, so that WhatsApp makes no link of it. */
+const TEXT_HIDDEN = /(?!(?<=\.)\u2060(?=[\p{L}\p{N}]))\p{Cf}/gu;
 // eslint-disable-next-line no-control-regex
 const LINE_CTRL = /[\u0000-\u001f\u007f]/g;
 const MSG = { notFound: 'not found', badRequest: 'Permintaan tidak sah', tooMany: 'Terlalu banyak percubaan. Cuba sebentar lagi.', atSurau: 'Notis siaran hanya boleh diubah di Wi-Fi surau.' } as const;
@@ -70,7 +72,7 @@ export function cleanNotice(body: unknown): Record<string, unknown> | null {
   let editedText: string | null = null;
   if (body.editedText !== null && body.editedText !== undefined) {
     if (typeof body.editedText !== 'string') return null;
-    editedText = Array.from(body.editedText.replace(TEXT_CTRL, '').replace(/\p{Cf}/gu, '')).slice(0, TEXT_MAX).join('');
+    editedText = Array.from(body.editedText.replace(TEXT_CTRL, '').replace(TEXT_HIDDEN, '')).slice(0, TEXT_MAX).join('');
     if (editedText.trim() === '') editedText = null;
   }
   const editedBy = cleanLine(body.editedBy, NAME_MAX);
@@ -87,21 +89,31 @@ export function cleanNotice(body: unknown): Record<string, unknown> | null {
     editedBy: editedText === null ? null : editedBy,
     editedAt: editedText === null ? null : editedAt,
     frame: false,
+    // for the website item only (never answered to a phone): absent from an older box
+    ...(body.privacy === 'public' || body.privacy === 'unlisted' || body.privacy === 'private' ? { privacy: body.privacy } : {}),
   };
+}
+
+/** The surau's kept notice with when it was taken; null when there is none, it has ended or it is too old. Never throws. */
+export function readLiveNoticeRow(db: DatabaseSync, surauId: string, nowMs: number): { view: Record<string, unknown>; updatedAt: number } | null {
+  try {
+    const r = db.prepare('SELECT json, updated_at FROM live_notice WHERE surau_id = ?').get(surauId);
+    if (r === undefined) return null;
+    const at = Date.parse(String(r.updated_at));
+    if (!Number.isFinite(at) || nowMs - at > NOTICE_STALE_MS || at - nowMs > NOTICE_STALE_MS) return null;
+    const v: unknown = JSON.parse(String(r.json));
+    return isRec(v) && v.active === true ? { view: v, updatedAt: at } : null;
+  } catch {
+    return null;
+  }
 }
 
 /** What `GET /api/live/notice` answers on the cloud: the surau's kept notice, `{ active: false }` when none or too old. Never throws. */
 export function readLiveNotice(db: DatabaseSync, surauId: string, nowMs: number): Record<string, unknown> {
-  try {
-    const r = db.prepare('SELECT json, updated_at FROM live_notice WHERE surau_id = ?').get(surauId);
-    if (r === undefined) return { active: false };
-    const at = Date.parse(String(r.updated_at));
-    if (!Number.isFinite(at) || nowMs - at > NOTICE_STALE_MS || at - nowMs > NOTICE_STALE_MS) return { active: false };
-    const v: unknown = JSON.parse(String(r.json));
-    return isRec(v) && v.active === true ? v : { active: false };
-  } catch {
-    return { active: false };
-  }
+  const row = readLiveNoticeRow(db, surauId, nowMs);
+  if (row === null) return { active: false };
+  const { privacy, ...view } = row.view;
+  return privacy === undefined ? view : { ...view, private: privacy === 'private', unlisted: privacy === 'unlisted' };
 }
 
 export interface LiveNoticeCloudDeps {
@@ -109,6 +121,8 @@ export interface LiveNoticeCloudDeps {
   db: DatabaseSync;
   now: () => Date;
   clock?: () => number;
+  /** Told after a notice is kept (the website item goes out with it, not at the next sweep). */
+  onNotice?: (surauId: string) => void;
 }
 
 export function registerLiveNoticeCloudRoutes(app: FastifyInstance, deps: LiveNoticeCloudDeps): void {
@@ -144,6 +158,7 @@ export function registerLiveNoticeCloudRoutes(app: FastifyInstance, deps: LiveNo
         `INSERT INTO live_notice (surau_id, json, updated_at) VALUES (?, ?, ?)
          ON CONFLICT(surau_id) DO UPDATE SET json = excluded.json, updated_at = excluded.updated_at`,
       ).run(surauId, JSON.stringify(clean), now().toISOString());
+      deps.onNotice?.(surauId);
       return send(reply, 200, { stored: true });
     },
   );

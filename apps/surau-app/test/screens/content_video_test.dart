@@ -75,10 +75,11 @@ class FakeVideoServices extends VideoServices {
 
 const _asset = 'ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12';
 
-Future<ShellHarness> open(WidgetTester tester, String path, {FakeVideoServices? services, List<dynamic> extra = const []}) async {
+Future<ShellHarness> open(WidgetTester tester, String path, {FakeVideoServices? services, List<dynamic> extra = const [], Map<String, Object?>? health}) async {
   final h = await pumpShell(
     tester,
     roles: const ['admin'],
+    health: health ?? healthyJson,
     overrides: [
       if (services != null) videoServicesProvider.overrideWithValue(services),
       ...extra.cast(),
@@ -154,29 +155,58 @@ void main() {
     expect(body['durationSec'], 300, reason: 'the 5-minute default, never the 10-minute cap');
   });
 
-  testWidgets('a YouTube video: the rough length is asked in minutes (1 to 10) and sent in seconds', (tester) async {
-    final h = await open(tester, '/content/video/new', services: FakeVideoServices());
+  testWidgets('a YouTube video: the maximum playing time is asked in minutes (1 to 120) and sent in seconds', (tester) async {
+    final h = await open(tester, '/content/video/new', services: FakeVideoServices(), health: {
+      ...healthyJson,
+      'features': ['video', 'videoPlayNow', 'videoPlayNowStop'],
+    });
     await tester.tap(find.widgetWithText(ChoiceChip, 'YouTube'));
     await settle(tester);
     await tester.enterText(find.byKey(const ValueKey('field-youtubeLink')), 'dQw4w9WgXcQ');
     await settle(tester);
     final est = find.byKey(const ValueKey('field-estimateMin'));
     expect(est, findsOneWidget);
-    expect(find.text('Anggaran tempoh (minit)'), findsOneWidget);
+    expect(find.text('Tempoh maksimum (minit)'), findsOneWidget);
     expect(tester.widget<TextField>(est).controller!.text, '5');
-    await tester.enterText(est, '11');
+    await tester.enterText(est, '121');
     await settle(tester);
-    expect(find.text('Masukkan nombor 1 hingga 10.'), findsOneWidget);
+    expect(find.text('Masukkan nombor 1 hingga 120.'), findsOneWidget);
     await reveal(tester, save);
     expect(saveOn(tester), isFalse);
-    await tester.enterText(est, '8');
+    await tester.enterText(est, '120');
     await settle(tester);
     await reveal(tester, save);
     expect(saveOn(tester), isTrue);
     await tester.tap(save);
     await settle(tester);
     final body = jsonDecode(h.box.seen.firstWhere((r) => r.method == 'PUT' && r.url.path.startsWith('/api/content/video/')).body) as Map;
-    expect(body['durationSec'], 480);
+    expect(body['durationSec'], 7200);
+  });
+
+  testWidgets('a Box without the new feature keeps a YouTube video at 1 to 10 minutes', (tester) async {
+    await open(tester, '/content/video/new', services: FakeVideoServices());
+    await tester.tap(find.widgetWithText(ChoiceChip, 'YouTube'));
+    await settle(tester);
+    await tester.enterText(find.byKey(const ValueKey('field-youtubeLink')), 'dQw4w9WgXcQ');
+    await settle(tester);
+    final est = find.byKey(const ValueKey('field-estimateMin'));
+    await reveal(tester, est);
+    await tester.enterText(est, '11');
+    await settle(tester);
+    expect(find.text('Masukkan nombor 1 hingga 10.'), findsOneWidget);
+    await reveal(tester, save);
+    expect(saveOn(tester), isFalse);
+  });
+
+  testWidgets('a recording clip with no end stays at 1 to 10 minutes', (tester) async {
+    await open(tester, '/content/video/new', services: FakeVideoServices());
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Rakaman'));
+    await settle(tester);
+    final est = find.byKey(const ValueKey('field-estimateMin'));
+    await reveal(tester, est);
+    await tester.enterText(est, '11');
+    await settle(tester);
+    expect(find.text('Masukkan nombor 1 hingga 10.'), findsOneWidget);
   });
 
   testWidgets('a link that is not a video, and a live link, are refused in words', (tester) async {

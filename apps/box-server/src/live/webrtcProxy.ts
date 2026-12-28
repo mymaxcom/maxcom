@@ -8,7 +8,9 @@ import type { LiveRuntime } from './mediamtx.ts';
 /** Caps on everything that crosses the proxy. */
 export const MAX_SDP_BYTES = 64 * 1024;
 const REQUEST_TIMEOUT_MS = 10_000;
-const MAX_WHEP_SESSIONS = 8;
+/** Places for TV viewers: 2 (main and small picture) for each paired TV and the box's own, inside these bounds. */
+const MIN_WHEP_SESSIONS = 8;
+const MAX_WHEP_SESSIONS = 32;
 const MAX_PREVIEW_SESSIONS = 2;
 /**
  * K1: a viewer row lives this long after its TV last said it is still watching (`POST /api/kiosk/live/whep/:id/alive`),
@@ -139,6 +141,7 @@ function sessionIdFrom(location: string | null): string | null {
 
 export function sendLiveError(reply: FastifyReply, error: unknown): FastifyReply {
   if (error instanceof LiveError) {
+    if (error.retryAfterSec !== undefined) reply.header('Retry-After', String(error.retryAfterSec));
     return reply.code(error.status).header('Cache-Control', 'no-store').send({ errors: [error.message], code: error.code });
   }
   throw error;
@@ -200,6 +203,7 @@ export function createWebrtcProxy(deps: WebrtcProxyDeps): WebrtcProxy {
   // offers sent to MediaMTX that it has not answered yet, per TV (shown as `connecting`)
   const pending = new Map<string, number>();
   const clock = deps.now ?? Date.now;
+  const places = (): number => Math.min(MAX_WHEP_SESSIONS, Math.max(MIN_WHEP_SESSIONS, 2 * (1 + (deps.sessions.pairedTvCount?.() ?? 0))));
   // the viewer list of the live status: one entry per TV, however many sessions it has opened
   deps.sessions.attachViewers(() => {
     prune();
@@ -463,9 +467,10 @@ export function createWebrtcProxy(deps: WebrtcProxyDeps): WebrtcProxy {
         // picture first (a main never makes room for its own small one). Only a main request may then free another TV's
         // small picture, or a row of a TV that holds more than one; a small request frees nothing but its own older
         // small row (else each small ask would evict another TV's small row forever) and is refused instead.
-        // When every slot is a different live TV the ninth viewer is refused with a code.
+        // When every slot is a different live TV one viewer more is refused with a code.
         const isSmall = (w: { path: string }) => w.path !== mainPath;
-        while (whep.size >= MAX_WHEP_SESSIONS) {
+        const max = places();
+        while (whep.size >= max) {
           const perTv = new Map<string, number>();
           for (const w of whep.values()) perTv.set(w.tv, (perTv.get(w.tv) ?? 0) + 1);
           let oldest: string | undefined;
@@ -540,7 +545,7 @@ export function createWebrtcProxy(deps: WebrtcProxyDeps): WebrtcProxy {
           grant.tv === tv &&
           !closedMemo.has(id) &&
           !previewMemo.has(id) &&
-          whep.size < MAX_WHEP_SESSIONS &&
+          whep.size < places() &&
           deps.sessions.tvMayWatch(tvIdOf(request.auth));
         if (!mayRevive || grant === undefined) return reply.code(404).header('Cache-Control', 'no-store').send({ errors: [MSG.noStream], code: 'no_stream' });
         // the row proves its cadence again with the next alive inside 60 seconds

@@ -355,10 +355,13 @@ class MixedAudioSourceTest {
             cam.onFormat(CameraAudioCodec.G711_ALAW, 8000, 1, null)
             val code = (0 until 256).first { G711.ALAW[it] in 900..1100 }
             val pkt = ByteArray(800) { code.toByte() }
+            // as fast as real time: a plain sleep(100) is a little longer on Windows, and the sound would run dry
             feeder = Thread {
+                var next = System.nanoTime()
                 while (feeding) {
                     cam.onSample(pkt, 0, pkt.size)
-                    Thread.sleep(100)
+                    next += 100_000_000L
+                    Thread.sleep(((next - System.nanoTime()) / 1_000_000L).coerceAtLeast(0L))
                 }
             }
             feeder.start()

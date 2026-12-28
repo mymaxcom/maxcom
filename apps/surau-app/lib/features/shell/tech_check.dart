@@ -38,7 +38,9 @@ class PkiStatus {
 
 /// Null unless the person is an admin and the box answered the route:
 /// every error reads as "nothing to say". Read once per unlock (the
-/// client and session providers rebuild on enrol and unlock).
+/// client and session providers rebuild on enrol and unlock); a failed
+/// read is asked again at the next health answer, so one hiccup does not
+/// lose the warning for the whole session.
 final techCheckProvider = FutureProvider<PkiStatus?>((ref) async {
   if (!ref.watch(rolesProvider).contains('admin')) return null;
   final client = ref.watch(enrolledClientProvider).value;
@@ -48,6 +50,11 @@ final techCheckProvider = FutureProvider<PkiStatus?>((ref) async {
     final body = await client.getJson('/api/pki/status', token: session.token);
     return PkiStatus.fromJson(body);
   } catch (_) {
+    if (ref.mounted) {
+      ref.listen(healthProvider, (_, next) {
+        if (next is AsyncData) ref.invalidateSelf();
+      });
+    }
     return null;
   }
 });

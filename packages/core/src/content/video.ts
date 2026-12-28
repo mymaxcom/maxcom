@@ -9,6 +9,8 @@ export const VIDEO_LIMITS = {
   maxHeight: 720,
   /** Longest a video is shown, in seconds (10 minutes); a longer one is refused (upload) or cut short on the TV. */
   maxSeconds: 600,
+  /** Longest a YouTube video (not a recording clip) may be set to play, in seconds (120 minutes). */
+  youtubeMaxSeconds: 7200,
   /** Largest single uploaded file. */
   maxFileBytes: 300 * 1024 * 1024,
   /** Total room all uploaded videos may take on the box. */
@@ -73,10 +75,11 @@ export function parseYoutubeId(input: string): string | null {
 }
 
 /** The effective length of a video's slot in the rotation, in whole seconds: its known length, capped at the limit. */
-export function videoSlotSeconds(v: { durationSec?: number; startSec?: number; endSec?: number }): number {
+export function videoSlotSeconds(v: { source?: VideoSource; durationSec?: number; startSec?: number; endSec?: number }): number {
   const start = v.startSec ?? 0;
   const raw = v.endSec !== undefined ? v.endSec - start : v.durationSec !== undefined ? v.durationSec - start : VIDEO_LIMITS.maxSeconds;
-  return Math.max(1, Math.min(VIDEO_LIMITS.maxSeconds, Math.floor(raw)));
+  const max = v.source === 'youtube' ? VIDEO_LIMITS.youtubeMaxSeconds : VIDEO_LIMITS.maxSeconds;
+  return Math.max(1, Math.min(max, Math.floor(raw)));
 }
 
 /**
@@ -84,9 +87,10 @@ export function videoSlotSeconds(v: { durationSec?: number; startSec?: number; e
  * signed in). The app shows the Video kind and the poster "Regangkan gambar" switch only when its server lists them, and
  * Arabic (العربية) in "Bahasa skrin TV" only when it lists `tvLangAr` (the settings validation accepts lang 'ar'), and
  * the video option "Main selepas zikir solat" only when it lists `videoAfterPrayer` (the video item accepts `afterPrayer`),
- * and the "Main sekarang" button on a video item only when it lists `videoPlayNow` (`POST /api/content/video/<id>/play-now`).
+ * and the "Main sekarang" button on a video item only when it lists `videoPlayNow` (`POST /api/content/video/<id>/play-now`),
+ * and its stop button only when it lists `videoPlayNowStop` (`POST .../play-now/stop`, `GET /api/content/play-now`).
  */
-export const SERVER_FEATURES = ['video', 'posterStretch', 'tvLangAr', 'videoAfterPrayer', 'videoPlayNow'] as const;
+export const SERVER_FEATURES = ['video', 'posterStretch', 'tvLangAr', 'videoAfterPrayer', 'videoPlayNow', 'videoPlayNowStop'] as const;
 export type ServerFeature = (typeof SERVER_FEATURES)[number];
 
 /**
@@ -95,7 +99,8 @@ export type ServerFeature = (typeof SERVER_FEATURES)[number];
  * claims them and a follower box never switches them off for the surau. A box adds one to its own `features` only when
  * it serves the routes behind it.
  * - `videoSources`: the saved video sources (`/api/live/sources`).
- * `videoPip` (two pictures) is not listed here yet: no box offers it until its encode test has passed.
+ * `videoPip` (two pictures) and `videoPipSide` (side by side, listed with it) are not here: no box offers them until
+ * its encode test has passed. `videoPipYoutube` (the switch of the two pictures on YouTube) is listed with them.
  */
 export const MAIN_BOX_FEATURES = ['videoSources'] as const;
 /**

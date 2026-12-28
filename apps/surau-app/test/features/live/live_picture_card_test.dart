@@ -2,22 +2,25 @@
 // start and arranged during the live in one card. Everything about two pictures is hidden unless the Box reports `videoPip`.
 // The Box here is a fake gateway that follows the wire shapes of the plan (`picture`, `POST /api/live/picture`).
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:surau_app/box/wire.dart' show LivePictureDto, LivePictureRefDto;
+import 'package:surau_app/box/wire.dart' show LiveNextLiveDto, LivePictureDto, LivePictureRefDto;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:surau_app/app/app_lang.dart';
 import 'package:surau_app/app/providers.dart' show settingsProvider;
 import 'package:surau_app/features/labels_src.dart';
 import 'package:surau_app/features/live/fake_publisher.dart';
+import 'package:surau_app/features/live/live_fold.dart';
 import 'package:surau_app/features/live/live_controller.dart';
 import 'package:surau_app/features/live/live_source.dart';
 import 'package:surau_app/features/live/publisher.dart';
+import 'package:surau_app/l10n/generated/s.dart';
 import 'package:surau_app/features/shell/live_camera_gateway.dart'
-    show LiveAudioMix;
+    show AudioSourceMix, LiveAudioMix;
 
 import '../../golden_sizes.dart';
 import '../fakes.dart';
@@ -26,11 +29,15 @@ import '../shell/harness.dart';
 Finder k(String key) => find.byKey(ValueKey(key));
 
 class _MemStore implements LiveSourceStore {
+  _MemStore({this.mix});
+
+  final LiveAudioMix? mix;
+
   @override
   Future<({VideoSourceKind video, LiveAudioMix mix, Map<String, int> offsets})?>
   read() async => (
     video: VideoSourceKind.external,
-    mix: defaultMix(VideoSourceKind.external),
+    mix: mix ?? defaultMix(VideoSourceKind.external),
     offsets: const {idDeviceMic: 0, idBoxInput: 0},
   );
 
@@ -103,6 +110,9 @@ class _Pic {
   String? small;
   String smallState = 'received';
   String corner = 'br';
+
+  /// Side by side or over the picture; only said by a Box that reports `videoPipSide`.
+  String? layout;
   bool show = true;
   bool canPip = true;
   String? pipReason;
@@ -119,6 +129,7 @@ class _Pic {
             'state': show ? smallState : 'hidden',
           },
     'corner': corner,
+    if (layout != null) 'layout': layout,
     'show': show,
     'canPip': canPip,
     if (pipReason != null) 'pipReason': pipReason,
@@ -142,6 +153,18 @@ class _T {
   final List<Map<String, dynamic>> pictures = [];
   final _Pic pic = _Pic();
   bool liveRunning = false;
+
+  /// false: the live began with the phone's (or iPad's) own camera as the main picture.
+  bool pulled = true;
+
+  /// false: another device's live.
+  bool mine = true;
+
+  /// The box microphone the Box reports.
+  bool boxMic = true;
+
+  /// `nextLive` of the status; null: a Box that does not keep the next live's choices.
+  Map<String, Object?>? nextLive;
 
   /// The publisher of the test (a [FakeAndroidPublisher] when the Android one was asked for).
   late LivePublisher pub;
@@ -186,11 +209,15 @@ Future<_T> _open(
   bool canSendSecond = true,
   bool android = false,
   bool pip = true,
+  bool side = false,
   String? pipRefused,
   String savedMain = _laptop,
   GoldenSize size = GoldenSize.phone,
   AppLang? lang,
   LiveSmallStore? smallStore,
+  String device = 'phone',
+  LiveAudioMix? mix,
+  bool boxMic = true,
 }) async {
   final LivePublisher pub = android
       ? FakeAndroidPublisher()
@@ -205,6 +232,7 @@ Future<_T> _open(
         ...(healthyJson['features'] as List),
         'videoSources',
         if (pip) 'videoPip',
+        if (side) 'videoPipSide',
       ],
       if (pipRefused != null)
         'capability': {
@@ -216,17 +244,20 @@ Future<_T> _open(
     },
     overrides: [
       livePublisherProvider.overrideWithValue(pub),
-      liveDeviceKindProvider.overrideWithValue('phone'),
-      liveSourceStoreProvider.overrideWithValue(_MemStore()),
+      liveDeviceKindProvider.overrideWithValue(device),
+      liveSourceStoreProvider.overrideWithValue(_MemStore(mix: mix)),
       liveMainRefStoreProvider.overrideWithValue(_MemMain(savedMain)),
       liveSmallStoreProvider.overrideWithValue(smallStore ?? _MemSmall()),
       if (lang != null)
         appLangStoreProvider.overrideWithValue(MemoryAppLangStore(lang)),
     ],
   );
-  final t = _T(h)..pub = pub;
+  final t = _T(h)
+    ..pub = pub
+    ..boxMic = boxMic;
   t.pic.main = savedMain;
   t.pic.canPip = pip;
+  if (side) t.pic.layout = 'corner';
   tester.view.physicalSize = const Size(412, 3600) * goldenPixelRatio;
   addTearDown(tester.view.resetPhysicalSize);
   h.settings['liveCamera'] = {
@@ -256,7 +287,7 @@ Future<_T> _open(
     },
   });
   h.handlers['GET /api/live/audio-inputs'] = (r) async => jsonResponse(200, {
-    'available': true,
+    'available': t.boxMic,
     'devices': <Object>[],
     'selected': null,
   });
@@ -291,15 +322,16 @@ Future<_T> _open(
         ? {
             'id': 's1',
             'startedBy': 'Ustaz Ali',
-            'mine': true,
-            'videoPath': 'box',
-            'boxPulled': true,
-            'startedBoxPulled': true,
-            'source': 'android',
+            'mine': t.mine,
+            'videoPath': t.pulled ? 'box' : 'device',
+            'boxPulled': t.pulled,
+            'startedBoxPulled': t.pulled,
+            'source': device == 'ipad' ? 'web' : 'android',
           }
         : null,
     'video': 'external',
     if (t.liveRunning) 'picture': t.pic.json(),
+    'nextLive': ?t.nextLive,
     'warnings': <Object>[],
     'ingest': {'ready': t.liveRunning},
     'relay': {'state': 'off'},
@@ -319,6 +351,7 @@ Future<_T> _open(
     if (body.containsKey('small')) t.pic.small = body['small'] as String?;
     if (body['show'] is bool) t.pic.show = body['show'] as bool;
     if (body['corner'] is String) t.pic.corner = body['corner'] as String;
+    if (body['layout'] is String) t.pic.layout = body['layout'] as String;
     return jsonResponse(200, status());
   };
   h.container.invalidate(settingsProvider);
@@ -354,6 +387,26 @@ Future<void> _openSmall(WidgetTester tester) async {
   await tester.ensureVisible(k('live-section-small-head'));
   await tester.tap(k('live-section-small-head'));
   await settle(tester);
+}
+
+Future<void> scrollTo(
+  WidgetTester tester,
+  String key, {
+  double alignment = 0.02,
+}) async {
+  final f = k(key);
+  // the lazy list may be left below the section by the size before: back to the top first
+  for (var i = 0; i < 40 && f.evaluate().isEmpty; i++) {
+    await tester.drag(find.byType(ListView).last, const Offset(0, 600));
+    await tester.pump();
+  }
+  for (var i = 0; i < 40 && f.evaluate().isEmpty; i++) {
+    await tester.drag(find.byType(ListView).last, const Offset(0, -300));
+    await tester.pump();
+  }
+  expect(f, findsOneWidget, reason: key);
+  await Scrollable.ensureVisible(tester.element(f), alignment: alignment);
+  await tester.pumpAndSettle();
 }
 
 void main() {
@@ -898,6 +951,225 @@ void main() {
     });
   });
 
+  group('a live that began with the phone camera as the main picture', () {
+    Future<_T> phoneMain(
+      WidgetTester tester, {
+      String device = 'phone',
+    }) async {
+      final t = await _open(
+        tester,
+        android: device == 'phone',
+        device: device,
+        savedMain: 'phone',
+      );
+      t.pulled = false;
+      t.pic.small = _mimbar;
+      await _start(tester, t);
+      t.h.container.read(liveFoldedProvider.notifier).set(false);
+      await settle(tester);
+      await scrollTo(tester, 'live-picture-card');
+      return t;
+    }
+
+    Future<void> tap(WidgetTester tester, Finder f) async {
+      await tester.ensureVisible(f);
+      await tester.tap(f);
+      await settle(tester);
+    }
+
+    Finder showSwitch() => find.descendant(
+      of: k('live-small-show'),
+      matching: find.byType(Switch),
+    );
+
+    testWidgets('swap, show and position are sent; the main one has no Pilih', (
+      tester,
+    ) async {
+      final t = await phoneMain(tester);
+      expect(k('live-main-choose'), findsNothing);
+      await tap(tester, k('live-swap'));
+      expect(t.pictures, [
+        {'swap': true},
+      ]);
+      expect(tester.widget<Text>(k('live-main-name')).data, 'Kamera Mimbar');
+      expect(tester.widget<Text>(k('live-small-name')).data, 'Kamera telefon');
+      expect(k('live-main-choose'), findsNothing);
+      t.pictures.clear();
+      await tap(tester, showSwitch());
+      await tap(tester, k('live-corner-tl'));
+      expect(t.pictures, [
+        {'show': false},
+        {'corner': 'tl'},
+      ]);
+      t.h.container.dispose();
+    });
+
+    testWidgets(
+      'Android: the small sheet offers only what the Box takes, the one on air and Tiada',
+      (tester) async {
+        final t = await phoneMain(tester);
+        await tap(tester, k('live-small-choose'));
+        expect(k('small-sheet-pick-none'), findsOneWidget);
+        expect(k('small-sheet-pick-$_mimbar'), findsOneWidget);
+        expect(k('small-sheet-pick-$_laptop'), findsNothing);
+        expect(k('small-sheet-pick-phone'), findsNothing);
+        await tap(tester, k('small-sheet-pick-none'));
+        await tap(tester, k('small-sheet-apply'));
+        expect(t.pictures, [
+          {'small': null},
+        ]);
+        expect(
+          k('live-small-choose'),
+          findsNothing,
+          reason: 'the Box takes no new small picture from this live',
+        );
+        t.h.container.dispose();
+      },
+    );
+
+    testWidgets('iPad: every saved source may be the small picture', (
+      tester,
+    ) async {
+      final t = await phoneMain(tester, device: 'ipad');
+      await tap(tester, k('live-small-choose'));
+      expect(k('small-sheet-pick-$_laptop'), findsOneWidget);
+      t.h.container.dispose();
+    });
+
+    testWidgets('another device\'s such live stays out of reach', (
+      tester,
+    ) async {
+      final t = await _open(tester, android: true, savedMain: _laptop);
+      t.pulled = false;
+      t.mine = false;
+      t.liveRunning = true;
+      t.pic.main = 'phone';
+      t.pic.small = _mimbar;
+      await _poll(tester, t);
+      expect(t.box.otherLive, isNotNull, reason: 'the live is seen');
+      t.h.container.read(liveFoldedProvider.notifier).set(false);
+      await settle(tester);
+      // by design this device holds no session of that live, so no picture card is drawn for it at all
+      expect(k('live-picture-card'), findsNothing);
+      expect(k('live-swap'), findsNothing);
+      expect(k('live-small-show'), findsNothing);
+      expect(k('live-small-choose'), findsNothing);
+      expect(t.pictures, isEmpty);
+      t.h.container.dispose();
+    });
+  });
+
+  group('the phone microphone where the phone sends no sound', () {
+    const micOnly = LiveAudioMix(
+      camera: AudioSourceMix(enabled: false, volume: 100),
+      deviceMic: AudioSourceMix(enabled: true, volume: 100),
+      boxInput: AudioSourceMix(enabled: false, volume: 100),
+    );
+
+    Future<void> openAudio(WidgetTester tester) async {
+      await tester.ensureVisible(k('live-section-audio-head'));
+      await tester.tap(k('live-section-audio-head'));
+      await settle(tester);
+    }
+
+    testWidgets(
+      'Android with the Box pulling: greyed with the reason, and the start uses the MAXCOM microphone',
+      (tester) async {
+        final t = await _open(tester, android: true, mix: micOnly);
+        await openAudio(tester);
+        expect(
+          tester.widget<Text>(k('audio-status-deviceMic')).data,
+          'Tidak dihantar apabila MAXCOM mengambil video',
+        );
+        await t.h.container
+            .read(liveSourceProvider.notifier)
+            .useOnly(idDeviceMic);
+        await settle(tester);
+        expect(t.source.mix.deviceMic.enabled, isFalse);
+        await _start(tester, t);
+        final audio = t.starts.single['audio'] as Map<String, dynamic>;
+        expect((audio['deviceMic'] as Map)['enabled'], isFalse);
+        expect((audio['boxInput'] as Map)['enabled'], isTrue);
+        t.h.container.dispose();
+      },
+    );
+
+    testWidgets('without a MAXCOM microphone the camera sound is chosen', (
+      tester,
+    ) async {
+      final t = await _open(tester, android: true, mix: micOnly, boxMic: false);
+      expect(t.source.mix.deviceMic.enabled, isFalse);
+      expect(t.source.mix.camera.enabled, isTrue);
+      expect(t.source.mix.camera.volume, 100);
+      t.h.container.dispose();
+    });
+
+    testWidgets('iPad or web still sends it, so it stays chosen', (
+      tester,
+    ) async {
+      final t = await _open(tester, device: 'ipad', mix: micOnly);
+      await openAudio(tester);
+      expect(t.source.mix.deviceMic.enabled, isTrue);
+      expect(
+        find.text('Tidak dihantar apabila MAXCOM mengambil video'),
+        findsNothing,
+      );
+      t.h.container.dispose();
+    });
+  });
+
+  group('a second tap while a picture sheet is opening', () {
+    for (final (name, button, sheet) in [
+      ('main', 'live-main-choose', 'main-sheet'),
+      ('small', 'live-small-choose', 'small-sheet'),
+    ]) {
+      testWidgets('opens one $name sheet', (tester) async {
+        final t = await _open(tester);
+        t.pic.small = _mimbar;
+        await _start(tester, t);
+        final answer = t.h.handlers['GET /api/live/picture/sources']!;
+        final slow = Completer<void>();
+        t.h.handlers['GET /api/live/picture/sources'] = (r) async {
+          await slow.future;
+          return answer(r);
+        };
+        await tester.ensureVisible(k(button));
+        await tester.tap(k(button));
+        await tester.pump();
+        await tester.tap(k(button));
+        await tester.pump();
+        slow.complete();
+        await settle(tester);
+        expect(k(sheet), findsOneWidget);
+        // closed, it opens again: the guard was released
+        Navigator.of(tester.element(k(sheet))).pop(false);
+        await settle(tester);
+        expect(k(sheet), findsNothing);
+        await tester.tap(k(button));
+        await settle(tester);
+        expect(k(sheet), findsOneWidget);
+        t.h.container.dispose();
+      });
+    }
+  });
+
+  group('a live this Android phone only controls, the next one picked', () {
+    testWidgets('with the phone camera keeps the phone microphone', (
+      tester,
+    ) async {
+      final t = await _open(tester, android: true);
+      await _start(tester, t);
+      expect(t.box.controlOnly, isTrue);
+      await t.h.container
+          .read(liveSourceProvider.notifier)
+          .selectVideo(VideoSourceKind.phone);
+      await settle(tester);
+      expect(t.source.external, isFalse);
+      expect(t.source.mix.deviceMic.enabled, isTrue);
+      t.h.container.dispose();
+    });
+  });
+
   test('the new texts are in all three languages, without dashes', () {
     final all = <String Function(AppLang)>[
       picSmall,
@@ -935,21 +1207,6 @@ void main() {
   });
 
   group('goldens', () {
-    Future<void> scrollTo(
-      WidgetTester tester,
-      String key, {
-      double alignment = 0.02,
-    }) async {
-      final f = k(key);
-      for (var i = 0; i < 40 && f.evaluate().isEmpty; i++) {
-        await tester.drag(find.byType(ListView).first, const Offset(0, -300));
-        await tester.pump();
-      }
-      expect(f, findsOneWidget, reason: key);
-      await Scrollable.ensureVisible(tester.element(f), alignment: alignment);
-      await tester.pumpAndSettle();
-    }
-
     Future<void> shoot(
       WidgetTester tester,
       _T t,
@@ -1090,6 +1347,8 @@ void main() {
       final t = await two(tester);
       t.applyPicture = false;
       await pumpAtSize(tester, t.h.app, GoldenSize.phone);
+      t.h.container.read(liveFoldedProvider.notifier).set(false);
+      await settle(tester);
       await scrollTo(tester, 'live-picture-card');
       await tester.tap(k('live-swap'));
       await tester.pump(const Duration(milliseconds: 200));
@@ -1261,5 +1520,241 @@ void main() {
         t.h.container.dispose();
       },
     );
+  });
+
+  group('side by side (N8)', () {
+    Map<String, Object?> next({String corner = 'br', String? layout}) => {
+      'picture': _laptop,
+      'sound': null,
+      'tv': true,
+      'youtube': true,
+      'recording': false,
+      'small': _mimbar,
+      'corner': corner,
+      'layout': ?layout,
+    };
+
+    /// Opens the small picture list with "Kamera Mimbar" picked.
+    Future<_T> picked(
+      WidgetTester tester, {
+      bool side = true,
+      AppLang? lang,
+    }) async {
+      final t = await _open(tester, side: side, lang: lang);
+      await _openSmall(tester);
+      await tester.tap(k('small-pick-$_mimbar'));
+      await settle(tester);
+      await tester.ensureVisible(k('small-corners'));
+      return t;
+    }
+
+    Future<void> tapTile(WidgetTester tester, String key) async {
+      await tester.ensureVisible(k(key));
+      await tester.tap(k(key));
+      await settle(tester);
+    }
+
+    bool selected(WidgetTester tester, String key) => tester
+        .getSemantics(k(key))
+        .flagsCollection
+        .isSelected
+        .toBoolOrNull()!;
+
+    testWidgets(
+      'an older Box: the four corners only, and no layout is ever sent',
+      (tester) async {
+        final t = await picked(tester, side: false);
+        t.pic.small = _mimbar;
+        expect(k('corner-side-r'), findsNothing);
+        expect(k('corner-side-l'), findsNothing);
+        await tapTile(tester, 'corner-tl');
+        await _start(tester, t);
+        expect(t.starts.single['small'], {'ref': _mimbar, 'corner': 'tl'});
+        await tester.ensureVisible(k('live-corner-tr'));
+        expect(k('live-corner-side-r'), findsNothing);
+        await tapTile(tester, 'live-corner-tr');
+        expect(t.pictures.single, {'corner': 'tr'});
+        t.h.container.dispose();
+      },
+    );
+
+    testWidgets(
+      'before the start: six choices, right keeps the half of the corner and is sent with the start',
+      (tester) async {
+        final t = await picked(tester);
+        for (final x in ['tl', 'tr', 'bl', 'br', 'side-r', 'side-l']) {
+          expect(k('corner-$x'), findsOneWidget);
+        }
+        expect(find.text('Bersebelahan, kecil di kanan'), findsOneWidget);
+        expect(find.text('Bersebelahan, kecil di kiri'), findsOneWidget);
+        await tapTile(tester, 'corner-tl');
+        await tapTile(tester, 'corner-side-r');
+        expect(t.source.layout, 'side');
+        expect(t.source.corner, 'tr');
+        expect(selected(tester, 'corner-side-r'), isTrue);
+        expect(selected(tester, 'corner-tr'), isFalse);
+        await _start(tester, t);
+        expect(t.starts.single['small'], {
+          'ref': _mimbar,
+          'corner': 'tr',
+          'layout': 'side',
+        });
+        t.h.container.dispose();
+      },
+    );
+
+    testWidgets('a corner tile goes back over the picture', (tester) async {
+      final t = await picked(tester);
+      await tapTile(tester, 'corner-side-l');
+      expect(t.source.corner, 'bl');
+      await tapTile(tester, 'corner-br');
+      expect(t.source.layout, 'corner');
+      await _start(tester, t);
+      expect(t.starts.single['small'], {
+        'ref': _mimbar,
+        'corner': 'br',
+        'layout': 'corner',
+      });
+      t.h.container.dispose();
+    });
+
+    testWidgets(
+      'during the live: one request with both fields, swap unchanged, the drawing follows',
+      (tester) async {
+        final t = await _open(tester, side: true);
+        t.pic.small = _mimbar;
+        await _start(tester, t);
+        await tapTile(tester, 'live-corner-side-l');
+        expect(t.pictures, [
+          {'corner': 'bl', 'layout': 'side'},
+        ]);
+        expect(selected(tester, 'live-corner-side-l'), isTrue);
+        expect(k('pic-layout-side-l'), findsOneWidget);
+        expect(
+          find.bySemanticsLabel('Bersebelahan, kecil di kiri'),
+          findsWidgets,
+        );
+        t.pictures.clear();
+        await tapTile(tester, 'live-swap');
+        expect(t.pictures, [
+          {'swap': true},
+        ]);
+        expect(k('pic-layout-side-l'), findsOneWidget);
+        // another phone moves it: this one follows the status
+        t.pic.layout = 'corner';
+        t.pic.corner = 'tr';
+        await _poll(tester, t);
+        expect(selected(tester, 'live-corner-tr'), isTrue);
+        expect(selected(tester, 'live-corner-side-l'), isFalse);
+        expect(k('pic-layout-small-tr'), findsOneWidget);
+        t.h.container.dispose();
+      },
+    );
+
+    testWidgets('Arabic: right and left are the TV\'s sides, never mirrored', (
+      tester,
+    ) async {
+      final t = await picked(tester, lang: AppLang.ar);
+      for (final (key, right) in [('side-r', true), ('side-l', false)]) {
+        final small = tester.getCenter(k('tile-small-$key'));
+        final large = tester.getCenter(k('tile-large-$key'));
+        expect(small.dx > large.dx, right, reason: key);
+      }
+      t.h.container.dispose();
+    });
+
+    testWidgets(
+      'the Box keeps it: written to the next live, another phone\'s choice followed, a failed save goes back',
+      (tester) async {
+        final t = await _open(tester, side: true);
+        final puts = <Map<String, dynamic>>[];
+        var box = next(layout: 'corner');
+        var fail = false;
+        t.h.handlers['PUT /api/live/next'] = (r) async {
+          final body = jsonDecode(r.body) as Map<String, dynamic>;
+          puts.add(body);
+          if (fail) return jsonResponse(500, {'error': 'x'});
+          box = {...box, ...body};
+          t.nextLive = box;
+          return jsonResponse(200, box);
+        };
+        Future<void> status(Map<String, Object?> n) {
+          t.nextLive = n;
+          return _poll(tester, t);
+        }
+
+        await status(box);
+        await _openSmall(tester);
+        await tapTile(tester, 'corner-side-r');
+        expect(puts.last, {'small': _mimbar, 'corner': 'br', 'layout': 'side'});
+        // another phone
+        box = {...box, 'corner': 'tl', 'layout': 'side'};
+        await status(box);
+        expect(t.source.corner, 'tl');
+        expect(selected(tester, 'corner-side-l'), isTrue);
+        box = {...box, 'layout': 'corner'};
+        await status(box);
+        expect(t.source.layout, 'corner');
+        expect(selected(tester, 'corner-tl'), isTrue);
+        // refused
+        fail = true;
+        await tapTile(tester, 'corner-side-r');
+        expect(t.source.layout, 'corner');
+        expect(t.source.corner, 'tl');
+        expect(selected(tester, 'corner-tl'), isTrue);
+        expect(
+          find.text(S.of(tester.element(k('small-corners'))).liveChoiceNotSaved),
+          findsOneWidget,
+        );
+        t.h.container.dispose();
+      },
+    );
+
+    testWidgets('a Box without side by side is never sent the field on save', (
+      tester,
+    ) async {
+      final t = await _open(tester);
+      final puts = <Map<String, dynamic>>[];
+      t.h.handlers['PUT /api/live/next'] = (r) async {
+        puts.add(jsonDecode(r.body) as Map<String, dynamic>);
+        return jsonResponse(200, {...next(), ...puts.last});
+      };
+      t.nextLive = next();
+      await _poll(tester, t);
+      await _openSmall(tester);
+      await tapTile(tester, 'corner-tl');
+      expect(puts.last, {'small': _mimbar, 'corner': 'tl'});
+      t.h.container.dispose();
+    });
+
+    test('the Box\'s words: old and unknown layout read as over the picture', () {
+      expect(LiveNextLiveDto.maybe(next())!.layout, 'corner');
+      expect(LiveNextLiveDto.maybe(next(layout: 'grid'))!.layout, 'corner');
+      expect(LiveNextLiveDto.maybe(next(layout: 'side'))!.layout, 'side');
+      Map<String, Object?> pic(Object? layout) => {
+        'main': {'ref': 'phone', 'name': '', 'state': 'received'},
+        'layout': ?layout,
+      };
+      expect(LivePictureDto.maybe(pic(null))!.layout, 'corner');
+      expect(LivePictureDto.maybe(pic(7))!.layout, 'corner');
+      expect(LivePictureDto.maybe(pic('side'))!.layout, 'side');
+    });
+
+    for (final (name, lang) in [
+      ('live_before_small_side', null),
+      ('live_before_small_side_ar', AppLang.ar),
+    ]) {
+      testWidgets('$name (N8-6)', (tester) async {
+        final t = await picked(tester, lang: lang);
+        await tapTile(tester, 'corner-side-r');
+        await pumpAtSize(tester, t.h.app, GoldenSize.phone);
+        await scrollTo(tester, 'small-corners');
+        await expectLater(
+          find.byWidget(t.h.app),
+          matchesGoldenFile('${name}_phone.png'),
+        );
+        t.h.container.dispose();
+      });
+    }
   });
 }

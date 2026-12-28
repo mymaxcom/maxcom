@@ -1,7 +1,8 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LIVE_ERROR_CODES } from '@surau/core';
+import { createNextLiveStore } from '../src/live/nextLiveStore.ts';
 import { getSettings } from '../src/settingsStore.ts';
 import { loginAs } from './authHelpers.ts';
 import { changeLogText, startBody, startLiveHarness } from './support/liveHarness.ts';
@@ -121,10 +122,10 @@ describe('N1: the choices for the next live are kept on the Box', () => {
     const b = await loginAs(h.app, 'admin');
     const first = await call(h, 'GET', '/api/live/next', a.headers);
     expect(first.statusCode).toBe(200);
-    expect(first.json()).toEqual({ picture: 'phone', sound: null, tv: true, youtube: true, recording: true, small: null, corner: 'br' });
+    expect(first.json()).toEqual({ picture: 'phone', sound: null, tv: true, youtube: true, recording: true, small: null, corner: 'br', layout: 'corner' });
     const put = await call(h, 'PUT', '/api/live/next', a.headers, { tv: false, sound: 'boxInput', recording: false });
     expect(put.statusCode).toBe(200);
-    expect(put.json()).toEqual({ picture: 'phone', sound: 'boxInput', tv: false, youtube: true, recording: false, small: null, corner: 'br' });
+    expect(put.json()).toEqual({ picture: 'phone', sound: 'boxInput', tv: false, youtube: true, recording: false, small: null, corner: 'br', layout: 'corner' });
     const other = await call(h, 'GET', '/api/live/next', b.headers);
     expect(other.json()).toEqual(put.json());
     const st = (await call(h, 'GET', '/api/live/status', b.headers)).json();
@@ -132,6 +133,23 @@ describe('N1: the choices for the next live are kept on the Box', () => {
     expect(st.parts.tv.state).toBe('off');
     expect(st.parts.recording.state).toBe('off');
     expect(st.parts.sound).toEqual({ state: 'none', name: expect.any(String) });
+  });
+
+  it('keeps the layout beside the corner, in the status and across a restart; an old saved file reads as corner', async () => {
+    const h = await make();
+    const a = await loginAs(h.app, 'live');
+    expect((await call(h, 'PUT', '/api/live/next', a.headers, { layout: 'side', corner: 'tl' })).json()).toMatchObject({ layout: 'side', corner: 'tl' });
+    expect((await call(h, 'GET', '/api/live/status', a.headers)).json().nextLive).toMatchObject({ layout: 'side', corner: 'tl' });
+    const file = join(h.dataDir, 'state', 'live-next.json');
+    expect(readFileSync(file, 'utf8')).toContain('"layout":"side"');
+    // an older app changes the corner only: the layout stays
+    expect((await call(h, 'PUT', '/api/live/next', a.headers, { corner: 'br' })).json()).toMatchObject({ layout: 'side', corner: 'br' });
+    expect((await call(h, 'PUT', '/api/live/next', a.headers, { layout: 'wide' })).json().code).toBe('bad_request');
+    expect(createNextLiveStore(h.dataDir).get()).toMatchObject({ layout: 'side', corner: 'br' });
+    writeFileSync(file, JSON.stringify({ version: 1, corner: 'tl' }));
+    expect(createNextLiveStore(h.dataDir).get()).toEqual({ corner: 'tl' });
+    writeFileSync(file, JSON.stringify({ version: 1, corner: 'tl', layout: 'sideways' }));
+    expect(createNextLiveStore(h.dataDir).get()).toEqual({ corner: 'tl' });
   });
 
   it('keeps the small picture and its corner for every admin, validates them like the start body, and survives a restart file', async () => {

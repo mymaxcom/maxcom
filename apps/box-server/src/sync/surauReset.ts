@@ -20,6 +20,7 @@ import { verifySiteEntry } from './verify.ts';
  * from a push is that the surau's replaceable rows are removed first, so the box's rows are the whole of them:
  *
  * - content, settings (not `appLock`), prayer imports / file days / corrections, finance months: replaced.
+ * - website marks of posts (the cloud's own, no box has them): kept for the posts that are there again afterwards.
  * - finance funds and perihal: replaced, except a row a kept ledger entry still names (entries are never removed).
  * - finance entries and photos: the box's missing ones are inserted; none is removed or changed (operator, 23 Nov).
  * - people: the state's are upserted under the merge rule; the surau's others are deleted the way the feed deletes a
@@ -171,6 +172,8 @@ export function applyReset(
     const counts: ResetCounts = { applied: 0, duplicate: 0, superseded: 0, peopleRemoved: 0, devicesRevoked: 0, assetsDropped: 0, financeKept: 0 };
 
     // ---- 1. remove what is replaced --------------------------------------------------------------------------------
+    // a deleted post loses its website mark (trigger of migration 041): kept here for the posts that come back in step 2
+    const marks = db.prepare('SELECT kind, item_id, marked_at FROM public_posts WHERE surau_id = ?').all(surauId);
     db.prepare('DELETE FROM content_items WHERE surau_id = ?').run(surauId);
     db.prepare("DELETE FROM settings WHERE surau_id = ? AND feature <> 'appLock'").run(surauId);
     db.prepare('DELETE FROM prayer_file_days WHERE surau_id = ?').run(surauId);
@@ -232,6 +235,13 @@ export function applyReset(
         throw new ResetRefused(r.reason === 'last_admin' ? 409 : 400, r.reason === 'last_admin' ? 'last_admin' : 'bad_state', `${e.entity}:${e.entityId}:${r.reason ?? 'invalid'}`);
       }
     });
+
+    for (const m of marks) {
+      db.prepare(
+        `INSERT OR IGNORE INTO public_posts (surau_id, kind, item_id, marked_at)
+           SELECT surau_id, kind, id, ? FROM content_items WHERE surau_id = ? AND kind = ? AND id = ? AND deleted_at IS NULL`,
+      ).run(String(m.marked_at), surauId, String(m.kind), String(m.item_id));
+    }
 
     // a state row whose number was released above and that the push rules left without one (its entry was not newer
     // than the row) takes the number its entry carries; nothing else of the surau holds it any more

@@ -96,6 +96,19 @@ void main() {
       expect(box.seen, isEmpty);
     });
 
+    test('a kind with a capital (programKhas) is served from the local copy, list and item', () async {
+      await store.putDoc('content:programKhas', 'k1', {'id': 'k1', 'title': 'Program Contoh', 'rev': 'r1'});
+      final list = await gw.get('/api/content/programKhas');
+      expect((list.value['items'] as List).single, {'id': 'k1', 'title': 'Program Contoh'});
+      final one = await gw.get('/api/content/programKhas/k1');
+      expect(one.value['item'], {'id': 'k1', 'title': 'Program Contoh'});
+      expect(box.seen, isEmpty);
+    });
+
+    test('a path that is not a content kind still goes to the network', () async {
+      expect((await gw.get('/api/content/play-now')).value['from'], 'network');
+    });
+
     test('settings from the local copy (the box away) are keyed by feature and carry no bookkeeping', () async {
       // G1 (2026.11.15): the settings are read fresh when the box answers; the
       // local copy is the fallback, see test/features/settings_fresh_test.dart
@@ -199,6 +212,16 @@ void main() {
         (e) => e['id'] == 'p1',
       );
       expect(p1.containsKey('pending'), isFalse);
+    });
+
+    test('put and delete of programKhas are queued here, like the other kinds', () async {
+      boxAway = true;
+      await gw.put('/api/content/programKhas/k2', {'title': 'Program Contoh'});
+      expect(gw.lastPutQueued, isTrue);
+      expect(((await gw.get('/api/content/programKhas')).value['items'] as List).single['title'], 'Program Contoh');
+      await gw.delete('/api/content/programKhas/k2');
+      expect((await gw.get('/api/content/programKhas')).value['items'], isEmpty);
+      expect(box.seen, isEmpty);
     });
 
     test(

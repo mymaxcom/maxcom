@@ -84,7 +84,7 @@ class SessionKeeper {
   bool _busy = false;
   bool _paused = false;
   bool _dead = false;
-  bool _recovering = false;
+  Future<void>? _recovering;
   int _failures = 0;
 
   /// For tests and the banner: a retry is waiting.
@@ -157,7 +157,8 @@ class SessionKeeper {
 
   /// A request was refused with 401. Offline that only means a base
   /// answered (try now); on a live session one silent unlock is tried
-  /// before the person is sent anywhere.
+  /// before the person is sent anywhere. While that runs, another 401 waits
+  /// for the same one.
   Future<void> expired() async {
     final s = _session;
     if (s == null || _dead) return;
@@ -165,8 +166,10 @@ class SessionKeeper {
       kick();
       return;
     }
-    if (_recovering) return;
-    _recovering = true;
+    await (_recovering ??= _recover().whenComplete(() => _recovering = null));
+  }
+
+  Future<void> _recover() async {
     try {
       final next = await attempt(boxOnly: false);
       if (!_dead && _session != null) onConnected(next);
@@ -181,8 +184,6 @@ class SessionKeeper {
       }
     } on Object {
       if (!_dead && _session != null) await onUnavailable();
-    } finally {
-      _recovering = false;
     }
   }
 
@@ -346,6 +347,24 @@ final unlockNoticeProvider = NotifierProvider<UnlockNoticeNotifier, String?>(
   UnlockNoticeNotifier.new,
 );
 
+/// The person signed out here: with the app lock off the unlock screen then waits to be asked, instead of opening the
+/// app again at once. Gone with the next session.
+class SignedOutNotifier extends Notifier<bool> {
+  @override
+  bool build() {
+    ref.listen(sessionProvider, (_, next) {
+      if (next != null) state = false;
+    });
+    return false;
+  }
+
+  void set() => state = true;
+
+  void clear() => state = false;
+}
+
+final signedOutProvider = NotifierProvider<SignedOutNotifier, bool>(SignedOutNotifier.new);
+
 /// The offline profile and PIN verifier of the enrolled box; null where the
 /// app has no local store (older tests, a platform without one).
 final offlineVaultProvider = FutureProvider<OfflineVault?>((ref) async {
@@ -416,8 +435,10 @@ final sessionKeeperProvider = Provider<SessionKeeper>((ref) {
       ref.read(sessionProvider.notifier).clear();
     },
     onUnavailable: () async {
+      final lost = ref.read(sessionProvider);
       final profile = await (await readOfflineVault(ref))?.profile();
-      if (!ref.mounted) return;
+      // signed out, or another session, while the vault was read: nothing is set
+      if (!ref.mounted || !identical(ref.read(sessionProvider), lost)) return;
       final sessions = ref.read(sessionProvider.notifier);
       if (profile == null) {
         sessions.clear();

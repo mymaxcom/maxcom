@@ -22,7 +22,7 @@ afterEach(async () => {
 });
 
 const STRONG: BoxFacts = { platform: 'win32', logicalProcessors: 8, memoryBytes: 16 * 1024 ** 3, ffmpeg: true, libx264: true, hardwareEncoder: 'h264_qsv' };
-const FP = { app: '2026.12.1', ffmpeg: '1-1', encoders: 'libx264,h264_qsv', cpu: 'c', memoryMb: 16384, graphics: null, trial: 2 };
+const FP = { app: '2026.12.1', ffmpeg: '1-1', encoders: 'libx264,h264_qsv', cpu: 'c', memoryMb: 16384, graphics: null, trial: 3 };
 
 function makeBox(runs: string[] = []): { app: FastifyInstance; dir: string } {
   const dir = mkdtempSync(join(tmpdir(), 'cap-app-'));
@@ -123,7 +123,8 @@ describe('POST /api/box/capability/measure', () => {
     await until(() => (app.liveSessions as unknown as { relayReencodeCapable(): boolean }) !== null && JSON.stringify(BOX_REPORT_HEADERS).includes('boxLevelPip'));
     const h = (await app.inject({ method: 'GET', url: '/api/health', headers: sa.headers })).json();
     expect(h.capability).toMatchObject({ level: 'pip', refused: [] });
-    expect(h.capability.numbers.pip.framesOut).toBe(625);
+    expect(h.capability.numbers.pip.framesOut).toBe(300);
+    expect(h.capability.numbers.pip.encoder).toBe('libx264');
     const row = app.surau.db.prepare("SELECT after_json FROM change_log WHERE entity = 'box' ORDER BY id DESC LIMIT 1").get() as Record<string, string>;
     expect(JSON.parse(row.after_json!)).toEqual({ capability: 'measure' });
     expect((await app.inject({ method: 'POST', url: '/api/box/capability/measure', headers: sa.headers })).statusCode).toBe(202);

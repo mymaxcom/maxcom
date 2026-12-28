@@ -7,11 +7,52 @@ feature can be switched on or off.
 *MAXCOM ialah perisian percuma untuk surau, masjid dan musalla: paparan waktu solat, kuliah, pengumuman dan
 kandungan Islam, dengan aplikasi pentadbir untuk telefon dan iPad. Berfungsi tanpa internet.*
 
-## MAXCOM R2 (2026.12.1)
+## MAXCOM R2 (2026.12.2)
 
-MAXCOM R2 is the current release, now at version 2026.12.1: a free, open source system for surau and masjid, used
+MAXCOM R2 is the current release, now at version 2026.12.2: a free, open source system for surau and masjid, used
 under its licence (CC BY-NC-SA 4.0, see "Licence" below). Downloads: [mymaxcom.my](https://mymaxcom.my) or the
 [Releases](https://github.com/mymaxcom/maxcom/releases) of this repository.
+
+### Kemas kini 2026.12.2 / Update 2026.12.2
+
+- **Two pictures side by side.** Slides and the speaker can now be shown side by side on the TV, so the slides are no longer covered.
+- **Swap the pictures at any time.** You can swap the main picture and the small picture at any point during the broadcast.
+- **Information during the live.** When you want only the picture on the TV, one switch now hides all the text around it.
+- **The musalla microphone on YouTube.** YouTube viewers can now hear the microphone connected to the MAXCOM computer, even when an Android phone is the camera.
+- **Why an option cannot be used.** On an Android phone, the camera and microphone options stay on the screen. If you cannot use one, the reason is written there.
+- **Two pictures on YouTube.** People watching at home can see both pictures too, arranged the same way as on the musalla TV.
+- **Your website in the WhatsApp message.** The WhatsApp message about a broadcast can now include your website address as well as the YouTube link.
+- **Your timetable and broadcasts on your own website.** With WEB API, your website can show the prayer times, lecture timetable, live broadcasts and announcements of the musalla.
+- **Choose what goes on the website.** Every poster, special programme and announcement now has a Show on the website option.
+- **Broadcasts appear on the website by themselves.** When a Public broadcast starts, it appears on your website without anyone having to update the page.
+- **Stop a video from your phone.** Anyone who manages the content can now stop a video that is playing on the TV, straight from their phone.
+- **Videos and zikir no longer clash.** Videos in the rotation wait until the zikir has finished. A video you start with Play now plays right away.
+- **Every TV shows the same thing.** If your musalla has more than one TV, they all now show the same broadcast and the same video.
+- **A tidier list of background pictures.** The list of background pictures now shows only pictures that suit the shape of a TV screen.
+- **Your own themes based on Creative.** Themes that you built from the Creative theme now work on the TV.
+- **Safer and more stable.** This version also improves the security and stability of MAXCOM.
+
+#### Dalam Bahasa Melayu
+
+- **Dua gambar bersebelahan.** Slaid dan penceramah kini boleh dipaparkan bersebelahan di TV, jadi slaid tidak lagi terlindung.
+- **Tukar tempat pada bila-bila masa.** Gambar utama dan gambar kecil boleh ditukar tempat pada bila-bila masa sepanjang siaran.
+- **Maklumat semasa siaran.** Satu suis menyembunyikan semua tulisan di sekeliling gambar siaran apabila anda mahu gambar sahaja.
+- **Bunyi mikrofon surau di YouTube.** Penonton YouTube kini boleh mendengar mikrofon yang disambungkan pada komputer MAXCOM, walaupun gambar diambil dengan telefon Android.
+- **Sebab sesuatu pilihan tidak boleh digunakan.** Pada telefon Android, pilihan kamera dan mikrofon kekal di skrin. Jika tidak boleh digunakan, sebabnya ditulis di situ.
+- **Dua gambar di YouTube.** Penonton di rumah juga boleh melihat kedua-dua gambar, dalam susunan yang sama seperti di TV surau.
+- **Alamat laman web dalam mesej WhatsApp.** Makluman siaran di WhatsApp kini boleh menyertakan alamat laman web surau bersama pautan YouTube.
+- **Jadual dan siaran surau di laman web anda.** Dengan WEB API, waktu solat, jadual kuliah, siaran langsung dan hebahan surau boleh dipaparkan di laman web surau.
+- **Pilih hebahan untuk laman web.** Setiap poster, program khas dan pengumuman kini ada pilihan Papar di laman web.
+- **Siaran langsung muncul sendiri di laman web.** Apabila siaran Awam bermula, ia muncul di laman web surau tanpa perlu dikemas kini oleh sesiapa.
+- **Hentikan video dari telefon.** Video yang sedang dimainkan di TV kini boleh dihentikan dari telefon sesiapa yang menguruskan kandungan.
+- **Video dan zikir tidak lagi bertindih.** Video dalam giliran menunggu sehingga zikir selesai. Video yang anda mulakan dengan Mainkan sekarang dimainkan terus.
+- **Semua TV memaparkan perkara yang sama.** Jika surau ada lebih daripada satu TV, semuanya kini memaparkan siaran dan video yang sama.
+- **Senarai gambar latar yang lebih kemas.** Senarai gambar latar kini hanya memaparkan gambar yang sesuai dengan bentuk skrin TV.
+- **Tema sendiri berasaskan Creative.** Tema yang anda bina daripada tema Creative kini boleh digunakan di TV.
+- **Lebih selamat dan lebih stabil.** Keselamatan dan kestabilan MAXCOM turut dipertingkatkan dalam versi ini.
+
+
+Upgrading from 2026.12.1: update every MAXCOM Kiosk Box of a musalla together (main Box first), then the MAX Admin Client.
 
 ### Kemas kini 2026.12.1 / Update 2026.12.1
 

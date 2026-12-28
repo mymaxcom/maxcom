@@ -7,7 +7,7 @@ import { kioskFetch } from './preview.ts';
  * `/api/kiosk/live/whep` proxy (same origin, the kiosk's cookie or loopback). No trickle ICE: gathering runs
  * to completion (2 s cap, the LAN is fast) before the single POST. A failed connection is closed and retried
  * with backoff 1, 2, 4 ... 15 s until `close()`; a 404 (no publisher, `tiada siaran`) is reported as
- * `nostream` and then retried the same way: it is never a permanent stop while the caller wants playback.
+ * `nostream` and then retried every 1.5 s (every 5 s after a minute): it is never a permanent stop while the caller wants playback.
  * A 429 (every viewer slot of the box is taken) is reported as `toomany` and tried again at the longest backoff.
  *
  * The last picture is kept across a retry (D4): the stream that ended stays on the video element, frozen on its last
@@ -62,6 +62,14 @@ const ALIVE_FIRST_MS = 5_000;
 const ALIVE_EVERY_MS = 30_000;
 const BACKOFF_START_MS = 1000;
 const BACKOFF_MAX_MS = 15000;
+/**
+ * A 404 (`no publisher`) is asked again at a steady pace: the source may be back any second and the TV must show it
+ * soon. Fast for the first minute of an unbroken spell, then slower; a picture that plays ends the spell. No viewer row
+ * is made for a refused ask, but with every slot taken the Box may free another viewer's row for it before it knows.
+ */
+const NOSTREAM_RETRY_MS = 1500;
+const NOSTREAM_SLOW_MS = 5000;
+const NOSTREAM_FAST_FOR_MS = 60_000;
 
 /** The offer's address: with `?maxHeight=` only for a positive whole height (O31). */
 function whepPostUrl(maxHeight: number | undefined, picture?: 'small'): string {
@@ -87,6 +95,7 @@ export function openWhep(video: HTMLVideoElement, opts: WhepOpts): WhepSession {
   let aliveTimer: ReturnType<typeof setTimeout> | null = null;
   let stuckReported = false;
   let delay = BACKOFF_START_MS;
+  let noStreamSince: number | null = null;
   let attempt = 0;
 
   const state = (s: WhepState): void => {
@@ -230,12 +239,13 @@ export function openWhep(video: HTMLVideoElement, opts: WhepOpts): WhepSession {
     sendDelete(where);
   };
 
-  const scheduleRetry = (): void => {
+  const scheduleRetry = (steady?: number): void => {
     if (closed) return;
     teardown(true);
     state('retrying');
-    const wait = delay;
-    delay = Math.min(delay * 2, BACKOFF_MAX_MS);
+    const wait = steady ?? delay;
+    // a steady retry leaves the backoff at its start: a real failure after it begins at 1 s again
+    delay = steady === undefined ? Math.min(delay * 2, BACKOFF_MAX_MS) : BACKOFF_START_MS;
     retryTimer = setTimeout(() => {
       retryTimer = null;
       void connect();
@@ -329,6 +339,7 @@ export function openWhep(video: HTMLVideoElement, opts: WhepOpts): WhepSession {
         if (graceTimer !== null) clearTimeout(graceTimer);
         graceTimer = null;
         delay = BACKOFF_START_MS;
+        noStreamSince = null;
         state('playing');
         if (statsTimer === null) startStats(cur, stale);
         if (aliveTimer === null) startAlive(stale);
@@ -382,6 +393,9 @@ export function openWhep(video: HTMLVideoElement, opts: WhepOpts): WhepSession {
         // no publisher yet (the box may still say live while the ingest comes back): show the state, keep trying
         teardown(true);
         state('nostream');
+        noStreamSince ??= Date.now();
+        scheduleRetry(Date.now() - noStreamSince < NOSTREAM_FAST_FOR_MS ? NOSTREAM_RETRY_MS : NOSTREAM_SLOW_MS);
+        return;
       } else if (e instanceof TooMany) {
         // K4: every viewer slot of the box is taken; say so and ask again at the slow pace
         teardown(true);

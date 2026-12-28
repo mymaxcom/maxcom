@@ -301,6 +301,7 @@ class LiveEngine private constructor(private val app: Context) {
     private var mixCfg = AudioMixCfg.default(VideoKind.PHONE)
     private var userMuted = false
     private var restorePhoneOrientation = false
+    private var framedByHeld = false // C8: the camera pass follows the sensor, not the screen
     // Held in memory only for the session; never logged, never written (it may carry the camera login).
     private var extCam: ExternalCamera? = null
     @Volatile private var rtspVideo: RtspVideoSource? = null
@@ -673,6 +674,8 @@ class LiveEngine private constructor(private val app: Context) {
     }
 
     private fun watchDisplay() {
+        // C8: with auto-rotate off no display change comes, so the sensor says when the phone turned
+        HeldOrientation.watch(this, app) { if (framedByHeld || HeldOrientation.lockedTurn(app) != null) applyFraming() }
         if (displayListenerOn) return
         val dm = app.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
         dm.registerDisplayListener(displayListener, main)
@@ -680,6 +683,7 @@ class LiveEngine private constructor(private val app: Context) {
     }
 
     private fun unwatchDisplay() {
+        HeldOrientation.unwatch(this)
         if (!displayListenerOn) return
         try {
             val dm = app.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
@@ -736,9 +740,19 @@ class LiveEngine private constructor(private val app: Context) {
             }
             val dm = app.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
             val display = dm.getDisplay(Display.DEFAULT_DISPLAY)
-            val deg = LiveLogic.displayDegrees(display?.rotation ?: Surface.ROTATION_0)
+            // C8: auto-rotate off: frame by how the phone is held. Field writes only, the encoder is not touched.
+            val held = HeldOrientation.lockedTurn(app)
+            val deg = if (held != null) HeldRules.displayDegrees(held)
+                else LiveLogic.displayDegrees(display?.rotation ?: Surface.ROTATION_0)
             val portrait = LiveLogic.isPortrait(deg)
             gl.forceOrientation(OrientationForced.NONE)
+            if (held != null) {
+                gl.autoHandleOrientation = false
+                gl.setCameraOrientation(held)
+            } else if (framedByHeld) {
+                gl.autoHandleOrientation = true
+            }
+            framedByHeld = held != null
             gl.setIsPortrait(portrait)
             val enc = LiveLogic.cropViewport(LiveLogic.STREAM_WIDTH, LiveLogic.STREAM_HEIGHT, portrait)
             gl.setStreamViewPort(enc?.let { ViewPort(it[0], it[1], it[2], it[3]) })

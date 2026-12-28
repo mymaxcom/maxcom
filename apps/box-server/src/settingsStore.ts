@@ -404,6 +404,8 @@ export interface SurauPublicInfo {
   name: string;
   kind: 'surau' | 'masjid';
   shortAddress?: string;
+  /** The surau's public website (https); omitted when none is set. */
+  website?: string;
   /** False when the logo already carries the name (the kiosk and app then leave the text name out). */
   showName: boolean;
   help?: { name?: string; phone?: string; email?: string };
@@ -429,6 +431,7 @@ export function surauPublicInfo(db: DatabaseSync, at: Date = new Date(), surauId
   if (city !== '') out.city = city;
   const addr = i.shortAddress.trim();
   if (addr !== '') out.shortAddress = addr;
+  if (i.website !== '') out.website = i.website;
   const help: NonNullable<SurauPublicInfo['help']> = {};
   if (i.helpName.trim() !== '') help.name = i.helpName.trim();
   if (i.helpPhone.trim() !== '') help.phone = i.helpPhone.trim();

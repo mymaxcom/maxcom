@@ -113,7 +113,7 @@ html[dir=rtl] ol, html[dir=rtl] ul { padding-left: 0; padding-right: 1.6rem; }
 
 <section id="what-is-a-theme">
 <h2>1. What a theme is</h2>
-<p>A theme is one file named <code>theme-name.maxtheme</code>. It changes how the musalla TV display looks: colours, layout and background pictures. It does not change what is shown. Prayer times, the clock, the countdowns, the next-prayer chip and the musalla logo are on every screen at all times, because the congregation relies on them.</p>
+<p>A theme is one file named <code>theme-name.maxtheme</code>. It changes how the musalla TV display looks: colours, layout and background pictures. It does not change what is shown. Prayer times, the clock, the countdowns, the next-prayer chip and the musalla logo are on every screen, because the congregation relies on them. The exception is a live broadcast, when the musalla turns off <strong>Information during the live</strong> (section 10).</p>
 <p>There are two ways to change the look. The first is the <strong>Customise</strong> menu in the app, which is safe and needs no CSS. The second is a theme file, which gives full freedom to anyone who can write CSS. This guide is about the second way.</p>
 <p>Every theme is installed on top of one built-in theme, called its <code>base</code>. Anything your theme does not style falls back to that base, so you only write the differences.</p>
 <p>The value of a style is decided by layers, from the lowest to the highest:</p>
@@ -294,6 +294,13 @@ html[dir=rtl] ol, html[dir=rtl] ul { padding-left: 0; padding-right: 1.6rem; }
 </ul>
 <p>Two exceptions: on the <code>zikir</code> and <code>arab-zikir</code> screens, the clock is not required when the musalla turns off <strong>Show the clock</strong> in the zikir settings; and the video card needs only the clock and the next prayer chip.</p>
 <p>If one element fails twice, the display switches to the <code>base</code> theme and reports Theme not valid to the app and to MAXCOM health check (Semak MAXCOM in Malay). When any display reports a problem in the last 24 hours, the theme counts as bad even when another display is fine. The safe way: change colours, borders, bounded shadows, pictures and spacing, but do not hide these elements, do not fade them, and do not try to cover them with another layer.</p>
+<h3>Your theme during a live broadcast</h3>
+<p>From 2026.12.2, two live settings affect a theme:</p>
+<ul>
+<li><strong>Information during the live is off.</strong> The TV shows only the live picture. The logo, the clock, the next-prayer chip and the lecture title are not drawn, so the styles your theme gives them are not seen. The health check does not ask for those elements on that screen, and your theme is back as usual after the live.</li>
+<li><strong>Two pictures side by side.</strong> MAXCOM decides the place and size of both pictures and of the information column under the small picture. The colours, borders and backgrounds your theme gives that information are kept. The logo in this column is smaller than usual, and the health check accepts it.</li>
+</ul>
+<p>You do not need to change anything in your theme file.</p>
 </section>
 
 <section id="chrome-91">
@@ -327,6 +334,6 @@ html[dir=rtl] ol, html[dir=rtl] ul { padding-left: 0; padding-right: 1.6rem; }
 <p>The pictures in the file are the responsibility of the theme author. Make sure you have the right to use them and to let others use them, and do not include a picture that you may not distribute.</p>
 <p>This guide exists as a web page and as a PDF, in Malay, English and Arabic. The PDF can be sent through a messaging app like any other file.</p>
 </section>
-<footer class="doc-foot"><span><b>MAXCOM R2 (2026.12.1)</b>, theme author guide, contract 1, mymaxcom.my</span><span>Licensed under CC BY-NC-SA 4.0</span></footer>
+<footer class="doc-foot"><span><b>MAXCOM R2 (2026.12.2)</b>, theme author guide, contract 1, mymaxcom.my</span><span>Licensed under CC BY-NC-SA 4.0</span></footer>
 </body>
 </html>

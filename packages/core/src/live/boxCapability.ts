@@ -91,7 +91,8 @@ export const CAPABILITY_LIMITS = {
   /** Free memory never under this. */
   minFreeMemoryBytes: 400 * 1024 ** 2,
   reencodeTrialSeconds: 10,
-  pipTrialSeconds: 25,
+  /** Unpaced, up to two runs: with their time limits both fit the setup's budget. */
+  pipTrialSeconds: 12,
   /** Both trials together, with the probes, never run longer than this. */
   totalTrialMs: 60_000,
   /** No trial within this long of a start. */

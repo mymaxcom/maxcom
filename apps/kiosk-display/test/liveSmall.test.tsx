@@ -60,6 +60,11 @@ afterEach(() => {
 const play = (el: Element) =>
   act(() => {
     fireEvent(el, new Event('playing'));
+    // the small player turns on by frames only; jsdom has no requestVideoFrameCallback, so time moves instead
+    if (el.getAttribute('data-testid') === 'live-small') {
+      Object.defineProperty(el, 'currentTime', { value: 1, configurable: true });
+      fireEvent(el, new Event('timeupdate'));
+    }
   });
 
 describe('parseKioskLive: small', () => {
@@ -194,5 +199,40 @@ describe('small picture layout and swap', () => {
     expect(css).toContain('right: 1.6667%');
     expect(css).toMatch(/\.live--clear\[data-swapped='true'\] \.live__video \{/);
     expect(css).toMatch(/\.live--clear\[data-small\] \{ isolation: isolate; \}/);
+  });
+});
+
+describe('the small box waits for a real frame', () => {
+  const on = (r: ReturnType<typeof render>) => r.getByTestId('live-small').getAttribute('data-on');
+  const proto = HTMLVideoElement.prototype as unknown as { requestVideoFrameCallback?: unknown; cancelVideoFrameCallback?: unknown };
+  afterEach(() => {
+    delete proto.requestVideoFrameCallback;
+    delete proto.cancelVideoFrameCallback;
+  });
+
+  it('with requestVideoFrameCallback: playing alone does not turn it on, the first frame does', () => {
+    const frames = new Map<Element, () => void>();
+    proto.requestVideoFrameCallback = function (this: Element, cb: () => void): number {
+      frames.set(this, cb);
+      return 1;
+    };
+    proto.cancelVideoFrameCallback = () => undefined;
+    const r = render(<App />);
+    const small = r.getByTestId('live-small');
+    act(() => void fireEvent(small, new Event('playing')));
+    expect(on(r)).toBe('false');
+    act(() => frames.get(small)!());
+    expect(on(r)).toBe('true');
+  });
+
+  it('without it: playing alone does not, the first timeupdate past 0 does', () => {
+    const r = render(<App />);
+    const small = r.getByTestId('live-small');
+    act(() => void fireEvent(small, new Event('playing')));
+    act(() => void fireEvent(small, new Event('timeupdate')));
+    expect(on(r)).toBe('false');
+    Object.defineProperty(small, 'currentTime', { value: 0.04, configurable: true });
+    act(() => void fireEvent(small, new Event('timeupdate')));
+    expect(on(r)).toBe('true');
   });
 });

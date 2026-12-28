@@ -5,7 +5,7 @@
 // half-sent video ever joins the rotation. Over the cloud only a YouTube video can be added or changed: an uploaded
 // video's details are shown read-only (its file is on the box, the cloud has no copy).
 //
-// A YouTube video does not tell its length: the slot is the rough length the user gives (`Anggaran tempoh`, 1 to 10
+// A YouTube video does not tell its length: the slot is the maximum playing time the user gives (`Tempoh maksimum`, 1 to 120
 // minutes, 5 by default); a recording clip's length is its end minus its start.
 
 import 'dart:async';
@@ -90,6 +90,7 @@ class _VideoEditorState extends ConsumerState<VideoEditor> {
       _values['durationSec'] is num && _values['source'] == 'rakaman'
           ? (_values['durationSec'] as num) - (_values['startSec'] is num ? _values['startSec'] as num : 0)
           : _values['durationSec'],
+      _maxMinutesOf(_values['source']),
     ),
   );
   String? _linkError;
@@ -100,15 +101,21 @@ class _VideoEditorState extends ConsumerState<VideoEditor> {
   String get _source => (_values['source'] as String?) ?? 'upload';
 
   /// The minutes shown for a saved length of [seconds] (5 when there is none).
-  static String _estimateTextOf(Object? seconds) {
+  static String _estimateTextOf(Object? seconds, int max) {
     if (seconds is! num || seconds <= 0) return '5';
-    return (seconds / 60).round().clamp(1, 10).toString();
+    return (seconds / 60).round().clamp(1, max).toString();
   }
 
-  /// The rough length in minutes; null when what is typed is not a whole number from 1 to 10.
+  /// Whether 120 minutes may be offered: only a Box whose TV plays that long (it lists `videoPlayNowStop`).
+  bool get _longAllowed => _source == 'youtube' && ref.read(boxSupportsProvider(videoPlayNowStopFeature));
+
+  /// A YouTube video may be set to 120 minutes; a recording clip stays at 10.
+  static int _maxMinutesOf(Object? source) => (source == 'youtube' ? kVideoYoutubeMaxSeconds : kVideoMaxSeconds) ~/ 60;
+
+  /// The maximum playing time in minutes; null when what is typed is not a whole number in range.
   int? get _estimateMinutes {
     final n = int.tryParse(_estimate.text.trim());
-    return n != null && n >= 1 && n <= 10 ? n : null;
+    return n != null && n >= 1 && n <= _maxMinutesOf(_longAllowed ? 'youtube' : null) ? n : null;
   }
 
   /// A YouTube video, or a recording clip with no end, needs the rough length; a clip with an end does not.
@@ -367,7 +374,7 @@ class _VideoEditorState extends ConsumerState<VideoEditor> {
 
   List<SettingError> _errors(S s) => [
     ...validateContent('video', _item, s: s, initial: widget.initial).errors,
-    if (_needsEstimate && _estimateMinutes == null) SettingError('estimate', s.videoEstimateBad),
+    if (_needsEstimate && _estimateMinutes == null) SettingError('estimate', _longAllowed ? s.videoEstimateBad : s.videoEstimateBadClip),
   ];
 
   Future<void> _save() async {
@@ -451,6 +458,7 @@ class _VideoEditorState extends ConsumerState<VideoEditor> {
     final cloud = _viaCloud;
     // Only a box that knows `afterPrayer` (health feature `videoAfterPrayer`) is offered the option.
     final afterPrayerOk = ref.watch(boxSupportsProvider('videoAfterPrayer'));
+    ref.watch(boxSupportsProvider(videoPlayNowStopFeature)); // the playing-time limit follows the Box
 
     Widget field(String key) => FieldEditor(
       spec: _spec.field(key),
@@ -697,9 +705,10 @@ class _VideoEditorState extends ConsumerState<VideoEditor> {
             textDirection: TextDirection.ltr,
             decoration: InputDecoration(
               labelText: s.videoEstimate,
-              helperText: s.videoEstimateHint,
-              helperMaxLines: 3,
-              errorText: _estimateMinutes == null ? s.videoEstimateBad : null,
+              helperText: '${_longAllowed ? s.videoEstimateHint : s.videoEstimateHintClip}\n${s.videoEstimatePrayer}',
+              helperMaxLines: 8,
+              errorText: _estimateMinutes == null ? (_longAllowed ? s.videoEstimateBad : s.videoEstimateBadClip) : null,
+              errorMaxLines: 3,
             ),
             onChanged: (_) => setState(() => _error = null),
           ),

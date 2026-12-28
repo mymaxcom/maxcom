@@ -54,8 +54,8 @@ afterEach(() => {
   localStorage.removeItem('surau.content');
 });
 
-function open(videos: KioskVideo[]) {
-  localStorage.setItem('surau.content', JSON.stringify({ content: content(videos), fetchedAt: Date.now() }));
+function open(videos: KioskVideo[], zikir: KioskContent['zikir'] = []) {
+  localStorage.setItem('surau.content', JSON.stringify({ content: { ...content(videos), zikir }, fetchedAt: Date.now() }));
   const viewAt = (hhmm: string, sec = 0) => {
     const v = makeView(DATE, hhmm, { settings });
     return { ...v, now: new Date(v.now.getTime() + sec * 1000) };
@@ -73,6 +73,23 @@ function open(videos: KioskVideo[]) {
 }
 
 describe('play now on the TV', () => {
+  it('comes before the zikir after a prayer, which returns after it; a video of the rotation does not', () => {
+    const z = [1, 2, 3].map((order) => ({ id: `z${order}`, updatedAt: '2026-11-01T10:30:00Z', updatedBy: 'test', textAr: 'سبحان الله', order })) as unknown as KioskContent['zikir'];
+    const t = open([vid('a'), vid('x', { durationSec: 20 })], z);
+    let hhmm = '';
+    for (let m = 13 * 60; m < 15 * 60 && hhmm === ''; m++) {
+      const at = `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+      t.at(at);
+      if (t.hook.result.current.zikir !== null) hhmm = at;
+    }
+    expect(hhmm).not.toBe(''); // the zikir is up, whatever the rotation has
+    t.press('x');
+    expect(t.at(hhmm, 1)?.slot.itemId).toBe('x');
+    expect(t.hook.result.current.zikir).toBeNull();
+    act(() => t.hook.result.current.skip?.(t.hook.result.current.current!.startedAt)); // the video ended
+    expect(t.hook.result.current.zikir).not.toBeNull();
+  });
+
   it('shows the item at once, whatever the rotation was on, and says where it started', () => {
     const { at, press, hook } = open([vid('a', { order: 1 }), vid('b', { order: 2 }), vid('x', { order: 3, durationSec: 120 })]);
     expect(at('10:00')?.slot.itemId).toBe('a');
@@ -131,13 +148,83 @@ describe('play now on the TV', () => {
   });
 
   it('ignores a malformed event', () => {
-    const { press, hook, at } = open([vid('a')]);
+    const { press, hook, at } = open([vid('a', { order: 1 }), vid('x', { order: 2 })]);
     at('10:00');
+    const bad = () =>
+      act(() => {
+        for (const es of FakeES.instances) for (const data of ['{"nope":1}', '{"itemId":7}', 'x', 'null']) es.emit('play-now', data);
+      });
+    bad();
+    expect(hook.result.current.current?.slot.itemId).toBe('a');
+    // a good one still works after them, and they do not end it
+    press('x');
+    const playing = hook.result.current.current;
+    expect(playing?.slot.itemId).toBe('x');
+    bad();
+    expect(hook.result.current.current).toEqual(playing);
+  });
+});
+
+describe('play now on the TV: stop and the end report', () => {
+  const posts: { url: string; body: unknown }[] = [];
+  beforeEach(() => {
+    posts.length = 0;
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') posts.push({ url, body: JSON.parse(String(init.body)) });
+      return new Response('{}');
+    }));
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  const STARTED = '2026-11-03T02:00:00.000Z';
+  const say = (type: string, data: unknown) =>
     act(() => {
-      for (const es of FakeES.instances) es.emit('play-now', '{"nope":1}');
+      for (const es of FakeES.instances) es.emit(type, JSON.stringify(data));
     });
+
+  it('a stop for the item playing goes back to the rotation and reports nothing', () => {
+    const { at, hook } = open([vid('a', { order: 1 }), vid('x', { order: 2 })]);
+    at('10:00');
+    say('play-now', { itemId: 'x', startedAt: STARTED });
+    say('play-now-stop', { itemId: 'x' });
     expect(hook.result.current.current?.slot.itemId).toBe('a');
-    press('a');
-    expect(hook.result.current.current?.slot.itemId).toBe('a');
+    expect(posts).toEqual([]);
+  });
+
+  it('a stop for another item is ignored', () => {
+    const { hook } = open([vid('a', { order: 1 }), vid('x', { order: 2 })]);
+    say('play-now', { itemId: 'x', startedAt: STARTED });
+    say('play-now-stop', { itemId: 'a' });
+    expect(hook.result.current.current?.slot.itemId).toBe('x');
+  });
+
+  it('the end of the video is reported once, with the start the box gave', () => {
+    const { hook } = open([vid('a', { order: 1 }), vid('x', { order: 2 })]);
+    say('play-now', { itemId: 'x', startedAt: STARTED });
+    const startedAt = hook.result.current.current!.startedAt;
+    act(() => hook.result.current.skip?.(startedAt));
+    expect(posts).toEqual([{ url: '/api/kiosk/play-now/ended', body: { itemId: 'x', startedAt: STARTED } }]);
+  });
+
+  it('its time running out, and an item the TV does not have, are reported too', () => {
+    const base = makeView(DATE, '10:00', { settings }).now;
+    vi.useFakeTimers({ toFake: ['Date'], now: base });
+    try {
+      const { at } = open([vid('a', { order: 1 }), vid('x', { order: 2, durationSec: 30 })]);
+      at('10:00');
+      say('play-now', { itemId: 'x', startedAt: STARTED });
+      at('10:00', 31);
+      say('play-now', { itemId: 'gone', startedAt: STARTED });
+      expect(posts.map((p) => (p.body as { itemId: string }).itemId)).toEqual(['x', 'gone']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a box that sends no start time gets no report (an older box has no route)', () => {
+    const { hook } = open([vid('x')]);
+    say('play-now', { itemId: 'x' });
+    act(() => hook.result.current.skip?.(hook.result.current.current!.startedAt));
+    expect(posts).toEqual([]);
   });
 });

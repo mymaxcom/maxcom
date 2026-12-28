@@ -56,6 +56,23 @@ describe('GET /api/live/picture/sources', () => {
     expect((await call(h.app, 'GET', '/api/live/sources', live.headers)).statusCode).toBe(200); // the live role holds live:settings today
   });
 
+  it('a saved camera that does not answer is told unreachable, asked only by this list, and not again for some seconds', async () => {
+    const asked: string[] = [];
+    let up = false;
+    const h = await startLiveHarness({ live: { probeTcp: async (host, port) => (asked.push(`${host}:${port}`), up) } });
+    harnesses.push(h);
+    const admin = await loginAs(h.app, 'admin');
+    const live = await loginAs(h.app, 'live');
+    await call(h.app, 'POST', '/api/live/sources', admin.headers, { name: 'Kamera Surau Contoh', kind: 'ipCamera', type: 'rtsp', url: 'rtsp://viewer:lihat123@10.168.1.20/main' });
+    await call(h.app, 'POST', '/api/live/sources', admin.headers, { name: 'Laptop Slaid', kind: 'laptop', type: 'rtmp' });
+    await call(h.app, 'GET', '/api/live/status', live.headers);
+    expect(asked).toEqual([]);
+    const rows = async () => (await call(h.app, 'GET', '/api/live/picture/sources', live.headers)).json().sources as Array<{ state: string }>;
+    expect((await rows())[0]!.state).toBe('unreachable');
+    expect((await rows())[0]!.state).toBe('unreachable');
+    expect(asked).toEqual(['10.168.1.20:554']);
+  });
+
   it('a person without live:control is refused', async () => {
     const h = await startLiveHarness();
     harnesses.push(h);

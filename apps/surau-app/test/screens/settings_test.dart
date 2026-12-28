@@ -6,6 +6,7 @@
 // nothing sent, and an AJK who sees everything read-only. Goldens:
 // settings_list, settings_iqamah, settings_backgrounds.
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -555,6 +556,88 @@ void main() {
     expect(h.box.byPath('/api/settings/beeps'), isNull);
   });
 
+  testWidgets('[P-2] a failed switch save puts the switch back to the value MAXCOM has, and the next save keeps it', (
+    tester,
+  ) async {
+    final h = await openSettings(tester, '/settings/beeps');
+    expect(tester.widget<Switch>(featureSwitch).value, isTrue);
+    h.handlers['PUT /api/settings/beeps'] = (r) async => jsonResponse(500, {
+      'errors': ['MAXCOM sedang sibuk'],
+    });
+    await tester.tap(featureSwitch);
+    await settle(tester);
+    expect(tester.widget<Switch>(featureSwitch).value, isTrue, reason: 'MAXCOM still has it on');
+    expect(find.text('MAXCOM sedang sibuk'), findsOneWidget);
+
+    h.handlers.remove('PUT /api/settings/beeps');
+    await tester.tap(featureSwitch);
+    await settle(tester);
+    expect(tester.widget<Switch>(featureSwitch).value, isFalse);
+    expect(jsonDecode(h.box.byPath('/api/settings/beeps')!.body), {'enabled': false});
+    expect(find.text('MAXCOM sedang sibuk'), findsNothing);
+  });
+
+  testWidgets('[P-2] a failed save puts the switch back but keeps the other unsaved edits', (tester) async {
+    final h = await openSettings(tester, '/settings/masukWaktu');
+    expect(tester.widget<Switch>(featureSwitch).value, isTrue);
+    await tester.enterText(find.byKey(const ValueKey('setting-screenSeconds')), '90');
+    await settle(tester);
+    await tester.tap(featureSwitch);
+    await settle(tester);
+    expect(tester.widget<Switch>(featureSwitch).value, isFalse);
+    h.handlers['PUT /api/settings/masukWaktu'] = (r) async => jsonResponse(500, {
+      'errors': ['MAXCOM sedang sibuk'],
+    });
+    await tapSave(tester);
+    await settle(tester);
+    expect(tester.widget<Switch>(featureSwitch).value, isTrue, reason: 'MAXCOM still has it on');
+    expect(tester.widget<TextField>(find.byKey(const ValueKey('setting-screenSeconds'))).controller!.text, '90');
+    expect(find.text('MAXCOM sedang sibuk'), findsOneWidget);
+
+    h.handlers.remove('PUT /api/settings/masukWaktu');
+    h.box.seen.clear();
+    await tapSave(tester);
+    await settle(tester);
+    expect(jsonDecode(h.box.byPath('/api/settings/masukWaktu')!.body), {'screenSeconds': 90});
+    expect(tester.widget<Switch>(featureSwitch).value, isTrue);
+  });
+
+  testWidgets('[P-2] an offline switch save puts the switch back too', (tester) async {
+    final h = await openSettings(tester, '/settings/beeps');
+    expect(tester.widget<Switch>(featureSwitch).value, isTrue);
+    h.boxAway = true;
+    await h.container.read(healthProvider.notifier).refresh();
+    await settle(tester);
+    await tester.tap(featureSwitch);
+    await settle(tester);
+    expect(tester.widget<Switch>(featureSwitch).value, isTrue);
+    expect(find.text('MAXCOM tidak dapat dihubungi. Cuba lagi di surau.'), findsWidgets);
+    expect(h.box.byPath('/api/settings/beeps'), isNull);
+  });
+
+  testWidgets('[P-2] when the answer is unknown the switch shows what a fresh read says MAXCOM has', (tester) async {
+    final h = await openSettings(tester, '/settings/beeps');
+    expect(tester.widget<Switch>(featureSwitch).value, isTrue);
+    // MAXCOM applied it, but its answer never got back.
+    h.settings['beeps'] = {'enabled': false};
+    h.handlers['PUT /api/settings/beeps'] = (r) async => throw TimeoutException('answer lost');
+    await tester.tap(featureSwitch);
+    await settle(tester);
+    expect(tester.widget<Switch>(featureSwitch).value, isFalse, reason: 'the fresh read shows what MAXCOM has');
+    expect(find.text('Semak sama ada tindakan itu sudah berlaku'), findsOneWidget);
+  });
+
+  testWidgets('[P-2] when the fresh read fails too the switch shows the last known value', (tester) async {
+    final h = await openSettings(tester, '/settings/beeps');
+    expect(tester.widget<Switch>(featureSwitch).value, isTrue);
+    h.handlers['PUT /api/settings/beeps'] = (r) async => throw TimeoutException('answer lost');
+    h.handlers['GET /api/settings'] = (r) async => throw TimeoutException('box away');
+    await tester.tap(featureSwitch);
+    await settle(tester);
+    expect(tester.widget<Switch>(featureSwitch).value, isTrue, reason: 'last known value from the device copy');
+    expect(find.text('Semak sama ada tindakan itu sudah berlaku'), findsOneWidget);
+  });
+
   testWidgets('an AJK sees every control read-only and no Simpan', (tester) async {
     final h = await openSettings(tester, '/settings', const ['ajk']);
     expect(find.text('Anda boleh melihat tetapan tetapi tidak mengubahnya.'), findsOneWidget);
@@ -582,27 +665,46 @@ void main() {
 
   const otherPicture = 'e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4';
 
-  Map<String, Object?> assetList(List<String> ids) => {
+  Map<String, Object?> assetList(List<String> ids, {Map<String, (int, int)>? sizes}) => {
     'assets': [
       for (final id in ids)
-        {'id': id, 'width': 160, 'height': 90, 'bytes': 4000, 'createdAt': '2026-11-03T09:00:00.000Z'},
+        {
+          'id': id,
+          'width': sizes?[id]?.$1 ?? 160,
+          'height': sizes?[id]?.$2 ?? 90,
+          'bytes': 4000,
+          'createdAt': '2026-11-03T09:00:00.000Z',
+        },
     ],
   };
 
   /// The backgrounds page with `GET /api/assets` answering [ids] (newest
-  /// first), or [listStatus] when it is not 200.
+  /// first), or [listStatus] when it is not 200. [images] are the ticked
+  /// pictures the box already holds; [setup] runs before the page opens.
   Future<ShellHarness> openBackgrounds(
     WidgetTester tester, {
     List<String> ids = const [fixtureAssetPoster, otherPicture],
     int listStatus = 200,
     List<String> roles = const ['admin'],
+    Map<String, (int, int)>? sizes,
+    List<String>? images,
+    bool logo = false,
+    void Function(ShellHarness h)? setup,
   }) async {
-    final h = await pumpShell(tester, roles: roles);
+    final h = await pumpShell(tester, roles: roles, logo: logo);
+    if (images != null) {
+      h.settings['backgrounds'] = {
+        ...(h.settings['backgrounds'] as Map? ?? const {}),
+        'images': images,
+      };
+      h.container.invalidate(settingsProvider);
+    }
     h.handlers['GET /api/assets'] = (_) async => listStatus == 200
-        ? jsonResponse(200, assetList(ids))
+        ? jsonResponse(200, assetList(ids, sizes: sizes))
         : jsonResponse(listStatus, {
             'errors': ['no'],
           });
+    setup?.call(h);
     h.router.go('/settings/backgrounds');
     await settleImages(tester);
     return h;
@@ -615,7 +717,17 @@ void main() {
   testWidgets(
     'backgrounds: built-ins plus the box pictures as thumbnails; ticking in order numbers them and sends the list',
     (tester) async {
-      final h = await openBackgrounds(tester);
+      // This test is about ticking pictures, not the other-pictures split:
+      // nothing uses the fixture poster, so both pictures stay in the main
+      // grid as the settings_backgrounds golden shows them.
+      final h = await openBackgrounds(
+        tester,
+        setup: (h) {
+          for (final kind in const ['pengumuman', 'poster']) {
+            h.handlers['GET /api/content/$kind'] = (_) async => jsonResponse(200, {'items': <Object?>[]});
+          }
+        },
+      );
       expect(find.text('Gambar sedia ada'), findsOneWidget);
       expect(find.text('Gambar 1'), findsOneWidget);
       expect(find.text('Gambar 2'), findsOneWidget);
@@ -828,6 +940,174 @@ void main() {
       );
     },
   );
+
+  testWidgets(
+    'backgrounds: a speaker photo is an other picture behind a counted toggle; opening shows it and ticking moves it to the main grid',
+    (tester) async {
+      await openBackgrounds(tester, ids: const [fixtureAssetPhoto, otherPicture]);
+      expect(find.byKey(const ValueKey('background-upload-$otherPicture')), findsOneWidget);
+      expect(find.byKey(const ValueKey('background-upload-$fixtureAssetPhoto')), findsNothing);
+      expect(find.byKey(const ValueKey('background-others-toggle')), findsOneWidget);
+      expect(find.text('Tunjuk gambar lain (1)'), findsOneWidget);
+      expect(find.text('Sembunyikan gambar lain'), findsNothing);
+      expect(find.textContaining('Gambar penceramah, poster'), findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('background-others-toggle')));
+      await settle(tester);
+      expect(find.text('Sembunyikan gambar lain'), findsOneWidget);
+      expect(find.text('Tunjuk gambar lain (1)'), findsNothing);
+      expect(find.text('Gambar penceramah, poster dan kandungan lain, serta gambar yang tidak sesuai dengan bentuk skrin TV. Gambar ini masih boleh dipilih sebagai latar.'), findsOneWidget);
+      expect(find.byKey(const ValueKey('background-upload-$fixtureAssetPhoto')), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('background-upload-$fixtureAssetPhoto')));
+      await settle(tester);
+      expect(find.byKey(const ValueKey('background-others-toggle')), findsNothing, reason: 'it left the other pictures');
+      expect(find.byKey(const ValueKey('background-upload-$fixtureAssetPhoto')), findsOneWidget, reason: 'it is in the main grid');
+      expect(
+        find.descendant(of: find.byKey(const ValueKey('background-order-$fixtureAssetPhoto')), matching: find.text('3')),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets('backgrounds: unticking a ticked square picture leaves it in the main grid', (tester) async {
+    final squarePicture = 'f5' * 32;
+    await openBackgrounds(
+      tester,
+      ids: [squarePicture],
+      sizes: {squarePicture: (100, 100)},
+      images: ['default-1', squarePicture],
+    );
+    expect(find.byKey(ValueKey('background-upload-$squarePicture')), findsOneWidget);
+    expect(find.byKey(const ValueKey('background-others-toggle')), findsNothing);
+    await tester.tap(find.byKey(ValueKey('background-upload-$squarePicture')));
+    await settle(tester);
+    expect(find.byKey(ValueKey('background-upload-$squarePicture')), findsOneWidget);
+    expect(find.byKey(ValueKey('background-order-$squarePicture')), findsNothing, reason: 'unticked');
+    expect(find.byKey(const ValueKey('background-others-toggle')), findsNothing);
+  });
+
+  testWidgets('backgrounds: content lists answering 500 still leave a working picker', (tester) async {
+    final h = await pumpShell(tester, roles: const ['admin']);
+    h.handlers['GET /api/assets'] = (_) async => jsonResponse(200, assetList(const [fixtureAssetPoster]));
+    for (final kind in const ['penceramah', 'petugas', 'kitab', 'poster', 'programKhas', 'takwim', 'pengumuman']) {
+      h.handlers['GET /api/content/$kind'] = (_) async => jsonResponse(500, {
+        'errors': ['no'],
+      });
+    }
+    h.router.go('/settings/backgrounds');
+    // Bounded pumps under the first 200 ms retry: a failed content list
+    // must not hold the grid while Riverpod retries it.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 20));
+    await tester.pump(const Duration(milliseconds: 20));
+    expect(find.byKey(const ValueKey('background-upload-$fixtureAssetPoster')), findsOneWidget);
+    expect(find.byKey(const ValueKey('background-others-toggle')), findsNothing);
+    expect(find.byKey(const ValueKey('background-list-unavailable')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('background-upload-$fixtureAssetPoster')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 20));
+    expect(
+      find.descendant(of: find.byKey(const ValueKey('background-order-$fixtureAssetPoster')), matching: find.text('3')),
+      findsOneWidget,
+    );
+    // Let the failed lists answer now so Riverpod's retry timers stop.
+    for (final kind in const ['penceramah', 'petugas', 'kitab', 'poster', 'programKhas', 'takwim', 'pengumuman']) {
+      h.handlers['GET /api/content/$kind'] = (_) async => jsonResponse(200, {'items': <Object?>[]});
+    }
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    await tester.pump();
+  });
+
+  testWidgets(
+    'backgrounds: a held content list shows the progress bar and ticked tile only; the unticked tile appears when it answers',
+    (tester) async {
+      final h = await pumpShell(tester, roles: const ['admin']);
+      final gate = Completer<void>();
+      for (final kind in const ['penceramah', 'petugas', 'kitab', 'poster', 'programKhas', 'takwim', 'pengumuman']) {
+        h.handlers['GET /api/content/$kind'] = (_) async => jsonResponse(200, {'items': <Object?>[]});
+      }
+      h.handlers['GET /api/content/poster'] = (_) async {
+        await gate.future;
+        return jsonResponse(200, {'items': <Object?>[]});
+      };
+      h.handlers['GET /api/assets'] = (_) async =>
+          jsonResponse(200, assetList(const [fixtureAssetPoster, otherPicture]));
+      h.settings['backgrounds'] = {
+        ...(h.settings['backgrounds'] as Map? ?? const {}),
+        'images': ['default-1', fixtureAssetPoster],
+      };
+      h.container.invalidate(settingsProvider);
+      h.router.go('/settings/backgrounds');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 20));
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+      expect(find.byKey(const ValueKey('background-upload-$fixtureAssetPoster')), findsOneWidget);
+      expect(find.byKey(const ValueKey('background-upload-$otherPicture')), findsNothing);
+
+      gate.complete();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 20));
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+      expect(find.byKey(const ValueKey('background-upload-$otherPicture')), findsOneWidget);
+    },
+  );
+
+  testWidgets('backgrounds: the surau logo asset id counts as used and sits behind the toggle', (tester) async {
+    await openBackgrounds(
+      tester,
+      ids: const [fixtureAssetLogo],
+      logo: true,
+      setup: (h) {
+        for (final kind in const ['penceramah', 'petugas', 'kitab', 'poster', 'programKhas', 'takwim', 'pengumuman']) {
+          h.handlers['GET /api/content/$kind'] = (_) async => jsonResponse(200, {'items': <Object?>[]});
+        }
+      },
+    );
+    expect(find.byKey(const ValueKey('background-others-toggle')), findsOneWidget);
+    expect(find.text('Tunjuk gambar lain (1)'), findsOneWidget);
+    expect(find.byKey(const ValueKey('background-upload-$fixtureAssetLogo')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('background-others-toggle')));
+    await settleImages(tester);
+    expect(find.byKey(const ValueKey('background-upload-$fixtureAssetLogo')), findsOneWidget);
+  });
+
+  testWidgets('backgrounds: an unticked picture missing from the asset list stays as a tile', (tester) async {
+    final missing = 'f6' * 32;
+    await openBackgrounds(
+      tester,
+      ids: const [fixtureAssetPoster],
+      images: ['default-1', missing],
+      setup: (h) {
+        for (final kind in const ['penceramah', 'petugas', 'kitab', 'poster', 'programKhas', 'takwim', 'pengumuman']) {
+          h.handlers['GET /api/content/$kind'] = (_) async => jsonResponse(200, {'items': <Object?>[]});
+        }
+      },
+    );
+    expect(find.byKey(ValueKey('background-upload-$missing')), findsOneWidget);
+    expect(find.byKey(ValueKey('background-order-$missing')), findsOneWidget);
+    await tester.tap(find.byKey(ValueKey('background-upload-$missing')));
+    await settle(tester);
+    expect(find.byKey(ValueKey('background-upload-$missing')), findsOneWidget);
+    expect(find.byKey(ValueKey('background-order-$missing')), findsNothing, reason: 'unticked');
+  });
+
+  testWidgets('backgrounds: a read-only picker asks for no content list either', (tester) async {
+    final h = await pumpShell(tester, roles: const ['ajk']);
+    h.settings['backgrounds'] = {
+      ...(h.settings['backgrounds'] as Map? ?? const {}),
+      'images': ['default-1', fixtureAssetPoster],
+    };
+    h.container.invalidate(settingsProvider);
+    h.router.go('/settings/backgrounds');
+    await settleImages(tester);
+    expect(h.box.byPath('/api/assets'), isNull);
+    for (final kind in const ['penceramah', 'petugas', 'kitab', 'poster', 'programKhas', 'takwim', 'pengumuman']) {
+      expect(h.box.byPath('/api/content/$kind'), isNull, reason: kind);
+    }
+    expect(find.byKey(const ValueKey('background-upload-$fixtureAssetPoster')), findsOneWidget);
+  });
 
   testWidgets('data sources: a card per source with name and https address; the box 400 lands under the field', (
     tester,

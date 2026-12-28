@@ -30,6 +30,8 @@ export function registerCors(app: FastifyInstance, origins: readonly string[]): 
     if (typeof origin !== 'string' || !allowed.has(origin)) return undefined;
     reply.header('Access-Control-Allow-Origin', origin);
     reply.header('Vary', 'Origin');
+    // a page of another origin may read the wait of a 429 (the start limit of a live)
+    reply.header('Access-Control-Expose-Headers', 'Retry-After');
     if (request.method === 'OPTIONS') {
       reply
         .header('Access-Control-Allow-Headers', ALLOW_HEADERS)

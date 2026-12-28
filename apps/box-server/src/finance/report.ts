@@ -2,7 +2,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { isMonthReport, monthReport } from '@surau/core';
 import type { MonthReport } from '@surau/core';
-import { getItem } from '../content/store.ts';
+import { getItemEvenDeleted } from '../content/store.ts';
 import { allEntries, lateEntryIds, listFunds, listPerihal, monthReportJson, monthStatus } from './store.ts';
 
 export function syncedUntilOf(db: DatabaseSync, role: 'box' | 'cloud'): string | null {
@@ -17,7 +17,8 @@ function compute(db: DatabaseSync, ym: string, now: Date, role: 'box' | 'cloud',
   const kuliahDates: Record<string, string> = {};
   for (const e of entries) {
     if (e.kuliahId !== null && kuliahTitles[e.kuliahId] === undefined) {
-      const k = getItem(db, 'kuliah', e.kuliahId, surauId);
+      // a kuliah deleted after it was paid still names the payment
+      const k = getItemEvenDeleted(db, 'kuliah', e.kuliahId, surauId);
       if (k !== null) {
         kuliahTitles[e.kuliahId] = (k.topic ?? '').trim() !== '' ? (k.topic as string) : k.label;
         kuliahDates[e.kuliahId] = k.date;

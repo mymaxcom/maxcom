@@ -311,13 +311,7 @@ class VideoSourceBody extends StatelessWidget {
     required this.readOnly,
     required this.onPick,
     this.onOpenCamera,
-    this.onPath,
   });
-
-  /// "Video diambil oleh: Telefon ini / MAXCOM Kiosk Box" under the external
-  /// camera, on an Android phone only (a browser cannot pull a camera: the box
-  /// always does). Null hides the choice.
-  final void Function(String path)? onPath;
 
   final LiveSourceState source;
   final bool ipad;
@@ -440,45 +434,6 @@ class VideoSourceBody extends StatelessWidget {
           onTap: () => onPick(VideoSourceKind.external),
         ),
       );
-      final pickPath = onPath;
-      if (!phoneOn && !ipad && pickPath != null) {
-        final s = S.of(context);
-        children.add(
-          Padding(
-            key: const ValueKey('video-path'),
-            padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(s.liveVideoPathLabel, style: text.labelLarge!.copyWith(color: SurauColors.muted)),
-                const SizedBox(height: 8),
-                SegmentedButton<String>(
-                  key: const ValueKey('video-path-choice'),
-                  segments: [
-                    ButtonSegment(value: videoPathDevice, label: Text(s.liveVideoPathDevice, textAlign: TextAlign.center)),
-                    ButtonSegment(value: videoPathBox, label: Text(s.liveVideoPathBox, textAlign: TextAlign.center)),
-                  ],
-                  selected: {source.videoPath == videoPathBox ? videoPathBox : videoPathDevice},
-                  showSelectedIcon: false,
-                  onSelectionChanged: readOnly
-                      ? null
-                      : (sel) {
-                          if (sel.isNotEmpty) pickPath(sel.first);
-                        },
-                ),
-                if (source.boxPull) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    s.liveVideoPathBoxNote,
-                    key: const ValueKey('video-path-box-note'),
-                    style: text.bodySmall!.copyWith(color: SurauColors.muted),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        );
-      }
       if (!phoneOn && cam.reachable == false) {
         children.add(
           Container(
@@ -587,7 +542,11 @@ class AudioCardBody extends StatelessWidget {
     required this.onUseOnly,
     this.onToggle,
     this.onRowMute,
+    this.onRecheck,
   });
+
+  /// "Semak semula" under a source that cannot be used now.
+  final VoidCallback? onRecheck;
 
   /// The choice of the sound (one at a time) and a row's own mute (volume to 0 and back). The loudness lift and the sound
   /// to picture correction are on "Sumber audio".
@@ -613,6 +572,7 @@ class AudioCardBody extends StatelessWidget {
             onMute: onMute,
             onToggle: onToggle,
             onRowMute: onRowMute,
+            onRecheck: onRecheck,
           ),
         ],
         if (notices.isNotEmpty) const SizedBox(height: 4),
@@ -649,8 +609,10 @@ class AudioRowTile extends StatelessWidget {
     required this.onMute,
     this.onToggle,
     this.onRowMute,
+    this.onRecheck,
   });
 
+  final VoidCallback? onRecheck;
   final AudioRowModel row;
   final void Function(String id, int volume) onVolume;
   final VoidCallback onMute;
@@ -739,7 +701,7 @@ class AudioRowTile extends StatelessWidget {
                         max: 100,
                         divisions: 20,
                         semanticFormatterCallback: (v) => '${v.round()}%',
-                        onChanged: row.readOnly || !row.on ? null : (v) => onVolume(row.id, v.round()),
+                        onChanged: row.readOnly || !row.on || row.unavailable ? null : (v) => onVolume(row.id, v.round()),
                       ),
                     ),
                     SizedBox(
@@ -752,6 +714,19 @@ class AudioRowTile extends StatelessWidget {
                       ),
                     ),
                   ],
+                ),
+              ),
+            if (row.recheck && onRecheck != null)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(top: 8, end: 12),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: OutlinedButton.icon(
+                    key: ValueKey('audio-recheck-${row.id}'),
+                    onPressed: onRecheck,
+                    icon: const Icon(Icons.refresh_rounded, size: 18),
+                    label: Text(S.of(context).liveAudioCheckAgain),
+                  ),
                 ),
               ),
             if (row.rowMute && !row.readOnly && onRowMute != null)
@@ -1163,49 +1138,67 @@ class MainPickRow extends StatelessWidget {
   }
 }
 
-/// The path choice of an RTSP main picture on an Android phone: "Video diambil oleh" this phone or the MAXCOM box.
-class VideoPathChoice extends StatelessWidget {
-  const VideoPathChoice({super.key, required this.source, required this.readOnly, required this.onPath});
+/// "Video diambil oleh" this phone or the MAXCOM box: always on the live page of an Android phone (B-002). When there is
+/// no choice to make it is greyed with one plain reason, never hidden.
+class VideoByCard extends StatelessWidget {
+  const VideoByCard({super.key, required this.value, required this.reason, required this.boxNote, required this.onPath});
 
-  final LiveSourceState source;
-  final bool readOnly;
+  /// Who takes the video now ([videoPathDevice] or [videoPathBox]); null when it is neither (another device).
+  final String? value;
+
+  /// Why it cannot be changed now; null = it can.
+  final String? reason;
+  final bool boxNote;
   final void Function(String path) onPath;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final s = S.of(context);
-    return Padding(
+    final small = text.bodySmall!.copyWith(color: SurauColors.muted);
+    return Card(
       key: const ValueKey('video-path'),
-      padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(s.liveVideoPathLabel, style: text.labelLarge!.copyWith(color: SurauColors.muted)),
-          const SizedBox(height: 8),
-          SegmentedButton<String>(
-            key: const ValueKey('video-path-choice'),
-            segments: [
-              ButtonSegment(value: videoPathDevice, label: Text(s.liveVideoPathDevice, textAlign: TextAlign.center)),
-              ButtonSegment(value: videoPathBox, label: Text(s.liveVideoPathBox, textAlign: TextAlign.center)),
-            ],
-            selected: {source.videoPath == videoPathBox ? videoPathBox : videoPathDevice},
-            showSelectedIcon: false,
-            onSelectionChanged: readOnly
-                ? null
-                : (sel) {
-                    if (sel.isNotEmpty) onPath(sel.first);
-                  },
-          ),
-          if (source.boxPull) ...[
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(s.liveVideoPathLabel, style: text.labelLarge!.copyWith(color: SurauColors.muted)),
             const SizedBox(height: 8),
-            Text(
-              s.liveVideoPathBoxNote,
-              key: const ValueKey('video-path-box-note'),
-              style: text.bodySmall!.copyWith(color: SurauColors.muted),
+            SegmentedButton<String>(
+              key: const ValueKey('video-path-choice'),
+              segments: [
+                ButtonSegment(value: videoPathDevice, label: Text(s.liveVideoPathDevice, textAlign: TextAlign.center)),
+                ButtonSegment(value: videoPathBox, label: Text(s.liveVideoPathBox, textAlign: TextAlign.center)),
+              ],
+              selected: {?value},
+              emptySelectionAllowed: value == null,
+              showSelectedIcon: false,
+              // greyed, the value still shows who takes the video
+              style: ButtonStyle(
+                backgroundColor: WidgetStateProperty.resolveWith(
+                  (st) => st.containsAll(const [WidgetState.disabled, WidgetState.selected]) ? SurauColors.tealSoft : null,
+                ),
+                foregroundColor: WidgetStateProperty.resolveWith(
+                  (st) => st.containsAll(const [WidgetState.disabled, WidgetState.selected]) ? SurauColors.muted : null,
+                ),
+              ),
+              onSelectionChanged: reason != null
+                  ? null
+                  : (sel) {
+                      if (sel.isNotEmpty) onPath(sel.first);
+                    },
             ),
+            if (reason != null) ...[
+              const SizedBox(height: 8),
+              Text(reason!, key: const ValueKey('video-path-reason'), style: small),
+            ],
+            if (boxNote) ...[
+              const SizedBox(height: 8),
+              Text(s.liveVideoPathBoxNote, key: const ValueKey('video-path-box-note'), style: small),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -1221,16 +1214,12 @@ class MainPicturePicker extends StatelessWidget {
     required this.ipad,
     required this.readOnly,
     required this.onPick,
-    this.onPath,
   });
 
   final LiveSourceState source;
   final bool ipad;
   final bool readOnly;
   final void Function(String ref) onPick;
-
-  /// "Video diambil oleh", under an RTSP main picture on an Android phone only.
-  final void Function(String path)? onPath;
 
   @override
   Widget build(BuildContext context) {
@@ -1259,10 +1248,6 @@ class MainPicturePicker extends StatelessWidget {
           onTap: () => onPick(s.id),
         ),
     ];
-    final pickPath = onPath;
-    if (src != null && src.type == 'rtsp' && !ipad && pickPath != null) {
-      children.add(VideoPathChoice(source: source, readOnly: readOnly, onPath: pickPath));
-    }
     if (src != null && src.state == vsg.VideoSourceState.unreachable) {
       children.add(
         Container(

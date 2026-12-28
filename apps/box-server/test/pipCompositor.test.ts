@@ -1,8 +1,9 @@
 import { EventEmitter } from 'node:events';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PIP_PATHS, PipCompositor, SMALL_BACK_STABLE_MS, SMALL_STALL_MS, encoderArgs, feederArgs } from '../src/live/pipCompositor.ts';
-import type { PipLayout } from '../src/live/pipCompositor.ts';
+import { PIP_PATHS, PipCompositor, YT_PIP_PATH, SMALL_BACK_STABLE_MS, SMALL_STALL_MS, encoderArgs, feederArgs } from '../src/live/pipCompositor.ts';
+import type { PipLayout, YtShown } from '../src/live/pipCompositor.ts';
 import type { SpawnFn } from '../src/live/mixer.ts';
+import { parsePumpArgs } from '../src/live/pipPump.ts';
 
 const PASS = 'Passw0rd12';
 
@@ -13,10 +14,12 @@ class FakeProc extends EventEmitter {
   killed = false;
   ignoreQuit = false;
   lines: string[] = [];
+  writes: string[] = [];
   stdin = {
     writable: true,
     destroyed: false,
     write: (s: string): boolean => {
+      this.writes.push(s);
       for (const l of s.split('\n')) if (l !== '') this.lines.push(l);
       if (!this.ignoreQuit && s.trim() === 'quit') queueMicrotask(() => this.emit('exit', 0, null));
       return true;
@@ -40,6 +43,11 @@ interface Launch {
 }
 
 const LAYOUT: PipLayout = { mainPath: 'surau-cam', smallPath: PIP_PATHS.small, corner: 'br', out: { w: 1920, h: 1080 } };
+const SHOWN: YtShown = {
+  view: { layout: 'side', corner: 'br', bare: false, mainKind: 'camera', smallKind: 'screen' },
+  smallPath: PIP_PATHS.small, swapped: false, alone: false, wide: ['surau'],
+};
+const YT: PipLayout = { mainPath: 'surau', smallPath: PIP_PATHS.small, corner: 'br', out: { w: 1280, h: 720 }, outPath: YT_PIP_PATH, yt: { shown: SHOWN, preset: 'superfast' } };
 
 function rig(over: Record<string, unknown> = {}) {
   const launches: Launch[] = [];
@@ -419,5 +427,115 @@ describe('PipCompositor', () => {
         expect(a).not.toContain('://');
       }
     }
+  });
+
+  it('the speed of a chain with sound reads low while its window still holds its own start (no frame written yet)', () => {
+    const r = rig();
+    r.c.start(YT);
+    // 2 s until the first frame, then 25 frames a second: exactly the speed of the clock
+    for (let i = 0; i <= 6; i++) r.pump().say({ ev: 'status', written: Math.max(0, i - 2) * 25, at: 50_000 + i * 1000 });
+    expect(r.c.status().speed).toBeCloseTo(4 / 6, 5);
+  });
+
+  it('the picture for YouTube: the clock starts with its output path, the sound, the layout, the preset and the wall cameras', () => {
+    const r = rig();
+    expect(YT_PIP_PATH).toBe('surau-pip-yt');
+    r.c.start(YT);
+    const args = r.launches[0]!.args;
+    const at = (k: string): string | undefined => args[args.indexOf(k) + 1];
+    expect(at('--out')).toBe('surau-pip-yt');
+    expect(at('--sound')).toBe('main');
+    expect(JSON.parse(at('--layout')!)).toEqual(SHOWN.view);
+    expect(at('--preset')).toBe('superfast');
+    expect(at('--wide')).toBe('surau');
+    expect(args).not.toContain('--swapped');
+    expect(r.pump().lines).toEqual([]);
+    // the clock itself reads these arguments
+    const own = args.slice(args.indexOf('--ffmpeg'));
+    expect(parsePumpArgs(own, r.launches[0]!.env!)).toMatchObject({ withSound: true, yt: { want: SHOWN.view, preset: 'superfast', fullIsWide: ['surau'], swapped: false } });
+    const none = rig();
+    none.c.start({ ...YT, yt: { shown: { ...SHOWN, wide: [], swapped: true, alone: true }, preset: 'ultrafast' } });
+    const a = none.launches[0]!.args;
+    expect(a).not.toContain('--wide');
+    expect(a[a.indexOf('--swapped') + 1]).toBe('yes');
+    expect(none.pump().lines).toEqual(['hide']);
+  });
+
+  it('what changes on the TV goes to the clock in one write: swap, wide, layout, small, hide or show; nothing when nothing changed', () => {
+    const r = rig();
+    r.c.start(YT);
+    r.c.setView(structuredClone(SHOWN));
+    expect(r.pump().writes).toEqual([]);
+    const corner = { ...SHOWN, view: { ...SHOWN.view, layout: 'corner' as const } };
+    r.c.setView(corner);
+    expect(r.pump().writes).toEqual([`layout ${JSON.stringify(corner.view)}\n`]);
+    const all: YtShown = { view: { ...SHOWN.view, mainKind: 'screen', smallKind: 'camera' }, swapped: true, smallPath: 'surau-in', wide: [], alone: true };
+    r.c.setView(all);
+    expect(r.pump().writes[1]).toBe(`swap\nwide\nlayout ${JSON.stringify(all.view)}\nsmall surau-in\nhide\n`);
+    r.c.setView({ ...all, alone: false });
+    expect(r.pump().writes[2]).toBe('show\n');
+    expect(r.launches).toHaveLength(1);
+    expect(() => r.c.setView({ ...all, smallPath: 'a b' })).toThrow(RangeError);
+    expect(() => r.c.setView({ ...all, wide: ['a\nquit'] })).toThrow(RangeError);
+  });
+
+  it('a clock that is started again has the layout of now, the swap in its arguments and the column again', async () => {
+    const r = rig();
+    r.c.start(YT);
+    r.c.setColumn('C:/data dir/live/yt-column/column.nv12');
+    expect(r.pump().lines).toEqual(['column C:/data dir/live/yt-column/column.nv12']);
+    const now: YtShown = { ...SHOWN, swapped: true, view: { ...SHOWN.view, corner: 'tl' }, wide: ['surau', 'surau-cam2'] };
+    r.c.setView(now);
+    r.pump().emit('exit', 1, null);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(r.launches).toHaveLength(2);
+    const a = r.launches[1]!.args;
+    expect(JSON.parse(a[a.indexOf('--layout') + 1]!)).toEqual(now.view);
+    expect(a[a.indexOf('--swapped') + 1]).toBe('yes');
+    expect(a[a.indexOf('--wide') + 1]).toBe('surau,surau-cam2');
+    // no `swap` line beside the argument: it would swap twice
+    expect(r.pump().lines).toEqual(['column C:/data dir/live/yt-column/column.nv12']);
+    r.c.setColumn(null);
+    expect(r.pump().lines.at(-1)).toBe('column');
+  });
+
+  it('a new main feeder is counted, the layout and column events are logged', () => {
+    const r = rig();
+    r.c.start(YT);
+    expect(r.c.status().newMains).toBe(0);
+    r.pump().say({ ev: 'layout_set', layout: 'side', corner: 'br', bare: false, newSmall: true, newMain: false });
+    expect(r.c.status().newMains).toBe(0);
+    r.pump().say({ ev: 'layout_set', layout: 'corner', corner: 'br', bare: false, newSmall: true, newMain: true });
+    expect(r.c.status().newMains).toBe(1);
+    r.pump().say({ ev: 'column_set' });
+    r.pump().say({ ev: 'column_failed' });
+    expect(r.logs).toEqual(['pip: event layout_set layout=side corner=br bare=false newSmall=true newMain=false', 'pip: event column_set', 'pip: event column_failed']);
+  });
+
+  it('the picture for YouTube: how far it is behind and its speed, afresh after a restart', async () => {
+    const r = rig();
+    r.c.start(YT);
+    r.pump().say({ ev: 'status', owed: 40 });
+    expect(r.c.status()).toMatchObject({ owed: 40, speed: null });
+    // the speed of the last seconds, by the clock's own times: 25 frames a second is 1
+    for (let i = 0; i <= 6; i++) r.pump().say({ ev: 'status', owed: 0, written: 1000 + i * 20, at: 50_000 + i * 1000 });
+    expect(r.c.status().speed).toBeCloseTo(0.8, 5);
+    r.pump().emit('exit', 1, null);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(r.launches).toHaveLength(2);
+    expect(r.c.status().owed).toBe(0);
+  });
+
+  it('without `yt` the arguments are the ones of the TV picture', () => {
+    const r = rig();
+    r.c.start(LAYOUT);
+    const a = r.launches[0]!.args;
+    expect(a[a.indexOf('--out') + 1]).toBe('surau-pip');
+    for (const k of ['--sound', '--layout', '--preset', '--wide', '--swapped']) expect(a).not.toContain(k);
+    expect(r.c.status()).not.toHaveProperty('owed');
+    expect(r.c.status()).not.toHaveProperty('newMains');
+    r.c.setView(SHOWN);
+    r.c.setColumn('x');
+    expect(r.pump().lines).toEqual([]);
   });
 });

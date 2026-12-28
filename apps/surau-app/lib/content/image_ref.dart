@@ -117,7 +117,7 @@ class ImageRef {
       crop: _box(v['crop']),
       square: _box(v['square']),
       bg: bg is String && const ['keep', 'remove', 'card'].contains(bg) ? bg : null,
-      rotate: rotate is num && const [0, 90, 180, 270].contains(rotate.toInt()) ? rotate.toInt() : 0,
+      rotate: rotate is num && const [0, 90, 180, 270].contains(rotate) ? rotate.toInt() : 0,
     );
   }
 

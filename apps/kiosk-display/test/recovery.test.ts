@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { installRecovery, msUntilNextDailyReload } from '../src/data/recovery.ts';
+import { installRecovery, setKioskBusy, msUntilNextDailyReload } from '../src/data/recovery.ts';
 
 describe('msUntilNextDailyReload', () => {
   it('before 03:00 KL -> same day', () => {
@@ -110,5 +110,24 @@ describe('msUntilNextDailyReload in the surau zone (Plan 13)', () => {
   });
   it('the default is still KL', () => {
     expect(msUntilNextDailyReload(new Date('2026-11-02T17:00:00Z'))).toBe(2 * 3600_000);
+  });
+});
+
+describe('a new service worker while the TV is busy', () => {
+  it('waits until the TV is free', () => {
+    vi.useFakeTimers();
+    const reload = vi.fn();
+    let change: () => void = () => undefined;
+    const sw = { controller: {} as ServiceWorker, addEventListener: (_t: string, fn: () => void) => { change = fn; }, removeEventListener: () => undefined };
+    setKioskBusy('live', true);
+    const stop = installRecovery({ reload, sw: sw as unknown as ServiceWorkerContainer, log: () => undefined });
+    change();
+    vi.advanceTimersByTime(60_000);
+    expect(reload).not.toHaveBeenCalled();
+    setKioskBusy('live', false);
+    vi.advanceTimersByTime(15_000);
+    expect(reload).toHaveBeenCalledTimes(1);
+    stop();
+    vi.useRealTimers();
   });
 });

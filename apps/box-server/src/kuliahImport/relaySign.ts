@@ -82,7 +82,11 @@ function header(headers: Record<string, unknown>, name: string): string | null {
  */
 export function verifyRelay(
   db: DatabaseSync,
-  p: { method: string; path: string; boxId: string; headers: Record<string, unknown>; body: Buffer; now: Date },
+  p: {
+    method: string; path: string; boxId: string; headers: Record<string, unknown>; body: Buffer; now: Date;
+    /** The paths this door takes (default: the import's). */
+    pathOk?: (pathWithQuery: string) => boolean;
+  },
 ): { userId: string } | RelayRefusal {
   const jwk = sitePublicKey(db, p.boxId);
   if (jwk === null) return { status: 403, code: 'no_key' };
@@ -92,7 +96,7 @@ export function verifyRelay(
   const userId = header(p.headers, HDR_USER);
   if (
     ts === null || nonce === null || sig === null || userId === null ||
-    !TS_RE.test(ts) || !NONCE_RE.test(nonce) || !SIG_RE.test(sig) || !USER_ID_RE.test(userId) || !isRelayPath(p.path)
+    !TS_RE.test(ts) || !NONCE_RE.test(nonce) || !SIG_RE.test(sig) || !USER_ID_RE.test(userId) || !(p.pathOk ?? isRelayPath)(p.path)
   ) {
     return { status: 403, code: 'bad_sig' };
   }

@@ -8,7 +8,6 @@ import { createServer } from 'node:http';
 import type { Server } from 'node:http';
 import { TrialAborted, createTrialRunner, timeHealth, trialArgs, FrameClock } from '../src/live/capabilityTrial.ts';
 import type { SpawnLike, TrialSpec } from '../src/live/capabilityTrial.ts';
-import { probeHardwareEncoder } from '../src/live/lowEncoder.ts';
 
 /** A stand-in ffmpeg child: the test writes frame lines and decides when (and whether) it ends. */
 class FakeChild extends EventEmitter {
@@ -82,32 +81,38 @@ describe('trialArgs: fixed arguments, generated pictures only', () => {
     expect(a).not.toContain('-filter_complex');
   });
 
-  it('pip with QSV: two 1080p pictures scaled and overlaid in software at the live size, encoded with h264_qsv and the compositor options', () => {
-    const a = trialArgs({ kind: 'pip', encoder: 'h264_qsv', seconds: 25 });
+  it('pip: two pictures scaled with fast_bilinear to the side sizes, joined on 1280x720, encoded by libx264 with the preset', () => {
+    const a = trialArgs({ kind: 'pip', encoder: 'libx264', preset: 'superfast', seconds: 25 });
     expect(a.filter((x) => x === '-i').length).toBe(2);
     const g = a[a.indexOf('-filter_complex') + 1]!;
-    expect(g).toContain('scale=1280:720');
-    expect(g).toContain('scale=332:186');
+    expect(g).toContain('scale=960:720');
+    expect(g).toContain('scale=320:180');
+    expect(g).toContain('flags=fast_bilinear');
+    expect(g).toContain('1280x720');
     expect(g).toContain('setparams=range=tv:colorspace=bt709');
-    expect(g).toContain('overlay=x=928:y=422');
     expect(g).not.toContain('qsv');
     expect(a).not.toContain('-init_hw_device');
     expect(a).not.toContain('-filter_hw_device');
-    expect(a.slice(a.indexOf('-c:v'), a.indexOf('-c:v') + 2)).toEqual(['-c:v', 'h264_qsv']);
-    expect(a.join(' ')).toContain('-b:v 5M -maxrate 5M -g 25 -bf 0 -async_depth 1');
+    expect(a).not.toContain('-re');
+    expect(a.slice(a.indexOf('-c:v'), a.indexOf('-c:v') + 2)).toEqual(['-c:v', 'libx264']);
+    const line = a.join(' ');
+    expect(line).toContain('-preset superfast');
+    expect(line).toContain('-tune zerolatency');
+    expect(line).toContain('-b:v 3300k');
+    expect(line).toContain('-bf 0');
+    expect(line).not.toMatch(/h264_qsv|h264_mf/);
   });
 
-  it('pip with Media Foundation: the same picture made in software, encoded with h264_mf', () => {
-    const a = trialArgs({ kind: 'pip', encoder: 'h264_mf', seconds: 25 });
-    const g = a[a.indexOf('-filter_complex') + 1]!;
-    expect(g).toContain('scale=1280:720');
-    expect(g).toContain('overlay=x=928:y=422');
-    expect(g).not.toContain('qsv');
-    expect(a.slice(a.indexOf('-c:v'), a.indexOf('-c:v') + 2)).toEqual(['-c:v', 'h264_mf']);
+  it('pip with ultrafast: the same chain with the ultrafast preset', () => {
+    const a = trialArgs({ kind: 'pip', encoder: 'libx264', preset: 'ultrafast', seconds: 25 });
+    expect(a.join(' ')).toContain('-preset ultrafast');
+    expect(a.join(' ')).toContain('scale=960:720');
+    expect(a.join(' ')).toContain('scale=320:180');
+    expect(a.slice(a.indexOf('-c:v'), a.indexOf('-c:v') + 2)).toEqual(['-c:v', 'libx264']);
   });
 
   it('nothing reaches the network or a file: no address, no output path but standard output', () => {
-    for (const spec of [REENCODE, { kind: 'pip', encoder: 'h264_qsv', seconds: 25 }, { kind: 'pip', encoder: 'h264_mf', seconds: 25 }] as TrialSpec[]) {
+    for (const spec of [REENCODE, { kind: 'pip', encoder: 'libx264', preset: 'superfast', seconds: 25 }, { kind: 'pip', encoder: 'libx264', preset: 'ultrafast', seconds: 25 }] as TrialSpec[]) {
       const a = trialArgs(spec);
       expect(a.join(' ')).not.toMatch(/:\/\/|rtsp|rtmp|srt|http/);
       expect(a[a.length - 1]).toBe('pipe:1');
@@ -115,7 +120,10 @@ describe('trialArgs: fixed arguments, generated pictures only', () => {
   });
 
   it('refuses anything outside the fixed set (an encoder name or a length from elsewhere never reaches the command line)', () => {
-    expect(() => trialArgs({ kind: 'pip', encoder: 'libx264; rm' as never, seconds: 25 })).toThrow();
+    expect(() => trialArgs({ kind: 'pip', encoder: 'h264_qsv' as never, preset: 'superfast', seconds: 25 } as never)).toThrow();
+    expect(() => trialArgs({ kind: 'pip', encoder: 'h264_mf' as never, preset: 'superfast', seconds: 25 } as never)).toThrow();
+    expect(() => trialArgs({ kind: 'pip', encoder: 'libx264', preset: 'fast' as never, seconds: 25 } as never)).toThrow();
+    expect(() => trialArgs({ kind: 'pip', encoder: 'libx264; rm' as never, preset: 'superfast', seconds: 25 } as never)).toThrow();
     expect(() => trialArgs({ kind: 'reencode', encoder: 'h264_qsv', seconds: 0 })).toThrow();
     expect(() => trialArgs({ kind: 'reencode', encoder: 'libx264', seconds: 31 })).toThrow();
     expect(() => trialArgs({ kind: 'other' as never, encoder: 'libx264', seconds: 10 })).toThrow();
@@ -169,6 +177,24 @@ describe('the trial runner', () => {
     expect(calls[0]!.cwd!.startsWith(root)).toBe(true);
     expect(existsSync(calls[0]!.cwd!)).toBe(false);
     expect(readdirSync(root)).toEqual([]);
+  });
+
+  it('the unpaced pip run is timed from its first frame: the start of ffmpeg does not lower the speed', async () => {
+    const spawnFn: SpawnLike = () => {
+      const c = new FakeChild();
+      setTimeout(() => {
+        c.frames(1);
+        setTimeout(() => {
+          c.frames(299);
+          c.end(0);
+        }, 100);
+      }, 400);
+      return c as never;
+    };
+    const n = await createTrialRunner({ spawnFn, tmpRoot: tmpRoot() })('ffmpeg', { kind: 'pip', encoder: 'libx264', preset: 'superfast', seconds: 12 }, { deadlineMs: 5000, signal: new AbortController().signal, healthUrl: () => null });
+    expect(n.outcome).toBe('done');
+    expect(n.elapsedMs).toBeGreaterThan(0);
+    expect(n.elapsedMs).toBeLessThan(350);
   });
 
   it('no server to ask: the health is not measured (null), never a failure', async () => {
@@ -256,19 +282,15 @@ describe('the trial runner', () => {
 // The opt-in run of the real shipped ffmpeg: MAXCOM_TEST_FFMPEG=<path of ffmpeg.exe>. Skipped otherwise.
 const REAL = process.env.MAXCOM_TEST_FFMPEG?.trim() || null;
 describe.skipIf(REAL === null)('the trial with the real ffmpeg (MAXCOM_TEST_FFMPEG)', () => {
-  it('reencode for 3 s with libx264, then pip for 5 s with the hardware encoder this machine opens', { timeout: 60_000 }, async () => {
+  it('reencode for 3 s with libx264, then pip for 5 s with libx264 superfast', { timeout: 60_000 }, async () => {
     const run = createTrialRunner({});
     const re = await run(REAL!, { kind: 'reencode', encoder: 'libx264', seconds: 3 }, { deadlineMs: 15_000, signal: new AbortController().signal, healthUrl: () => null });
     console.log('real reencode trial:', JSON.stringify(re));
     expect(re.outcome).toBe('done');
     expect(re.framesOut).toBeGreaterThan(0);
-    const hw = await probeHardwareEncoder(REAL!);
-    console.log('hardware encoder:', hw);
-    if (hw !== null) {
-      const pip = await run(REAL!, { kind: 'pip', encoder: hw, seconds: 5 }, { deadlineMs: 20_000, signal: new AbortController().signal, healthUrl: () => null });
-      console.log('real pip trial:', JSON.stringify(pip));
-      expect(['done', 'timeout']).toContain(pip.outcome);
-    }
+    const pip = await run(REAL!, { kind: 'pip', encoder: 'libx264', preset: 'superfast', seconds: 5 }, { deadlineMs: 20_000, signal: new AbortController().signal, healthUrl: () => null });
+    console.log('real pip trial:', JSON.stringify(pip));
+    expect(['done', 'timeout']).toContain(pip.outcome);
   });
 });
 

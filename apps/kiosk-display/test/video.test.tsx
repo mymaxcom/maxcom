@@ -608,3 +608,24 @@ describe('videoRoomSeconds (a video that cannot finish is not started)', () => {
     expect(videoRoomSeconds(new Date(), null, settings, [])).toBe(Number.POSITIVE_INFINITY);
   });
 });
+
+describe('VideoScreen: the YouTube maximum playing time', () => {
+  it('a YouTube video set to 30 minutes is not cut at 10', () => {
+    vi.useFakeTimers();
+    try {
+      const p = props('v-yt', content([{ ...yt, durationSec: 1800 }]));
+      const { container } = render(<VideoScreen {...p} />);
+      const frame = container.querySelector('iframe')!;
+      // the player says it is playing, so no start watchdog runs
+      act(() => {
+        window.dispatchEvent(new MessageEvent('message', { origin: 'https://www.youtube-nocookie.com', source: frame.contentWindow, data: JSON.stringify({ event: 'onStateChange', info: 1 }) }));
+      });
+      act(() => { vi.advanceTimersByTime(1799_000); });
+      expect(p.onFinished).not.toHaveBeenCalled();
+      act(() => { vi.advanceTimersByTime(1000); });
+      expect(p.onFinished).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

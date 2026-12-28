@@ -77,7 +77,9 @@ describe('WHIP proxy', () => {
   it('Task 14: the picture track is refused unless the phone is a small picture, and any other track name is a bad request', async () => {
     const h = await make();
     const { liveUser } = await startWeb(h);
-    const before = h.fake.requests.length;
+    // the box's own status polls also reach the fake: only WHIP requests count
+    const whips = () => h.fake.requests.filter((q) => q.url.includes('whip')).length;
+    const before = whips();
     const refused = await sdp(h, '/api/live/whip?track=picture', liveUser.headers);
     expect(refused.statusCode).toBe(409);
     expect(refused.json()).toMatchObject({ code: 'pip_unavailable' });
@@ -85,7 +87,7 @@ describe('WHIP proxy', () => {
     expect(odd.statusCode).toBe(400);
     expect(odd.json()).toMatchObject({ code: 'bad_request' });
     // nothing reached the media server for either
-    expect(h.fake.requests.length).toBe(before);
+    expect(whips()).toBe(before);
   });
 
   it('403 when the live session belongs to another device', async () => {

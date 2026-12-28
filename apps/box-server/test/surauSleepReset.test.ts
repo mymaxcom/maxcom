@@ -1197,3 +1197,25 @@ describe('tx nesting', () => {
     expect(keys()).toEqual(['a', 'b', 'd']);
   });
 });
+
+describe('reset and the website marks', () => {
+  const news = (id: string, title: string): Rec => entry('content:pengumuman', id, { title, body: 'x', from: '2026-11-01', to: '2026-12-30', priority: 1 });
+  const marks = (w: World) => w.db.prepare('SELECT surau_id, item_id, marked_at FROM public_posts ORDER BY surau_id, item_id').all();
+
+  it('keeps the marks of the posts that are there again, and only those', async () => {
+    const w = world();
+    await seed(w, w.a, [news('n1', 'Satu'), news('n2', 'Dua'), news('n3', 'Tiga')]);
+    await seed(w, w.b, [news('n1', 'Lain')]);
+    const add = w.db.prepare("INSERT INTO public_posts (surau_id, kind, item_id, marked_at) VALUES (?, 'pengumuman', ?, ?)");
+    add.run(A, 'n1', 't1');
+    add.run(A, 'n2', 't2');
+    add.run(B, 'n1', 't3');
+    // n2 is gone, n3 was never marked
+    await seed(w, w.a, [news('n1', 'Satu'), news('n3', 'Tiga'), news('n4', 'Empat')]);
+    expect(marks(w)).toEqual([{ surau_id: A, item_id: 'n1', marked_at: 't1' }, { surau_id: B, item_id: 'n1', marked_at: 't3' }]);
+    // a refused reset leaves them too
+    const before = marks(w);
+    expect((await reset(w, w.a, [news('n4', 'Empat'), entry('content:pengumuman', 'n5', { title: 5 })])).status).toBe(400);
+    expect(marks(w)).toEqual(before);
+  });
+});

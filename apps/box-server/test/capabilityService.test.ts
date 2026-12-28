@@ -1,13 +1,13 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BoxFacts, BoxLevel, TrialNumbers } from '@surau/core';
 import { CapabilityService } from '../src/live/capability.ts';
 import type { CapabilityServiceDeps } from '../src/live/capability.ts';
 import { TrialAborted } from '../src/live/capabilityTrial.ts';
 import type { TrialRunner, TrialSpec } from '../src/live/capabilityTrial.ts';
-import { capabilityPath, readCapability, takeCapabilityLock, writeCapability } from '../src/live/capabilityStore.ts';
+import { CAPABILITY_FILE_VERSION, capabilityPath, readCapability, takeCapabilityLock, writeCapability } from '../src/live/capabilityStore.ts';
 import type { CapabilityFingerprint } from '../src/live/capabilityStore.ts';
 
 const dirs: string[] = [];
@@ -18,14 +18,23 @@ function dataDir(): string {
 }
 afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+  vi.restoreAllMocks();
 });
 
-const STRONG: BoxFacts = { platform: 'win32', logicalProcessors: 8, memoryBytes: 16 * 1024 ** 3, ffmpeg: true, libx264: true, hardwareEncoder: 'h264_qsv' };
-const FP: CapabilityFingerprint = { app: '2026.12.1', ffmpeg: '1-2', encoders: 'libx264,h264_qsv', cpu: 'cpu', memoryMb: 16384, graphics: '1.2', trial: 2 };
+/** The budget's clock, moved only by the test (a fake run or read uses it up). */
+function fakeClock(): { pass: (ms: number) => void; used: () => number } {
+  const t0 = Date.parse('2026-12-28T00:00:00Z');
+  let t = t0;
+  vi.spyOn(Date, 'now').mockImplementation(() => t);
+  return { pass: (ms) => (t += ms), used: () => t - t0 };
+}
 
-function good(spec: TrialSpec): TrialNumbers {
+const STRONG: BoxFacts = { platform: 'win32', logicalProcessors: 8, memoryBytes: 16 * 1024 ** 3, ffmpeg: true, libx264: true, hardwareEncoder: 'h264_qsv' };
+const FP: CapabilityFingerprint = { app: '2026.12.1', ffmpeg: '1-2', encoders: 'libx264,h264_qsv', cpu: 'cpu', memoryMb: 16384, graphics: '1.2', trial: 3 };
+
+function good(spec: TrialSpec, speed = 2.4): TrialNumbers {
   const framesIn = spec.seconds * 25;
-  return { outcome: 'done', encoder: spec.encoder, seconds: spec.seconds, framesIn, framesOut: framesIn, longestGapMs: 60, loopDelayP99Ms: 12, healthWorstMs: 20, freeMemoryMinBytes: 4 * 1024 ** 3, elapsedMs: spec.seconds * 1000 };
+  return { outcome: 'done', encoder: spec.encoder, seconds: spec.seconds, framesIn, framesOut: framesIn, longestGapMs: 60, loopDelayP99Ms: 12, healthWorstMs: 20, freeMemoryMinBytes: 4 * 1024 ** 3, elapsedMs: Math.round((spec.seconds * 1000) / speed) };
 }
 
 interface Rig {
@@ -76,18 +85,22 @@ describe('CapabilityService: before and after the first trial', () => {
     await r.svc.tick();
     expect(r.runs.map((x) => [x.spec.kind, x.spec.encoder, x.spec.seconds])).toEqual([
       ['reencode', 'libx264', 10],
-      ['pip', 'h264_qsv', 25],
+      ['pip', 'libx264', 12],
     ]);
+    expect(r.runs[1]!.spec).toMatchObject({ kind: 'pip', encoder: 'libx264', preset: 'superfast', seconds: 12 });
     const st = r.svc.status()!;
     expect(st.level).toBe('pip');
     expect(st.refused).toEqual([]);
     expect(st.measuredAt).not.toBeNull();
-    expect(st.numbers?.pip?.framesOut).toBe(625);
+    expect(st.numbers?.pip?.framesOut).toBe(300);
+    expect(st.numbers?.pip?.encoder).toBe('libx264');
     expect(st.facts).toEqual({ processors: 8, memoryMb: 16384, hardwareEncoder: 'h264_qsv' });
     expect(r.svc.pipReason()).toBeNull();
+    expect(r.svc.youtubePreset()).toBe('superfast');
     expect(r.levels.at(-1)).toBe('pip');
     // stored, and not measured again while nothing changed
     expect(readCapability(d)?.level).toBe('pip');
+    expect(readCapability(d)?.youtubePreset).toBe('superfast');
     await r.svc.tick();
     expect(r.runs.length).toBe(2);
     await r.svc.stop();
@@ -172,6 +185,208 @@ describe('CapabilityService: before and after the first trial', () => {
   });
 });
 
+describe('CapabilityService: the pip trial chooses the x264 preset by its speed', () => {
+  it('speed 2.4 with superfast: one pip run, the preset superfast is kept and readable', async () => {
+    const d = dataDir();
+    const pip: TrialSpec[] = [];
+    const runner: TrialRunner = async (_ff, spec) => {
+      if (spec.kind === 'pip') pip.push(spec);
+      return good(spec, 2.4);
+    };
+    const r = rig(d, {}, runner);
+    await r.svc.ready();
+    await r.svc.tick();
+    expect(pip).toHaveLength(1);
+    expect(pip[0]).toMatchObject({ kind: 'pip', encoder: 'libx264', preset: 'superfast', seconds: 12 });
+    expect(r.svc.status()?.level).toBe('pip');
+    expect(r.svc.youtubePreset()).toBe('superfast');
+    expect(readCapability(d)?.youtubePreset).toBe('superfast');
+    await r.svc.stop();
+  });
+
+  it('1.6 with superfast then 2.3 with ultrafast: two pip runs, the preset ultrafast', async () => {
+    const d = dataDir();
+    const presets: string[] = [];
+    const runner: TrialRunner = async (_ff, spec) => {
+      if (spec.kind !== 'pip') return good(spec, 2.4);
+      presets.push(spec.preset);
+      return good(spec, spec.preset === 'superfast' ? 1.6 : 2.3);
+    };
+    const r = rig(d, {}, runner);
+    await r.svc.ready();
+    await r.svc.tick();
+    expect(presets).toEqual(['superfast', 'ultrafast']);
+    expect(r.svc.status()?.level).toBe('pip');
+    expect(r.svc.youtubePreset()).toBe('ultrafast');
+    expect(readCapability(d)?.youtubePreset).toBe('ultrafast');
+    await r.svc.stop();
+  });
+
+  /** pip runs at these speeds; one under 2.0 is stopped at its deadline, as the real runner does. */
+  const atSpeeds = (superfast: number, ultrafast: number, presets: string[] = [], over: Partial<TrialNumbers> = {}): TrialRunner => async (_ff, spec) => {
+    if (spec.kind !== 'pip') return good(spec, 2.4);
+    presets.push(spec.preset);
+    const speed = spec.preset === 'superfast' ? superfast : ultrafast;
+    const n = { ...good(spec, speed), ...over };
+    if (speed >= 2.0) return n;
+    const ran = spec.seconds / 2 + 4;
+    return { ...n, outcome: 'timeout', framesOut: Math.min(n.framesIn - 1, Math.round(ran * speed * 25)), elapsedMs: ran * 1000 };
+  };
+
+  it('1.6 then 1.7: two pictures stay allowed (the TVs lay them out), only YouTube with two pictures is refused', async () => {
+    const d = dataDir();
+    const presets: string[] = [];
+    const r = rig(d, {}, atSpeeds(1.6, 1.7, presets));
+    await r.svc.ready();
+    await r.svc.tick();
+    expect(presets).toEqual(['superfast', 'ultrafast']);
+    expect(r.svc.status()).toMatchObject({ level: 'pip', refused: [] });
+    expect(r.svc.youtubePreset()).toBeNull();
+    expect(r.svc.youtubeRefusal()).toBe('encoder_behind');
+    expect(readCapability(d)?.youtubePreset).toBeNull();
+    expect(readCapability(d)?.trials?.pip?.encoder).toBe('libx264');
+    await r.svc.stop();
+  });
+
+  it('under real time with both presets: pip refused for being too slow', async () => {
+    const r = rig(dataDir(), {}, atSpeeds(0.7, 0.9));
+    await r.svc.ready();
+    await r.svc.tick();
+    expect(r.svc.status()).toMatchObject({ level: 'reencode', refused: [{ level: 'pip', reason: 'encoder_behind' }] });
+    expect(r.svc.pipReason()).toBe('encoder_behind');
+    expect(r.svc.youtubePreset()).toBeNull();
+    await r.svc.stop();
+  });
+
+  it('YouTube is refused only on a measured result: not before a trial, not on a stale one', async () => {
+    const d = dataDir();
+    const r = rig(d, {}, atSpeeds(1.6, 1.7));
+    await r.svc.ready();
+    expect(r.svc.youtubeRefusal()).toBeNull();
+    await r.svc.tick();
+    await r.svc.stop();
+    const b = rig(d);
+    b.state.fp = { ...FP, app: '2026.12.2' };
+    await b.svc.ready();
+    expect(b.svc.youtubeRefusal()).toBeNull();
+    await b.svc.stop();
+  });
+
+  it('the unpaced pip run loads every core: its loop, health and gap numbers are recorded and refuse nothing', async () => {
+    const busy = { loopDelayP99Ms: 450, healthWorstMs: 900, longestGapMs: 700 };
+    const r = rig(dataDir(), {}, atSpeeds(3, 3, [], busy));
+    await r.svc.ready();
+    await r.svc.tick();
+    expect(r.svc.status()).toMatchObject({ level: 'pip', refused: [], numbers: { pip: busy } });
+    expect(r.svc.youtubePreset()).toBe('superfast');
+    await r.svc.stop();
+  });
+
+  it('worst case inside the setup budget: 12 s of facts, a reencode trial at its limit and both pip runs at theirs', async () => {
+    const clock = fakeClock();
+    const deadlines: number[] = [];
+    const inner = atSpeeds(1.6, 1.7);
+    const runner: TrialRunner = async (ff, spec, ctx) => {
+      deadlines.push(ctx.deadlineMs);
+      clock.pass(ctx.deadlineMs);
+      return inner(ff, spec, ctx);
+    };
+    const r = rig(dataDir(), { gather: async () => (clock.pass(12_000), { facts: STRONG, fingerprint: FP }) }, runner);
+    expect(await r.svc.measure({ budgetMs: 48_000, regather: true })).toBe('measured');
+    expect(deadlines).toEqual([15_000, 10_000, 10_000]);
+    expect(clock.used()).toBeLessThanOrEqual(48_000);
+    expect(r.svc.status()).toMatchObject({ level: 'pip' });
+    await r.svc.stop();
+  });
+
+  it('no time left for the second run after a first one under the rule: not stored as refused, measured again at the next start, once', async () => {
+    const d = dataDir();
+    const clock = fakeClock();
+    const presets: string[] = [];
+    const inner = atSpeeds(1.6, 2.3, presets);
+    const late: TrialRunner = async (ff, spec, ctx) => {
+      clock.pass(spec.kind === 'reencode' ? 29_000 : 10_000);
+      return inner(ff, spec, ctx);
+    };
+    const r = rig(d, {}, late);
+    await r.svc.measure({ budgetMs: 48_000 });
+    expect(presets).toEqual(['superfast']);
+    expect(r.svc.status()).toMatchObject({ level: 'reencode', refused: [{ level: 'pip', reason: 'not_measured' }] });
+    expect(readCapability(d)?.trials?.pip).toBeNull();
+    await r.svc.tick();
+    expect(presets).toEqual(['superfast']);
+    await r.svc.stop();
+    vi.restoreAllMocks();
+    const b = rig(d, {}, inner);
+    await b.svc.ready();
+    await b.svc.tick();
+    await b.svc.tick();
+    expect(presets).toEqual(['superfast', 'superfast', 'ultrafast']);
+    expect(b.svc.status()?.level).toBe('pip');
+    expect(b.svc.youtubePreset()).toBe('ultrafast');
+    await b.svc.stop();
+  });
+
+  it('aborted during the second run: nothing is stored as measured', async () => {
+    const d = dataDir();
+    const presets: string[] = [];
+    let secondStarted: () => void = () => undefined;
+    const started = new Promise<void>((res) => {
+      secondStarted = res;
+    });
+    const runner: TrialRunner = async (_ff, spec, ctx) => {
+      if (spec.kind !== 'pip') return good(spec, 2.4);
+      presets.push(spec.preset);
+      if (spec.preset === 'superfast') return good(spec, 1.6);
+      secondStarted();
+      return new Promise((_res, rej) => ctx.signal.addEventListener('abort', () => rej(new TrialAborted()), { once: true }));
+    };
+    const r = rig(d, {}, runner);
+    await r.svc.ready();
+    const p = r.svc.measure({ budgetMs: 60_000 });
+    await started;
+    r.svc.liveStarting();
+    await expect(p).resolves.toBe('aborted');
+    expect(presets).toEqual(['superfast', 'ultrafast']);
+    expect(readCapability(d)).toBeNull();
+    expect(r.svc.status()?.measuredAt).toBeNull();
+    expect(r.svc.youtubePreset()).toBeNull();
+    await r.svc.stop();
+  });
+
+  it('an old version 1 result is measured again and keeps the admin limit', async () => {
+    const d = dataDir();
+    mkdirSync(join(d, 'state'), { recursive: true });
+    const old = {
+      version: 1,
+      measuredAt: '2026-12-01T00:00:00.000Z',
+      fingerprint: { ...FP, trial: 2 },
+      facts: STRONG,
+      trials: {
+        reencode: good({ kind: 'reencode', encoder: 'libx264', seconds: 10 }, 2.4),
+        pip: good({ kind: 'pip', encoder: 'libx264', preset: 'superfast', seconds: 25 }, 2.4),
+      },
+      level: 'pip',
+      refused: [],
+      stepDowns: [],
+      unreliable: false,
+      adminLimit: 'reencode',
+    };
+    writeFileSync(capabilityPath(d), JSON.stringify(old));
+    const r = rig(d);
+    await r.svc.ready();
+    expect(r.svc.youtubePreset()).toBeNull();
+    expect(r.svc.status()).toMatchObject({ limit: 'reencode', measuredAt: null, numbers: null });
+    await r.svc.tick();
+    expect(r.runs.filter((x) => x.spec.kind === 'pip')).toHaveLength(1);
+    expect(readCapability(d)?.version).toBe(CAPABILITY_FILE_VERSION);
+    expect(readCapability(d)?.adminLimit).toBe('reencode');
+    expect(r.svc.status()).toMatchObject({ limit: 'reencode', level: 'reencode', refused: [{ level: 'pip', reason: 'limited_by_admin' }] });
+    expect(r.svc.youtubePreset()).toBe('superfast');
+    await r.svc.stop();
+  });
+});
+
 describe('CapabilityService: one at a time, interrupted, bounded', () => {
   it('two asks while a trial runs give one run; an interrupted trial keeps the old result', async () => {
     const d = dataDir();
@@ -215,11 +430,17 @@ describe('CapabilityService: one at a time, interrupted, bounded', () => {
   });
 
   it('measure() keeps to its budget: a trial whose hard limit does not fit is not started (pip not measured)', async () => {
-    const r = rig(dataDir());
+    const clock = fakeClock();
+    const runs: Array<{ spec: TrialSpec; deadlineMs: number }> = [];
+    const r = rig(dataDir(), {}, async (_ff, spec, ctx) => {
+      runs.push({ spec, deadlineMs: ctx.deadlineMs });
+      clock.pass(12_000);
+      return good(spec);
+    });
     const out = await r.svc.measure({ budgetMs: 20_000 });
     expect(out).toBe('measured');
-    expect(r.runs.map((x) => x.spec.kind)).toEqual(['reencode']);
-    expect(r.runs[0]!.deadlineMs).toBeLessThanOrEqual(20_000);
+    expect(runs.map((x) => x.spec.kind)).toEqual(['reencode']);
+    expect(runs[0]!.deadlineMs).toBeLessThanOrEqual(20_000);
     expect(r.svc.status()).toMatchObject({ level: 'reencode', refused: [{ level: 'pip', reason: 'not_measured' }] });
     await r.svc.stop();
   });

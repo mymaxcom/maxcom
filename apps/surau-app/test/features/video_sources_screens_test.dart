@@ -2,6 +2,7 @@
 // card on a box without `videoSources`; the list, the pick, the forms of the four kinds, the test results, the detail,
 // the refusals; the words and the goldens at the three sizes (plus two Arabic phone goldens).
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -681,6 +682,71 @@ void main() {
       await open(tester, sources: [_rtsp('s0000001x', 'Kamera Dewan', secret: true)]);
       await tapKey(tester, 'src-row-s0000001x');
       expect(k('src-secret-needed'), findsOneWidget);
+    });
+  });
+  group('[C5] the open list reads itself again', () {
+    int gets(_Box box) => box.seen.where((r) => r.method == 'GET' && r.url.path == '/api/live/sources').length;
+
+    Future<void> wait(WidgetTester tester, [int seconds = 10]) async {
+      await tester.pump(Duration(seconds: seconds));
+      await settle(tester);
+    }
+
+    testWidgets('[C5] asks again after 10 s and shows the new state', (tester) async {
+      final (_, box) = await open(tester, sources: [_rtsp('s0000001x', 'Kamera Dewan')]);
+      final before = gets(box);
+      box.list = [_rtsp('s0000001x', 'Kamera Baharu')];
+      await wait(tester);
+      expect(gets(box), before + 1);
+      expect(find.text('Kamera Baharu'), findsOneWidget);
+      await wait(tester);
+      expect(gets(box), before + 2);
+    });
+
+    testWidgets('[C5] does not ask while a page of the list is open over it, or while the app is in the background', (tester) async {
+      final (_, box) = await open(tester, sources: [_rtsp('s0000001x', 'Kamera Dewan')]);
+      await tapKey(tester, 'src-row-s0000001x');
+      var before = gets(box);
+      await wait(tester, 30);
+      expect(gets(box), before);
+      await tester.tap(find.byType(BackButton));
+      await settle(tester);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      addTearDown(() => tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed));
+      before = gets(box);
+      await wait(tester, 30);
+      expect(gets(box), before);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await wait(tester);
+      expect(gets(box), greaterThan(before));
+    });
+
+    testWidgets('[C5] does not ask after the page is closed', (tester) async {
+      final (h, box) = await open(tester, sources: [_rtsp('s0000001x', 'Kamera Dewan')]);
+      h.router.go('/settings');
+      await settle(tester);
+      final before = gets(box);
+      await wait(tester, 30);
+      expect(gets(box), before);
+    });
+
+    testWidgets('[C5] one request at a time, and a failure keeps the shown list and says nothing', (tester) async {
+      final (h, box) = await open(tester, sources: [_rtsp('s0000001x', 'Kamera Dewan')]);
+      final answer = Completer<http.Response>();
+      var asked = 0;
+      h.handlers['GET /api/live/sources'] = (r) {
+        asked++;
+        return answer.future;
+      };
+      await tester.pump(const Duration(seconds: 10));
+      await tester.pump(const Duration(seconds: 10));
+      expect(asked, 1);
+      final shown = allText(tester);
+      answer.complete(jsonResponse(500, {'errors': ['x']}));
+      await settle(tester);
+      expect(allText(tester), shown);
+      expect(find.text('Kamera Dewan'), findsOneWidget);
+      expect(gets(box), 1);
     });
   });
 }

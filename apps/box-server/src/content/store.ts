@@ -107,6 +107,13 @@ export function getItem<K extends ContentKind>(
   return found === undefined || found.deleted ? null : (found.item as unknown as ContentItemOf<K>);
 }
 
+/** The item as last stored, deleted or not: for records that keep pointing at it (a payment of a kuliah). */
+export function getItemEvenDeleted<K extends ContentKind>(db: DatabaseSync, kind: K, id: string, surauId: string): ContentItemOf<K> | null {
+  assertKind(kind);
+  const found = readRow(db, kind, id, surauId);
+  return found === undefined ? null : (found.item as unknown as ContentItemOf<K>);
+}
+
 function checkReferences(db: DatabaseSync, kind: ContentKind, item: Plain, surauId: string, stored?: Plain): void {
   const errors: string[] = [];
   for (const ref of ITEM_REFS[kind] ?? []) {

@@ -1,8 +1,11 @@
 import { spawn as realSpawn } from 'node:child_process';
 import type { SpawnOptions } from 'node:child_process';
+import { readFile, stat } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import type { PipCorner } from '@surau/core';
 import { childEnv } from './childEnv.ts';
+import { ytAlone, ytLayout } from './ytLayout.ts';
+import type { Fit, PicKind, YtLayout, YtWant } from './ytLayout.ts';
 import { framingFeederArgs } from './framing/cropFeeder.ts';
 import { DetectorSupervisor } from './framing/detectorSupervisor.ts';
 import { FramingRig } from './framing/framingRig.ts';
@@ -10,7 +13,7 @@ import { probeVideoSize } from './framing/probeSize.ts';
 import type { CommandSink } from './framing/cropFeeder.ts';
 import type { CropRect, PictureSize } from './framing/framingTypes.ts';
 import { PHONE_PICTURE_PATH } from './pipSession.ts';
-import { CORNERS, FrameReader, MainQueue, SMALL_HOLD_MS, SmallGate, blackNv12, copyNv12, cornerRect, nv12Size, scaleNv12Into } from './pipFrame.ts';
+import { CORNERS, FrameReader, MainQueue, SMALL_HOLD_MS, SmallGate, blackNv12, copyNv12, cornerRect, cropNv12Into, nv12Size, scaleNv12Into } from './pipFrame.ts';
 
 /**
  * The frame clock of the two-picture live. It runs as a process of its own (started by the Box server with the Node the Box
@@ -24,6 +27,13 @@ import { CORNERS, FrameReader, MainQueue, SMALL_HOLD_MS, SmallGate, blackNv12, c
  * Standard input, one command a line: `corner tl|tr|bl|br`, `hide`, `show`, `swap`, `small <path>`, `small off`, `status`,
  * `quit`. Standard output: one JSON line per event ({ev, at, ...}) and a `status` line twice a second. The RTSP login of
  * the Box (loopback only) comes in the environment (PIP_RTSP_BASE), never in the arguments.
+ *
+ * The picture for YouTube laid out as the TV (`yt`) works another way: each feeder gives its picture in every size the layout
+ * may need, each on its own pipe, and the clock only copies rows into place. There the two feeders keep their roles (the main
+ * one brings the pace and the sound) and a swap only changes which of the two is large. Two more commands: `layout <json>`
+ * (a YtWant, the kinds are those of what is large and small NOW) and `column <file>` (raw NV12, 320x540; no file = plain).
+ * `wide <path,path>` names the paths of the 16:9 wall cameras anew when another source is behind a path (none = no path).
+ * When more than one changes, they are sent in one write in this order: `swap`, `wide`, `layout`, `small`.
  *
  * The small feeder is not started again by the clock when it ends or goes silent: the Box watches the small source and
  * sends `small <path>` when it is ready (the clock says `small_feeder_ended`).
@@ -45,6 +55,14 @@ const ENCODER_FAIL_WINDOW_MS = 300_000;
 /** An encoder that ran this long clears the failure streak. */
 const ENCODER_STABLE_MS = 60_000;
 const KILL_AFTER_MS = 3000;
+
+/** The picture for YouTube, and the column of the side layout in it (ytLayout.ts). */
+const YT_W = 1280;
+const YT_H = 720;
+const COL_W = 320;
+const COL_H = 540;
+/** Whole pictures a small feeder keeps: the newest and the one being written into. The clock copies the newest at once. */
+const LATEST_BUFFERS = 2;
 
 const PATH_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const USER_RE = /^[A-Za-z0-9_-]{1,64}$/;
@@ -92,6 +110,10 @@ function loopbackUrl(i: RtspLogin, path: string): string {
   return `rtsp://${auth}127.0.0.1:${port}/${path}`;
 }
 
+/** A picture of any shape fitted inside `w` by `h` with black bars, never stretched. */
+const fitFilter = (w: number, h: number): string =>
+  `scale=${w}:${h}:force_original_aspect_ratio=decrease:force_divisible_by=2:out_range=tv:out_color_matrix=bt709,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,format=nv12`;
+
 /**
  * One input, plain NV12 limited-range BT.709 frames of `size` on stdout (a picture of another shape is fitted inside it
  * with black bars, never stretched). `decode`:
@@ -115,7 +137,7 @@ export function feederArgs(i: FeederInput): string[] {
   const vf =
     decode === 'qsv'
       ? `vpp_qsv=w=${w}:h=${h}:format=nv12:out_range=tv:out_color_matrix=bt709:out_color_primaries=bt709:out_color_transfer=bt709,hwdownload,format=nv12`
-      : `scale=${w}:${h}:force_original_aspect_ratio=decrease:force_divisible_by=2:out_range=tv:out_color_matrix=bt709,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,format=nv12`;
+      : fitFilter(w, h);
   return [
     '-hide_banner', '-loglevel', 'error', '-nostdin', ...dec,
     // the software decoder must not show the broken frames before its first key frame
@@ -136,9 +158,126 @@ export function encoderArgs(i: EncoderInput): string[] {
     '-hide_banner', '-loglevel', 'warning', '-nostats',
     '-f', 'rawvideo', '-pixel_format', 'nv12', '-video_size', `${i.size.w}x${i.size.h}`, '-framerate', String(i.fps), '-i', 'pipe:0',
     '-vf', 'setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709',
-    '-an', '-c:v', 'h264_qsv', '-b:v', '5M', '-maxrate', '5M', '-g', String(i.fps), '-bf', '0', '-async_depth', '1',
+    // x264, not the graphics chip: on a UHD 605 the chip sent an old frame now and then (3 to 11 of 225)
+    '-an', '-c:v', 'libx264', '-preset', 'superfast', '-tune', 'zerolatency', '-b:v', '5M', '-maxrate', '5M', '-bufsize', '5M', '-g', String(i.fps), '-bf', '0',
     ...(url === null ? ['-f', 'null', '-'] : ['-f', 'rtsp', '-rtsp_transport', 'tcp', url]),
   ];
+}
+
+/** One picture a feeder gives: its finished size, how the source is put into it, and the pipe it goes out on. */
+export interface FeederOut {
+  name: 'full' | 'large' | 'small';
+  w: number;
+  h: number;
+  fit: Fit;
+  pipe: number;
+}
+
+/** Pipe 3 carries the sound; the pictures have these. */
+const PICTURE_PIPES: readonly number[] = [1, 4, 5];
+
+/**
+ * The filters that put a source of any shape into `o.w` by `o.h`. The whole frame and a small picture that is wider than
+ * high (320x180) show an upright source whole, decided by ffmpeg from the source's own shape; beside the column and in the
+ * full-height small one (320x720, information off) it is cut like any other, as the TV page does.
+ */
+function sizedFilter(o: FeederOut): string {
+  const { w, h } = o;
+  const scale = (size: string, more = ''): string => `scale=${size}${more}:flags=fast_bilinear:out_range=tv:out_color_matrix=bt709`;
+  const bars = `pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2:color=black`;
+  const end = 'setsar=1,format=nv12';
+  const keep = (how: 'increase' | 'decrease'): string => scale(`${w}:${h}`, `:force_original_aspect_ratio=${how}:force_divisible_by=2`);
+  if (o.fit === 'fill') return `${scale(`${w}:${h}`)},${end}`;
+  if (o.fit === 'contain') return `${keep('decrease')},${bars},${end}`;
+  if (o.name === 'large' || w <= h) return `${keep('increase')},crop=${w}:${h},${end}`;
+  // upright: the smaller factor (contain, the pad adds the sides); else the larger one (cover, the crop cuts)
+  const f = `if(gt(ih,iw),min(${w}/iw,${h}/ih),max(${w}/iw,${h}/ih))`;
+  return `${scale(`w='ceil(iw*${f}/2)*2':h='ceil(ih*${f}/2)*2'`)},crop='min(iw,${w})':'min(ih,${h})',${bars},${end}`;
+}
+
+/**
+ * One input, read once, and every picture in its finished size (plain NV12, limited range, BT.709), each on its own pipe.
+ * With `sound` the pace is a steady `fps` counted from the reader's zero (frame n is at n/fps) and the sound goes out on
+ * pipe 3, copied with its own times in the same count. `decode`: 'software' uses no graphics chip; else the chip decodes
+ * into system memory.
+ */
+export function sizedFeederArgs(i: Omit<FeederInput, 'size'> & { fps: number; outs: FeederOut[]; sound: boolean }): string[] {
+  const url = loopbackUrl(i, i.path);
+  if (!Number.isInteger(i.fps) || i.fps < 1 || i.fps > 60) throw new RangeError('pip: bad frame rate');
+  const n = i.outs.length;
+  if (n < 1 || new Set(i.outs.map((o) => o.pipe)).size !== n) throw new RangeError('pip: bad pipes');
+  for (const o of i.outs) {
+    checkSize(o);
+    if (!PICTURE_PIPES.includes(o.pipe)) throw new RangeError('pip: bad pipes');
+    if (!['cover', 'contain', 'fill'].includes(o.fit)) throw new RangeError('pip: bad fit');
+  }
+  const software = i.decode === 'software';
+  const dec = software ? ['-threads', '1'] : ['-init_hw_device', 'qsv=hw', '-filter_hw_device', 'hw', '-c:v', 'h264_qsv', '-async_depth', '1'];
+  // the fast-start reading options lose the times of the sound packets, so never with sound
+  const fast = i.sound ? [] : ['-fflags', 'nobuffer', '-flags', software ? '+low_delay-output_corrupt' : 'low_delay', '-probesize', '32768', '-analyzeduration', '0'];
+  const graph = [
+    `[0:v:0]${i.sound ? `fps=${i.fps}:start_time=0,` : ''}split=${n}${i.outs.map((_, k) => `[s${k}]`).join('')}`,
+    ...i.outs.map((o, k) => `[s${k}]${sizedFilter(o)}[o${k}]`),
+  ].join(';');
+  return [
+    '-hide_banner', '-loglevel', 'error', '-nostdin', ...dec, ...fast,
+    '-rtsp_transport', 'tcp', '-timeout', '5000000', '-i', url, '-filter_complex_threads', '1', '-filter_complex', graph,
+    ...i.outs.flatMap((o, k) => ['-map', `[o${k}]`, '-fps_mode', 'passthrough', '-f', 'rawvideo', '-pix_fmt', 'nv12', '-flush_packets', '1', `pipe:${o.pipe}`]),
+    ...(i.sound ? ['-map', '0:a:0', '-c:a', 'copy', '-flush_packets', '1', '-f', 'nut', 'pipe:3'] : []),
+  ];
+}
+
+/** kbit/s of the joined picture: it goes out over the surau's internet as it is, with its sound within the relay's 3500. */
+const YT_PICTURE_KBPS = 3300;
+
+/** `a` (an encoder to RTSP) with a second input, the sound of pipe 3, copied into the output. */
+function addSound(a: string[]): string[] {
+  const url = a.at(-1)!;
+  const videoIn = a.indexOf('-f');
+  const filter = a.indexOf('-vf');
+  const codec = a.indexOf('-c:v');
+  const out = a.lastIndexOf('-f');
+  return [
+    ...a.slice(0, videoIn), '-copyts', ...a.slice(videoIn, filter),
+    '-probesize', '32768', '-analyzeduration', '0', '-f', 'nut', '-i', 'pipe:3', '-map', '0:v:0', '-map', '1:a:0',
+    ...a.slice(filter, filter + 2), ...a.slice(codec, out),
+    // `-muxdelay 0`: each sound packet goes out at once, else quiet sound is packed together and moves against the picture
+    '-c:a', 'copy', '-muxdelay', '0', '-f', 'rtsp', '-rtsp_transport', 'tcp', url,
+  ];
+}
+
+export type X264Preset = 'superfast' | 'ultrafast';
+
+/**
+ * The encoder of the picture for YouTube: the finished frames and, untouched, the sound that came with the main picture.
+ */
+export function withSoundEncoderArgs(i: Omit<EncoderInput, 'sink'> & { preset: X264Preset }): string[] {
+  if (i.preset !== 'superfast' && i.preset !== 'ultrafast') throw new RangeError('pip: bad preset');
+  const a = encoderArgs({ ...i, sink: 'rtsp' });
+  const rate = `${YT_PICTURE_KBPS}k`;
+  a.splice(
+    a.indexOf('-c:v'), a.lastIndexOf('-f') - a.indexOf('-c:v'),
+    '-c:v', 'libx264', '-preset', i.preset, '-tune', 'zerolatency', '-b:v', rate, '-maxrate', rate, '-bufsize', rate, '-g', String(i.fps), '-bf', '0',
+  );
+  return addSound(a);
+}
+
+/** The layout as the Box asks for it, every field checked. */
+function checkWant(v: unknown): YtWant {
+  const w = (typeof v === 'object' && v !== null ? v : {}) as Record<string, unknown>;
+  const kind = (k: unknown): k is PicKind => k === 'camera' || k === 'screen';
+  if ((w.layout !== 'side' && w.layout !== 'corner') || !CORNERS.includes(w.corner as PipCorner) || typeof w.bare !== 'boolean' || !kind(w.mainKind) || !kind(w.smallKind)) throw new RangeError('pip: bad layout');
+  return { layout: w.layout, corner: w.corner as PipCorner, bare: w.bare, mainKind: w.mainKind, smallKind: w.smallKind };
+}
+
+function parseWant(json: string): YtWant {
+  let v: unknown;
+  try {
+    v = JSON.parse(json);
+  } catch {
+    throw new RangeError('pip: bad layout');
+  }
+  return checkWant(v);
 }
 
 /* ------------------------------------------------------------------ the clock */
@@ -170,6 +309,24 @@ export interface PumpConfig {
   feeders: 'lean' | 'qsv';
   /** The person model: the main picture is cropped to the preacher (the detector is started by the clock). */
   framingModel?: string;
+  /**
+   * The picture for YouTube: the main path's sound goes out with the finished picture. One finished frame is written for each
+   * main frame (not by the wall clock), so the delay of the chain never moves the sound against the picture. A swap only
+   * exchanges what is large and what is small: the pace and the sound stay with the main path. Always together with `yt`.
+   */
+  withSound?: boolean;
+  /** The picture for YouTube laid out as the TV. Only with `withSound` and 1280x720. */
+  yt?: YtOptions;
+}
+
+export interface YtOptions {
+  /** The kinds are those of the picture that is large now and of the one that is small now. */
+  want: YtWant;
+  preset: X264Preset;
+  /** The paths of 16:9 cameras: their large side is the middle of the whole picture, no size of its own is made for it. */
+  fullIsWide: readonly string[];
+  /** The clock starts with the small path shown large. */
+  swapped?: boolean;
 }
 
 export interface PipPumpOptions extends Omit<PumpConfig, 'rtsp' | 'framingModel'> {
@@ -191,7 +348,7 @@ export interface PipPumpOptions extends Omit<PumpConfig, 'rtsp' | 'framingModel'
   /** The probe replaces the argument lists (generated pictures, no network). */
   args?: {
     /** `size` is the main size for both roles: the clock makes the small picture itself. */
-    feeder?: (i: { role: 'main' | 'small'; path: string; size: { w: number; h: number }; decode: FeederDecode }) => string[];
+    feeder?: (i: { role: 'main' | 'small'; path: string; size: { w: number; h: number }; decode: FeederDecode; outs?: FeederOut[]; sound?: boolean }) => string[];
     encoder?: (i: { size: { w: number; h: number }; fps: number }) => string[];
   };
 }
@@ -199,6 +356,23 @@ export interface PipPumpOptions extends Omit<PumpConfig, 'rtsp' | 'framingModel'
 interface Tracked {
   child: PumpChild | null;
   gone: boolean;
+}
+
+/** One finished picture a feeder of the YouTube layout gives, on its own pipe, so parts of two pictures never mix. */
+interface Pic {
+  w: number;
+  h: number;
+  reader: FrameReader;
+  /** Only filled for the main path, whose frames are written one for one. */
+  queue: MainQueue;
+}
+
+/** The YouTube layout with the kinds kept by path, so a swap does not change them. */
+interface YtView {
+  layout: YtWant['layout'];
+  corner: PipCorner;
+  bare: boolean;
+  kind: { main: PicKind; small: PicKind };
 }
 
 interface Feeder extends Tracked {
@@ -220,6 +394,11 @@ interface Feeder extends Tracked {
   qsv: boolean;
   /** Its error text named a graphics-chip filter failure. */
   qsvFailed: boolean;
+  /** The YouTube layout: its pictures (the whole one first), what they are, a 16:9 camera, the sound from before it was used. */
+  pics: Pic[];
+  outsKey: string;
+  wide: boolean;
+  early: Buffer[];
 }
 
 interface Encoder extends Tracked {
@@ -230,6 +409,8 @@ interface Encoder extends Tracked {
 
 /** Text ffmpeg writes when the graphics-chip filters cannot work on this machine. */
 export const QSV_FILTER_FAILED = /qsv|texture|vpp|80070057|Error (?:re)?initializing filters?|Failed to inject frame/i;
+
+type SoundPipe = { writable?: boolean; write(b: Buffer): unknown; on(ev: 'error', fn: () => void): unknown };
 
 const maskLogin = (s: string): string => s.replace(/(rtsp:\/\/[^:/\s]+:)[^@\s]+@/g, '$1***@');
 
@@ -278,6 +459,25 @@ export class PipPump {
   private encRetryAt = 0;
   private encFailures: number[] = [];
 
+  /** With sound: main frames that arrived and are not written yet, sound that came before the encoder, large and small exchanged. */
+  private owed = 0;
+  private soundBefore: Buffer[] = [];
+  private inverted = false;
+
+  /** The YouTube layout: the one shown, the one that waits for its feeders, and those feeders. */
+  private view: YtView | null = null;
+  private nextView: YtView | null = null;
+  private readonly pend: { main: Feeder | null; small: Feeder | null } = { main: null, small: null };
+  /** The paths of 16:9 cameras now (`YtOptions.fullIsWide`). */
+  private wide: readonly string[] = [];
+  /** The places of `view`, made again only when it or the swap changes. */
+  private lay: YtLayout | null = null;
+  private readonly plainColumn: Buffer;
+  private column: Buffer | null = null;
+  private columnAsk = 0;
+  /** Frames written since the main feeder and the encoder began together. */
+  private sent = 0;
+
   private startedAt = 0;
   private t0: number | null = null;
   private done = 0;
@@ -317,8 +517,19 @@ export class PipPump {
       });
     this.spawn = o.spawn ?? (((cmd, args, opts) => realSpawn(cmd, args, opts)) as PumpSpawn);
     this.env = childEnv();
-    this.black = blackNv12(this.W, this.H);
-    this.scaled = Buffer.alloc(nv12Size(this.SW, this.SH));
+    const yt = o.yt;
+    if (o.withSound === true && !yt) throw new RangeError('pip: the sound needs the YouTube layout');
+    if (yt) {
+      if (o.withSound !== true || this.W !== YT_W || this.H !== YT_H) throw new RangeError('pip: the YouTube layout needs the sound and 1280x720');
+      if (yt.preset !== 'superfast' && yt.preset !== 'ultrafast') throw new RangeError('pip: bad preset');
+      this.wide = yt.fullIsWide;
+      this.inverted = yt.swapped === true;
+      this.view = this.viewOf(checkWant(yt.want));
+      this.layOut();
+    }
+    this.black = yt ? Buffer.alloc(0) : blackNv12(this.W, this.H);
+    this.scaled = Buffer.alloc(yt ? 0 : nv12Size(this.SW, this.SH));
+    this.plainColumn = yt ? blackNv12(COL_W, COL_H) : this.black;
     if (o.paths.small !== null) this.smallPaths.add(o.paths.small);
     this.paths = { main: o.paths.main, small: o.paths.small };
     this.corner = o.corner;
@@ -387,6 +598,7 @@ export class PipPump {
 
   /** `role` is the place the picture has now; every feeder delivers frames of the main size. */
   private startFeeder(role: 'main' | 'small', path: string): Feeder {
+    if (this.o.yt) return this.startSized(role, path);
     const size = { w: this.W, h: this.H };
     const decode = this.decodeFor(path);
     const crop = this.crop;
@@ -412,6 +624,10 @@ export class PipPump {
       cropSink: null,
       qsv: decode === 'qsv' && cropStart === null && !this.o.args?.feeder,
       qsvFailed: false,
+      pics: [],
+      outsKey: '',
+      wide: false,
+      early: [],
     }) as Feeder;
     if (f.qsv) {
       f.child?.stderr?.on('data', (d) => {
@@ -437,6 +653,7 @@ export class PipPump {
     if (!f.reader.push(d, (frame) => f.queue.push(frame))) return;
     f.lastAt = this.now();
     if (this.feeders[f.role] !== f) return;
+
     if (f.role === 'main') {
       this.mainCount++;
       this.mainLastAt = f.lastAt;
@@ -446,6 +663,312 @@ export class PipPump {
       this.smallLastAt = f.lastAt;
       this.gate.frame(f.lastAt);
     }
+  }
+
+  /* ---------------------------------------------------------------- the YouTube layout */
+
+  private viewOf(w: YtWant): YtView {
+    const kind = this.inverted ? { main: w.smallKind, small: w.mainKind } : { main: w.mainKind, small: w.smallKind };
+    return { layout: w.layout, corner: w.corner, bare: w.bare, kind };
+  }
+
+  /** The places of the layout shown now. */
+  private layOut(): void {
+    const v = this.view!;
+    const [large, small] = this.inverted ? [v.kind.small, v.kind.main] : [v.kind.main, v.kind.small];
+    this.lay = ytLayout({ layout: v.layout, corner: v.corner, bare: v.bare, mainKind: large, smallKind: small });
+  }
+
+  /**
+   * Every picture the source of a role must give so that it can be large, small or alone at once. The other sides of a
+   * 16:9 camera are cut out of its whole picture. As the main path it gives both small sizes always, so no change of layout
+   * starts it again: that would end the encoder and break YouTube for a moment.
+   */
+  private outsFor(role: 'main' | 'small', path: string): { outs: FeederOut[]; wide: boolean } {
+    const v = (this.nextView ?? this.view)!;
+    const kind = v.kind[role];
+    const wide = kind === 'camera' && this.wide.includes(path);
+    const at = (over: Partial<YtWant>): YtLayout => ytLayout({ layout: v.layout, corner: v.corner, bare: v.bare, mainKind: kind, smallKind: kind, ...over });
+    const outs: FeederOut[] = [{ name: 'full', w: YT_W, h: YT_H, fit: ytAlone(kind).fit, pipe: 1 }];
+    const small = (l: YtLayout, pipe: number): void => void outs.push({ name: 'small', w: l.small.w, h: l.small.h, fit: l.smallFit, pipe });
+    if (wide && role === 'main') {
+      small(at({ layout: 'side', bare: false }), 4);
+      small(at({ layout: 'corner' }), 5);
+    } else if (wide) small(at({ bare: false }), 5);
+    else {
+      const l = at({});
+      if (l.large.w !== YT_W) outs.push({ name: 'large', w: l.large.w, h: l.large.h, fit: l.largeFit, pipe: 4 });
+      small(l, 5);
+    }
+    return { outs, wide };
+  }
+
+  private startSized(role: 'main' | 'small', path: string): Feeder {
+    const { outs, wide } = this.outsFor(role, path);
+    const sound = role === 'main';
+    const decode = this.decodeFor(path);
+    const args = this.o.args?.feeder
+      ? this.o.args.feeder({ role, path, size: { w: this.W, h: this.H }, decode, outs, sound })
+      : sizedFeederArgs({ path, fps: this.o.fps, outs, sound, decode, rtspPort: this.o.rtsp?.port, rtspUser: this.o.rtsp?.user, rtspPass: this.o.rtsp?.pass });
+    const stdio: Array<'ignore' | 'pipe'> = ['ignore', 'pipe', 'pipe', sound ? 'pipe' : 'ignore'];
+    for (const o of outs) stdio[o.pipe] = 'pipe';
+    for (let n = 0; n < stdio.length; n++) stdio[n] ??= 'ignore';
+    const tr = this.launch(args, stdio, `feeder ${role} ${path}`);
+    const pics: Pic[] = outs.map((o) => ({ w: o.w, h: o.h, reader: new FrameReader(nv12Size(o.w, o.h), sound ? MAIN_BUFFERS : LATEST_BUFFERS), queue: new MainQueue() }));
+    const f = Object.assign(tr, {
+      role, path, reader: pics[0]!.reader, queue: pics[0]!.queue, startedAt: this.now(), lastAt: 0, dead: false, retryAt: 0,
+      cropStart: null, cropRig: null, cropSink: null, qsv: false, qsvFailed: false,
+      pics, outsKey: JSON.stringify(outs), wide, early: [],
+    }) as Feeder;
+    outs.forEach((o, n) => (o.pipe === 1 ? f.child?.stdout : f.child?.stdio?.[o.pipe])?.on('data', (d) => this.onPicture(f, pics[n]!, d)));
+    if (sound) f.child?.stdio?.[3]?.on('data', (d) => this.onSound(f, d));
+    this.watch(f, () => this.end(f));
+    return f;
+  }
+
+  /** The picture of `f` that fills a place of this size: made in that size, or cut from the middle of a 16:9 camera's whole one. */
+  private picFor(f: Feeder, r: { w: number; h: number }): Pic | null {
+    for (const p of f.pics) if (p.w === r.w && p.h === r.h) return p;
+    return f.wide ? f.pics[0]! : null;
+  }
+
+  /** The small feeder when both pictures are to be shown and both are there in the size of their places; else null. */
+  private beside(main: Feeder): Feeder | null {
+    const f = this.feeders.small;
+    if (!this.gate.shown || this.hidden || !f) return null;
+    const l = this.lay!;
+    const large = this.picFor(this.inverted ? f : main, l.large);
+    const small = this.picFor(this.inverted ? main : f, l.small);
+    return large?.reader.latest && small?.reader.latest ? f : null;
+  }
+
+  /** The picture of the main path that is shown now: its frames are the ones that are counted and written one for one. */
+  private pacePic(main: Feeder): Pic {
+    if (this.beside(main) === null) return main.pics[0]!;
+    return this.picFor(main, this.inverted ? this.lay!.small : this.lay!.large)!;
+  }
+
+  private onPicture(f: Feeder, pic: Pic, d: Buffer): void {
+    if (f.dead) return;
+    const whole = pic === f.pics[0];
+    const first = pic.reader.frames === 0;
+    if (!pic.reader.push(d, f.role === 'main' ? (frame) => pic.queue.push(frame) : undefined)) return;
+    if (whole) f.lastAt = this.now();
+    // a feeder that waits for its layout only collects
+    if (this.feeders[f.role] !== f) return;
+    if (f.role === 'small') {
+      if (!whole) return;
+      if (first) this.emit('small_first_frame', { startedAt: Math.round(f.startedAt) });
+      this.smallCount++;
+      this.smallLastAt = f.lastAt;
+      this.gate.frame(f.lastAt);
+      return;
+    }
+    // a frame that was still on its way must not start a new encoder while the chain ends
+    if (this.stopping || this.failed) return;
+    if (whole) {
+      this.mainCount++;
+      this.mainLastAt = f.lastAt;
+    }
+    if (pic === this.pacePic(f)) this.pace(f, pic);
+    else pic.queue.keep(1);
+  }
+
+  /** Every pipe of a feeder counts the same frames, so what is owed is right whichever of its pictures is shown. */
+  private pace(f: Feeder, pic: Pic): void {
+    if (this.enc === null || this.enc.gone || this.enc.ended) this.startEncoder(this.now());
+    this.owed = Math.max(0, pic.reader.frames - this.sent);
+    this.writeOwed();
+  }
+
+  /** The finished frame: row copies only. Every pixel is written, because `buf` still holds an older frame. */
+  private compose(buf: Buffer, main: Feeder): void {
+    const pic = this.pacePic(main);
+    // the frame with `owed` newer ones after it; when that one was skipped the newest is shown again
+    pic.queue.keep(this.owed + 1);
+    const next = pic.queue.next();
+    if (next === null) this.repeatedMain++;
+    const mainBuf = next ?? pic.reader.latest!;
+    const f = this.beside(main);
+    if (f === null) {
+      // the small one is hidden and it was swapped: the small path's picture is the large one, so it stands alone
+      const large = this.hidden && this.inverted && this.gate.shown ? this.feeders.small?.pics[0]?.reader.latest : null;
+      (large ?? mainBuf).copy(buf);
+      return;
+    }
+    const l = this.lay!;
+    const other = this.picFor(f, this.inverted ? l.large : l.small)!;
+    const put = (p: Pic, from: Buffer, r: { x: number; y: number; w: number; h: number }): void => cropNv12Into(buf, YT_W, YT_H, from, p.w, p.h, (p.w - r.w) / 2, (p.h - r.h) / 2, r.w, r.h, r.x, r.y);
+    if (this.inverted) {
+      put(other, other.reader.latest!, l.large);
+      put(pic, mainBuf, l.small);
+    } else {
+      put(pic, mainBuf, l.large);
+      put(other, other.reader.latest!, l.small);
+    }
+    if (l.column !== null) cropNv12Into(buf, YT_W, YT_H, this.column ?? this.plainColumn, COL_W, COL_H, 0, 0, COL_W, COL_H, l.column.x, l.column.y);
+    // no information: under a small screen the side is black, as on the TV
+    else if (l.small.h === YT_H - COL_H) cropNv12Into(buf, YT_W, YT_H, this.plainColumn, COL_W, COL_H, 0, 0, COL_W, COL_H, l.small.x, l.small.h);
+  }
+
+  /** The feeder of a role runs and gives other pictures than the wanted layout needs. */
+  private outdated(role: 'main' | 'small'): boolean {
+    const f = this.feeders[role];
+    return f !== null && !f.dead && f.outsKey !== JSON.stringify(this.outsFor(role, f.path).outs);
+  }
+
+  private dropPending(role: 'main' | 'small'): void {
+    const p = this.pend[role];
+    this.pend[role] = null;
+    if (p && !p.dead) this.retire(p);
+  }
+
+  /**
+   * One step towards the layout that waits: a feeder whose sizes do not fit gets a second one beside it, the small one first and
+   * the main one after it. The old layout stays until both are there, then everything changes on one tick. A changed main feeder
+   * brings a new count and new sound times, so the encoder starts again with it.
+   */
+  private followView(t: number): void {
+    if (this.nextView === null) return;
+    for (const role of ['small', 'main'] as const) {
+      if (!this.outdated(role)) {
+        this.dropPending(role);
+        continue;
+      }
+      const f = this.feeders[role]!;
+      if (f.pics.every((x) => x.reader.frames === 0)) {
+        // it has shown nothing yet: nothing to keep
+        this.retire(f);
+        this.dropPending(role);
+        if (role === 'main') this.soundBefore = [];
+        this.feeders[role] = this.startSized(role, f.path);
+        continue;
+      }
+      // a main feeder that waits collects sound and frames, so it never waits for the small one
+      const wait = (): void => (role === 'small' ? this.dropPending('main') : undefined);
+      let p = this.pend[role];
+      if (p && (p.path !== f.path || p.outsKey !== JSON.stringify(this.outsFor(role, f.path).outs))) {
+        this.dropPending(role);
+        p = null;
+      }
+      if (p === null || (p.dead && t >= p.retryAt)) {
+        this.pend[role] = this.startSized(role, f.path);
+        return wait();
+      }
+      if (!p.dead && t - Math.max(p.startedAt, p.lastAt) > FEEDER_DEAD_MS) this.end(p);
+      if (p.dead || p.pics.some((x) => x.reader.latest === null)) return wait();
+    }
+    const { main, small } = this.pend;
+    this.pend.main = null;
+    this.pend.small = null;
+    this.view = this.nextView;
+    this.nextView = null;
+    this.layOut();
+    if (small) {
+      this.retire(this.feeders.small!);
+      this.feeders.small = small;
+    }
+    if (main) {
+      this.endPair(t);
+      this.feeders.main = main;
+      this.soundBefore = main.early;
+      main.early = [];
+    }
+    this.emit('layout_set', { layout: this.view.layout, corner: this.view.corner, bare: this.view.bare, newSmall: small !== null, newMain: main !== null });
+    if (main) this.pace(main, this.pacePic(main));
+  }
+
+  /** Another layout for YouTube. One that only moves the pictures is in the next frame; new sizes wait for their feeders. */
+  setLayout(w: YtWant): void {
+    if (!this.o.yt) throw new RangeError('pip: no YouTube layout');
+    this.setView(this.viewOf(checkWant(w)));
+  }
+
+  private setView(v: YtView): void {
+    this.nextView = v;
+    if (this.outdated('small') || this.outdated('main')) return;
+    this.dropPending('small');
+    this.dropPending('main');
+    this.view = v;
+    this.nextView = null;
+    this.layOut();
+  }
+
+  /** Another source stands behind a path: the paths of the 16:9 cameras now. A feeder that must give other pictures is replaced. */
+  setWide(paths: readonly string[]): void {
+    if (!this.o.yt) throw new RangeError('pip: no YouTube layout');
+    for (const p of paths) if (!PATH_RE.test(p)) throw new RangeError('pip: bad path');
+    this.wide = paths;
+    this.setView((this.nextView ?? this.view)!);
+  }
+
+  /** The column beside the pictures: a file of raw NV12, 320x540, read once; null: plain. The newest call wins. */
+  setColumn(file: string | null): void {
+    if (!this.o.yt) throw new RangeError('pip: no YouTube layout');
+    const ask = ++this.columnAsk;
+    if (file === null) {
+      this.column = null;
+      return;
+    }
+    if (file.includes('\0')) throw new RangeError('pip: bad column file');
+    const size = nv12Size(COL_W, COL_H);
+    const read = async (): Promise<Buffer | null> => ((await stat(file)).size === size ? readFile(file) : null);
+    void read().catch(() => null).then((b) => {
+      if (ask !== this.columnAsk || this.stopping) return;
+      // a file that was still being written is not a picture: the old column stays
+      if (b?.length !== size) return this.emit('column_failed');
+      this.column = b;
+      this.emit('column_set');
+    });
+  }
+
+  /**
+   * The sound of the main path, handed on byte for byte; what comes before the encoder runs waits for it. A stalled encoder is
+   * given up within half a minute (`youtubePip.ts`), so what waits here stays far under one megabyte of compressed sound.
+   */
+  private onSound(f: Feeder, d: Buffer): void {
+    if (f.dead) return;
+    if (this.pend.main === f) return void f.early.push(d);
+    if (this.feeders.main !== f) return;
+    const enc = this.enc;
+    if (enc === null || enc.gone || enc.ended) this.soundBefore.push(d);
+    else this.soundPipe(enc)?.write(d);
+  }
+
+  private soundPipe(enc: Encoder): SoundPipe | null {
+    const p = enc.child?.stdio?.[3] as unknown as SoundPipe | null | undefined;
+    return p != null && p.writable !== false ? p : null;
+  }
+
+  /** With sound the count of written frames IS the time of the picture: every main frame is written once, late if it must be. */
+  private writeOwed(): void {
+    while (this.owed > 0) {
+      this.owed--;
+      if (!this.writeFrame()) {
+        this.owed++;
+        return;
+      }
+    }
+  }
+
+  /** With sound the main feeder and the encoder count the same time, so they end together and start together again. */
+  private endPair(t: number): void {
+    const f = this.feeders.main;
+    if (f) {
+      if (!f.dead) this.retire(f);
+      f.retryAt = Math.max(t + FEEDER_RETRY_MS, this.encRetryAt);
+    }
+    const enc = this.enc;
+    if (enc && !enc.ended) {
+      enc.ended = true;
+      this.killTracked(enc);
+    }
+    this.owed = 0;
+    this.soundBefore = [];
+    this.mainPicture = null;
+    this.sent = 0;
+    // the next main feeder starts with the pictures of the wanted layout anyway
+    this.dropPending('main');
   }
 
   /** A feeder that is no longer wanted (a changed source): no event, no retry. */
@@ -476,6 +999,7 @@ export class PipPump {
       this.emit('small_feeder_ended');
     } else {
       this.emit('main_feeder_ended');
+      if (this.o.withSound) this.endPair(this.now());
     }
   }
 
@@ -559,13 +1083,21 @@ export class PipPump {
   private startEncoder(t: number): void {
     const size = nv12Size(this.W, this.H);
     const pool = Array.from({ length: OUT_BUFFERS }, () => Buffer.alloc(size));
+    const to = { out: this.o.paths.out, size: { w: this.W, h: this.H }, fps: this.o.fps, rtspPort: this.o.rtsp?.port, rtspUser: this.o.rtsp?.user, rtspPass: this.o.rtsp?.pass };
     const args = this.o.args?.encoder
       ? this.o.args.encoder({ size: { w: this.W, h: this.H }, fps: this.o.fps })
-      : encoderArgs({ out: this.o.paths.out, size: { w: this.W, h: this.H }, fps: this.o.fps, rtspPort: this.o.rtsp?.port, rtspUser: this.o.rtsp?.user, rtspPass: this.o.rtsp?.pass });
-    const tr = this.launch(args, ['pipe', 'ignore', 'pipe'], 'encoder');
+      : this.o.yt
+        ? withSoundEncoderArgs({ ...to, preset: this.o.yt.preset })
+        : encoderArgs(to);
+    const tr = this.launch(args, this.o.withSound ? ['pipe', 'ignore', 'pipe', 'pipe'] : ['pipe', 'ignore', 'pipe'], 'encoder');
     const enc = Object.assign(tr, { pool, startedAt: t, ended: false }) as Encoder;
     enc.child?.stdin?.on('error', () => {});
     this.enc = enc;
+    if (this.o.withSound) {
+      const pipe = this.soundPipe(enc);
+      pipe?.on('error', () => {});
+      for (const d of this.soundBefore.splice(0)) pipe?.write(d);
+    }
     this.encoderLaunches++;
     this.watch(enc, (code) => this.encoderEnded(enc, code));
   }
@@ -586,6 +1118,7 @@ export class PipPump {
       return;
     }
     this.encRetryAt = t + Math.min(ENCODER_BACKOFF_MAX_MS, ENCODER_BACKOFF_BASE_MS * 2 ** (this.encFailures.length - 1));
+    if (this.o.withSound) this.endPair(t);
   }
 
   /** One finished frame to the encoder; false when no output buffer is free (its pipe is stalled) or there is no encoder. */
@@ -595,6 +1128,23 @@ export class PipPump {
     if (!enc || enc.gone || enc.ended || !main || !enc.child?.stdin?.writable) return false;
     const buf = enc.pool.pop();
     if (!buf) return false;
+    if (this.o.yt) {
+      this.compose(buf, main);
+      this.sent++;
+    } else this.overlay(buf, main);
+    const t = this.now();
+    if (this.lastWriteAt > 0) this.maxGapMs = Math.max(this.maxGapMs, t - this.lastWriteAt);
+    this.lastWriteAt = t;
+    this.framesWritten++;
+    enc.child.stdin.write(buf, () => {
+      enc.pool.push(buf);
+      if (this.o.withSound && this.enc === enc) this.writeOwed();
+    });
+    return true;
+  }
+
+  /** The finished frame without `yt`: the main picture with the small one, scaled here, in its corner. */
+  private overlay(buf: Buffer, main: Feeder): void {
     const next = main.queue.take();
     if (next) this.mainPicture = next;
     else if (this.mainPicture) {
@@ -602,8 +1152,8 @@ export class PipPump {
       // for information: a main frame overdue by more than half a period
       if (this.now() - this.mainLastAt > 1.5 * this.period) this.lateMain++;
     }
-    buf.set(this.mainPicture ?? this.black);
     const sf = this.feeders.small;
+    buf.set(this.mainPicture ?? this.black);
     if (this.gate.shown && !this.hidden && sf?.reader.latest) {
       // the small picture is the last good frame of its feeder, scaled once per new frame
       if (this.scaledOf === null || this.scaledOf.f !== sf || this.scaledOf.frames !== sf.reader.frames) {
@@ -613,12 +1163,6 @@ export class PipPump {
       const r = cornerRect(this.corner, this.W, this.H);
       copyNv12(buf, this.W, this.H, this.scaled, this.SW, this.SH, r.x, r.y);
     }
-    const t = this.now();
-    if (this.lastWriteAt > 0) this.maxGapMs = Math.max(this.maxGapMs, t - this.lastWriteAt);
-    this.lastWriteAt = t;
-    this.framesWritten++;
-    enc.child.stdin.write(buf, () => enc.pool.push(buf));
-    return true;
   }
 
   /* ---------------------------------------------------------------- the tick */
@@ -639,6 +1183,7 @@ export class PipPump {
     if (this.swapAt !== null) this.applySwap(t);
     this.superviseMain(t);
     this.superviseSmall(t);
+    this.followView(t);
     if (this.crop !== undefined) {
       this.syncCrop();
       this.crop.rig.tick();
@@ -650,12 +1195,13 @@ export class PipPump {
     } else if (g === 'shown') {
       this.emit('small_shown');
     }
-    if ((!this.enc || this.enc.gone || this.enc.ended) && t >= this.encRetryAt && (this.mainCount >= 2 || t - this.startedAt > 5000)) {
+    // with sound the main frames set the pace (`onPicture`): the tick only watches over the feeders and the small picture
+    if (!this.o.withSound && (!this.enc || this.enc.gone || this.enc.ended) && t >= this.encRetryAt && (this.mainCount >= 2 || t - this.startedAt > 5000)) {
       this.startEncoder(t);
       // a restarted encoder does not get the frames of the time it was away
       if (this.t0 !== null) this.done = Math.max(this.done, Math.floor((t - this.t0) / this.period));
     }
-    if (this.t0 === null && this.enc) this.t0 = t;
+    if (this.t0 === null && this.enc && !this.o.withSound) this.t0 = t;
     if (this.t0 !== null) {
       const due = Math.floor((t - this.t0) / this.period) + 1;
       // a slot that could not be written is written as soon as a buffer is free, so the frame count keeps to the wall clock
@@ -676,6 +1222,8 @@ export class PipPump {
   setCorner(c: PipCorner): void {
     if (!CORNERS.includes(c)) throw new RangeError('pip: unknown corner');
     this.corner = c;
+    const v = this.nextView ?? this.view;
+    if (v) this.setView({ ...v, corner: c });
   }
 
   hide(): void {
@@ -688,6 +1236,11 @@ export class PipPump {
 
   /** The two pictures exchange their places on the next tick. No process starts. Without a small picture it does nothing. */
   swap(): void {
+    if (this.o.withSound) {
+      this.inverted = !this.inverted;
+      if (this.view) this.layOut();
+      return;
+    }
     if (this.swapAt !== null || !this.feeders.small || this.paths.small === null || this.stopping) return;
     this.swapAt = this.now();
   }
@@ -702,6 +1255,7 @@ export class PipPump {
     this.swapAt = null;
     if (cur) this.retire(cur);
     this.feeders.small = null;
+    this.dropPending('small');
     this.paths.small = path;
     this.gate.reset();
     this.scaledOf = null;
@@ -751,6 +1305,9 @@ export class PipPump {
       else if (cmd === 'swap' && a.length === 1) this.swap();
       else if (cmd === 'reframe' && a.length === 1) this.reframe();
       else if (cmd === 'small' && a.length === 2) this.setSmall(arg === 'off' ? null : arg!);
+      else if (cmd === 'layout') this.setLayout(parseWant(line.trim().slice(cmd.length)));
+      else if (cmd === 'wide' && a.length <= 2) this.setWide(arg === undefined ? [] : arg.split(','));
+      else if (cmd === 'column') this.setColumn(line.trim().slice(cmd.length).trim() || null);
       else if (cmd === 'status' && a.length === 1) return this.emitStatus();
       else if (cmd === 'quit' && a.length === 1) {
         this.emit('quit');
@@ -760,7 +1317,7 @@ export class PipPump {
     } catch {
       return void this.emit('bad_command');
     }
-    this.emit('ack', { cmd: line.trim() });
+    this.emit('ack', { cmd: cmd === 'column' ? cmd : line.trim() });
   }
 
   /* ---------------------------------------------------------------- status and stop */
@@ -771,7 +1328,7 @@ export class PipPump {
       written: this.framesWritten,
       repeatedMain: this.repeatedMain,
       lateMain: this.lateMain,
-      skippedMain: this.skippedBefore + (this.feeders.main?.queue?.skipped ?? 0),
+      skippedMain: this.skippedBefore + (this.feeders.main?.queue?.skipped ?? 0) + (this.feeders.main?.pics.slice(1).reduce((n, p) => n + p.queue.skipped, 0) ?? 0),
       late: this.late,
       givenUp: this.givenUp,
       maxGapMs: Math.round(this.maxGapMs),
@@ -784,6 +1341,7 @@ export class PipPump {
       failed: this.failed,
       fps: this.o.fps,
       swapMs: this.swapMs,
+      ...(this.o.withSound ? { owed: this.owed } : {}),
       paths: { ...this.paths },
       stallMs: SMALL_HOLD_MS,
       framing: this.crop?.rig.status() ?? null,
@@ -825,7 +1383,7 @@ export class PipPump {
 
 /** Reads the arguments (`--key value`) and the login from the environment. Throws on anything that is not right. */
 export function parsePumpArgs(argv: readonly string[], env: NodeJS.ProcessEnv): PumpConfig {
-  const known = ['ffmpeg', 'main', 'small', 'out', 'width', 'height', 'fps', 'corner', 'feeders', 'framing-model'];
+  const known = ['ffmpeg', 'main', 'small', 'out', 'width', 'height', 'fps', 'corner', 'feeders', 'framing-model', 'sound', 'layout', 'preset', 'wide', 'swapped'];
   const a: Record<string, string> = {};
   if (argv.length % 2 !== 0) throw new RangeError('pip: arguments come in pairs');
   for (let i = 0; i < argv.length; i += 2) {
@@ -853,7 +1411,18 @@ export function parsePumpArgs(argv: readonly string[], env: NodeJS.ProcessEnv): 
   for (const p of [main, out, ...(small === null ? [] : [small])]) if (!PATH_RE.test(p)) throw new RangeError('pip: bad path');
   const framingModel = a['framing-model'];
   if (framingModel !== undefined && (framingModel.length === 0 || framingModel.length > 1024 || framingModel.includes('\0'))) throw new RangeError('pip: bad framing model');
-  return { ffmpeg: a.ffmpeg, rtsp: { port, user: m[1]!, pass: m[2]! }, paths: { main, small, out }, width, height, fps, corner, feeders, ...(framingModel !== undefined ? { framingModel } : {}) };
+  if (a.sound !== undefined && a.sound !== 'main') throw new RangeError('pip: bad sound choice');
+  let yt: YtOptions | undefined;
+  if (a.layout !== undefined) {
+    const preset = a.preset ?? 'superfast';
+    if (preset !== 'superfast' && preset !== 'ultrafast') throw new RangeError('pip: bad preset');
+    if (a.swapped !== undefined && a.swapped !== 'yes') throw new RangeError('pip: bad swap choice');
+    if (a.sound === undefined || width !== YT_W || height !== YT_H) throw new RangeError('pip: the YouTube layout needs the sound and 1280x720');
+    const fullIsWide = a.wide === undefined ? [] : a.wide.split(',');
+    for (const p of fullIsWide) if (!PATH_RE.test(p)) throw new RangeError('pip: bad path');
+    yt = { want: parseWant(a.layout), preset, fullIsWide, swapped: a.swapped !== undefined };
+  } else if (a.sound !== undefined || a.preset !== undefined || a.wide !== undefined || a.swapped !== undefined) throw new RangeError('pip: no layout');
+  return { ffmpeg: a.ffmpeg, rtsp: { port, user: m[1]!, pass: m[2]! }, paths: { main, small, out }, width, height, fps, corner, feeders, ...(framingModel !== undefined ? { framingModel } : {}), ...(a.sound !== undefined ? { withSound: true } : {}), ...(yt !== undefined ? { yt } : {}) };
 }
 
 type PumpCrop = NonNullable<PipPumpOptions['crop']>;
