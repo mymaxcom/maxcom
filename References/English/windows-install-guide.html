@@ -101,6 +101,9 @@ html[dir=rtl] code, html[dir=rtl] pre, html[dir=rtl] kbd { font-family: Consolas
 html[dir=rtl] .ltr { font-family: 'Segoe UI', system-ui, Arial, sans-serif; }
 html[dir=rtl] ol, html[dir=rtl] ul { padding-left: 0; padding-right: 1.6rem; }
 @media print { html[dir=rtl] { font-size: 11.5pt; } html[dir=rtl] table { font-size: 9.5pt; } }
+/* Question and answer tables: the text wraps, so both columns fit on a phone. */
+html .ans td, html .ans th { width: 50%; }
+html .ans td code, html[dir=rtl] .ans td code { white-space: normal; overflow-wrap: anywhere; }
 </style>
 </head>
 <body class="single">
@@ -123,7 +126,7 @@ html[dir=rtl] ol, html[dir=rtl] ul { padding-left: 0; padding-right: 1.6rem; }
 
 <section id="download">
 <h2>2. Download</h2>
-<p>The <code>.exe</code> file is the recommended way. The <code>.zip</code> file is for when the <code>.exe</code> is blocked (see the end of section 3).</p>
+<p>The <code>.exe</code> file is the recommended way. The <code>.zip</code> file is for when the <code>.exe</code> is blocked (see the end of section 3). If you are used to typing commands, winget can download and install it for you; see "Another way: winget" in section 3.</p>
 <ol class="steps">
 <li>Download <code>MAX-Kiosk-Server-Setup-&lt;version&gt;-windows.exe</code> from the MAXCOM site (mymaxcom.my). A <code>.sha256</code> file with the same name sits beside it. <code>&lt;version&gt;</code> is the version number written in the file name on the site. The build number shows on the first page of the installer. (Some earlier releases also put the build number in the file name, for example <code>2026.11.16-b6</code>.)</li>
 <li>Check that the file is not damaged or changed. Open PowerShell in the Downloads folder and run:
@@ -153,8 +156,43 @@ Compare the <code>Hash</code> code it prints with the code in the <code>.sha256<
 <li>If the last page is titled <code>Setup did not finish</code>, it names the stage where it stopped and the reason. Press <code>Show the log</code> to see the log inside the installer window. The musalla data is not removed. Fix the problem if you can, then run the <code>.exe</code> file again; it continues from where it stopped. If it still fails, send the log to the person who helps you, or see mymaxcom.my.</li>
 </ol>
 <p>The installer copies its temporary files to a special folder under <code>C:\ProgramData</code> that only administrators can open, and removes them when it finishes.</p>
+<h3 id="winget">Another way: winget</h3>
+<p>winget is Microsoft's own install tool in Windows 10 and 11. It downloads the same <code>.exe</code> file and checks its SHA-256 code itself, so you can skip section 2. The PC needs internet.</p>
+<p>Open PowerShell or Terminal on the PC at the TV, then run:</p>
+<pre><code>winget install --id MYMAXCOM.MAXKioskServer --exact --source winget --interactive</code></pre>
+<p>Then answer each question like this:</p>
+<div class="wrap"><table class="ans">
+<thead><tr><th>What you see</th><th>What to answer</th></tr></thead>
+<tbody>
+<tr><td>In the command window: winget asks whether you agree to the terms of its source (first time only)</td><td>Type <code>Y</code> and press Enter.</td></tr>
+<tr><td>Windows: <code>Do you want to allow this app to make changes to your device?</code></td><td>Press <code>Yes</code>.</td></tr>
+<tr><td><code>Choose a language</code></td><td>Pick the language for the installer and the Start menu, then press <code>OK</code>.</td></tr>
+<tr><td><code>Set up MAX Kiosk Server on this computer</code></td><td>Press <code>Next</code>.</td></tr>
+<tr><td><code>How is this computer used?</code></td><td>The PC is only for the musalla TV: choose <code>Dedicated to MAXCOM</code> (recommended). The PC is also used for other work: choose <code>Shared computer</code>. Then press <code>Install</code>.</td></tr>
+<tr><td><code>Installing MAX Kiosk Server</code></td><td>Wait 3 to 5 minutes. Do not close the command window or switch off the computer.</td></tr>
+<tr><td><code>MAX Kiosk Server is ready</code></td><td>Leave <code>Open the MAXCOM display now</code> ticked, then press <code>Finish</code>.</td></tr>
+</tbody>
+</table></div>
+<p>If the last page has another title, see steps 9 to 11 in the list above.</p>
+<p class="callout">Do not leave out <code>--interactive</code>. Without it MAXCOM is installed with no questions: the MAXCOM display does not start by itself, and the Start menu names are in Malay.</p>
+<p>If Windows does not recognise the <code>winget</code> command, update App Installer from the Microsoft Store, or use the <code>.exe</code> file.</p>
 <h3>Updating an older version</h3>
 <p>If MAX Kiosk Server is already on this computer, the first page is titled <code>Update MAX Kiosk Server</code>. The musalla data, settings and linked phones stay as they are. The display and any live broadcast stop for about 5 minutes, so do not update during a live broadcast. Your earlier choice of how the computer is used is kept and the question is not asked, unless you tick <code>Change how this computer is used</code>. Press <code>Update</code>. At the end the page <code>MAX Kiosk Server is updated</code> appears.</p>
+<p id="winget-update">You can also update with winget. Open PowerShell or Terminal, then run:</p>
+<pre><code>winget upgrade --id MYMAXCOM.MAXKioskServer --exact --source winget --interactive</code></pre>
+<p>Answer each question like this:</p>
+<div class="wrap"><table class="ans">
+<thead><tr><th>What you see</th><th>What to answer</th></tr></thead>
+<tbody>
+<tr><td>In the command window: winget asks whether you agree to the terms of its source (first time only)</td><td>Type <code>Y</code> and press Enter.</td></tr>
+<tr><td>Windows: <code>Do you want to allow this app to make changes to your device?</code></td><td>Press <code>Yes</code>.</td></tr>
+<tr><td><code>Choose a language</code></td><td>Pick the language for the installer and the Start menu, then press <code>OK</code>.</td></tr>
+<tr><td><code>Update MAX Kiosk Server</code></td><td>Leave <code>Change how this computer is used</code> without a tick, then press <code>Update</code>. Tick the box only if the use of the PC has changed.</td></tr>
+<tr><td>The progress of the update</td><td>Wait about 5 minutes. The TV display stops for a while.</td></tr>
+<tr><td><code>MAX Kiosk Server is updated</code></td><td>Press <code>Finish</code>.</td></tr>
+</tbody>
+</table></div>
+<p>Keep <code>--interactive</code>: without it the update runs with no window and the Start menu names change to Malay. A new version can reach winget a little later, because Microsoft has to approve it first. If winget says there is no update, check the latest version on mymaxcom.my.</p>
 <h3>Another way: the zip file</h3>
 <p>Use the zip file if the <code>.exe</code> is blocked or cannot be used on your PC. Download <code>MAX-Kiosk-Server-Setup-&lt;version&gt;-windows.zip</code> and check its SHA-256 code the same way. Right-click the zip file, choose <code>Properties</code>, tick <code>Unblock</code>, press <code>OK</code>. Right-click again and choose <code>Extract All</code>. Open the new folder, right-click <code>Pasang MAXCOM</code> (Install MAXCOM), choose <code>Run as administrator</code> and press <code>Yes</code>.</p>
 <p>This way runs in a console window and in Malay. It asks:</p>

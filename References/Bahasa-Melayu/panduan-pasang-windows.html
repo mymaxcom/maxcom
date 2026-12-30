@@ -101,6 +101,9 @@ html[dir=rtl] code, html[dir=rtl] pre, html[dir=rtl] kbd { font-family: Consolas
 html[dir=rtl] .ltr { font-family: 'Segoe UI', system-ui, Arial, sans-serif; }
 html[dir=rtl] ol, html[dir=rtl] ul { padding-left: 0; padding-right: 1.6rem; }
 @media print { html[dir=rtl] { font-size: 11.5pt; } html[dir=rtl] table { font-size: 9.5pt; } }
+/* Question and answer tables: the text wraps, so both columns fit on a phone. */
+html .ans td, html .ans th { width: 50%; }
+html .ans td code, html[dir=rtl] .ans td code { white-space: normal; overflow-wrap: anywhere; }
 </style>
 </head>
 <body class="single">
@@ -122,7 +125,7 @@ html[dir=rtl] ol, html[dir=rtl] ul { padding-left: 0; padding-right: 1.6rem; }
 
 <section id="muat-turun">
 <h2>2. Muat turun</h2>
-<p>Fail <code>.exe</code> ialah cara yang disyorkan. Fail <code>.zip</code> untuk keadaan apabila <code>.exe</code> disekat (lihat hujung bahagian 3).</p>
+<p>Fail <code>.exe</code> ialah cara yang disyorkan. Fail <code>.zip</code> untuk keadaan apabila <code>.exe</code> disekat (lihat hujung bahagian 3). Jika anda biasa dengan arahan, winget boleh memuat turun dan memasangnya untuk anda; lihat "Cara lain: winget" dalam bahagian 3.</p>
 <ol class="steps">
 <li>Muat turun fail <code>MAX-Kiosk-Server-Setup-&lt;versi&gt;-windows.exe</code> dari laman MAXCOM (mymaxcom.my). Fail <code>.sha256</code> dengan nama yang sama ada di sebelahnya. <code>&lt;versi&gt;</code> ialah nombor versi yang tertulis pada nama fail di laman itu. Nombor build ditunjukkan pada halaman pertama pemasang. (Sesetengah keluaran terdahulu turut meletakkan nombor build pada nama fail, contohnya <code>2026.11.16-b6</code>.)</li>
 <li>Semak fail itu tidak rosak atau diubah. Buka PowerShell di folder Downloads dan jalankan:
@@ -152,8 +155,43 @@ Bandingkan kod <code>Hash</code> yang keluar dengan kod dalam fail <code>.sha256
 <li>Jika halaman akhir berjudul <code>Pemasangan tidak selesai</code>, halaman itu menyatakan peringkat tempat ia berhenti dan sebabnya. Tekan <code>Tunjuk log</code> untuk melihat log dalam tetingkap pemasang. Data surau tidak dibuang. Betulkan masalah itu jika boleh, kemudian jalankan fail <code>.exe</code> sekali lagi; ia menyambung dari tempat ia berhenti. Jika masih tidak berjaya, hantar log kepada orang yang membantu anda, atau lihat mymaxcom.my.</li>
 </ol>
 <p>Pemasang menyalin fail sementaranya ke satu folder khas di bawah <code>C:\ProgramData</code> yang hanya boleh dibuka oleh pentadbir, dan membuangnya selepas selesai.</p>
+<h3 id="winget">Cara lain: winget</h3>
+<p>winget ialah alat pemasangan daripada Microsoft yang ada dalam Windows 10 dan 11. Ia memuat turun fail <code>.exe</code> yang sama dan menyemak kod SHA-256 sendiri, jadi langkah dalam bahagian 2 tidak perlu dibuat. PC mesti ada internet.</p>
+<p>Buka PowerShell atau Terminal pada PC di TV, kemudian jalankan:</p>
+<pre><code>winget install --id MYMAXCOM.MAXKioskServer --exact --source winget --interactive</code></pre>
+<p>Selepas itu, jawab setiap soalan seperti ini:</p>
+<div class="wrap"><table class="ans">
+<thead><tr><th>Apa yang anda nampak</th><th>Jawapan anda</th></tr></thead>
+<tbody>
+<tr><td>Dalam tetingkap arahan: winget bertanya sama ada anda bersetuju dengan syarat sumbernya (kali pertama sahaja)</td><td>Taip <code>Y</code> dan tekan Enter.</td></tr>
+<tr><td>Windows: <code>Do you want to allow this app to make changes to your device?</code></td><td>Tekan <code>Yes</code>.</td></tr>
+<tr><td><code>Pilih bahasa</code></td><td>Pilih bahasa untuk pemasang dan menu Start, kemudian tekan <code>OK</code>.</td></tr>
+<tr><td><code>Pasang MAX Kiosk Server pada komputer ini</code></td><td>Tekan <code>Seterusnya</code>.</td></tr>
+<tr><td><code>Bagaimana komputer ini digunakan?</code></td><td>PC hanya untuk TV surau: pilih <code>Khas untuk MAXCOM</code> (disyorkan). PC turut digunakan untuk kerja lain: pilih <code>Komputer dikongsi</code>. Kemudian tekan <code>Pasang</code>.</td></tr>
+<tr><td><code>Memasang MAX Kiosk Server</code></td><td>Tunggu 3 hingga 5 minit. Jangan tutup tetingkap arahan atau komputer.</td></tr>
+<tr><td><code>MAX Kiosk Server sudah sedia</code></td><td>Biarkan <code>Buka skrin MAXCOM sekarang</code> bertanda, kemudian tekan <code>Selesai</code>.</td></tr>
+</tbody>
+</table></div>
+<p>Jika halaman akhir berjudul lain, lihat langkah 9 hingga 11 dalam senarai di atas.</p>
+<p class="callout">Jangan tinggalkan <code>--interactive</code>. Tanpanya, MAXCOM dipasang tanpa sebarang soalan: skrin MAXCOM tidak bermula sendiri, dan nama dalam menu Start menggunakan Bahasa Melayu.</p>
+<p>Jika Windows tidak mengenali arahan <code>winget</code>, kemas kini App Installer dari Microsoft Store, atau gunakan fail <code>.exe</code>.</p>
 <h3>Mengemas kini versi lama</h3>
 <p>Jika MAX Kiosk Server sudah ada pada komputer ini, halaman pertama berjudul <code>Kemas kini MAX Kiosk Server</code>. Data surau, tetapan dan telefon yang dipautkan kekal seperti biasa. Skrin dan siaran langsung (jika ada) berhenti kira-kira 5 minit, jadi jangan kemas kini semasa siaran langsung. Pilihan cara komputer digunakan dikekalkan dan soalannya tidak ditanya, kecuali anda menanda <code>Ubah cara komputer ini digunakan</code>. Tekan <code>Kemas kini</code>. Pada akhir, halaman <code>MAX Kiosk Server sudah dikemas kini</code> dipaparkan.</p>
+<p id="winget-update">Anda juga boleh mengemas kini dengan winget. Buka PowerShell atau Terminal, kemudian jalankan:</p>
+<pre><code>winget upgrade --id MYMAXCOM.MAXKioskServer --exact --source winget --interactive</code></pre>
+<p>Jawab setiap soalan seperti ini:</p>
+<div class="wrap"><table class="ans">
+<thead><tr><th>Apa yang anda nampak</th><th>Jawapan anda</th></tr></thead>
+<tbody>
+<tr><td>Dalam tetingkap arahan: winget bertanya sama ada anda bersetuju dengan syarat sumbernya (kali pertama sahaja)</td><td>Taip <code>Y</code> dan tekan Enter.</td></tr>
+<tr><td>Windows: <code>Do you want to allow this app to make changes to your device?</code></td><td>Tekan <code>Yes</code>.</td></tr>
+<tr><td><code>Pilih bahasa</code></td><td>Pilih bahasa untuk pemasang dan menu Start, kemudian tekan <code>OK</code>.</td></tr>
+<tr><td><code>Kemas kini MAX Kiosk Server</code></td><td>Biarkan <code>Ubah cara komputer ini digunakan</code> tidak bertanda, kemudian tekan <code>Kemas kini</code>. Tandakan kotak itu hanya jika kegunaan PC sudah berubah.</td></tr>
+<tr><td>Kemajuan kemas kini</td><td>Tunggu kira-kira 5 minit. Skrin TV berhenti seketika.</td></tr>
+<tr><td><code>MAX Kiosk Server sudah dikemas kini</code></td><td>Tekan <code>Selesai</code>.</td></tr>
+</tbody>
+</table></div>
+<p>Kekalkan <code>--interactive</code>: tanpanya, kemas kini berjalan tanpa tetingkap dan nama dalam menu Start bertukar kepada Bahasa Melayu. Versi baharu boleh lewat sedikit di winget kerana Microsoft perlu meluluskannya dahulu. Jika winget menyatakan tiada kemas kini, semak versi terkini di mymaxcom.my.</p>
 <h3>Cara lain: fail zip</h3>
 <p>Gunakan fail zip jika <code>.exe</code> disekat atau tidak boleh digunakan pada PC anda. Muat turun <code>MAX-Kiosk-Server-Setup-&lt;versi&gt;-windows.zip</code> dan semak kod SHA-256 dengan cara yang sama. Klik kanan fail zip, pilih <code>Properties</code>, tanda <code>Unblock</code>, tekan <code>OK</code>. Klik kanan sekali lagi, pilih <code>Extract All</code>. Buka folder yang terhasil, klik kanan <code>Pasang MAXCOM</code>, pilih <code>Run as administrator</code> dan tekan <code>Yes</code>.</p>
 <p>Cara ini berjalan dalam tetingkap konsol dan dalam Bahasa Melayu. Ia bertanya:</p>

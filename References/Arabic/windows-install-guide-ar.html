@@ -103,6 +103,9 @@ html[dir=rtl] code, html[dir=rtl] pre, html[dir=rtl] kbd { font-family: Consolas
 html[dir=rtl] .ltr { font-family: 'Segoe UI', system-ui, Arial, sans-serif; }
 html[dir=rtl] ol, html[dir=rtl] ul { padding-left: 0; padding-right: 1.6rem; }
 @media print { html[dir=rtl] { font-size: 11.5pt; } html[dir=rtl] table { font-size: 9.5pt; } }
+/* Question and answer tables: the text wraps, so both columns fit on a phone. */
+html .ans td, html .ans th { width: 50%; }
+html .ans td code, html[dir=rtl] .ans td code { white-space: normal; overflow-wrap: anywhere; }
 </style>
 </head>
 <body class="single">
@@ -125,7 +128,7 @@ html[dir=rtl] ol, html[dir=rtl] ul { padding-left: 0; padding-right: 1.6rem; }
 
 <section id="download">
 <h2>2. التنزيل</h2>
-<p>ملف <code>.exe</code> هو الطريقة الموصى بها. أما ملف <code>.zip</code> فللحالة التي يكون فيها ملف <code>.exe</code> محظورًا (انظروا آخر القسم 3).</p>
+<p>ملف <code>.exe</code> هو الطريقة الموصى بها. أما ملف <code>.zip</code> فللحالة التي يكون فيها ملف <code>.exe</code> محظورًا (انظروا آخر القسم 3). وإذا كنتم معتادين على كتابة الأوامر، فيمكن لأداة <bdi dir="ltr">winget</bdi> أن تنزّله وتثبّته لكم؛ انظروا «طريقة أخرى: <bdi dir="ltr">winget</bdi>» في القسم 3.</p>
 <ol class="steps">
 <li>نزّلوا الملف <code>MAX-Kiosk-Server-Setup-&lt;version&gt;-windows.exe</code> من موقع <bdi dir="ltr">MAXCOM</bdi> (<bdi dir="ltr">mymaxcom.my</bdi>). وبجانبه ملف <code>.sha256</code> يحمل الاسم نفسه. و<code>&lt;version&gt;</code> هي رقم الإصدار المكتوب في اسم الملف على الموقع. ويظهر رقم البناء في الصفحة الأولى من برنامج التثبيت. (وكانت بعض الإصدارات السابقة تضع رقم البناء في اسم الملف أيضًا، مثلًا <code>2026.11.16-b6</code>.)</li>
 <li>تحققوا من أن الملف غير تالف وغير معدَّل. افتحوا <bdi dir="ltr">PowerShell</bdi> في مجلد <bdi dir="ltr">Downloads</bdi> وشغّلوا:
@@ -141,7 +144,7 @@ html[dir=rtl] ol, html[dir=rtl] ul { padding-left: 0; padding-right: 1.6rem; }
 <li>انقروا نقرًا مزدوجًا على ملف <code>.exe</code>.</li>
 <li>يسأل <bdi dir="ltr">Windows</bdi>: <code>Do you want to allow this app to make changes to your device?</code> (<bdi dir="ltr">UAC</bdi>). اضغطوا <code>Yes</code>. يحتاج برنامج التثبيت إلى صلاحيات المسؤول.</li>
 <li>برنامج التثبيت غير موقَّع رقميًا بعد، لذلك قد يعرض <bdi dir="ltr">Windows SmartScreen</bdi> الرسالة <code>Windows protected your PC</code>. اضغطوا <code>Maklumat lanjut</code> (<code>More info</code>، أي: مزيد من المعلومات)، ثم <code>Jalankan juga</code> (<code>Run anyway</code>، أي: تشغيل على أي حال). هذه الخطوة لازمة فقط لأن برنامج التثبيت غير موقَّع بعد؛ فلا تتابعوا إلا إذا تطابق رمز <bdi dir="ltr">SHA-256</bdi> في القسم 2.</li>
-<li>في صفحة <code>Choose a language</code> (اختر اللغة)، اختاروا <code>English</code> أو <code>Bahasa Melayu</code> أو <code>Arabic</code> (تُختار أولًا لغة العرض في <bdi dir="ltr">Windows</bdi>)، ثم اضغطوا <strong>موافق</strong>. تظهر بهذه اللغة جميعُ صفحات برنامج التثبيت، وأسماءُ العناصر في قائمة <bdi dir="ltr">Start</bdi>، وأداتا فحص <bdi dir="ltr">MAXCOM</bdi> وإزالته.</li>
+<li>في صفحة <code>Choose a language</code> (اختر اللغة)، اختاروا <code>English</code> أو <code>Bahasa Melayu</code> أو <code>Arabic</code> (تُختار أولًا لغة العرض في <bdi dir="ltr">Windows</bdi>)، ثم اضغطوا <strong>حسنا</strong> (<code>OK</code>). تظهر بهذه اللغة جميعُ صفحات برنامج التثبيت، وأسماءُ العناصر في قائمة <bdi dir="ltr">Start</bdi>، وأداتا فحص <bdi dir="ltr">MAXCOM</bdi> وإزالته.</li>
 <li>الصفحة الأولى بعنوان <strong>تثبيت <bdi dir="ltr">MAX Kiosk Server</bdi> على هذا الحاسوب</strong>. تذكر أن التثبيت يستغرق نحو 3 إلى 5 دقائق، ولا يحتاج إلى الإنترنت، ولا شيء فيه يُكتب، وتعرض رقم الإصدار ورقم البناء. اضغطوا <strong>التالي</strong>.</li>
 <li>أجيبوا عن سؤال واحد، <strong>كيف يُستخدم هذا الحاسوب؟</strong>، ثم اضغطوا <strong>تثبيت</strong>:
 <ul>
@@ -155,8 +158,43 @@ html[dir=rtl] ol, html[dir=rtl] ul { padding-left: 0; padding-right: 1.6rem; }
 <li>إذا كان عنوان الصفحة الأخيرة <strong>لم يكتمل الإعداد</strong>، فإنها تذكر المرحلة التي توقف عندها والسبب. اضغطوا <strong>عرض السجل</strong> لرؤية السجل داخل نافذة برنامج التثبيت. لا تُحذف بيانات المصلّى. أصلحوا المشكلة إن أمكن، ثم شغّلوا ملف <code>.exe</code> مرة أخرى؛ فهو يتابع من حيث توقف. وإذا استمر الفشل، فأرسلوا السجل إلى الشخص الذي يساعدكم، أو راجعوا <bdi dir="ltr">mymaxcom.my</bdi>.</li>
 </ol>
 <p>ينسخ برنامج التثبيت ملفاته المؤقتة إلى مجلد خاص تحت <code>C:\ProgramData</code> لا يفتحه إلا المسؤولون، ويحذفها بعد الانتهاء.</p>
+<h3 id="winget">طريقة أخرى: <bdi dir="ltr">winget</bdi></h3>
+<p><bdi dir="ltr">winget</bdi> أداة تثبيت من <bdi dir="ltr">Microsoft</bdi> موجودة في <bdi dir="ltr">Windows 10</bdi> و<bdi dir="ltr">Windows 11</bdi>. وهي تنزّل ملف <code>.exe</code> نفسه وتتحقق من رمز <bdi dir="ltr">SHA-256</bdi> بنفسها، فلا حاجة إلى خطوات القسم 2. ويحتاج الحاسوب إلى الإنترنت.</p>
+<p>افتحوا <bdi dir="ltr">PowerShell</bdi> أو <bdi dir="ltr">Terminal</bdi> على الحاسوب الموصول بالتلفاز، ثم شغّلوا:</p>
+<pre><code>winget install --id MYMAXCOM.MAXKioskServer --exact --source winget --interactive</code></pre>
+<p>ثم أجيبوا عن كل سؤال كما يلي:</p>
+<div class="wrap"><table class="ans">
+<thead><tr><th>ما ترونه</th><th>ما تجيبون به</th></tr></thead>
+<tbody>
+<tr><td>في نافذة الأوامر: تسأل <bdi dir="ltr">winget</bdi> عن موافقتكم على شروط المصدر (في المرة الأولى فقط)</td><td>اكتبوا <code>Y</code> واضغطوا <bdi dir="ltr">Enter</bdi>.</td></tr>
+<tr><td><bdi dir="ltr">Windows</bdi>: <code>Do you want to allow this app to make changes to your device?</code></td><td>اضغطوا <code>Yes</code>.</td></tr>
+<tr><td><code>Choose a language</code> (اختر اللغة)</td><td>اختاروا لغة برنامج التثبيت وقائمة <bdi dir="ltr">Start</bdi>، ثم اضغطوا <strong>حسنا</strong> (<code>OK</code>).</td></tr>
+<tr><td><strong>تثبيت <bdi dir="ltr">MAX Kiosk Server</bdi> على هذا الحاسوب</strong></td><td>اضغطوا <strong>التالي</strong>.</td></tr>
+<tr><td><strong>كيف يُستخدم هذا الحاسوب؟</strong></td><td>إذا كان الحاسوب لتلفاز المصلّى فقط، فاختاروا <strong>مخصص لـ <bdi dir="ltr">MAXCOM</bdi></strong> (موصى به). وإذا كان يُستخدم لأعمال أخرى أيضًا، فاختاروا <strong>حاسوب مشترك</strong>. ثم اضغطوا <strong>تثبيت</strong>.</td></tr>
+<tr><td><strong>جارٍ تثبيت <bdi dir="ltr">MAX Kiosk Server</bdi></strong></td><td>انتظروا من 3 إلى 5 دقائق. لا تغلقوا نافذة الأوامر ولا تُطفئوا الحاسوب.</td></tr>
+<tr><td><strong><bdi dir="ltr">MAX Kiosk Server</bdi> جاهز</strong></td><td>اتركوا العلامة على <strong>افتح شاشة <bdi dir="ltr">MAXCOM</bdi> الآن</strong>، ثم اضغطوا <strong>إنهاء</strong>.</td></tr>
+</tbody>
+</table></div>
+<p>إذا كان للصفحة الأخيرة عنوان آخر، فانظروا الخطوات من 9 إلى 11 في القائمة أعلاه.</p>
+<p class="callout">لا تحذفوا <code>--interactive</code> من الأمر. فبدونه يُثبَّت <bdi dir="ltr">MAXCOM</bdi> من غير أي سؤال: لا تبدأ شاشة <bdi dir="ltr">MAXCOM</bdi> تلقائيًا، وتظهر الأسماء في قائمة <bdi dir="ltr">Start</bdi> بالملايوية.</p>
+<p>إذا لم يتعرّف <bdi dir="ltr">Windows</bdi> على الأمر <code>winget</code>، فحدّثوا <bdi dir="ltr">App Installer</bdi> من <bdi dir="ltr">Microsoft Store</bdi>، أو استخدموا ملف <code>.exe</code>.</p>
 <h3>تحديث إصدار أقدم</h3>
 <p>إذا كان <bdi dir="ltr">MAX Kiosk Server</bdi> مثبتًا على هذا الحاسوب، فعنوان الصفحة الأولى <strong>تحديث <bdi dir="ltr">MAX Kiosk Server</bdi></strong>. تبقى بيانات المصلّى والإعدادات والهواتف المرتبطة كما هي. تتوقف الشاشة وأي بث مباشر نحو 5 دقائق، فلا تجروا التحديث أثناء بث مباشر. يبقى اختياركم السابق لطريقة استخدام الحاسوب ولا يُطرح السؤال، إلا إذا علّمتم <strong>تغيير طريقة استخدام هذا الحاسوب</strong>. اضغطوا <strong>تحديث</strong>. وفي النهاية تظهر صفحة <strong>تم تحديث <bdi dir="ltr">MAX Kiosk Server</bdi></strong>.</p>
+<p id="winget-update">يمكنكم أيضًا التحديث باستخدام <bdi dir="ltr">winget</bdi>. افتحوا <bdi dir="ltr">PowerShell</bdi> أو <bdi dir="ltr">Terminal</bdi>، ثم شغّلوا:</p>
+<pre><code>winget upgrade --id MYMAXCOM.MAXKioskServer --exact --source winget --interactive</code></pre>
+<p>أجيبوا عن كل سؤال كما يلي:</p>
+<div class="wrap"><table class="ans">
+<thead><tr><th>ما ترونه</th><th>ما تجيبون به</th></tr></thead>
+<tbody>
+<tr><td>في نافذة الأوامر: تسأل <bdi dir="ltr">winget</bdi> عن موافقتكم على شروط المصدر (في المرة الأولى فقط)</td><td>اكتبوا <code>Y</code> واضغطوا <bdi dir="ltr">Enter</bdi>.</td></tr>
+<tr><td><bdi dir="ltr">Windows</bdi>: <code>Do you want to allow this app to make changes to your device?</code></td><td>اضغطوا <code>Yes</code>.</td></tr>
+<tr><td><code>Choose a language</code> (اختر اللغة)</td><td>اختاروا لغة برنامج التثبيت وقائمة <bdi dir="ltr">Start</bdi>، ثم اضغطوا <strong>حسنا</strong> (<code>OK</code>).</td></tr>
+<tr><td><strong>تحديث <bdi dir="ltr">MAX Kiosk Server</bdi></strong></td><td>اتركوا <strong>تغيير طريقة استخدام هذا الحاسوب</strong> بلا علامة، ثم اضغطوا <strong>تحديث</strong>. ضعوا العلامة فقط إذا تغيّر استخدام الحاسوب.</td></tr>
+<tr><td>تقدّم التحديث</td><td>انتظروا نحو 5 دقائق. تتوقف شاشة التلفاز مؤقتًا.</td></tr>
+<tr><td><strong>تم تحديث <bdi dir="ltr">MAX Kiosk Server</bdi></strong></td><td>اضغطوا <strong>إنهاء</strong>.</td></tr>
+</tbody>
+</table></div>
+<p>أبقوا <code>--interactive</code> في الأمر: فبدونه يجري التحديث من غير نافذة وتتحول الأسماء في قائمة <bdi dir="ltr">Start</bdi> إلى الملايوية. وقد يتأخر وصول الإصدار الجديد إلى <bdi dir="ltr">winget</bdi> قليلًا لأن <bdi dir="ltr">Microsoft</bdi> توافق عليه أولًا. وإذا ذكرت <bdi dir="ltr">winget</bdi> أنه لا يوجد تحديث، فتحققوا من أحدث إصدار في <bdi dir="ltr">mymaxcom.my</bdi>.</p>
 <h3>طريقة أخرى: ملف <bdi dir="ltr">zip</bdi></h3>
 <p>استخدموا ملف <bdi dir="ltr">zip</bdi> إذا كان ملف <code>.exe</code> محظورًا أو تعذّر استخدامه على حاسوبكم. نزّلوا <code>MAX-Kiosk-Server-Setup-&lt;version&gt;-windows.zip</code> وتحققوا من رمز <bdi dir="ltr">SHA-256</bdi> بالطريقة نفسها. انقروا بزر الفأرة الأيمن على ملف <bdi dir="ltr">zip</bdi>، واختاروا <code>Properties</code>، وضعوا علامة على <code>Unblock</code>، ثم اضغطوا <code>OK</code>. انقروا بالزر الأيمن مرة أخرى واختاروا <code>Extract All</code>. افتحوا المجلد الناتج، وانقروا بالزر الأيمن على <code>Pasang MAXCOM</code> (تثبيت <bdi dir="ltr">MAXCOM</bdi>)، واختاروا <code>Run as administrator</code> واضغطوا <code>Yes</code>.</p>
 <p>تعمل هذه الطريقة في نافذة أوامر (<bdi dir="ltr">console</bdi>) وباللغة الملايوية. وهي تسأل:</p>
