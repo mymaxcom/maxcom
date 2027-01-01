@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MAXCOM: USB for computer and iPad screens</title>
+<style>
+/* Theme author guide. Self-contained: system fonts only, nothing loaded from outside. */
+:root {
+  --ink: #17231f;
+  --muted: #4d5d57;
+  --line: #cfd9d5;
+  --bg: #ffffff;
+  --soft: #f2f6f4;
+  --brand: #0d6b57;
+  --code-bg: #eef3f1;
+}
+* { box-sizing: border-box; }
+html { font-size: 16px; }
+body {
+  margin: 0 auto;
+  padding: 1rem 1rem 4rem;
+  max-width: 62rem;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: 'Segoe UI', system-ui, -apple-system, Roboto, 'Helvetica Neue', Arial, sans-serif;
+  line-height: 1.6;
+}
+.kicker { margin: 0 0 0.25rem; color: var(--brand); font-weight: 700; letter-spacing: 0.02em; }
+h1 { margin: 0 0 0.75rem; font-size: 2rem; line-height: 1.2; }
+.lead { font-size: 1.1rem; color: var(--muted); }
+h2 { margin: 2.5rem 0 0.75rem; padding-bottom: 0.35rem; border-bottom: 2px solid var(--brand); font-size: 1.45rem; }
+h3 { margin: 1.5rem 0 0.5rem; font-size: 1.1rem; }
+p { margin: 0.6rem 0; }
+.promise { padding: 0.75rem 1rem; border-left: 4px solid var(--brand); background: var(--soft); font-weight: 600; }
+code, pre { font-family: Consolas, 'Courier New', monospace; font-size: 0.9em; }
+code { padding: 0.05em 0.3em; border-radius: 3px; background: var(--code-bg); overflow-wrap: anywhere; }
+pre { margin: 0.6rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 6px; background: var(--code-bg); white-space: pre-wrap; overflow-wrap: anywhere; }
+pre code { padding: 0; background: none; }
+.file-name { margin: 1rem 0 0.2rem; font-weight: 700; }
+.wrap { width: 100%; overflow-x: auto; }
+table { width: 100%; margin: 0.8rem 0; border-collapse: collapse; font-size: 0.92rem; }
+th, td { padding: 0.45rem 0.6rem; border: 1px solid var(--line); text-align: left; vertical-align: top; }
+th { background: var(--soft); }
+td.shot-cell { width: 42%; }
+img { display: block; max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 4px; }
+.shot-missing { color: var(--muted); font-style: italic; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 1rem; margin: 0.8rem 0; }
+.grid figure { margin: 0; }
+figcaption { margin-top: 0.3rem; font-size: 0.9rem; }
+.note { color: var(--muted); }
+@media (max-width: 40rem) {
+  body { padding: 0.75rem 1rem 3rem; }
+  h1 { font-size: 1.6rem; }
+  td.shot-cell { width: auto; }
+}
+
+/* Print: A4 with 18 mm margins, a new page for every section, no table row cut in two.
+   The footer line (guide name, contract and page number) is printed by the PDF step, not here. */
+@page { size: A4; margin: 18mm; }
+@media print {
+  html { font-size: 10.5pt; }
+  body { max-width: none; padding: 0; }
+  .cover { break-after: avoid; }
+  h2 { break-before: page; break-after: avoid; margin-top: 0; }
+  h2:first-of-type { break-before: auto; }
+  h3 { break-after: avoid; }
+  tr, figure, pre, .promise { break-inside: avoid; }
+  thead { display: table-header-group; }
+  table { font-size: 9pt; }
+  .wrap { overflow: visible; }
+  img { max-height: 90mm; width: auto; max-width: 100%; }
+  td.shot-cell { width: 40%; }
+  .grid { grid-template-columns: repeat(3, 1fr); }
+}
+/* A name that stands alone in a cell (an attribute, a class, a code) is not broken across two lines. */
+td > code:only-child { white-space: nowrap; overflow-wrap: normal; }
+
+/* R2 additions: guide footer, step lists, notes, and right-to-left (Arabic) layout. */
+.doc-foot { margin-top: 3rem; padding-top: 0.6rem; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.9rem; display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.doc-foot b { color: var(--brand); }
+.pfoot { display: none; }
+ol.steps { padding-inline-start: 1.6rem; }
+ol.steps > li, ul > li { margin: 0.3rem 0; }
+.callout { padding: 0.65rem 1rem; border-inline-start: 4px solid var(--brand); background: var(--soft); border-radius: 4px; }
+kbd { font-family: Consolas, 'Courier New', monospace; font-size: 0.9em; padding: 0.05em 0.35em; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 3px; background: #fff; }
+.ltr, code, pre, kbd { direction: ltr; unicode-bidi: isolate; }
+pre { text-align: left; }
+@media print {
+  @page { margin: 18mm 18mm 20mm; }
+  .doc-foot { break-inside: avoid; }
+  .single h2 { break-before: auto; margin-top: 1.6rem; }
+}
+/* Arabic */
+html[dir=rtl] bdi:not(.ltr), html[dir=rtl] p > code, html[dir=rtl] li > code, html[dir=rtl] td code { white-space: nowrap; }
+html[dir=rtl] body { font-family: 'Amiri', 'Segoe UI', Tahoma, sans-serif; line-height: 1.75; }
+html[dir=rtl] .kicker { letter-spacing: 0; }
+html[dir=rtl] th, html[dir=rtl] td { text-align: right; }
+html[dir=rtl] .promise { border-left: 0; border-right: 4px solid var(--brand); }
+html[dir=rtl] code, html[dir=rtl] pre, html[dir=rtl] kbd { font-family: Consolas, 'Courier New', monospace; }
+html[dir=rtl] .ltr { font-family: 'Segoe UI', system-ui, Arial, sans-serif; }
+html[dir=rtl] ol, html[dir=rtl] ul { padding-left: 0; padding-right: 1.6rem; }
+@media print { html[dir=rtl] { font-size: 11.5pt; } html[dir=rtl] table { font-size: 9.5pt; } }
+/* Question and answer tables: the text wraps, so both columns fit on a phone. */
+html .ans td, html .ans th { width: 50%; }
+html .ans td code, html[dir=rtl] .ans td code { white-space: normal; overflow-wrap: anywhere; }
+
+/* USB guide */
+.dl-btn{display:inline-flex;align-items:center;min-height:48px;padding:0.6rem 1.25rem;border-radius:10px;background:var(--brand);color:#fff;font-weight:700;text-decoration:none}
+.dl-btn:hover{background:#0a5646}.dl-btn:focus-visible,a:focus-visible{outline:3px solid #e0a93b;outline-offset:3px}
+a{color:var(--brand)}.pick td{vertical-align:middle}.back{margin-bottom:0.5rem}.back a{display:inline-flex;align-items:center;min-height:44px}.ltr{white-space:normal!important}section{scroll-margin-top:1rem}
+.pick td:last-child a{display:inline-flex;align-items:center;min-height:44px;font-weight:700}
+.stop{padding:0.65rem 1rem;border-inline-start:4px solid var(--brand);background:var(--soft);border-radius:4px}
+@media (max-width:40rem){.dl-btn{display:flex;justify-content:center}
+.stack thead{display:none}
+.stack,.stack tbody,.stack tr,.stack td{display:block;width:auto}.stack tr{border:1px solid var(--line);border-radius:8px;margin-bottom:0.75rem;padding:0.5rem 0.75rem}
+.stack td{border:0;padding:0.2rem 0}.stack td:first-child{font-weight:700}}
+@media print{.back{display:none}section{break-inside:avoid}.dl-btn{background:none;color:var(--brand);padding:0;min-height:0}.pick td:last-child a{min-height:0}}
+</style>
+</head>
+<body class="single">
+<nav class="back"><a href="/manual?lang=en#usb"><span>All MAXCOM guides</span></a></nav>
+<header class="cover">
+<p class="kicker">MAXCOM Streamer USB 1.0, user guide</p>
+<h1>USB for computer and iPad screens</h1>
+<p class="lead">Show slides, a computer screen or an iPad screen on the musalla TV with one USB. No internet is needed while you use it.</p>
+<p><a class="dl-btn" href="/muat-turun-usb"><span>Download the USB (.zip, 127 MB)</span></a></p>
+</header>
+
+<section id="pilih">
+<h2>Choose your device</h2>
+<p>First time? Do <a href="#sediakan">section 1</a> first, then follow the section for your device.</p>
+<table class="pick stack">
+<thead><tr><th>Device</th><th>Open on the USB</th><th>Steps</th></tr></thead>
+<tbody>
+<tr><td>Windows 10 or 11 computer</td><td><code>Windows.cmd</code></td><td><a href="#windows" aria-label="Section 2: Windows 10 or 11 computer">Section 2</a></td></tr>
+<tr><td>iPad or iPhone (needs a Windows computer)</td><td><code>Windows-iPad-iPhone.cmd</code></td><td><a href="#ipad" aria-label="Section 3: iPad or iPhone (needs a Windows computer)">Section 3</a></td></tr>
+<tr><td>Ubuntu or Debian computer</td><td><code>Ubuntu-Debian.sh</code></td><td><a href="#linux" aria-label="Section 4: Ubuntu or Debian computer">Section 4</a></td></tr>
+</tbody></table>
+</section>
+
+<section id="sediakan">
+<h2>1. Prepare the USB, once only</h2>
+<ol class="steps">
+<li>Download the zip, open it, and copy everything in it to a USB.</li>
+<li>At the musalla, open MAX Admin Client: <b>Live broadcast &gt; Video sources &gt; Add a source &gt; Laptop or computer</b>. Press <b>Copy</b> on the stream key.</li>
+<li>Plug the USB into the computer and start the program for your device. Paste the key when it asks.</li>
+</ol>
+<p class="stop">The key is kept on the USB, so it is not asked for again.</p>
+</section>
+
+<section id="windows">
+<h2>2. Windows computer</h2>
+<ol class="steps">
+<li>Connect the computer to the musalla Wi-Fi.</li>
+<li>Double-click <code>Windows.cmd</code>.</li>
+<li>If there is more than one screen, choose the one to send.</li>
+</ol>
+<p class="stop">To stop, close the MAXCOM Streamer window.</p>
+</section>
+
+<section id="ipad">
+<h2>3. iPad or iPhone</h2>
+<p>Why is a Windows computer needed? An iPad cannot run a program from a USB, and MAXCOM cannot receive Screen Mirroring straight from an iPad yet. The computer receives the iPad picture and then sends it to MAXCOM.</p>
+<p>Try it once before your event, because not every iPad model has been tested. Read <a href="#kenyataan">Statements and limits</a> too.</p>
+<ol class="steps">
+<li>Connect the iPad and the Windows computer to the same musalla Wi-Fi.</li>
+<li>On the computer, double-click <code>Windows-iPad-iPhone.cmd</code>.</li>
+<li>If Windows asks about the firewall, press <b>Allow</b>. The first time, this may need the administrator password of the computer.</li>
+<li>On the iPad, open <b>Control Centre &gt; Screen Mirroring</b> and choose the name that starts with MAXCOM.</li>
+<li>Type the 4-digit code shown on the computer.</li>
+</ol>
+<p class="stop">To stop, stop Screen Mirroring on the iPad first, then close the MAXCOM Streamer window. One iPad at a time.</p>
+</section>
+
+<section id="linux">
+<h2>4. Ubuntu or Debian computer</h2>
+<ol class="steps">
+<li>Open the USB in Files. Right-click an empty space and choose <b>Open in Terminal</b>.</li>
+<li>Type <code>bash Ubuntu-Debian.sh</code> and press Enter.</li>
+<li>Choose the screen or the slides window, then press <b>Share</b>.</li>
+</ol>
+<p class="stop">After that, find MAXCOM Streamer in the list of applications. It needs an Intel or AMD processor.</p>
+</section>
+
+<section id="penting">
+<h2>5. Before you show your screen</h2>
+<ul>
+<li>Everything visible on the screen is sent, notifications included. Close private windows first.</li>
+<li>Sound is not sent.</li>
+<li>The key and the picture are sent without encryption. Use this USB only on the musalla Wi-Fi.</li>
+<li>If the USB is lost, make a new key in MAX Admin Client.</li>
+</ul>
+</section>
+
+<section id="siaran">
+<h2>6. Use it in a broadcast</h2>
+<ol class="steps">
+<li>Start sending from the computer first.</li>
+<li>In MAX Admin Client, choose the laptop source before the broadcast starts.</li>
+</ol>
+</section>
+
+<section id="masalah">
+<h2>7. If something goes wrong</h2>
+<table class="ans stack">
+<thead><tr><th>What happens</th><th>What to do</th></tr></thead>
+<tbody>
+<tr><td>The MAXCOM name does not appear on the iPad</td><td>Check that the iPad and the computer are on the same Wi-Fi. Open Windows Security &gt; Firewall &amp; network protection &gt; Allow an app through firewall, then allow <code>uxplay.exe</code>.</td></tr>
+<tr><td>The code was asked for too many times</td><td>Someone else may be trying to connect. If it is your own iPad, press Enter and try again.</td></tr>
+<tr><td>MAXCOM was found but does not take the picture</td><td>Check that the source is still in MAX Admin Client, that its key is the same, and that no other computer is sending.</td></tr>
+<tr><td>MAXCOM was installed again or replaced</td><td>Open <code>TETAPAN-MAXCOM.txt</code> on the USB, empty the line <code>CERT =</code> and save.</td></tr>
+<tr><td>A video on the iPad turns black</td><td>Some paid video apps block the picture. Use other material.</td></tr>
+</tbody></table>
+</section>
+
+<section id="kenyataan">
+<h2>8. Statements and limits</h2>
+<ul>
+<li>The iPad and iPhone part uses UxPlay <span class="ltr">(github.com/FDH2/UxPlay)</span>, an open source program (GPL-3.0) that was not made by MAXCOM. MAXCOM only added a security fix, so that an iPad cannot connect without the code.</li>
+<li>MAXCOM and UxPlay are not connected with Apple and are not approved by Apple. iPad, iPhone and AirPlay are trademarks of Apple Inc.</li>
+<li>The makers of UxPlay say that the legal status of one library in it, related to FairPlay, is unclear. If you are not sure that it is allowed where you are, do not use the iPad part. Delete the folder <code>windows/ipad</code>; everything else keeps working.</li>
+<li>Show only material that you have the right to show.</li>
+<li>The iPad part was tested with a simulated iPad, not yet with every iPad model and iPadOS version. Try it before your event and have another way ready.</li>
+<li>This USB is free, comes as it is and has no warranty. You use it at your own risk.</li>
+</ul>
+</section>
+
+<footer class="doc-foot"><span><b>MAXCOM Streamer USB 1.0</b>, USB screen guide, mymaxcom.my</span><span>Licensed under CC BY-NC-SA 4.0</span></footer>
+</body>
+</html>
